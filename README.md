@@ -1,5 +1,7 @@
 # Bufferless Ring NoC — CHI 多环片上网络周期级模型
 
+> `zjc-tryrun` 外部仿真入口：[中文](README.ch.md) · [English](README.en.md)。原模型文件保持不变；已验证范围和已知失败见[复跑记录](docs/ch/tryrun-results.md)。
+
 CHI 协议多环片上网络（Ring NoC）的 **cycle-approximate / cycle-based ESL 模型**，用 C++ 编写，以 SystemC 时间轴为基准，编译为 `libChiRingFabric.so`，作为 SoC 全系统性能模型中的互联结构（fabric）子模块。
 
 代码命名空间统一为 `totem_v2_chi_ring`，IP 名为 `ChiRingFabric`。

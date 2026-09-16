@@ -1,0 +1,8 @@
+__pycache__/
+artifacts/
+src/.d/
+src/*.o
+src/*.d
+lib/*.a
+lib/*.so
+lib/*.dylib

@@ -1,0 +1,984 @@
+{
+  "schema_version": 1,
+  "date": "2026-09-16",
+  "repository": "https://github.com/lukebest/bufferless-ring-noc",
+  "branch": "zjc-tryrun",
+  "base_commit": "362c1c68e440279e2473b9ea73b479b2f628fa69",
+  "source_manifest": "provenance/esl-2026-09-15.json",
+  "source_manifest_sha256": "bc0c27d05e4f8996b27f0ba0a6ac4a3f1891250ffa15a476296a39722118b5a6",
+  "original_file_count": 35,
+  "originals_match_main_and_zip": true,
+  "scope": "External functional tests of unchanged NoC source. Not calibrated hardware performance. Routing probes construct and inspect tables only.",
+  "path_normalization": "Repository absolute prefixes removed from this summary only. Raw evidence remains unchanged locally. Generated topology/build/binary hashes identify this local run and can change across checkout locations or compilers.",
+  "local_evidence_committed": false,
+  "traffic_suites": {
+    "explicit": {
+      "recorded_at": "2026-09-16T08:01:43.883086+00:00",
+      "command": "python3 tests/esl_wrapper/run.py --initialization explicit",
+      "evidence_directory": "artifacts/esl_wrapper/runs/private-migration-explicit",
+      "status": "failed",
+      "passed_cases": 6,
+      "total_cases": 7,
+      "initialization": "explicit",
+      "cases": [
+        {
+          "case": "S0",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S0",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "explicit",
+            "initialization_overrides": [
+              {
+                "field": "TNetworkInterfaceBase.m_injectFailByFc",
+                "value": false,
+                "instances": 16,
+                "phase": "after connect, before first tick"
+              }
+            ],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": false,
+            "offered": 0,
+            "accepted": 0,
+            "delivered": 0,
+            "outstanding": 0,
+            "cycles": 32,
+            "last_delivery_cycle": 0,
+            "mean_transport_latency_cycles": 0,
+            "max_transport_latency_cycles": 0,
+            "mean_offer_to_delivery_cycles": 0,
+            "max_offer_to_delivery_cycles": 0,
+            "source_credit_block_cycles": 0,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 0,
+            "fc_block_observations": 0,
+            "max_received_fc_level": 0,
+            "max_live_packets": 0,
+            "max_ni_input_occupancy": 0,
+            "max_ni_output_occupancy": 0,
+            "cc_injections": 0,
+            "cw_injections": 0,
+            "independent_conservation_checks": 32,
+            "ni_slot_credit_checks": 1024,
+            "bridge_credit_checks": 512,
+            "delivered_by_source": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "errors": []
+          },
+          "failure": null
+        },
+        {
+          "case": "S1",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S1",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "explicit",
+            "initialization_overrides": [
+              {
+                "field": "TNetworkInterfaceBase.m_injectFailByFc",
+                "value": false,
+                "instances": 16,
+                "phase": "after connect, before first tick"
+              }
+            ],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": false,
+            "offered": 2,
+            "accepted": 2,
+            "delivered": 2,
+            "outstanding": 0,
+            "cycles": 100,
+            "last_delivery_cycle": 69,
+            "mean_transport_latency_cycles": 5,
+            "max_transport_latency_cycles": 5,
+            "mean_offer_to_delivery_cycles": 5,
+            "max_offer_to_delivery_cycles": 5,
+            "source_credit_block_cycles": 0,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 0,
+            "fc_block_observations": 0,
+            "max_received_fc_level": 0,
+            "max_live_packets": 1,
+            "max_ni_input_occupancy": 1,
+            "max_ni_output_occupancy": 0,
+            "cc_injections": 1,
+            "cw_injections": 1,
+            "independent_conservation_checks": 100,
+            "ni_slot_credit_checks": 3200,
+            "bridge_credit_checks": 1600,
+            "delivered_by_source": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "errors": []
+          },
+          "failure": null
+        },
+        {
+          "case": "S2",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S2",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "explicit",
+            "initialization_overrides": [
+              {
+                "field": "TNetworkInterfaceBase.m_injectFailByFc",
+                "value": false,
+                "instances": 16,
+                "phase": "after connect, before first tick"
+              }
+            ],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": false,
+            "offered": 64,
+            "accepted": 64,
+            "delivered": 64,
+            "outstanding": 0,
+            "cycles": 162,
+            "last_delivery_cycle": 131,
+            "mean_transport_latency_cycles": 6,
+            "max_transport_latency_cycles": 6,
+            "mean_offer_to_delivery_cycles": 21,
+            "max_offer_to_delivery_cycles": 36,
+            "source_credit_block_cycles": 30,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 0,
+            "fc_block_observations": 0,
+            "max_received_fc_level": 0,
+            "max_live_packets": 4,
+            "max_ni_input_occupancy": 1,
+            "max_ni_output_occupancy": 0,
+            "cc_injections": 0,
+            "cw_injections": 64,
+            "independent_conservation_checks": 162,
+            "ni_slot_credit_checks": 5184,
+            "bridge_credit_checks": 2592,
+            "delivered_by_source": [
+              64,
+              0,
+              0,
+              0
+            ],
+            "errors": []
+          },
+          "failure": null
+        },
+        {
+          "case": "S3",
+          "returncode": -6,
+          "passed": false,
+          "result": null,
+          "failure": {
+            "kind": "sanitizer",
+            "diagnostic": "src/TCsHighWay.cpp:535:68: runtime error: member access within null pointer of type 'chi_interface::CHIFlitFields'",
+            "console": "S3/console.log"
+          }
+        },
+        {
+          "case": "S4",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S4",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "explicit",
+            "initialization_overrides": [
+              {
+                "field": "TNetworkInterfaceBase.m_injectFailByFc",
+                "value": false,
+                "instances": 16,
+                "phase": "after connect, before first tick"
+              }
+            ],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": false,
+            "offered": 256,
+            "accepted": 256,
+            "delivered": 256,
+            "outstanding": 0,
+            "cycles": 324,
+            "last_delivery_cycle": 293,
+            "mean_transport_latency_cycles": 12.4219,
+            "max_transport_latency_cycles": 27,
+            "mean_offer_to_delivery_cycles": 69.9805,
+            "max_offer_to_delivery_cycles": 137,
+            "source_credit_block_cycles": 242,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 242,
+            "fc_block_observations": 0,
+            "max_received_fc_level": 0,
+            "max_live_packets": 14,
+            "max_ni_input_occupancy": 3,
+            "max_ni_output_occupancy": 2,
+            "cc_injections": 128,
+            "cw_injections": 128,
+            "independent_conservation_checks": 324,
+            "ni_slot_credit_checks": 10368,
+            "bridge_credit_checks": 5184,
+            "delivered_by_source": [
+              128,
+              0,
+              128,
+              0
+            ],
+            "errors": []
+          },
+          "failure": null
+        },
+        {
+          "case": "S5_off",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S5_off",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "explicit",
+            "initialization_overrides": [
+              {
+                "field": "TNetworkInterfaceBase.m_injectFailByFc",
+                "value": false,
+                "instances": 16,
+                "phase": "after connect, before first tick"
+              }
+            ],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": false,
+            "offered": 256,
+            "accepted": 256,
+            "delivered": 256,
+            "outstanding": 0,
+            "cycles": 1091,
+            "last_delivery_cycle": 1060,
+            "mean_transport_latency_cycles": 92.125,
+            "max_transport_latency_cycles": 99,
+            "mean_offer_to_delivery_cycles": 454.5,
+            "max_offer_to_delivery_cycles": 901,
+            "source_credit_block_cycles": 1606,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 1665,
+            "fc_block_observations": 0,
+            "max_received_fc_level": 0,
+            "max_live_packets": 25,
+            "max_ni_input_occupancy": 5,
+            "max_ni_output_occupancy": 4,
+            "cc_injections": 128,
+            "cw_injections": 128,
+            "independent_conservation_checks": 1091,
+            "ni_slot_credit_checks": 34912,
+            "bridge_credit_checks": 17456,
+            "delivered_by_source": [
+              128,
+              0,
+              0,
+              128
+            ],
+            "errors": []
+          },
+          "failure": null
+        },
+        {
+          "case": "S5_on",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S5_on",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "explicit",
+            "initialization_overrides": [
+              {
+                "field": "TNetworkInterfaceBase.m_injectFailByFc",
+                "value": false,
+                "instances": 16,
+                "phase": "after connect, before first tick"
+              }
+            ],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": true,
+            "offered": 256,
+            "accepted": 256,
+            "delivered": 256,
+            "outstanding": 0,
+            "cycles": 1927,
+            "last_delivery_cycle": 1896,
+            "mean_transport_latency_cycles": 79.0508,
+            "max_transport_latency_cycles": 99,
+            "mean_offer_to_delivery_cycles": 789.297,
+            "max_offer_to_delivery_cycles": 1737,
+            "source_credit_block_cycles": 3284,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 3425,
+            "fc_block_observations": 3310,
+            "max_received_fc_level": 4,
+            "max_live_packets": 25,
+            "max_ni_input_occupancy": 5,
+            "max_ni_output_occupancy": 4,
+            "cc_injections": 128,
+            "cw_injections": 128,
+            "independent_conservation_checks": 1927,
+            "ni_slot_credit_checks": 61664,
+            "bridge_credit_checks": 30832,
+            "delivered_by_source": [
+              128,
+              0,
+              0,
+              128
+            ],
+            "errors": []
+          },
+          "failure": null
+        }
+      ]
+    },
+    "raw": {
+      "recorded_at": "2026-09-16T08:02:49.276160+00:00",
+      "command": "python3 tests/esl_wrapper/run.py --initialization raw",
+      "evidence_directory": "artifacts/esl_wrapper/runs/private-migration-raw",
+      "status": "failed",
+      "passed_cases": 4,
+      "total_cases": 7,
+      "initialization": "raw",
+      "cases": [
+        {
+          "case": "S0",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S0",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "raw",
+            "initialization_overrides": [],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": false,
+            "offered": 0,
+            "accepted": 0,
+            "delivered": 0,
+            "outstanding": 0,
+            "cycles": 32,
+            "last_delivery_cycle": 0,
+            "mean_transport_latency_cycles": 0,
+            "max_transport_latency_cycles": 0,
+            "mean_offer_to_delivery_cycles": 0,
+            "max_offer_to_delivery_cycles": 0,
+            "source_credit_block_cycles": 0,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 0,
+            "fc_block_observations": 0,
+            "max_received_fc_level": 0,
+            "max_live_packets": 0,
+            "max_ni_input_occupancy": 0,
+            "max_ni_output_occupancy": 0,
+            "cc_injections": 0,
+            "cw_injections": 0,
+            "independent_conservation_checks": 32,
+            "ni_slot_credit_checks": 1024,
+            "bridge_credit_checks": 512,
+            "delivered_by_source": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "errors": []
+          },
+          "failure": null
+        },
+        {
+          "case": "S1",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S1",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "raw",
+            "initialization_overrides": [],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": false,
+            "offered": 2,
+            "accepted": 2,
+            "delivered": 2,
+            "outstanding": 0,
+            "cycles": 100,
+            "last_delivery_cycle": 69,
+            "mean_transport_latency_cycles": 5,
+            "max_transport_latency_cycles": 5,
+            "mean_offer_to_delivery_cycles": 5,
+            "max_offer_to_delivery_cycles": 5,
+            "source_credit_block_cycles": 0,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 0,
+            "fc_block_observations": 0,
+            "max_received_fc_level": 0,
+            "max_live_packets": 1,
+            "max_ni_input_occupancy": 1,
+            "max_ni_output_occupancy": 0,
+            "cc_injections": 1,
+            "cw_injections": 1,
+            "independent_conservation_checks": 100,
+            "ni_slot_credit_checks": 3200,
+            "bridge_credit_checks": 1600,
+            "delivered_by_source": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "errors": []
+          },
+          "failure": null
+        },
+        {
+          "case": "S2",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S2",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "raw",
+            "initialization_overrides": [],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": false,
+            "offered": 64,
+            "accepted": 64,
+            "delivered": 64,
+            "outstanding": 0,
+            "cycles": 162,
+            "last_delivery_cycle": 131,
+            "mean_transport_latency_cycles": 6,
+            "max_transport_latency_cycles": 6,
+            "mean_offer_to_delivery_cycles": 21,
+            "max_offer_to_delivery_cycles": 36,
+            "source_credit_block_cycles": 30,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 0,
+            "fc_block_observations": 0,
+            "max_received_fc_level": 0,
+            "max_live_packets": 4,
+            "max_ni_input_occupancy": 1,
+            "max_ni_output_occupancy": 0,
+            "cc_injections": 0,
+            "cw_injections": 64,
+            "independent_conservation_checks": 162,
+            "ni_slot_credit_checks": 5184,
+            "bridge_credit_checks": 2592,
+            "delivered_by_source": [
+              64,
+              0,
+              0,
+              0
+            ],
+            "errors": []
+          },
+          "failure": null
+        },
+        {
+          "case": "S3",
+          "returncode": -6,
+          "passed": false,
+          "result": null,
+          "failure": {
+            "kind": "sanitizer",
+            "diagnostic": "src/TCsHighWay.cpp:678:101: runtime error: load of value 190, which is not a valid value for type 'bool'",
+            "console": "S3/console.log"
+          }
+        },
+        {
+          "case": "S4",
+          "returncode": -6,
+          "passed": false,
+          "result": null,
+          "failure": {
+            "kind": "sanitizer",
+            "diagnostic": "src/TCsHighWay.cpp:678:101: runtime error: load of value 190, which is not a valid value for type 'bool'",
+            "console": "S4/console.log"
+          }
+        },
+        {
+          "case": "S5_off",
+          "returncode": -6,
+          "passed": false,
+          "result": null,
+          "failure": {
+            "kind": "sanitizer",
+            "diagnostic": "src/TCsHighWay.cpp:678:101: runtime error: load of value 190, which is not a valid value for type 'bool'",
+            "console": "S5_off/console.log"
+          }
+        },
+        {
+          "case": "S5_on",
+          "returncode": 0,
+          "passed": true,
+          "result": {
+            "case": "S5_on",
+            "status": "pass",
+            "scope": "synthetic single-die unicast REQ transport; not calibrated hardware performance",
+            "initialization": "raw",
+            "initialization_overrides": [],
+            "external_port_model": {
+              "endpoint_receive_slots_per_channel": 4,
+              "data_visibility_delay_cycles": 1,
+              "credit_visibility_delay_cycles": 1,
+              "max_returned_credits_per_channel_per_cycle": 1,
+              "bridge_input_credits": "original initial NI credit count"
+            },
+            "flow_control_enabled": true,
+            "offered": 256,
+            "accepted": 256,
+            "delivered": 256,
+            "outstanding": 0,
+            "cycles": 1927,
+            "last_delivery_cycle": 1896,
+            "mean_transport_latency_cycles": 79.0508,
+            "max_transport_latency_cycles": 99,
+            "mean_offer_to_delivery_cycles": 789.297,
+            "max_offer_to_delivery_cycles": 1737,
+            "source_credit_block_cycles": 3284,
+            "pause_source_credit_block_cycles": 0,
+            "settled_pause_accepts": 0,
+            "deliveries_after_resume": 0,
+            "ni_injection_failures": 3425,
+            "fc_block_observations": 3310,
+            "max_received_fc_level": 4,
+            "max_live_packets": 25,
+            "max_ni_input_occupancy": 5,
+            "max_ni_output_occupancy": 4,
+            "cc_injections": 128,
+            "cw_injections": 128,
+            "independent_conservation_checks": 1927,
+            "ni_slot_credit_checks": 61664,
+            "bridge_credit_checks": 30832,
+            "delivered_by_source": [
+              128,
+              0,
+              0,
+              128
+            ],
+            "errors": []
+          },
+          "failure": null
+        }
+      ]
+    }
+  },
+  "local_evidence_files": {
+    "artifacts/esl_wrapper/runs/private-migration-explicit/summary.json": "07572ab9f823ace037a0c20dd8e6461b6ace3d35a0098be10f4624a2d53947ed",
+    "artifacts/esl_wrapper/runs/private-migration-explicit/build.json": "fde8adb7f63a285383ef009958c839c5e66933045666f5a1d810ec36c4f289f2",
+    "artifacts/esl_wrapper/runs/private-migration-explicit/runtime-contract.log": "3556ce78a8b48ba8b12f8b6c855708f61153fd31cfa665c28e68742184b4bfc5",
+    "artifacts/esl_wrapper/runs/private-migration-explicit/dependency-contract.log": "acdb5fcf8140f51e68825db58678fe3ad779d980fcaae3ec26abab569d84633c",
+    "artifacts/esl_wrapper/runs/private-migration-raw/summary.json": "372365e5ecb375c6825a634934dbca4ed6183f5e14e3542ac93715bfd2405ddf",
+    "artifacts/esl_wrapper/runs/private-migration-raw/build.json": "62b68dffc4beb40337d821bc2cdd3864d3fceb0418fae95af087334ad2f81e43",
+    "artifacts/esl_wrapper/runs/private-migration-raw/runtime-contract.log": "3556ce78a8b48ba8b12f8b6c855708f61153fd31cfa665c28e68742184b4bfc5",
+    "artifacts/esl_wrapper/runs/private-migration-raw/dependency-contract.log": "acdb5fcf8140f51e68825db58678fe3ad779d980fcaae3ec26abab569d84633c",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/summary.json": "a5efa692c8204fac60a01610bf39606eed3501a0bc9ade7d146b927be0a3c402",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/build.json": "283916291e3f5791a1df94f7904290c24cb1601f23f38caeb731bcf49b7af2e0",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/compile-command.json": "a189b748f06c9184aee5352d4ed783126030713edc8e412480c5ecf3cf1b9817",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/runtime-contract.log": "3556ce78a8b48ba8b12f8b6c855708f61153fd31cfa665c28e68742184b4bfc5",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/dependency-contract.log": "acdb5fcf8140f51e68825db58678fe3ad779d980fcaae3ec26abab569d84633c",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/1H1V/result.json": "847e8f42490c255b92a84e92eef9b67f9d2a3e6fa035f6eab152b41f05c3c8d3",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/1H1V/console.log": "8bad96d3e365de862ece7fa5c66de1848315cdc6ca7ae5d1b2b96a9135035d9a",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/2H1V/result.json": "3b5abb62602a2713224386ced9d37f63772138f5c8942290152a2c5453a42a10",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/2H1V/console.log": "e6c3f7c2c9c73c1bb65054e8f1ec222be8f8f37a1ffdd8c16c3335ebd9f72fb4",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/2H2V/result.json": "a0a0b9f24a8cddd2409b0ab6e7e29db4260422018d227df5b18e6e7f360d5bee",
+    "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/2H2V/console.log": "2999a74edc9b8023828f4931d31024b31e1abf7b8361ee7bbd0f715c0e2e55a9"
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "compiler_version": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "original_translation_units": 15,
+    "sanitizers": true,
+    "leak_check_enabled": false,
+    "build_signature": "2b3b55e0f1a2822f78c2f15baeffa44ccf49a5577b599a085573905f8363fee0",
+    "executable_sha256": "d16c1399bdb0737e1f13f06bb6e0b1dc65b8e9a2844d675d47163aa7132d1c32",
+    "boost_profile": {
+      "dependency": "Boost 1.60.0 circular_buffer",
+      "mode": "signed-pointer-offset-overlay",
+      "upstream_reference": "https://raw.githubusercontent.com/boostorg/circular_buffer/boost-1.85.0/include/boost/circular_buffer/base.hpp",
+      "original_sha256": "1798a6aec5dadd3b9eeaeec262152ff8ee224b73a83ac73e90877a57fd7d7e86",
+      "overlay_sha256": "d4ba62ae12eabac99a4c34542555d7c52629c8b42c7a87f0f5b994919c17c32b",
+      "replacement_count": 2,
+      "original_dependency_unchanged": true,
+      "reason": "Preserve signed difference_type for valid circular-buffer wraparound; no capacity or model changes."
+    },
+    "flags": [
+      "-std=c++17",
+      "-O1",
+      "-g",
+      "-fno-omit-frame-pointer",
+      "-ferror-limit=8",
+      "-Wno-deprecated-declarations",
+      "-Wno-reorder",
+      "-DFMT_HEADER_ONLY=1",
+      "-D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION",
+      "-DOSCI",
+      "-DRING_PERF",
+      "-DRING_DEBUG",
+      "-DCONNECT_KISDON_TILE=0",
+      "-DENHANCE_RING_1=0",
+      "-DENHANCE_RING_2=0",
+      "-Itests/esl_wrapper/compat",
+      "-Iinclude",
+      "-isystem",
+      "artifacts/esl_wrapper/deps/boost-pointer-safe",
+      "-isystem",
+      "artifacts/esl_wrapper/deps/boost",
+      "-isystem",
+      "artifacts/esl_wrapper/deps/spdlog/include",
+      "-isystem",
+      "artifacts/esl_wrapper/deps/toml11",
+      "-include",
+      "tests/esl_wrapper/compat/prelude.h",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all"
+    ]
+  },
+  "compiled_wrapper_sha256": {
+    "tests/esl_wrapper/compat/CHIPort.h": "e28b76babc19358bc61a510892b0dfba884b3de0711048699e0c47f308299369",
+    "tests/esl_wrapper/compat/ChiModule.h": "5f976fa4eaa3b8141af6a74d8d648e9ecf24495f3f04ad6dd1a477cca72e77b8",
+    "tests/esl_wrapper/compat/FlowControlUnit.h": "78063fca4e7194c1a2f8173821543de384dabbf236eb1475d1586248ae2c453f",
+    "tests/esl_wrapper/compat/TDaw.h++": "46122b91145f3c848f20b793ed91a11577f414bc29c3d1ba6fb94880d8e1d129",
+    "tests/esl_wrapper/compat/TEslLog.hpp": "be3d080cd91134096c3bbc786122ecc46d1fc72a4c60b454d4568dfa9d99c99a",
+    "tests/esl_wrapper/compat/TSpdLogger.h": "846ff78b045d9e1c5d045619b57f111c3b08c19e45765f4fd116cd4ce663efc7",
+    "tests/esl_wrapper/compat/TStringTool.hpp": "fea4fa5aed311d141e1cfb12f1f8dde18a09d7969b2a4aeba84f9474d3463159",
+    "tests/esl_wrapper/compat/TUnit.hpp": "b3c48700da8c40e52a153c115a0bf77281d6f11f5fc670c0aa0b0b49da40777c",
+    "tests/esl_wrapper/compat/TWrrArbitor.h++": "e284b07dbd113130ce008114d51c5225873bddc27d0191b13e2c58b3353bb591",
+    "tests/esl_wrapper/compat/chi_common.h": "56b6bc5c7ee59e48383a7649393481c3c7294d9fe32cd5654a37e6c6aa159c57",
+    "tests/esl_wrapper/compat/power_monitor.h": "b04e242f76b5353548ceb5d985fe3df403b8c83f1b2aa47cbd6ae699d320f4a0",
+    "tests/esl_wrapper/compat/prelude.h": "a21ae4e51bfd999e1e39a710bbde63166b1adb0d30d46004e24e5046ee131284",
+    "tests/esl_wrapper/compat/systemc.h": "9e94a82c40aed265ce472fb8ddc4bbf113065f6881f463a7c3740d77e918ec7f",
+    "tests/esl_wrapper/compat/toml.hpp": "03708a746a50fbdc85f939a1f8dc1d2e2b18283055bfc57b8ddba11ff07ef7f0",
+    "tests/esl_wrapper/dependency_contract.cpp": "79771cba42ec37565affc7277b4fed5d8eb1fb6650964f63c73157f55c1c463d",
+    "tests/esl_wrapper/harness.cpp": "20d36f6aefd14f36f5c485be8894312cae45bd8ba21b065c91dd434854ba0586",
+    "tests/esl_wrapper/route_probe.cpp": "a2628daa2ef759a1213bb92d3c30f75e0aeba2a2b9a78739cf105080e995d8f3",
+    "tests/esl_wrapper/runtime_contract.cpp": "77c17fd4f81d4fbdcbad52bdfeb829b2fe5a2d0a6e7213e90e6fe03f57de4ad0"
+  },
+  "traffic_input_root": "tests/esl_wrapper",
+  "traffic_input_sha256": {
+    "fixtures/base/ring_cfg/Network_parameter0.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "fixtures/base/ring_cfg/Network_parameter_common.csv": "b154dfe53a9e1675d281373d4c4414be938b36ee57937e05f6045e2cdf1325bf",
+    "fixtures/flow_on/ring_cfg/Network_parameter0.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "fixtures/flow_on/ring_cfg/Network_parameter0.csv_Req": "55099a6d39834ebd809e4361e3848057e99db208e309ccf0b1f3d3c10a2b6951",
+    "fixtures/flow_on/ring_cfg/Network_parameter_common.csv": "b154dfe53a9e1675d281373d4c4414be938b36ee57937e05f6045e2cdf1325bf",
+    "fixtures/ports.toml": "ee31bc35e80bceaf5d8fa300c3d8441319d10268681cc09a68cdc1b83273d223",
+    "fixtures/topology.csv.in": "a5e55e8010c41e5fed31f20c90a2bf63d8a2f2a638f64c9c805e5ebdf95b3560",
+    "stimuli/S0.csv": "4cca2bcc099d8507aaffd76a79f1cc436cce2bbf1cf7ba28d95e499964ef3258",
+    "stimuli/S1.csv": "e0a39301a9622c9fc75cd28360a02b90d466bdcfd56e5d83b2e3b03c96d17179",
+    "stimuli/S2.csv": "182b23680ebd297d666a857782e4f49a2ec188185ae961106847a8c68de27d01",
+    "stimuli/S3.csv": "89240fdeeff90a30090637005c9e6fe6f04bdd962206c453d994af0709a67690",
+    "stimuli/S4.csv": "968e99b94d20244f9beca4526d43317882943fc517f692502facc47f547d59b1",
+    "stimuli/S5.csv": "fcd2e5a5b85881c20716de0e335315f45c0348c5adcb1c0f9d93e7f4d77197ab"
+  },
+  "dependencies": {
+    "boost": {
+      "version": "1.60.0",
+      "url": "https://archives.boost.io/release/1.60.0/source/boost_1_60_0.tar.bz2",
+      "sha256": "686affff989ac2488f79a97b9479efb9f2abae035b5ed4d8226de6857933fd3b"
+    },
+    "spdlog": {
+      "version": "1.8.5",
+      "url": "https://codeload.github.com/gabime/spdlog/tar.gz/refs/tags/v1.8.5",
+      "sha256": "944d0bd7c763ac721398dca2bb0f3b5ed16f67cef36810ede5061f35a543b4b8"
+    },
+    "toml11": {
+      "version": "3.7.1",
+      "url": "https://codeload.github.com/ToruNiina/toml11/tar.gz/refs/tags/v3.7.1",
+      "sha256": "afeaa9aa0416d4b6b2cd3897ca55d9317084103077b32a852247d8efd4cf6068"
+    }
+  },
+  "contracts": {
+    "runtime": {
+      "passed": true,
+      "output": "PASS runtime_contract: credit latency, data latency, bounded capacity, payload snapshot, backpressure, recovery, unicast scope"
+    },
+    "dependency": {
+      "passed": true,
+      "output": "valid access: capacity=2, size=2, logical values=[22,33], read at(1)\nPASS dependency_contract: 185274 golden checks, capacities 1/2/3/4/7/16, 1024 steps each"
+    }
+  },
+  "routing_probes": {
+    "recorded_at": "2026-09-16T08:03:20.304833+00:00",
+    "scope": "Constructor and REQ route-table inspection only; no traffic, work/xfer scheduling, or performance measurement.",
+    "status": "known_model_limitations",
+    "all_expectations_matched": true,
+    "original_sources_unchanged": true,
+    "sanitizers": true,
+    "leak_check_enabled": false,
+    "initialization": "Original constructor behavior; no NI initial-state override and no ticks.",
+    "probe_source_sha256": "a2628daa2ef759a1213bb92d3c30f75e0aeba2a2b9a78739cf105080e995d8f3",
+    "probe_executable_sha256": "c612f23c6434dc3128731363ff90800de5ae4ace141b1f40ba99006bdf1a92b6",
+    "build_signature": "2b3b55e0f1a2822f78c2f15baeffa44ccf49a5577b599a085573905f8363fee0",
+    "cases": [
+      {
+        "case": "1H1V",
+        "scope": "Constructor and REQ route-table inspection only; no traffic, work/xfer scheduling, or performance measurement.",
+        "h_rings": 1,
+        "v_rings": 1,
+        "cs_per_ring": 4,
+        "topology": "HalfRing",
+        "endpoint_type": "NORMAL",
+        "command": [
+          "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/route_probe",
+          "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/1H1V"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "construction_success": true,
+        "status": "reachable",
+        "expected_observation": "Constructor succeeds; all four REQ endpoint pairs are reachable.",
+        "expectation_matched": true,
+        "req_routes": [
+          {
+            "src": 16,
+            "dst": 16,
+            "reachable": true,
+            "path_count": 1
+          },
+          {
+            "src": 16,
+            "dst": 17,
+            "reachable": true,
+            "path_count": 1
+          },
+          {
+            "src": 17,
+            "dst": 16,
+            "reachable": true,
+            "path_count": 1
+          },
+          {
+            "src": 17,
+            "dst": 17,
+            "reachable": true,
+            "path_count": 1
+          }
+        ],
+        "diagnostics": [],
+        "input_hashes": {
+          "ports.toml": "ee31bc35e80bceaf5d8fa300c3d8441319d10268681cc09a68cdc1b83273d223",
+          "topology.csv": "f15f3c985a66ea8ed99fce5a4f20173efa03f681aab7c14ba1929d64dc0185f2",
+          "ring_cfg/Network_parameter0.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "ring_cfg/Network_parameter1.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "ring_cfg/Network_parameter_common.csv": "acf115fd0778816e4204ab87d5a1ce4f6473e44c134e77de515bfbd280f2b38f"
+        },
+        "console": "console.log"
+      },
+      {
+        "case": "2H1V",
+        "scope": "Constructor and REQ route-table inspection only; no traffic, work/xfer scheduling, or performance measurement.",
+        "h_rings": 2,
+        "v_rings": 1,
+        "cs_per_ring": 4,
+        "topology": "HalfRing",
+        "endpoint_type": "NORMAL",
+        "command": [
+          "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/route_probe",
+          "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/2H1V"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "construction_success": true,
+        "status": "known_route_gap",
+        "expected_observation": "Constructor succeeds; the two H endpoints cannot reach each other; other REQ pairs are reachable.",
+        "expectation_matched": true,
+        "req_routes": [
+          {
+            "src": 16,
+            "dst": 16,
+            "reachable": true,
+            "path_count": 1
+          },
+          {
+            "src": 16,
+            "dst": 17,
+            "reachable": false,
+            "path_count": 0
+          },
+          {
+            "src": 16,
+            "dst": 18,
+            "reachable": true,
+            "path_count": 1
+          },
+          {
+            "src": 17,
+            "dst": 16,
+            "reachable": false,
+            "path_count": 0
+          },
+          {
+            "src": 17,
+            "dst": 17,
+            "reachable": true,
+            "path_count": 1
+          },
+          {
+            "src": 17,
+            "dst": 18,
+            "reachable": true,
+            "path_count": 1
+          },
+          {
+            "src": 18,
+            "dst": 16,
+            "reachable": true,
+            "path_count": 1
+          },
+          {
+            "src": 18,
+            "dst": 17,
+            "reachable": true,
+            "path_count": 1
+          },
+          {
+            "src": 18,
+            "dst": 18,
+            "reachable": true,
+            "path_count": 1
+          }
+        ],
+        "diagnostics": [],
+        "input_hashes": {
+          "ports.toml": "ee31bc35e80bceaf5d8fa300c3d8441319d10268681cc09a68cdc1b83273d223",
+          "topology.csv": "a06bcbdf5dba3877db75fa95f088bfec5e423cb6ca6973c9ec59924bbb3624b5",
+          "ring_cfg/Network_parameter0.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "ring_cfg/Network_parameter1.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "ring_cfg/Network_parameter2.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "ring_cfg/Network_parameter_common.csv": "acf115fd0778816e4204ab87d5a1ce4f6473e44c134e77de515bfbd280f2b38f"
+        },
+        "console": "console.log"
+      },
+      {
+        "case": "2H2V",
+        "scope": "Constructor and REQ route-table inspection only; no traffic, work/xfer scheduling, or performance measurement.",
+        "h_rings": 2,
+        "v_rings": 2,
+        "cs_per_ring": 4,
+        "topology": "HalfRing",
+        "endpoint_type": "NORMAL",
+        "command": [
+          "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/route_probe",
+          "artifacts/esl_wrapper/route-runs/20260916T080320304833Z/2H2V"
+        ],
+        "returncode": -6,
+        "timed_out": false,
+        "construction_success": false,
+        "status": "known_constructor_failure",
+        "expected_observation": "Constructor fails under UBSan at the fixed V-ring group index in TMultiRing.cpp:1125.",
+        "expectation_matched": true,
+        "req_routes": [],
+        "diagnostics": [
+          "src/TMultiRing.cpp:1125:9: runtime error: index 4294967287 out of bounds for type 'const uint8_t[16]' (aka 'const unsigned char[16]')",
+          "SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior src/TMultiRing.cpp:1125:9 "
+        ],
+        "input_hashes": {
+          "ports.toml": "ee31bc35e80bceaf5d8fa300c3d8441319d10268681cc09a68cdc1b83273d223",
+          "topology.csv": "636b16c6c6b6d714d18b0a8991ac9206712d32c2c97a8329f3160dab8a9b9dbe",
+          "ring_cfg/Network_parameter0.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "ring_cfg/Network_parameter1.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "ring_cfg/Network_parameter2.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "ring_cfg/Network_parameter3.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "ring_cfg/Network_parameter_common.csv": "acf115fd0778816e4204ab87d5a1ce4f6473e44c134e77de515bfbd280f2b38f"
+        },
+        "console": "console.log"
+      }
+    ],
+    "command": "python3 tests/esl_wrapper/run_routes.py",
+    "evidence_directory": "artifacts/esl_wrapper/route-runs/20260916T080320304833Z"
+  },
+  "runner_sha256": {
+    "tests/esl_wrapper/bootstrap.py": "24f42f9263122e7bb5f461277cff25473edef8a7fc458111f121e2b788b7d7d5",
+    "tests/esl_wrapper/prepare_boost.py": "36ea822904a652263aba8479e2e548da30ff6c079224329b903173cb9081ec80",
+    "tests/esl_wrapper/run.py": "9de1e8edfae711fee74428680d658ed7c6f4e2f925fa99f226993cd5e40738ab",
+    "tests/esl_wrapper/run_routes.py": "8f23b7e7f2838b5e93d86d2b5fb26df8239c441cc092a06865ee3a3230a78a4e"
+  }
+}

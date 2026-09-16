@@ -1,0 +1,17 @@
+{
+  "boost": {
+    "version": "1.60.0",
+    "url": "https://archives.boost.io/release/1.60.0/source/boost_1_60_0.tar.bz2",
+    "sha256": "686affff989ac2488f79a97b9479efb9f2abae035b5ed4d8226de6857933fd3b"
+  },
+  "spdlog": {
+    "version": "1.8.5",
+    "url": "https://codeload.github.com/gabime/spdlog/tar.gz/refs/tags/v1.8.5",
+    "sha256": "944d0bd7c763ac721398dca2bb0f3b5ed16f67cef36810ede5061f35a543b4b8"
+  },
+  "toml11": {
+    "version": "3.7.1",
+    "url": "https://codeload.github.com/ToruNiina/toml11/tar.gz/refs/tags/v3.7.1",
+    "sha256": "afeaa9aa0416d4b6b2cd3897ca55d9317084103077b32a852247d8efd4cf6068"
+  }
+}

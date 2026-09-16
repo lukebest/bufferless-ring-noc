@@ -1,0 +1,25 @@
+# Synthetic fixture parameters, not DV hardware parameters.
+[common]
+insertAfterRemoval = false
+directConnect = false
+shareBufferEn = false
+singleSplitEn = true
+doubleSplitEn = false
+inputheadBypass = false
+shareBufferDepth = 0
+splitBufferDepth = 4
+maxSplitNum = 1
+inLatency = 1
+crdReadyTime = 2
+broadcastSplitEn = false
+outputBufferDepth = 4
+outLatency = 1
+ni2DeviceBufSize = 1
+itagThreshold = 16
+adaptRouteFlag = false
+dualRingRouteFlag = false
+dualRingRRFlag = false
+ubDynRouting = false
+inputHighwayRedirectEn = false
+l1SwapEn = false
+l2SwapEn = false
