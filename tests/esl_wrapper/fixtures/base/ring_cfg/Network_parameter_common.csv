@@ -1,0 +1,12 @@
+CS_NUM 4
+Node_list 0 1 2 3
+Topology FullRing
+etagReserveCycle 4
+flowCtrl_En 0
+flowCtrlLevel 1 2 4 8
+flowCtrlWindow 16
+flowCtrlTimeoutLine 32
+flowCtrlSpreadCnt 4
+flowCtrl_Static_Rate 8
+flowCtrl_Static_CS 15 0
+flowCtrl_Credit 4

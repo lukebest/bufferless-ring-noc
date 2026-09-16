@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "imported_at": "2026-09-15T03:40:16.097307+00:00",
+  "source": "User-supplied Portal ZIP archives; NoC ESL / ChiRingFabric library source snapshot",
+  "source_modified": false,
+  "product_parameter_baseline_changed": false,
+  "archives": [
+    {
+      "name": "include.zip",
+      "size_bytes": 30861,
+      "sha256": "93d4840888f7d73312f5b51b50d1bb4d7d206bb3221b3f59ff867fbfa523970f",
+      "file_count": 18
+    },
+    {
+      "name": "src.zip",
+      "size_bytes": 88264,
+      "sha256": "9ed407e86ecf45d1049329deda719cadd50451cdaa2f792b8026e59163ca523c",
+      "file_count": 17
+    }
+  ],
+  "files": [
+    {
+      "path": "include/chi_ring_common.h",
+      "archive": "include.zip",
+      "size_bytes": 21837,
+      "sha256": "dbb472f5c0254334d4c22ef5cd6cf6ec5990d87027bec8ecede216b1e896a42a"
+    },
+    {
+      "path": "include/common.h",
+      "archive": "include.zip",
+      "size_bytes": 9021,
+      "sha256": "022bca1d381e03f31baec9bb66d5b898fd4f247f8eb5ad038efec232c5112ee3"
+    },
+    {
+      "path": "include/power_monitor.h",
+      "archive": "include.zip",
+      "size_bytes": 43,
+      "sha256": "b5f30b562f6ffc8e7abc2256c15d56bc2adf52990eb96f45fc3090555f6b2cf9"
+    },
+    {
+      "path": "include/TBridge.h",
+      "archive": "include.zip",
+      "size_bytes": 4380,
+      "sha256": "64640adf8bc7e0e4e114b3441d2f1a46393ee5f5670208a2b01aea9cfb804741"
+    },
+    {
+      "path": "include/TCrossStation.h",
+      "archive": "include.zip",
+      "size_bytes": 3593,
+      "sha256": "8348d86ccb0a7bf37f461119a66f777303ddad4ab284bfa4962093bedcf61e9f"
+    },
+    {
+      "path": "include/TCsConfig.h",
+      "archive": "include.zip",
+      "size_bytes": 3312,
+      "sha256": "e29e4d2c177530c54fb72cfbcf297a4fe2cc1ee5738fabbc2d63d74082364421"
+    },
+    {
+      "path": "include/TCsHighWay.h",
+      "archive": "include.zip",
+      "size_bytes": 6289,
+      "sha256": "798a886fe8694f279327a211abad2f871fa07fb4b525ab116b4462ba17ce0b10"
+    },
+    {
+      "path": "include/TMultiRing.h",
+      "archive": "include.zip",
+      "size_bytes": 9604,
+      "sha256": "67e24edc502782ffe6ed7976fb2f7bfcb9d5086519f997c874c965ee5cd93b86"
+    },
+    {
+      "path": "include/TNetwork.h",
+      "archive": "include.zip",
+      "size_bytes": 2736,
+      "sha256": "1d63fe1d459596aaeda95db699f8561ea22a3366802912f2a6bbaca8ec7837fd"
+    },
+    {
+      "path": "include/TNetworkInterface.h",
+      "archive": "include.zip",
+      "size_bytes": 2686,
+      "sha256": "3894229abaed2a4f1dbb813ec9e772b6aca8e8ea452d216310146acc7dbd998f"
+    },
+    {
+      "path": "include/TNetworkInterfaceBase.h",
+      "archive": "include.zip",
+      "size_bytes": 15011,
+      "sha256": "e792e814efc766d87613fb85d9488aea01a702b441216812869e4ff876ca510e"
+    },
+    {
+      "path": "include/TNetworkInterfaceRbrg.h",
+      "archive": "include.zip",
+      "size_bytes": 2356,
+      "sha256": "8e2a8cfdf0bf561a77ffa33040a0ee7f5278a5b420cdd0b6c896a5b33bc7f877"
+    },
+    {
+      "path": "include/TNetworkInterfaceXbar.h",
+      "archive": "include.zip",
+      "size_bytes": 7518,
+      "sha256": "caaa113da370df683372e82712acd44be8177089e9e826d7e1eccf4526285c1e"
+    },
+    {
+      "path": "include/TPortConfig.h",
+      "archive": "include.zip",
+      "size_bytes": 6634,
+      "sha256": "bff4273cfae197422dfd3c036881e9f7d8ac337e9d70d7cb765fb9718d1859c0"
+    },
+    {
+      "path": "include/TReserveState.h",
+      "archive": "include.zip",
+      "size_bytes": 2564,
+      "sha256": "59771caea01fab2a390288067e0d79acfdd70c6fcb4c714b5d201a8fe2bd53dc"
+    },
+    {
+      "path": "include/TRing.h",
+      "archive": "include.zip",
+      "size_bytes": 2171,
+      "sha256": "cbbd0c518170c04b18bf2889719dee5977401ab3b73b5a9b753a23f39eafad44"
+    },
+    {
+      "path": "include/TRingConfig.h",
+      "archive": "include.zip",
+      "size_bytes": 4830,
+      "sha256": "9d7c3e84dcdfbd449c1febcc724ff81b5e42b811fb65afeb798d7552c636bf89"
+    },
+    {
+      "path": "include/TSchedulerBridge.h",
+      "archive": "include.zip",
+      "size_bytes": 1688,
+      "sha256": "718e675f1f8f9d6269370686e788ce65ad84d8baa1174f6f182eb40ca79aebad"
+    },
+    {
+      "path": "src/Makefile",
+      "archive": "src.zip",
+      "size_bytes": 6338,
+      "sha256": "c72a4565590760a7b5e93b8f7b84be93e676b8d16a6c4428d42e3197eef643a1"
+    },
+    {
+      "path": "src/TBridge.cpp",
+      "archive": "src.zip",
+      "size_bytes": 37230,
+      "sha256": "780efc0cea3a3ebbb2f6ec10ea49bf6124099ae9aed10d6568d2c9d3b8f74ee3"
+    },
+    {
+      "path": "src/TCrossStation.cpp",
+      "archive": "src.zip",
+      "size_bytes": 31000,
+      "sha256": "f1a668f14ae64b88b321629c558600328eb0919b1f3374d021e80b69bd3aa374"
+    },
+    {
+      "path": "src/TCsConfig.cpp",
+      "archive": "src.zip",
+      "size_bytes": 4648,
+      "sha256": "ecb38620af10eb7911c67919686803fb04c229d895fa4c44ea10f5f651a3ba1b"
+    },
+    {
+      "path": "src/TCsHighWay.cpp",
+      "archive": "src.zip",
+      "size_bytes": 73997,
+      "sha256": "e282b3482e666f5e865aa034e336c20cdcdaed44fd63747b8189fa1a1f213433"
+    },
+    {
+      "path": "src/TMultiRing.cpp",
+      "archive": "src.zip",
+      "size_bytes": 86483,
+      "sha256": "9ccdd2d5954d75892333257f032856e3ad1ff69424429b8fcbd2b35cf06e8dbe"
+    },
+    {
+      "path": "src/TNetwork.cpp",
+      "archive": "src.zip",
+      "size_bytes": 18262,
+      "sha256": "a986c295581d54590c8162d79a4a33d9c49f1a195df0ef9d19d55092b615941c"
+    },
+    {
+      "path": "src/TNetworkInterface.cpp",
+      "archive": "src.zip",
+      "size_bytes": 39348,
+      "sha256": "e644bf57a6a325fe229c6602796bc621957aeace6b33890df64ee68339828bd6"
+    },
+    {
+      "path": "src/TNetworkInterfaceBase.cpp",
+      "archive": "src.zip",
+      "size_bytes": 57954,
+      "sha256": "71b7020acc722214178a9afbfa98c8188dbf79b2aa1cd57dee32368ecf586b9e"
+    },
+    {
+      "path": "src/TNetworkInterfaceRbrg.cpp",
+      "archive": "src.zip",
+      "size_bytes": 18775,
+      "sha256": "8fb2306490892dd8d7d0ae080360911e17bfe0b33f22ad38ed4787fba1df212f"
+    },
+    {
+      "path": "src/TNetworkInterfaceXbar.cpp",
+      "archive": "src.zip",
+      "size_bytes": 34633,
+      "sha256": "10bdfe03b643b306805ce7088c6e0cded568734400f14708a252e52d757f8afc"
+    },
+    {
+      "path": "src/TPortConfig.cpp",
+      "archive": "src.zip",
+      "size_bytes": 16083,
+      "sha256": "c95fb3099762c648ffd37a71ebf6f005329186af8bfb433d977d55856d461cfd"
+    },
+    {
+      "path": "src/TReserveState.cpp",
+      "archive": "src.zip",
+      "size_bytes": 5313,
+      "sha256": "945308830a47e279f8f4e5a820690512097aa78aa70398597741f475644328e4"
+    },
+    {
+      "path": "src/TRing.cpp",
+      "archive": "src.zip",
+      "size_bytes": 4206,
+      "sha256": "8cae1493145be0aea412733e8eb5064b2ed444a322f4af5b9902af645945c29c"
+    },
+    {
+      "path": "src/TRingConfig.cpp",
+      "archive": "src.zip",
+      "size_bytes": 22246,
+      "sha256": "8dedab0997d13480654909a709f0f44bc1aeb05b8fb8c53e19e8000d53dd4e31"
+    },
+    {
+      "path": "src/TSchedulerBridge.cpp",
+      "archive": "src.zip",
+      "size_bytes": 2386,
+      "sha256": "1464e65edf4c96863fad5f242e99f41ca6ba8a15bee292d03c88acd76fc86e89"
+    },
+    {
+      "path": "lib/.gitkeep",
+      "archive": "src.zip",
+      "size_bytes": 68,
+      "sha256": "146d9a9702beba05a66563dbdb6e59113677d593fbcb6be0ce1dae00143c9d76"
+    }
+  ],
+  "repository": "https://github.com/lukebest/bufferless-ring-noc",
+  "repository_base_commit": "362c1c68e440279e2473b9ea73b479b2f628fa69",
+  "migration_verification": {
+    "date": "2026-09-16",
+    "destination_branch": "zjc-tryrun",
+    "files_matching_main": 35,
+    "method": "SHA-256 of each original imported file equals both the local file and the blob in repository_base_commit.",
+    "original_import_metadata_preserved": true,
+    "local_archive_paths_omitted": true
+  }
+}

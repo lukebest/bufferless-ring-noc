@@ -1,0 +1,9 @@
+ring_cnt 1
+Hring_cnt 1
+sub_channel_cnt req 1 rsp 1 snp 1 dat 1
+dmt_swap_tgt01_optimization 0
+dmt_split_at_ringBridge_optimization 0
+ConnectDev NORMAL 16 0 0 UP 0 0 UP 0 0 UP 0 0 UP @PORT_CONFIG@
+ConnectDev NORMAL 17 0 1 UP 0 1 UP 0 1 UP 0 1 UP @PORT_CONFIG@
+ConnectDev NORMAL 18 0 2 UP 0 2 UP 0 2 UP 0 2 UP @PORT_CONFIG@
+ConnectDev NORMAL 19 0 3 UP 0 3 UP 0 3 UP 0 3 UP @PORT_CONFIG@
