@@ -1,0 +1,2 @@
+# 3.9.2 has no cp314 wheel; 3.11.x is the current 3.14-compatible build.
+matplotlib>=3.9.2,<4

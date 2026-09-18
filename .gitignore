@@ -6,3 +6,12 @@ src/*.d
 lib/*.a
 lib/*.so
 lib/*.dylib
+bot*.txt
+bot*.csv
+construction_*.txt
+construction_*.csv
+top*.csv
+top*.txt
+
+.DS_Store
+.vscode/

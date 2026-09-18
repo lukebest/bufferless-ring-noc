@@ -1,0 +1,80 @@
+#pragma once
+#include "Endpoint.h"
+#include "Mux3dio.h"
+#include "TDaw.h++"
+#include "TMultiRing.h"
+#include "TrafficGen.h"
+#include <array>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace soc_sim {
+
+struct RouteStats {
+    uint64_t pairs = 0;
+    uint64_t reachable = 0;
+    uint64_t hop0 = 0, hop1 = 0, hop2 = 0, detour = 0;
+};
+
+struct OccupancySample {
+    uint64_t cycle = 0;
+    uint64_t highway_occ = 0;
+    uint64_t wrap_fail = 0;
+    uint64_t ni_inject_fail = 0;
+    uint64_t live = 0;
+};
+
+struct DieBox {
+    uint32_t die_id = 0;
+    soc_platform::DIE_TYPE type = soc_platform::DIE_TYPE::UT_DIE;
+    chi_interface::TSocCfg cfg;
+    std::unique_ptr<totem_v2_chi_ring::TMultiRing> ring;
+    std::vector<std::unique_ptr<Endpoint>> endpoints;
+    std::unordered_map<uint32_t, Endpoint*> by_encoded;
+    bool constructed = false;
+    std::string construct_error;
+    std::array<RouteStats, 4> routes{};
+    uint32_t ring_cnt = 0;
+    uint32_t hring_cnt = 0;
+};
+
+class Soc {
+ public:
+    std::string config_root;
+    std::string output_dir;
+    std::string mode;
+    uint64_t max_cycles = 200;
+    uint32_t max_outstanding = 2;
+    uint32_t injections_per_src = 2;
+    bool connect_devices = false;
+    bool run_traffic = false;
+    std::vector<uint32_t> die_ids;
+    std::vector<soc_platform::DIE_TYPE> die_types;
+    std::vector<std::unique_ptr<DieBox>> dies;
+    Mux3dio mux;
+    TrafficGen traffic;
+    uint64_t ticks = 0;
+    std::vector<OccupancySample> samples;
+    std::string abort_note;
+
+    void configure(const std::string& cfg_root, const std::string& out_dir, const std::string& run_mode);
+    void construct();
+    void connect();
+    void wire_mux();
+    void program_traffic();
+    void step();
+    void run();
+    void dump_artifacts();
+
+ private:
+    DieBox* find_die(uint32_t die_id);
+    Endpoint* find_ep(uint32_t die_id, uint32_t raw_port);
+    void dump_routes(DieBox& die);
+    void sample_occupancy();
+    void explicit_init(DieBox& die);
+    void sideband_reverse();
+};
+
+} // namespace soc_sim
