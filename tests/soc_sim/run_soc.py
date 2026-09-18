@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 WRAPPER = REPO / "tests/esl_wrapper"
 ARTIFACTS = REPO / "artifacts/soc_sim"
+OUT_ROOT = REPO / "out"
 sys.path.insert(0, str(WRAPPER))
 from prepare_boost import prepare  # noqa: E402
 
@@ -183,7 +184,7 @@ def main():
         print("Build ready: " + str(exe))
         return 0
     now = datetime.datetime.now(datetime.timezone.utc)
-    run_dir = (args.output or ARTIFACTS / "runs" / now.strftime("%Y%m%dT%H%M%S%fZ")).resolve()
+    run_dir = (args.output or OUT_ROOT / now.strftime("%Y%m%dT%H%M%S%fZ")).resolve()
     run_dir.mkdir(parents=True, exist_ok=False)
     config = run_dir / "config"
     generate_config(config, args.flow_control)

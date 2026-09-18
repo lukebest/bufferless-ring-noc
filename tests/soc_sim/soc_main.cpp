@@ -2,6 +2,7 @@
 #include "TSpdLogger.h"
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -35,12 +36,15 @@ int main(int argc, char** argv) {
         return 2;
     }
     SPD_LOGGER::esl_log::set_interval(1e9);
+    const auto text_dir = std::filesystem::path(output) / "out";
+    std::filesystem::create_directories(text_dir);
+    std::filesystem::current_path(text_dir);
     soc_sim::Soc soc;
     soc.max_cycles = cycles;
     soc.max_outstanding = outstanding;
     soc.injections_per_src = injections;
     soc.configure(config, output, mode);
-    std::ofstream events(output + "/events.csv");
+    std::ofstream events((text_dir / "events.csv").string());
     events << "event,cycle,id,src_die,dst_die,offer,accepted,rsp_lat,dat_lat,snp_lat\n";
     soc.traffic.events = &events;
     int code = 0;

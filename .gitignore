@@ -1,5 +1,6 @@
 __pycache__/
 artifacts/
+out/
 src/.d/
 src/*.o
 src/*.d

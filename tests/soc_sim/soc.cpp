@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -338,6 +339,8 @@ void Soc::run() {
 }
 
 void Soc::dump_artifacts() {
+    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
+    std::filesystem::create_directories(text_dir);
     uint64_t ha_rx_total = 0, aic_snp_total = 0;
     for (auto& die : dies)
         for (auto& ep : die->endpoints) {
@@ -407,7 +410,7 @@ void Soc::dump_artifacts() {
     summary << "  }\n";
     summary << "}\n";
 
-    std::ofstream cycles(output_dir + "/cycles.csv");
+    std::ofstream cycles(text_dir + "/cycles.csv");
     cycles << "cycle,accepted,rsp,dat,snp,blocked,highway_occ,ni_inject_fail,live\n";
     for (auto& s : samples) {
         cycles << s.cycle << ',' << traffic.accepted << ',' << traffic.completed_rsp << ','
@@ -415,7 +418,7 @@ void Soc::dump_artifacts() {
                << s.highway_occ << ',' << s.ni_inject_fail << ',' << s.live << '\n';
     }
 
-    std::ofstream ha(output_dir + "/ha_counts.csv");
+    std::ofstream ha(text_dir + "/ha_counts.csv");
     ha << "die,port,rx_req,tx_rsp,tx_dat,tx_snp\n";
     for (auto& die : dies)
         for (auto& ep : die->endpoints)
@@ -423,7 +426,7 @@ void Soc::dump_artifacts() {
                 ha << ep->die_id << ',' << ep->raw_port << ',' << ep->rx_req << ',' << ep->tx_rsp
                    << ',' << ep->tx_dat << ',' << ep->tx_snp << '\n';
 
-    std::ofstream dio(output_dir + "/dio_counts.csv");
+    std::ofstream dio(text_dir + "/dio_counts.csv");
     dio << "die,port,rx_req,tx_req,rx_rsp,tx_rsp,rx_snp,tx_snp,rx_dat,tx_dat\n";
     for (auto& die : dies)
         for (auto& ep : die->endpoints)
@@ -432,7 +435,7 @@ void Soc::dump_artifacts() {
                     << ',' << ep->rx_rsp << ',' << ep->tx_rsp << ',' << ep->rx_snp << ',' << ep->tx_snp
                     << ',' << ep->rx_dat << ',' << ep->tx_dat << '\n';
 
-    std::ofstream aic(output_dir + "/aic_counts.csv");
+    std::ofstream aic(text_dir + "/aic_counts.csv");
     aic << "die,port,encoded,tx_req,rx_req,rx_rsp,rx_dat,credit_req,pending\n";
     uint64_t bridge_hold = 0;
     for (auto& die : dies) {
@@ -460,7 +463,7 @@ void Soc::dump_artifacts() {
         if (!die->endpoints.empty()) {
             uint32_t src = die->endpoints[0]->encoded_port;
             auto& rm = die->ring->m_routerMap.at(0);
-            std::ofstream rt(output_dir + "/route_probe_die" + std::to_string(die->die_id) + ".txt");
+            std::ofstream rt(text_dir + "/route_probe_die" + std::to_string(die->die_id) + ".txt");
             rt << "sample_src " << src << " routes=" << (rm.count(src) ? rm.at(src).size() : 0) << "\n";
             if (rm.count(src)) {
                 uint32_t ok = 0;
@@ -474,7 +477,7 @@ void Soc::dump_artifacts() {
             }
         }
     }
-    std::ofstream extra(output_dir + "/debug_hold.txt");
+    std::ofstream extra(text_dir + "/debug_hold.txt");
     extra << "bridge_hold " << bridge_hold << " staged " << chi_interface::CHIPort::staged_flit_count() << "\n";
     uint64_t valid_hw = 0, valid_ni = 0, dio_rx = 0, aic_tx = 0, aic_rx = 0;
     for (auto& die : dies) {
@@ -507,7 +510,7 @@ void Soc::dump_artifacts() {
         }
     extra << "ha_rx " << ha_rx << " ha_reverse_q " << ha_rev << " aic_rx_snp " << aic_snp << "\n";
 
-    std::ofstream occ(output_dir + "/ring_occ.csv");
+    std::ofstream occ(text_dir + "/ring_occ.csv");
     occ << "die,ring,channel,cs,highway,eject_fail\n";
     for (auto& die : dies) {
         if (!die->ring) continue;
@@ -547,7 +550,7 @@ void Soc::dump_artifacts() {
                         }
     }
 
-    std::ofstream routes(output_dir + "/routes.csv");
+    std::ofstream routes(text_dir + "/routes.csv");
     routes << "die,channel,pairs,reachable,hop0,hop1,hop2,detour\n";
     for (auto& die : dies)
         for (uint32_t ch = 0; ch < 4; ++ch) {

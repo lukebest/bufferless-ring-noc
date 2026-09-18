@@ -29,6 +29,14 @@ def load_csv(path: Path):
         return list(csv.DictReader(f))
 
 
+def stage_csv(run: Path, name: str, filename: str):
+    for path in (run / name / "out" / filename, run / name / filename):
+        rows = load_csv(path)
+        if rows or path.exists():
+            return rows
+    return []
+
+
 def parse_manyring(path: Path):
     rows = []
     if not path.exists():
@@ -230,7 +238,7 @@ def main():
         add_fig("Path classes", fig)
 
     for name, summary in stages.items():
-        rows = load_csv(run / name / "cycles.csv")
+        rows = stage_csv(run, name, "cycles.csv")
         if not rows:
             continue
         fig, ax = plt.subplots(figsize=(8, 3.5))
@@ -247,7 +255,7 @@ def main():
         ax.set_title(f"Stage {name} highway occupancy")
         add_fig(f"Occupancy stage {name}", fig)
 
-        events = load_csv(run / name / "events.csv")
+        events = stage_csv(run, name, "events.csv")
         lats = [int(e.get("rsp_lat") or e.get("snp_lat") or 0)
                 for e in events if e.get("event") in ("rsp", "snp") and (e.get("rsp_lat") or e.get("snp_lat"))]
         lats = [v for v in lats if v > 0]
@@ -261,7 +269,7 @@ def main():
             ax.set_title(f"Stage {name} closed-loop latency hist/CDF")
             add_fig(f"Latency stage {name}", fig)
 
-        ha = load_csv(run / name / "ha_counts.csv")
+        ha = stage_csv(run, name, "ha_counts.csv")
         if ha:
             fig, ax = plt.subplots(figsize=(8, 3.2))
             ports = [int(r["port"]) for r in ha if int(r["rx_req"])]
@@ -271,7 +279,7 @@ def main():
             ax.set_title(f"Stage {name} HA REQ receipts")
             add_fig(f"HA stage {name}", fig)
 
-        dio = load_csv(run / name / "dio_counts.csv")
+        dio = stage_csv(run, name, "dio_counts.csv")
         if dio:
             fig, ax = plt.subplots(figsize=(8, 3.2))
             names, vals = [], []
@@ -286,7 +294,7 @@ def main():
             ax.tick_params(axis="x", rotation=45)
             add_fig(f"3DIO stage {name}", fig)
 
-        occ = load_csv(run / name / "ring_occ.csv")
+        occ = stage_csv(run, name, "ring_occ.csv")
         if occ:
             fig, ax = plt.subplots(figsize=(8, 3.5))
             rings = {}
