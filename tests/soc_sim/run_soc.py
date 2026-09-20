@@ -55,10 +55,35 @@ def sanitizer_env(base=None):
     return env
 
 
-def generate_config(output: Path, flow: str, top_3dio: str = "on"):
-    code = subprocess.call([sys.executable, str(HERE / "gen_config.py"),
-                            "--output", str(output), "--flow-control", flow,
-                            "--top-3dio", top_3dio])
+def write_fc_grid():
+    """Baselines plus Rate x Credit x Spread on Dat-only FC (window 16 / timeout 64)."""
+    jobs = [
+        ("write_off", "off", {}),
+        ("write_cur_r72_c4_s8_w64", "dat", {
+            "rate": 72, "credit": 4, "spread": 8, "window": 64, "timeout": 128,
+        }),
+    ]
+    for rate in (96, 104, 112):
+        for credit in (1, 2):
+            for spread in (3, 4):
+                label = f"write_r{rate}_c{credit}_s{spread}"
+                jobs.append((label, "dat", {
+                    "rate": rate, "credit": credit, "spread": spread,
+                    "window": 16, "timeout": 64,
+                }))
+    return jobs
+
+
+def generate_config(output: Path, flow: str, top_3dio: str = "on", fc=None):
+    command = [sys.executable, str(HERE / "gen_config.py"),
+               "--output", str(output), "--flow-control", flow,
+               "--top-3dio", top_3dio]
+    for key, flag in (("rate", "--fc-rate"), ("credit", "--fc-credit"),
+                      ("window", "--fc-window"), ("timeout", "--fc-timeout"),
+                      ("spread", "--fc-spread"), ("level", "--fc-level")):
+        if fc and fc.get(key) is not None:
+            command += [flag, str(fc[key])]
+    code = subprocess.call(command)
     if code:
         raise RuntimeError("gen_config.py failed")
     mux = {
@@ -184,12 +209,20 @@ def main():
     parser.add_argument("--sanitize", action="store_true",
                         help="ASan/UBSan; off by default because TBridge.cpp:393 null-derefs RSP/DAT flit_addr")
     parser.add_argument("--no-sanitize", action="store_true", help="default; kept for compatibility")
-    parser.add_argument("--flow-control", choices=("off", "on", "req", "req_dat"), default="off")
+    parser.add_argument("--flow-control", choices=("off", "on", "req", "dat", "req_dat"), default="off")
     parser.add_argument("--target", choices=("ha", "coc"), default="ha")
     parser.add_argument("--l15-latency", type=int, default=8)
     parser.add_argument("--top-3dio", choices=("on", "off"), default="on")
     parser.add_argument("--batch-top-die", action="store_true",
                         help="run read/write x FC off/req/req_dat on one top die targeting COC L1.5")
+    parser.add_argument("--batch-write-fc-grid", action="store_true",
+                        help="write-only Dat FC sweep: off, current 72/4/8, and Rate x Credit x Spread")
+    parser.add_argument("--fc-rate", type=int)
+    parser.add_argument("--fc-credit", type=int)
+    parser.add_argument("--fc-window", type=int)
+    parser.add_argument("--fc-timeout", type=int)
+    parser.add_argument("--fc-spread", type=int)
+    parser.add_argument("--fc-level", type=str)
     parser.add_argument("--op", choices=("read", "write"), default="read")
     parser.add_argument("--txns-per-pair", type=int, default=4)
     parser.add_argument("--bytes-per-txn", type=int, default=512)
@@ -206,8 +239,10 @@ def main():
         parser.error("--top-dies must be 1..12")
     if args.txns_per_pair < 1:
         parser.error("--txns-per-pair must be >= 1")
-    if args.batch_top_die:
+    if args.batch_top_die or args.batch_write_fc_grid:
         args.target = "coc"
+    if args.batch_write_fc_grid:
+        args.op = "write"
     if args.target == "coc":
         if args.stages == ["A", "B", "C"]:
             args.stages = ["T"]
@@ -232,6 +267,7 @@ def main():
             "sanitize": args.sanitize,
             "no_sanitize_reason": "TBridge.cpp:393 binds a null flit_addr for device-injected RSP/DAT",
             "flow_control": extra.get("flow_control", args.flow_control),
+            "fc": extra.get("fc", {}),
             "op": extra.get("op", args.op),
             "target": extra.get("target", args.target),
             "l15_latency": args.l15_latency,
@@ -298,8 +334,42 @@ def main():
         print("Run directory: " + str(run_dir), flush=True)
         return 0 if all_ok else 1
 
+    if args.batch_write_fc_grid:
+        labeled = []
+        all_ok = True
+        extra = ["--grid"]
+        for label, flow, fc in write_fc_grid():
+            child = run_dir / label
+            child.mkdir(parents=True, exist_ok=False)
+            config = child / "config"
+            generate_config(config, flow, args.top_3dio, fc)
+            shutil.copy2(config / "assumptions.json", child / "assumptions.json")
+            args.op = "write"
+            args.flow_control = flow
+            print("Running " + label, flush=True)
+            result = run_stage(exe, "T", config, child, args.cycles, env, timeouts["T"], args)
+            print(label + ": rc=" + str(result["returncode"]), flush=True)
+            write_payload(child, {"op": "write", "flow_control": flow, "target": "coc",
+                                  "fc": fc, "label": label}, [result])
+            labeled.append((label, child))
+            extra += ["--run", f"{label}={child}"]
+            if result["returncode"] != 0:
+                all_ok = False
+        payload = write_payload(run_dir, {
+            "target": "coc", "op": "write", "batch": [str(p) for _, p in labeled],
+            "grid": [item[0] for item in labeled],
+        }, [])
+        payload["report_rc"] = emit_report(run_dir, extra)
+        (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
+        print("Run directory: " + str(run_dir), flush=True)
+        return 0 if all_ok else 1
+
     config = run_dir / "config"
-    generate_config(config, args.flow_control, args.top_3dio)
+    single_fc = {
+        "rate": args.fc_rate, "credit": args.fc_credit, "window": args.fc_window,
+        "timeout": args.fc_timeout, "spread": args.fc_spread, "level": args.fc_level,
+    }
+    generate_config(config, args.flow_control, args.top_3dio, single_fc)
     shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
     results = []
     for stage in args.stages:
@@ -310,7 +380,7 @@ def main():
         if result["returncode"] not in (0,) and stage != "C":
             print("Stopping before later stages after " + stage, flush=True)
             break
-    payload = write_payload(run_dir, {}, results)
+    payload = write_payload(run_dir, {"fc": single_fc}, results)
     payload["report_rc"] = emit_report(run_dir)
     (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
     print("Run directory: " + str(run_dir), flush=True)

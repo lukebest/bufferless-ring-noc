@@ -66,6 +66,8 @@ def load_run(run: Path):
         "op": meta.get("op") or stage_sum.get("op") or "read",
         "flow": flow,
         "target": meta.get("target") or stage_sum.get("target") or "ha",
+        "label": meta.get("label") or run.name,
+        "fc": ({} if flow == "off" else (meta["fc"] if "fc" in meta else assumptions.get("flowCtrl") or {})),
     }
 
 
@@ -86,6 +88,44 @@ def core_finish(bundle, g):
         if int(r["group"]) == g:
             return float(r.get("last_done_ns") or 0)
     return 0.0
+
+
+def core_last_dones(bundle):
+    out = []
+    for r in bundle.get("summary") or []:
+        if int(r["group"]) <= 9:
+            out.append(float(r.get("last_done_ns") or 0))
+    return out
+
+
+def finish_spread(bundle):
+    ys = core_last_dones(bundle)
+    return (max(ys) - min(ys)) if ys else 0.0
+
+
+def fc_blocked_total(bundle):
+    return sum(int(r.get("fc_blocked") or 0) for r in bundle.get("ring") or [])
+
+
+def config_label(data):
+    fc = data.get("fc") or {}
+    flow = data.get("flow") or "off"
+    if flow == "off" or not fc:
+        if data.get("label") in (None, "write_off") or flow == "off":
+            return "FC off"
+    rate = fc.get("rate")
+    credit = fc.get("credit")
+    spread = fc.get("spread")
+    window = fc.get("window")
+    timeout = fc.get("timeout")
+    if rate is None:
+        return data.get("label") or flow
+    name = f"r{rate} c{credit} s{spread}"
+    if window is not None or timeout is not None:
+        name += f" w{window} t{timeout}"
+    if data.get("label", "").startswith("write_cur"):
+        return "current " + name
+    return name
 
 
 def draw_topology(fig_path: Path):
@@ -141,6 +181,287 @@ def html_escape(text):
     return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def emit_write_grid_report(labeled, out: Path, hash_ok, hashes, manifest):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
+    figures = []
+
+    def add_fig(title, fig, name):
+        save_fig(fig, figs / name)
+        plt.close(fig)
+        figures.append((title, f"report_figs/{name}"))
+
+    draw_topology(figs / "topology.png")
+    figures.append(("Top die ring topology", "report_figs/topology.png"))
+
+    rows = []
+    for key, data in labeled:
+        lasts = core_last_dones(data)
+        rows.append({
+            "key": key or data.get("label") or data["path"].name,
+            "name": config_label(data),
+            "data": data,
+            "makespan": global_makespan(data["summary"]),
+            "spread": finish_spread(data),
+            "first": min(lasts) if lasts else 0.0,
+            "last": max(lasts) if lasts else 0.0,
+            "fc_blocked": fc_blocked_total(data),
+            "fc": data.get("fc") or {},
+            "flow": data.get("flow") or "off",
+        })
+
+    off = next((r for r in rows if r["flow"] == "off"), None)
+    cur = next((r for r in rows if str(r["key"]).startswith("write_cur")), None)
+    best_m = min((r["makespan"] for r in rows if r["makespan"]), default=None)
+    best_s = min((r["spread"] for r in rows if r["spread"]), default=None)
+
+    colors = plt.cm.tab10.colors
+    fig, ax = plt.subplots(figsize=(max(8.0, 0.55 * len(rows) + 2), 4.4))
+    names = [r["name"] for r in rows]
+    vals = [r["makespan"] for r in rows]
+    bar_c = ["#90be6d" if r["makespan"] == best_m else "#277da1" for r in rows]
+    ax.bar(range(len(rows)), vals, color=bar_c)
+    ax.set_xticks(range(len(rows)))
+    ax.set_xticklabels(names, rotation=35, ha="right", fontsize=7)
+    ax.set_ylabel("makespan (ns)")
+    ax.set_title("Write makespan across FC parameter grid")
+    for i, v in enumerate(vals):
+        ax.text(i, v, f"{v:.0f}", ha="center", va="bottom", fontsize=6)
+    add_fig("write makespan grid", fig, "write_grid_makespan.png")
+
+    fig, ax = plt.subplots(figsize=(max(8.0, 0.55 * len(rows) + 2), 4.4))
+    spreads = [r["spread"] for r in rows]
+    bar_c = ["#90be6d" if r["spread"] == best_s else "#f3722c" for r in rows]
+    ax.bar(range(len(rows)), spreads, color=bar_c)
+    ax.set_xticks(range(len(rows)))
+    ax.set_xticklabels(names, rotation=35, ha="right", fontsize=7)
+    ax.set_ylabel("max last_done − min last_done (ns)")
+    ax.set_title("Write per-core finish spread (lower is more uniform)")
+    for i, v in enumerate(spreads):
+        ax.text(i, v, f"{v:.0f}", ha="center", va="bottom", fontsize=6)
+    add_fig("write finish spread", fig, "write_grid_spread.png")
+
+    xmax, ymax = 0.0, 0
+    for r in rows:
+        for rec in r["data"]["progress"]:
+            if int(rec["group"]) <= 9:
+                xmax = max(xmax, float(rec["time_ns"]))
+                ymax = max(ymax, int(rec["bytes_done"]))
+
+    n = len(rows)
+    cols = 4
+    grid_rows = max(1, (n + cols - 1) // cols)
+    fig, axes = plt.subplots(grid_rows, cols, figsize=(4.2 * cols, 3.2 * grid_rows), squeeze=False)
+    for i, r in enumerate(rows):
+        ax = axes[i // cols][i % cols]
+        groups = {}
+        for rec in r["data"]["progress"]:
+            groups.setdefault(int(rec["group"]), []).append(rec)
+        for g, series in sorted(groups.items()):
+            if g > 9:
+                continue
+            ax.plot([float(p["time_ns"]) for p in series],
+                    [int(p["bytes_done"]) for p in series],
+                    "-", color=colors[g % len(colors)], lw=1.1)
+        ax.set_title(r["name"], fontsize=8)
+        ax.set_xlim(0, xmax * 1.02 if xmax else 1)
+        ax.set_ylim(0, ymax * 1.05 if ymax else 1)
+        ax.tick_params(labelsize=7)
+        if i // cols == grid_rows - 1:
+            ax.set_xlabel("time (ns)", fontsize=7)
+        if i % cols == 0:
+            ax.set_ylabel("bytes", fontsize=7)
+    for j in range(n, grid_rows * cols):
+        axes[j // cols][j % cols].axis("off")
+    fig.suptitle("Write: 10 AI cores, cumulative completed bytes (shared axes)")
+    fig.tight_layout()
+    add_fig("write completion small multiples", fig, "write_grid_completion_overview.png")
+
+    for r in rows:
+        fig, ax = plt.subplots(figsize=(10, 5.4))
+        groups = {}
+        for rec in r["data"]["progress"]:
+            groups.setdefault(int(rec["group"]), []).append(rec)
+        for g, series in sorted(groups.items()):
+            if g > 9:
+                continue
+            ax.plot([float(p["time_ns"]) for p in series],
+                    [int(p["bytes_done"]) for p in series],
+                    "-", color=colors[g % len(colors)], label=f"C{g}", lw=1.4)
+        ax.set_xlabel("time (ns)")
+        ax.set_ylabel("bytes transferred")
+        ax.set_title(f"write {r['name']}: 10 AI cores, cumulative completed bytes")
+        if xmax:
+            ax.set_xlim(0, xmax * 1.02)
+        if ymax:
+            ax.set_ylim(0, ymax * 1.05)
+        ax.legend(ncol=5, fontsize=8)
+        add_fig(f"write {r['name']} completion", fig, f"{r['key']}_completion.png")
+
+        fig, ax = plt.subplots(figsize=(9.2, 4.2))
+        cores = sorted(int(rec["group"]) for rec in r["data"]["summary"] if int(rec["group"]) <= 9)
+        ys = [core_finish(r["data"], g) for g in cores]
+        ax.bar([f"C{g}" for g in cores], ys, color="#277da1")
+        ax.set_ylabel("last txn done (ns)")
+        ax.set_title(f"write {r['name']}: when each AI core finished")
+        for i, v in enumerate(ys):
+            ax.text(i, v, f"{v:.0f}", ha="center", va="bottom", fontsize=7)
+        add_fig(f"write {r['name']} finish", fig, f"{r['key']}_finish.png")
+
+    first_meta = labeled[0][1]["meta"]
+    first_sum = labeled[0][1]["stage_sum"]
+    os_n = first_meta.get("outstanding", first_sum.get("traffic", {}).get("outstanding", 64))
+    bpt = first_meta.get("bytes_per_txn", first_sum.get("traffic", {}).get("bytes_per_txn", 512))
+
+    def delta(base, value):
+        if not base:
+            return ""
+        return "{:+.1f}%".format(100.0 * (value - base) / base)
+
+    html = [
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Write FC parameter grid</title>",
+        "<style>body{font-family:sans-serif;max-width:1180px;margin:24px auto;color:#133}",
+        "table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #9aa;padding:6px}",
+        "th{background:#edf2f4}.bad{background:#f8d7da}.ok{background:#d8f3dc}",
+        "img{max-width:100%;border:1px solid #ccc;margin:8px 0}",
+        "code{background:#f4f1ea;padding:1px 4px}</style></head><body>",
+        "<h1>Uniform write: source-side FC parameter grid</h1>",
+        "<p>Single top die, 10 AI cores, writes hit COC L1.5 on the same HRing. "
+        "Makespan is <b>max(last_done) − min(first_issue)</b>. "
+        "Spread is <b>max(last_done) − min(last_done)</b> across the 10 cores. "
+        "Outstanding = {}, bytes/txn = {} ({} beats). "
+        "FC is <b>Dat-only</b> except the off baseline. Grid points use window 16 / timeout 64; "
+        "the current point keeps hardware-like window 64 / timeout 128 / rate 72 / credit 4 / spread 8. "
+        "Shared-axis completion curves are below; each config also has its own 10-core figure. "
+        "Original src/ hashes {}.</p>".format(
+            os_n, bpt, max(1, int(bpt) // 64), "match" if hash_ok else "CHANGED"),
+        "<h2>1. Top die hardware setup</h2>",
+        "<p>2 independent 21-CS HRings. Write path: AIC REQ + 8 DAT → COC, COC returns 1 RSP. "
+        "Token refill = rate/128 flit/cycle per Dat NI when FC binds. Static_CS = all CS.</p>",
+        "<img src='report_figs/topology.png' alt='top die topology'>",
+        "<h2>2. Makespan and finish spread</h2>",
+        "<img src='report_figs/write_grid_makespan.png' alt='makespan'>",
+        "<img src='report_figs/write_grid_spread.png' alt='spread'>",
+        "<table><tr><th>config</th><th>channel</th><th>rate</th><th>credit</th><th>spread</th>"
+        "<th>window</th><th>timeout</th><th>makespan ns</th><th>vs off</th><th>vs current</th>"
+        "<th>finish spread ns</th><th>C first</th><th>C last</th><th>fc_blocked</th></tr>",
+    ]
+    off_m = off["makespan"] if off else None
+    cur_m = cur["makespan"] if cur else None
+    for r in rows:
+        fc = r["fc"]
+        cls = []
+        if r["makespan"] == best_m:
+            cls.append("ok")
+        if r["makespan"] and off_m and r["makespan"] > off_m * 1.05:
+            cls.append("bad")
+        html.append(
+            "<tr class='{cls}'><td>{name}</td><td>{ch}</td><td>{rate}</td><td>{credit}</td>"
+            "<td>{spread}</td><td>{window}</td><td>{timeout}</td><td>{ms:.1f}</td>"
+            "<td>{d_off}</td><td>{d_cur}</td><td>{sp:.1f}</td><td>{first:.1f}</td>"
+            "<td>{last:.1f}</td><td>{fcb}</td></tr>".format(
+                cls=" ".join(cls), name=html_escape(r["name"]),
+                ch=r["flow"], rate=fc.get("rate", ""), credit=fc.get("credit", ""),
+                spread=fc.get("spread", ""), window=fc.get("window", ""),
+                timeout=fc.get("timeout", ""), ms=r["makespan"],
+                d_off=delta(off_m, r["makespan"]), d_cur=delta(cur_m, r["makespan"]),
+                sp=r["spread"], first=r["first"], last=r["last"], fcb=r["fc_blocked"]))
+    html.append("</table>")
+
+    html.append("<h2>Findings</h2><ul>")
+    if off:
+        html.append(f"<li>FC off: makespan {off['makespan']:.1f} ns, finish spread {off['spread']:.1f} ns "
+                    f"(first core {off['first']:.1f}, last {off['last']:.1f}).</li>")
+    if cur:
+        html.append(f"<li>Current Dat FC (rate 72, credit 4, spread 8, window 64): "
+                    f"makespan {cur['makespan']:.1f} ns ({delta(off_m, cur['makespan'])} vs off), "
+                    f"spread {cur['spread']:.1f} ns, fc_blocked={cur['fc_blocked']}.</li>")
+    if best_m is not None:
+        winners = [r["name"] for r in rows if r["makespan"] == best_m]
+        html.append(f"<li>Shortest makespan: {html_escape(', '.join(winners))} at {best_m:.1f} ns.</li>")
+    if best_s is not None:
+        winners = [r["name"] for r in rows if r["spread"] == best_s]
+        html.append(f"<li>Smallest finish spread: {html_escape(', '.join(winners))} at {best_s:.1f} ns.</li>")
+    if off:
+        better = [r for r in rows if r["flow"] != "off"
+                  and r["makespan"] <= off["makespan"] and r["spread"] < off["spread"]]
+        if better:
+            html.append("<li>Both shorter makespan and more uniform than FC off: "
+                        + ", ".join(html_escape(r["name"]) for r in better) + ".</li>")
+        else:
+            html.append("<li>No grid point beat FC off on both makespan and finish spread. "
+                        "Softer rate / local spread still trades the two metrics.</li>")
+    html.append("</ul>")
+
+    html.append("<h2>3. Runs</h2><table><tr><th>label</th><th>accepted</th><th>done</th>"
+                "<th>bytes</th><th>ticks</th><th>makespan ns</th><th>abort</th></tr>")
+    for r in rows:
+        t = r["data"]["stage_sum"].get("traffic", {})
+        html.append(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{:.1f}</td><td>{}</td></tr>".format(
+                html_escape(r["key"]), t.get("accepted"), t.get("done"), t.get("bytes"),
+                r["data"]["stage_sum"].get("ticks"), r["makespan"],
+                html_escape(r["data"]["stage_sum"].get("abort_note", ""))))
+    html.append("</table>")
+
+    html.append("<h2>4. Per-core finish (ns)</h2><table><tr><th>core</th>")
+    for r in rows:
+        html.append(f"<th>{html_escape(r['name'])}</th>")
+    html.append("</tr>")
+    for g in range(10):
+        html.append(f"<tr><td>C{g}</td>")
+        for r in rows:
+            html.append("<td>{:.1f}</td>".format(core_finish(r["data"], g)))
+        html.append("</tr>")
+    html.append("</table>")
+
+    html.append("<h2>5. Completion curves</h2>")
+    html.append("<p>Overview uses the same time and byte axes. Individual figures follow.</p>")
+    html.append("<img src='report_figs/write_grid_completion_overview.png' alt='overview'>")
+    for r in rows:
+        html.append(f"<h3>{html_escape(r['name'])}</h3>")
+        html.append(f"<img src='report_figs/{html_escape(r['key'])}_completion.png' "
+                    f"alt='{html_escape(r['name'])} completion'>")
+        html.append(f"<img src='report_figs/{html_escape(r['key'])}_finish.png' "
+                    f"alt='{html_escape(r['name'])} finish'>")
+
+    html.append("<h2>6. On-ring / off-ring counts</h2>")
+    html.append("<p><code>fc_blocked</code> is inject-fail attributed to the token bucket.</p>")
+    for r in rows:
+        if not r["data"]["ring"]:
+            continue
+        html.append(f"<h3>{html_escape(r['name'])}</h3>")
+        html.append("<table><tr><th>core</th><th>inject succ</th><th>inject fail</th>"
+                    "<th>fc blocked</th><th>eject succ</th><th>eject fail</th></tr>")
+        for rec in r["data"]["ring"]:
+            html.append(
+                "<tr><td>C{core}</td><td>{inject_succ}</td><td>{inject_fail}</td>"
+                "<td>{fc_blocked}</td><td>{eject_succ}</td><td>{eject_fail}</td></tr>".format(
+                    **{k: rec.get(k, "") for k in
+                       ("core", "inject_succ", "inject_fail", "fc_blocked",
+                        "eject_succ", "eject_fail")}))
+        html.append("</table>")
+
+    html.append("<h2>7. Provenance</h2><table><tr><th>Original file</th><th>SHA-256</th></tr>")
+    for item in manifest["files"]:
+        ok = hashes[item["path"]] == item["sha256"]
+        html.append(f"<tr class='{'ok' if ok else 'bad'}'><td>{item['path']}</td>"
+                    f"<td>{'unchanged' if ok else 'CHANGED'}</td></tr>")
+    html.append("</table>")
+    html.append("<h2>8. All figures</h2>")
+    for title, rel in figures:
+        html.append(f"<h3>{html_escape(title)}</h3><img src='{rel}' alt='{html_escape(title)}'>")
+    html.append("</body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", nargs="?", type=Path)
@@ -152,12 +473,21 @@ def main():
     parser.add_argument("--write-on", type=Path)
     parser.add_argument("--write-req", type=Path)
     parser.add_argument("--write-req-dat", type=Path)
+    parser.add_argument("--run", action="append", default=[],
+                        help="labeled run LABEL=DIR; used with --grid")
+    parser.add_argument("--grid", action="store_true",
+                        help="write-only FC parameter-grid report")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
     labeled = []
-    if args.run_dir:
+    if args.run_dir and not args.run:
         labeled.append((None, load_run(args.run_dir.resolve())))
+    for spec in args.run:
+        if "=" not in spec:
+            parser.error("--run needs LABEL=DIR")
+        key, path = spec.split("=", 1)
+        labeled.append((key, load_run(Path(path).resolve())))
     for key, path in (
         ("read_off", args.read_off or args.read_on),
         ("read_req", args.read_req),
@@ -169,7 +499,19 @@ def main():
         if path:
             labeled.append((key, load_run(path.resolve())))
     if not labeled:
-        parser.error("need a run_dir or labeled --read-off/--read-req/...")
+        parser.error("need a run_dir or labeled --read-off/--read-req/... or --run")
+
+    if args.grid:
+        if args.output:
+            out = args.output
+        elif args.run_dir:
+            out = args.run_dir.resolve() / "report.html"
+        else:
+            out = Path("report.html")
+        manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
+        hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
+        hash_ok = all(hashes[item["path"]] == item["sha256"] for item in manifest["files"])
+        return emit_write_grid_report(labeled, out, hash_ok, hashes, manifest)
 
     import matplotlib
     matplotlib.use("Agg")

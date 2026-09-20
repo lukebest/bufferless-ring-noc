@@ -25,7 +25,7 @@ ASSUMPTIONS = [
     "D2D 0x00-0x1f: two ports per V ring at CS0 and last CS, 1x1.",
     "D2U 0x20-0x29: 1x2 on adjacent V rings at CS 16/18.",
     "Link rows after Topology FullRing only override latency/weighted_latency of existing neighbors. LEFT-port latency sum per ring is forced even because TRingConfig asserts m_oneCycleLatency % 2 == 0.",
-    "Source-side flowCtrl_En is false by default; --flow-control req writes Req overlays, req_dat also writes Dat overlays.",
+    "Source-side flowCtrl_En is false by default; --flow-control req writes Req overlays, dat writes Dat overlays, req_dat writes both.",
     "flowCtrl_Static_CS is (1<<cs_num)-1 on UP and DOWN so every CS participates when flow control is on (hardware bitmap is 0x55555 even CS only).",
     "Single-die COC L1.5 runs omit top-die 3DIO ConnectDev (--top-3dio off) so each CS has one UP NI and per-CS counters map 1:1 to AIC/COC ports.",
     "AIC/COC TBridge freqDivision is 1 in the harness so inject can exceed the 0.5625 flit/cycle token refill (rate 72/128) and source-side FC can bind.",
@@ -168,17 +168,37 @@ def static_cs_mask(cs_num: int) -> str:
     return f"0x{mask:x}"
 
 
-def flow_req_overlay(flow_on: bool, cs_num: int):
+DEFAULT_FC = {
+    "rate": 72,
+    "credit": 4,
+    "window": 64,
+    "timeout": 128,
+    "spread": 8,
+    "level": "8 16 24 32 40 48 56",
+}
+
+
+def merge_fc(fc=None):
+    out = dict(DEFAULT_FC)
+    if fc:
+        for key, value in fc.items():
+            if value is not None and key in out:
+                out[key] = value
+    return out
+
+
+def flow_req_overlay(flow_on: bool, cs_num: int, fc=None):
+    p = merge_fc(fc)
     mask = static_cs_mask(cs_num)
     return [
         "flowCtrl_En true" if flow_on else "flowCtrl_En false",
-        "flowCtrl_Static_Rate 72",
-        "flowCtrl_Credit 4",
+        f"flowCtrl_Static_Rate {p['rate']}",
+        f"flowCtrl_Credit {p['credit']}",
         f"flowCtrl_Static_CS {mask} {mask}",
-        "flowCtrlLevel 8 16 24 32 40 48 56",
-        "flowCtrlWindow 64",
-        "flowCtrlTimeoutLine 128",
-        "flowCtrlSpreadCnt 8",
+        f"flowCtrlLevel {p['level']}",
+        f"flowCtrlWindow {p['window']}",
+        f"flowCtrlTimeoutLine {p['timeout']}",
+        f"flowCtrlSpreadCnt {p['spread']}",
     ]
 
 
@@ -191,7 +211,7 @@ def write_ring_csv(path: Path, cs_num: int, extra=None, links=None):
     write(path, "\n".join(rows))
 
 
-def generate_top(out: Path, flow_req: bool, flow_dat: bool, top_3dio: bool):
+def generate_top(out: Path, flow_req: bool, flow_dat: bool, top_3dio: bool, fc=None):
     cfg = out / "parameter_AI_top" / "ring_cfg"
     write_port_tomls(cfg, flow_req)
     aic = str(cfg / "port_aic.toml")
@@ -232,24 +252,25 @@ def generate_top(out: Path, flow_req: bool, flow_dat: bool, top_3dio: bool):
             dio_ports.append(0x100 + i)
     write(cfg / "manyring.csv", "\n".join(lines))
 
+    p = merge_fc(fc)
     common = [
         "reservedChangeRingSlot false",
         "reservedChangeRingSlotNum 2",
         "justCcRingSlot true",
         "etagReserveCycle 10",
         "flowCtrl_En false",
-        "flowCtrlWindow 64",
-        "flowCtrlTimeoutLine 128",
-        "flowCtrlSpreadCnt 8",
-        "flowCtrl_Static_Rate 72",
-        "flowCtrl_Credit 4",
-        "flowCtrlLevel 8 16 24 32 40 48 56",
+        f"flowCtrlWindow {p['window']}",
+        f"flowCtrlTimeoutLine {p['timeout']}",
+        f"flowCtrlSpreadCnt {p['spread']}",
+        f"flowCtrl_Static_Rate {p['rate']}",
+        f"flowCtrl_Credit {p['credit']}",
+        f"flowCtrlLevel {p['level']}",
     ]
     write(cfg / "Network_parameter_common.csv", "\n".join(common))
     hot = {(9, 10), (10, 11), (20, 0)}
     for ring in (0, 1):
         write_ring_csv(cfg / f"Network_parameter{ring}.csv", TOP_CS, links=link_overrides(TOP_CS, 3, hot))
-        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req, TOP_CS)))
+        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req, TOP_CS, fc)))
         if top_3dio:
             dat = ["reservedChangeRingSlot true",
                    "sta_leaf_tag_cc_cs 0 2 4 6 8",
@@ -262,7 +283,7 @@ def generate_top(out: Path, flow_req: bool, flow_dat: bool, top_3dio: bool):
             dat = ["reservedChangeRingSlot false",
                    "dyn_leaf_tag_en false"]
         if flow_dat:
-            dat.extend(flow_req_overlay(True, TOP_CS))
+            dat.extend(flow_req_overlay(True, TOP_CS, fc))
         write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat))
     return {
         "die": "top",
@@ -275,6 +296,7 @@ def generate_top(out: Path, flow_req: bool, flow_dat: bool, top_3dio: bool):
         "flowCtrl_En_req": flow_req,
         "flowCtrl_En_dat": flow_dat,
         "flowCtrl_En": flow_req or flow_dat,
+        "flowCtrl": merge_fc(fc),
     }
 
 
@@ -300,7 +322,7 @@ def top_facing_dio_slots():
     return slots
 
 
-def generate_bottom(out: Path, flow_on: bool):
+def generate_bottom(out: Path, flow_on: bool, fc=None):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
     write_port_tomls(cfg, False)
     ha = str(cfg / "port_ha.toml")
@@ -387,7 +409,7 @@ def generate_bottom(out: Path, flow_on: bool):
         n = H_CS[ring] if ring < 12 else V_CS[ring]
         hot = {(n - 1, 0), (n // 2, n // 2 + 1)}
         write_ring_csv(cfg / f"Network_parameter{ring}.csv", n, links=link_overrides(n, 4, hot))
-        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_on, n)))
+        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_on, n, fc)))
     return {
         "die": "bottom",
         "ring_cnt": 28,
@@ -449,18 +471,32 @@ def validate(top_meta, bot_meta, out: Path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=REPO / "artifacts/soc_sim/config")
-    parser.add_argument("--flow-control", choices=("off", "on", "req", "req_dat"), default="off",
-                        help="on is an alias for req")
+    parser.add_argument("--flow-control", choices=("off", "on", "req", "dat", "req_dat"), default="off",
+                        help="on is an alias for req; dat enables Dat-channel source FC only")
     parser.add_argument("--top-3dio", choices=("on", "off"), default="on")
+    parser.add_argument("--fc-rate", type=int)
+    parser.add_argument("--fc-credit", type=int)
+    parser.add_argument("--fc-window", type=int)
+    parser.add_argument("--fc-timeout", type=int)
+    parser.add_argument("--fc-spread", type=int)
+    parser.add_argument("--fc-level", type=str)
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     flow = "req" if args.flow_control == "on" else args.flow_control
     flow_req = flow in ("req", "req_dat")
-    flow_dat = flow == "req_dat"
+    flow_dat = flow in ("dat", "req_dat")
     top_3dio = args.top_3dio == "on"
-    top = generate_top(out, flow_req, flow_dat, top_3dio)
-    bot = generate_bottom(out, flow_req)
+    fc = merge_fc({
+        "rate": args.fc_rate,
+        "credit": args.fc_credit,
+        "window": args.fc_window,
+        "timeout": args.fc_timeout,
+        "spread": args.fc_spread,
+        "level": args.fc_level,
+    })
+    top = generate_top(out, flow_req, flow_dat, top_3dio, fc)
+    bot = generate_bottom(out, flow_req, fc)
     if top_3dio:
         validate(top, bot, out)
     else:
@@ -475,6 +511,7 @@ def main():
         "assumptions": ASSUMPTIONS,
         "flow_control": flow,
         "top_3dio": args.top_3dio,
+        "flowCtrl": fc,
         "flow_control_scope": {
             "top_req_rings": [0, 1] if flow_req else [],
             "top_dat_rings": [0, 1] if flow_dat else [],
