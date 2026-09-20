@@ -26,6 +26,8 @@ ASSUMPTIONS = [
     "D2U 0x20-0x29: 1x2 on adjacent V rings at CS 16/18.",
     "Link rows after Topology FullRing only override latency/weighted_latency of existing neighbors. LEFT-port latency sum per ring is forced even because TRingConfig asserts m_oneCycleLatency % 2 == 0.",
     "Source-side flowCtrl_En is false by default; --flow-control req writes Req overlays, dat writes Dat overlays, req_dat writes both.",
+    "Default Dat FC is rate 112 / credit 2 / spread 3 / window 16 / timeout 64: the write-grid best makespan (5297 ns, finish spread 3584 ns). Hardware defaults remain 72 / 4 / 8 / 64 / 128.",
+    "Receiver-driven DBID and deficit flow control live in tests/soc_sim only. src/*.cpp and include/*.h stay provenance-locked; deficit overwrites AIC Dat token buckets before ring->work().",
     "flowCtrl_Static_CS is (1<<cs_num)-1 on UP and DOWN so every CS participates when flow control is on (hardware bitmap is 0x55555 even CS only).",
     "Single-die COC L1.5 runs omit top-die 3DIO ConnectDev (--top-3dio off) so each CS has one UP NI and per-CS counters map 1:1 to AIC/COC ports.",
     "AIC/COC TBridge freqDivision is 1 in the harness so inject can exceed the 0.5625 flit/cycle token refill (rate 72/128) and source-side FC can bind.",
@@ -169,11 +171,11 @@ def static_cs_mask(cs_num: int) -> str:
 
 
 DEFAULT_FC = {
-    "rate": 72,
-    "credit": 4,
-    "window": 64,
-    "timeout": 128,
-    "spread": 8,
+    "rate": 112,
+    "credit": 2,
+    "window": 16,
+    "timeout": 64,
+    "spread": 3,
     "level": "8 16 24 32 40 48 56",
 }
 

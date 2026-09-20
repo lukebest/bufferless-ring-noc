@@ -45,6 +45,8 @@ def load_run(run: Path):
     ring_detail, _ = stage_csv(run, "core_ring_counts.csv", stage or None)
     routes, _ = stage_csv(run, "top_routes.csv", stage or None)
     cycles, _ = stage_csv(run, "cycles.csv", stage or None)
+    cc_stats, _ = stage_csv(run, "cc_stats.csv", stage or None)
+    dbid_stats, _ = stage_csv(run, "dbid_stats.csv", stage or None)
     stage_sum = {}
     if stage and (run / stage / "summary.json").exists():
         stage_sum = json.loads((run / stage / "summary.json").read_text())
@@ -68,6 +70,15 @@ def load_run(run: Path):
         "target": meta.get("target") or stage_sum.get("target") or "ha",
         "label": meta.get("label") or run.name,
         "fc": ({} if flow == "off" else (meta["fc"] if "fc" in meta else assumptions.get("flowCtrl") or {})),
+        "cc_stats": cc_stats,
+        "dbid_stats": dbid_stats,
+        "cc_scheme": meta.get("cc_scheme") or stage_sum.get("cc_scheme") or "none",
+        "dbid_depth": meta.get("dbid_depth", stage_sum.get("dbid_depth")),
+        "dbid_policy": meta.get("dbid_policy") or stage_sum.get("dbid_policy") or "",
+        "deficit_law": meta.get("deficit_law") or stage_sum.get("deficit_law") or "",
+        "deficit_window": meta.get("deficit_window", stage_sum.get("deficit_window")),
+        "deficit_delay": meta.get("deficit_delay", stage_sum.get("deficit_delay")),
+        "deficit_bits": meta.get("deficit_bits", stage_sum.get("deficit_bits")),
     }
 
 
@@ -462,6 +473,425 @@ def emit_write_grid_report(labeled, out: Path, hash_ok, hashes, manifest):
     return 0
 
 
+SCHEME_COLOR = {
+    "none": "#8d99ae",
+    "off": "#8d99ae",
+    "srcfc": "#277da1",
+    "dbid": "#f3722c",
+    "deficit": "#90be6d",
+}
+
+
+def cc_label(data):
+    scheme = data.get("cc_scheme") or "none"
+    key = data.get("label") or ""
+    if scheme == "dbid":
+        return f"DBID d{data.get('dbid_depth')} {data.get('dbid_policy')}"
+    if scheme == "deficit":
+        name = f"def {data.get('deficit_law')} w{data.get('deficit_window')}"
+        delay = data.get("deficit_delay")
+        if delay not in (None, "", 3) or "dly" in key:
+            name += f" dly{delay}"
+        return name
+    if scheme == "srcfc":
+        return "srcfc r112 c2 s3"
+    if key == "write_off" or scheme in ("none", "off"):
+        return "FC off"
+    return key or scheme
+
+
+def dbid_avg_wait(data):
+    waits = {}
+    for rec in data.get("dbid_stats") or []:
+        coc = rec.get("coc_raw")
+        if coc in waits:
+            continue
+        issued = int(rec.get("grants_issued") or 0)
+        wait = float(rec.get("wait_sum") or 0)
+        waits[coc] = (wait / issued) if issued else 0.0
+    if not waits:
+        return 0.0
+    return sum(waits.values()) / len(waits)
+
+
+def dbid_grants_total(data):
+    seen = {}
+    for rec in data.get("dbid_stats") or []:
+        coc = rec.get("coc_raw")
+        if coc in seen:
+            continue
+        seen[coc] = int(rec.get("grants_issued") or 0)
+    return sum(seen.values())
+
+
+def aic_rx_rsp(data):
+    return sum(int(r.get("rx_rsp") or 0) for r in data.get("ring") or [])
+
+
+def emit_cc_report(labeled, out: Path, hash_ok, hashes, manifest):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
+    figures = []
+
+    def add_fig(title, fig, name):
+        save_fig(fig, figs / name)
+        plt.close(fig)
+        figures.append((title, f"report_figs/{name}"))
+
+    draw_topology(figs / "topology.png")
+    figures.append(("Top die ring topology", "report_figs/topology.png"))
+
+    rows = []
+    for key, data in labeled:
+        lasts = core_last_dones(data)
+        traffic = data["stage_sum"].get("traffic", {})
+        bytes_done = float(traffic.get("bytes") or 0)
+        ms = global_makespan(data["summary"])
+        rows.append({
+            "key": key or data.get("label") or data["path"].name,
+            "name": cc_label(data),
+            "data": data,
+            "scheme": data.get("cc_scheme") or "none",
+            "makespan": ms,
+            "spread": finish_spread(data),
+            "first": min(lasts) if lasts else 0.0,
+            "last": max(lasts) if lasts else 0.0,
+            "fc_blocked": fc_blocked_total(data),
+            "gbps": (bytes_done / ms) if ms else 0.0,
+            "done": traffic.get("done"),
+            "accepted": traffic.get("accepted"),
+            "rsp": traffic.get("rsp"),
+            "rx_rsp": aic_rx_rsp(data),
+            "dbid_wait": dbid_avg_wait(data),
+            "dbid_grants": dbid_grants_total(data),
+            "abort": data["stage_sum"].get("abort_note", ""),
+        })
+
+    best_m = min((r["makespan"] for r in rows if r["makespan"]), default=None)
+    best_s = min((r["spread"] for r in rows if r["spread"]), default=None)
+
+    fig, ax = plt.subplots(figsize=(max(9.0, 0.42 * len(rows) + 2), 4.6))
+    ax.bar(range(len(rows)), [r["makespan"] for r in rows],
+           color=[SCHEME_COLOR.get(r["scheme"], "#277da1") for r in rows])
+    ax.set_xticks(range(len(rows)))
+    ax.set_xticklabels([r["name"] for r in rows], rotation=40, ha="right", fontsize=6)
+    ax.set_ylabel("makespan (ns)")
+    ax.set_title("Makespan by congestion-control scheme")
+    add_fig("makespan by scheme", fig, "cc_makespan.png")
+
+    fig, ax = plt.subplots(figsize=(max(9.0, 0.42 * len(rows) + 2), 4.6))
+    ax.bar(range(len(rows)), [r["spread"] for r in rows],
+           color=[SCHEME_COLOR.get(r["scheme"], "#f3722c") for r in rows])
+    ax.set_xticks(range(len(rows)))
+    ax.set_xticklabels([r["name"] for r in rows], rotation=40, ha="right", fontsize=6)
+    ax.set_ylabel("max last_done − min last_done (ns)")
+    ax.set_title("Finish spread by congestion-control scheme")
+    add_fig("finish spread by scheme", fig, "cc_spread.png")
+
+    xmax, ymax = 0.0, 0
+    for r in rows:
+        for rec in r["data"]["progress"]:
+            if int(rec["group"]) <= 9:
+                xmax = max(xmax, float(rec["time_ns"]))
+                ymax = max(ymax, int(rec["bytes_done"]))
+
+    def draw_curves(ax, data, title, share=True):
+        groups = {}
+        for rec in data["progress"]:
+            g = int(rec["group"])
+            if g <= 9:
+                groups.setdefault(g, []).append(rec)
+        for g, recs in sorted(groups.items()):
+            ax.plot([float(x["time_ns"]) for x in recs],
+                    [int(x["bytes_done"]) for x in recs],
+                    lw=1.1, label=f"C{g}")
+        ax.set_title(title, fontsize=8)
+        if share:
+            ax.set_xlim(0, xmax * 1.02 if xmax else 1)
+            ax.set_ylim(0, ymax * 1.05 if ymax else 1)
+        ax.set_xlabel("time (ns)", fontsize=7)
+        ax.set_ylabel("bytes done", fontsize=7)
+        ax.tick_params(labelsize=6)
+        ax.grid(True, alpha=0.25)
+
+    n = len(rows)
+    cols = 4
+    grid_rows = max(1, (n + cols - 1) // cols)
+    fig, axes = plt.subplots(grid_rows, cols, figsize=(4.1 * cols, 3.0 * grid_rows), squeeze=False)
+    for i, r in enumerate(rows):
+        draw_curves(axes[i // cols][i % cols], r["data"], r["name"])
+    for j in range(n, grid_rows * cols):
+        axes[j // cols][j % cols].axis("off")
+    fig.suptitle("10-core completion curves (shared axes)")
+    fig.tight_layout()
+    add_fig("completion overview", fig, "cc_completion_overview.png")
+
+    by_scheme = {}
+    for r in rows:
+        by_scheme.setdefault(r["scheme"], []).append(r)
+    for scheme, items in by_scheme.items():
+        cols_s = min(4, max(1, len(items)))
+        rr = max(1, (len(items) + cols_s - 1) // cols_s)
+        fig, axes = plt.subplots(rr, cols_s, figsize=(4.1 * cols_s, 3.0 * rr), squeeze=False)
+        for i, r in enumerate(items):
+            draw_curves(axes[i // cols_s][i % cols_s], r["data"], r["name"])
+        for j in range(len(items), rr * cols_s):
+            axes[j // cols_s][j % cols_s].axis("off")
+        fig.suptitle(f"{scheme}: 10-core completion")
+        fig.tight_layout()
+        add_fig(f"{scheme} completion overview", fig, f"cc_{scheme}_overview.png")
+
+    for r in rows:
+        fig, ax = plt.subplots(figsize=(7.2, 4.0))
+        draw_curves(ax, r["data"], r["name"])
+        ax.legend(ncol=5, fontsize=6, loc="lower right")
+        add_fig(f"{r['name']} completion", fig, f"{r['key']}_completion.png")
+        fig, ax = plt.subplots(figsize=(6.4, 3.4))
+        ys = [core_finish(r["data"], g) for g in range(10)]
+        ax.bar(range(10), ys, color=SCHEME_COLOR.get(r["scheme"], "#277da1"))
+        ax.set_xticks(range(10))
+        ax.set_xticklabels([f"C{g}" for g in range(10)])
+        ax.set_ylabel("last_done (ns)")
+        ax.set_title(f"{r['name']}: per-core finish")
+        add_fig(f"{r['name']} finish", fig, f"{r['key']}_finish.png")
+
+    fig, ax = plt.subplots(figsize=(7.6, 4.4))
+    for scheme, items in by_scheme.items():
+        best = min(items, key=lambda r: r["makespan"] or 1e18)
+        groups = {}
+        for rec in best["data"]["progress"]:
+            g = int(rec["group"])
+            if g <= 9:
+                groups.setdefault(g, []).append(rec)
+        for g, recs in sorted(groups.items()):
+            ax.plot([float(x["time_ns"]) for x in recs],
+                    [int(x["bytes_done"]) for x in recs],
+                    color=SCHEME_COLOR.get(scheme, "#333"),
+                    alpha=0.35 if g else 0.9, lw=1.0,
+                    label=best["name"] if g == 0 else None)
+    ax.set_xlabel("time (ns)")
+    ax.set_ylabel("bytes done")
+    ax.set_title("Best-of-scheme completion overlay (C0 bold, others faded)")
+    ax.legend(fontsize=8)
+    add_fig("best-of-scheme overlay", fig, "cc_best_overlay.png")
+
+    dbid_rows = [r for r in rows if r["scheme"] == "dbid"]
+    if dbid_rows:
+        policies = ["fcfs", "rr", "maxdef", "far"]
+        depths = [4, 8, 16, 32]
+        heat_m = [[float("nan")] * len(policies) for _ in depths]
+        heat_s = [[float("nan")] * len(policies) for _ in depths]
+        for r in dbid_rows:
+            d = int(r["data"].get("dbid_depth") or 0)
+            p = r["data"].get("dbid_policy")
+            if d in depths and p in policies:
+                heat_m[depths.index(d)][policies.index(p)] = r["makespan"]
+                heat_s[depths.index(d)][policies.index(p)] = r["spread"]
+        for title, heat, name, cmap in (
+            ("DBID makespan heatmap", heat_m, "cc_dbid_makespan_heat.png", "viridis"),
+            ("DBID finish-spread heatmap", heat_s, "cc_dbid_spread_heat.png", "magma"),
+        ):
+            fig, ax = plt.subplots(figsize=(6.2, 4.2))
+            im = ax.imshow(heat, cmap=cmap)
+            ax.set_xticks(range(len(policies)))
+            ax.set_xticklabels(policies)
+            ax.set_yticks(range(len(depths)))
+            ax.set_yticklabels([str(d) for d in depths])
+            ax.set_xlabel("policy")
+            ax.set_ylabel("dbid_depth")
+            ax.set_title(title)
+            for i in range(len(depths)):
+                for j in range(len(policies)):
+                    if heat[i][j] == heat[i][j]:
+                        ax.text(j, i, f"{heat[i][j]:.0f}", ha="center", va="center",
+                                color="white", fontsize=8)
+            fig.colorbar(im, ax=ax, shrink=0.8)
+            add_fig(title, fig, name)
+
+        grant_src = [0] * 10
+        for r in dbid_rows:
+            for rec in r["data"].get("dbid_stats") or []:
+                src = int(rec.get("src_core") or 0)
+                if 0 <= src < 10:
+                    grant_src[src] += int(rec.get("grants") or 0)
+        fig, ax = plt.subplots(figsize=(6.4, 3.4))
+        ax.bar(range(10), grant_src, color="#f3722c")
+        ax.set_xticks(range(10))
+        ax.set_xticklabels([f"C{g}" for g in range(10)])
+        ax.set_ylabel("DBID grants (all depths/policies)")
+        ax.set_title("DBID grants by source core")
+        add_fig("DBID grants by source", fig, "cc_dbid_grants.png")
+
+    def_rows = [r for r in rows if r["scheme"] == "deficit"]
+    for r in def_rows:
+        stats = r["data"].get("cc_stats") or []
+        if not stats:
+            continue
+        fig, axes = plt.subplots(2, 1, figsize=(8.4, 6.0), sharex=True)
+        for c in range(10):
+            xs, ys, mean, thr = [], [], [], []
+            for rec in stats:
+                if int(rec.get("core") or -1) != c:
+                    continue
+                xs.append(float(rec.get("noc_cycle") or 0))
+                ys.append(float(rec.get("inject_succ") or 0))
+                mean.append(float(rec.get("mean") or 0))
+                if int(rec.get("throttle") or 0):
+                    thr.append(xs[-1])
+            axes[0].plot(xs, ys, lw=0.9, label=f"C{c}")
+            if c == 0:
+                axes[0].plot(xs, mean, color="#333", lw=1.2, ls="--", label="broadcast mean")
+            if thr:
+                axes[1].vlines(thr, c - 0.35, c + 0.35, colors=SCHEME_COLOR["deficit"], lw=2)
+        axes[0].set_ylabel("window inject_succ")
+        axes[0].set_title(f"{r['name']}: inject vs broadcast mean")
+        axes[0].legend(ncol=6, fontsize=6)
+        axes[1].set_yticks(range(10))
+        axes[1].set_yticklabels([f"C{c}" for c in range(10)])
+        axes[1].set_xlabel("NoC cycle")
+        axes[1].set_title("throttle windows")
+        fig.tight_layout()
+        add_fig(f"{r['name']} deficit timeline", fig, f"{r['key']}_deficit.png")
+
+    first_meta = labeled[0][1]["meta"]
+    first_sum = labeled[0][1]["stage_sum"]
+    os_n = first_meta.get("outstanding", first_sum.get("traffic", {}).get("outstanding", 64))
+    bpt = first_meta.get("bytes_per_txn", first_sum.get("traffic", {}).get("bytes_per_txn", 512))
+
+    html = [
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Congestion control compare</title>",
+        "<style>body{font-family:sans-serif;max-width:1180px;margin:24px auto;color:#133}",
+        "table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #9aa;padding:6px}",
+        "th{background:#edf2f4}.bad{background:#f8d7da}.ok{background:#d8f3dc}",
+        "img{max-width:100%;border:1px solid #ccc;margin:8px 0}",
+        "code{background:#f4f1ea;padding:1px 4px}</style></head><body>",
+        "<h1>Uniform write: source FC / DBID / deficit</h1>",
+        "<p>Single top die, 10 AI cores → COC L1.5. "
+        "Makespan is <b>max(last_done) − min(first_issue)</b>. "
+        "Spread is <b>max(last_done) − min(last_done)</b>. "
+        "Outstanding = {}, bytes/txn = {} ({} beats). "
+        "Original <code>src/</code> hashes {}.</p>".format(
+            os_n, bpt, max(1, int(bpt) // 64), "match" if hash_ok else "CHANGED"),
+        "<h2>1. Hardware setup and harness boundary</h2>",
+        "<p>2 isolated 21-CS HRings. Write path without DBID: AIC REQ + 8 DAT → COC Comp. "
+        "With DBID: REQ → DBID RSP → 8 DAT → Comp. Uniform 512 B writes make SJF identical to FCFS.</p>",
+        "<p><b>Harness-layer modeling.</b> "
+        "<code>src/*.cpp</code> and <code>include/*.h</code> are provenance-locked. "
+        "Neither scheme adds bits to <code>NetworkFlowCtrl</code> or changes the original token-bucket algorithm. "
+        "DBID uses the opaque <code>flit_opcode</code> field. "
+        "Deficit overwrites AIC Dat <code>m_tokenBucketFc[0]</code> and clears "
+        "<code>m_flowCtrlSteady</code> before <code>ring-&gt;work()</code>, so the original gate still runs. "
+        "The delayed/quantized deficit broadcast is a model of extra FC-bus bits, not a real flit.</p>",
+        "<img src='report_figs/topology.png' alt='top die topology'>",
+        "<h2>2. Summary</h2>",
+        "<img src='report_figs/cc_makespan.png' alt='makespan'>",
+        "<img src='report_figs/cc_spread.png' alt='spread'>",
+        "<table><tr><th>label</th><th>scheme</th><th>params</th><th>done</th><th>accepted</th>"
+        "<th>makespan ns</th><th>spread ns</th><th>GB/s</th><th>fc_blocked</th>"
+        "<th>DBID wait</th><th>AIC rx_rsp</th><th>abort</th></tr>",
+    ]
+    for r in rows:
+        cls = "ok" if r["makespan"] == best_m else ""
+        html.append(
+            "<tr class='{}'><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
+            "<td>{:.1f}</td><td>{:.1f}</td><td>{:.1f}</td><td>{}</td><td>{:.2f}</td>"
+            "<td>{}</td><td>{}</td></tr>".format(
+                cls, html_escape(r["key"]), html_escape(r["scheme"]), html_escape(r["name"]),
+                r["done"], r["accepted"], r["makespan"], r["spread"], r["gbps"],
+                r["fc_blocked"], r["dbid_wait"], r["rx_rsp"], html_escape(r["abort"])))
+    html.append("</table>")
+
+    html.append("<h2>3. Findings</h2><ul>")
+    srcfc = next((r for r in rows if r["scheme"] == "srcfc"), None)
+    off = next((r for r in rows if r["scheme"] in ("none", "off") or r["key"] == "write_off"), None)
+    if srcfc:
+        html.append(f"<li>Source FC baseline {html_escape(srcfc['name'])}: "
+                    f"makespan {srcfc['makespan']:.1f} ns, spread {srcfc['spread']:.1f} ns "
+                    f"(grid target 5297 / 3584).</li>")
+    if off:
+        html.append(f"<li>FC off: makespan {off['makespan']:.1f} ns, spread {off['spread']:.1f} ns.</li>")
+    if dbid_rows:
+        best_d = min(dbid_rows, key=lambda r: r["makespan"] or 1e18)
+        html.append(f"<li>Best DBID: {html_escape(best_d['name'])} at {best_d['makespan']:.1f} ns, "
+                    f"spread {best_d['spread']:.1f} ns. Uniform 8-beat writes make SJF = FCFS.</li>")
+    if def_rows:
+        best_f = min(def_rows, key=lambda r: r["makespan"] or 1e18)
+        html.append(f"<li>Best deficit: {html_escape(best_f['name'])} at {best_f['makespan']:.1f} ns, "
+                    f"spread {best_f['spread']:.1f} ns, fc_blocked={best_f['fc_blocked']}.</li>")
+    html.append("</ul>")
+
+    html.append("<h2>4. Completion curves</h2>")
+    html.append("<img src='report_figs/cc_completion_overview.png' alt='overview'>")
+    html.append("<img src='report_figs/cc_best_overlay.png' alt='best overlay'>")
+    for r in rows:
+        html.append(f"<h3>{html_escape(r['name'])}</h3>")
+        html.append(f"<img src='report_figs/{html_escape(r['key'])}_completion.png' alt='completion'>")
+        html.append(f"<img src='report_figs/{html_escape(r['key'])}_finish.png' alt='finish'>")
+
+    html.append("<h2>5. Per-core finish and ring counts</h2>")
+    html.append("<table><tr><th>core</th>")
+    for r in rows:
+        html.append(f"<th>{html_escape(r['name'])}</th>")
+    html.append("</tr>")
+    for g in range(10):
+        html.append(f"<tr><td>C{g}</td>")
+        for r in rows:
+            html.append("<td>{:.1f}</td>".format(core_finish(r["data"], g)))
+        html.append("</tr>")
+    html.append("</table>")
+    for r in rows:
+        if not r["data"]["ring"]:
+            continue
+        html.append(f"<h3>{html_escape(r['name'])}</h3>")
+        html.append("<table><tr><th>core</th><th>inject succ</th><th>inject fail</th>"
+                    "<th>fc blocked</th><th>eject succ</th><th>eject fail</th>"
+                    "<th>tx_req</th><th>tx_dat</th><th>rx_rsp</th></tr>")
+        for rec in r["data"]["ring"]:
+            html.append(
+                "<tr><td>C{core}</td><td>{inject_succ}</td><td>{inject_fail}</td>"
+                "<td>{fc_blocked}</td><td>{eject_succ}</td><td>{eject_fail}</td>"
+                "<td>{tx_req}</td><td>{tx_dat}</td><td>{rx_rsp}</td></tr>".format(
+                    **{k: rec.get(k, "") for k in
+                       ("core", "inject_succ", "inject_fail", "fc_blocked",
+                        "eject_succ", "eject_fail", "tx_req", "tx_dat", "rx_rsp")}))
+        html.append("</table>")
+
+    if def_rows:
+        html.append("<h2>6. Deficit timelines</h2>")
+        html.append("<p>Each window plots per-core <code>inject_succ</code> against the delayed, "
+                    "6-bit quantized broadcast mean. Throttle marks are the cycles a core’s token "
+                    "bucket was held at 0.</p>")
+        for r in def_rows:
+            html.append(f"<h3>{html_escape(r['name'])}</h3>")
+            html.append(f"<img src='report_figs/{html_escape(r['key'])}_deficit.png' alt='deficit'>")
+
+    if dbid_rows:
+        html.append("<h2>7. DBID depth × policy</h2>")
+        html.append("<p>SJF is omitted because every write is 8 beats; it would duplicate FCFS.</p>")
+        html.append("<img src='report_figs/cc_dbid_makespan_heat.png' alt='dbid makespan'>")
+        html.append("<img src='report_figs/cc_dbid_spread_heat.png' alt='dbid spread'>")
+        html.append("<img src='report_figs/cc_dbid_grants.png' alt='dbid grants'>")
+
+    html.append("<h2>8. Provenance</h2><table><tr><th>Original file</th><th>SHA-256</th></tr>")
+    for item in manifest["files"]:
+        ok = hashes[item["path"]] == item["sha256"]
+        html.append(f"<tr class='{'ok' if ok else 'bad'}'><td>{item['path']}</td>"
+                    f"<td>{'unchanged' if ok else 'CHANGED'}</td></tr>")
+    html.append("</table>")
+    html.append("<h2>9. All figures</h2>")
+    for title, rel in figures:
+        html.append(f"<h3>{html_escape(title)}</h3><img src='{rel}' alt='{html_escape(title)}'>")
+    html.append("</body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", nargs="?", type=Path)
@@ -477,6 +907,8 @@ def main():
                         help="labeled run LABEL=DIR; used with --grid")
     parser.add_argument("--grid", action="store_true",
                         help="write-only FC parameter-grid report")
+    parser.add_argument("--cc", action="store_true",
+                        help="write-only congestion-control comparison report")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
@@ -501,7 +933,7 @@ def main():
     if not labeled:
         parser.error("need a run_dir or labeled --read-off/--read-req/... or --run")
 
-    if args.grid:
+    if args.grid or args.cc:
         if args.output:
             out = args.output
         elif args.run_dir:
@@ -511,6 +943,8 @@ def main():
         manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
         hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
         hash_ok = all(hashes[item["path"]] == item["sha256"] for item in manifest["files"])
+        if args.cc:
+            return emit_cc_report(labeled, out, hash_ok, hashes, manifest)
         return emit_write_grid_report(labeled, out, hash_ok, hashes, manifest)
 
     import matplotlib

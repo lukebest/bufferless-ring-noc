@@ -53,6 +53,7 @@ class TrafficGen {
     uint64_t completed_txns = 0;
     uint64_t bytes_done = 0;
     uint64_t blocked = 0;
+    bool dbid_mode = false;
     std::vector<Transaction> txns;
     std::unordered_map<uint32_t, size_t> by_id;
     std::ofstream* events = nullptr;
@@ -82,6 +83,7 @@ class TrafficGen {
             uint32_t beats_left = 0;
         };
         std::vector<WriteBurst> write_q;
+        uint32_t awaiting_grant = 0;
         std::vector<HaTarget> targets[2];
     };
     std::vector<Core> cores;
@@ -107,11 +109,13 @@ class TrafficGen {
     bool all_done() const {
         if (cores.empty()) return false;
         for (const auto& c : cores)
-            if (c.issued < c.quota || c.inflight || !c.write_q.empty()) return false;
+            if (c.issued < c.quota || c.inflight || !c.write_q.empty() || c.awaiting_grant)
+                return false;
         return true;
     }
 
     void tick(uint64_t cycle) {
+        for (auto& core : cores) collect_grants(core);
         for (auto& core : cores) flush_write_data(core);
         for (auto& core : cores) issue(core, cycle);
         for (auto& core : cores) complete(core, cycle);
@@ -139,6 +143,19 @@ class TrafficGen {
         if (g.inflight) --g.inflight;
         g.last_done = cycle;
         if (t.accepted) g.latencies.push_back(cycle - t.accepted);
+    }
+
+    void collect_grants(Core& core) {
+        if (!dbid_mode) return;
+        for (Endpoint* port : core.ports) {
+            if (!port) continue;
+            while (!port->dbid_grants.empty()) {
+                auto g = port->dbid_grants.front();
+                port->dbid_grants.pop_front();
+                core.write_q.push_back({port, g.tgt_enc, port->die_id, g.txn_id, beats_per_txn});
+                if (core.awaiting_grant) --core.awaiting_grant;
+            }
+        }
     }
 
     void flush_write_data(Core& core) {
@@ -230,8 +247,12 @@ class TrafficGen {
             txns.push_back(t);
             record_event("accepted", cycle, t, 0, 0);
             if (op == TrafficOp::Write) {
-                core.write_q.push_back({port, tgt.encoded, tgt.die, t.id, beats_per_txn});
-                flush_write_data(core);
+                if (dbid_mode) {
+                    ++core.awaiting_grant;
+                } else {
+                    core.write_q.push_back({port, tgt.encoded, tgt.die, t.id, beats_per_txn});
+                    flush_write_data(core);
+                }
             }
         }
     }

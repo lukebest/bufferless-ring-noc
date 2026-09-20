@@ -74,6 +74,39 @@ def write_fc_grid():
     return jobs
 
 
+def cc_compare_jobs():
+    """26 write jobs: 2 baselines + 16 DBID + 8 deficit."""
+    srcfc = {"rate": 112, "credit": 2, "spread": 3, "window": 16, "timeout": 64}
+    jobs = [
+        ("write_off", "off", {}, {"cc_scheme": "none"}),
+        ("write_srcfc_r112_c2_s3", "dat", srcfc, {"cc_scheme": "srcfc"}),
+    ]
+    for depth in (4, 8, 16, 32):
+        for policy in ("fcfs", "rr", "maxdef", "far"):
+            jobs.append((
+                f"write_dbid_d{depth}_{policy}", "off", {},
+                {"cc_scheme": "dbid", "dbid_depth": depth, "dbid_policy": policy},
+            ))
+    for law in ("drr", "prop", "fixed"):
+        for win in (16, 64):
+            jobs.append((
+                f"write_def_{law}_w{win}", "dat", srcfc,
+                {"cc_scheme": "deficit", "deficit_law": law, "deficit_window": win,
+                 "deficit_delay": 3, "deficit_bits": 6},
+            ))
+    jobs.append((
+        "write_def_drr_w16_dly0", "dat", srcfc,
+        {"cc_scheme": "deficit", "deficit_law": "drr", "deficit_window": 16,
+         "deficit_delay": 0, "deficit_bits": 6},
+    ))
+    jobs.append((
+        "write_def_drr_w16_dly21", "dat", srcfc,
+        {"cc_scheme": "deficit", "deficit_law": "drr", "deficit_window": 16,
+         "deficit_delay": 21, "deficit_bits": 6},
+    ))
+    return jobs
+
+
 def generate_config(output: Path, flow: str, top_3dio: str = "on", fc=None):
     command = [sys.executable, str(HERE / "gen_config.py"),
                "--output", str(output), "--flow-control", flow,
@@ -188,7 +221,14 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                "--top-dies", str(args.top_dies),
                "--flow-control", args.flow_control,
                "--target", args.target,
-               "--l15-latency", str(args.l15_latency)]
+               "--l15-latency", str(args.l15_latency),
+               "--cc-scheme", getattr(args, "cc_scheme", "none"),
+               "--deficit-law", getattr(args, "deficit_law", "drr"),
+               "--deficit-window", str(getattr(args, "deficit_window", 16)),
+               "--deficit-bits", str(getattr(args, "deficit_bits", 6)),
+               "--deficit-delay", str(getattr(args, "deficit_delay", 3)),
+               "--dbid-depth", str(getattr(args, "dbid_depth", 8)),
+               "--dbid-policy", getattr(args, "dbid_policy", "fcfs")]
     code = bounded(command, stage_dir, stage_dir / "console.log", timeout=timeout, env=env)
     summary = {}
     if (stage_dir / "summary.json").exists():
@@ -217,6 +257,15 @@ def main():
                         help="run read/write x FC off/req/req_dat on one top die targeting COC L1.5")
     parser.add_argument("--batch-write-fc-grid", action="store_true",
                         help="write-only Dat FC sweep: off, current 72/4/8, and Rate x Credit x Spread")
+    parser.add_argument("--batch-cc-compare", action="store_true",
+                        help="write-only congestion-control compare: srcfc / DBID / deficit")
+    parser.add_argument("--cc-scheme", choices=("none", "srcfc", "deficit", "dbid"), default="none")
+    parser.add_argument("--deficit-law", choices=("drr", "prop", "fixed"), default="drr")
+    parser.add_argument("--deficit-window", type=int, default=16)
+    parser.add_argument("--deficit-bits", type=int, default=6)
+    parser.add_argument("--deficit-delay", type=int, default=3)
+    parser.add_argument("--dbid-depth", type=int, default=8)
+    parser.add_argument("--dbid-policy", choices=("fcfs", "rr", "maxdef", "far", "sjf"), default="fcfs")
     parser.add_argument("--fc-rate", type=int)
     parser.add_argument("--fc-credit", type=int)
     parser.add_argument("--fc-window", type=int)
@@ -239,10 +288,15 @@ def main():
         parser.error("--top-dies must be 1..12")
     if args.txns_per_pair < 1:
         parser.error("--txns-per-pair must be >= 1")
-    if args.batch_top_die or args.batch_write_fc_grid:
+    if args.batch_top_die or args.batch_write_fc_grid or args.batch_cc_compare:
         args.target = "coc"
-    if args.batch_write_fc_grid:
+    if args.batch_write_fc_grid or args.batch_cc_compare:
         args.op = "write"
+    if args.batch_cc_compare:
+        args.txns_per_pair = 64
+        args.bytes_per_txn = 512
+        args.outstanding = 64
+        args.sample_every = 100
     if args.target == "coc":
         if args.stages == ["A", "B", "C"]:
             args.stages = ["T"]
@@ -267,6 +321,13 @@ def main():
             "sanitize": args.sanitize,
             "no_sanitize_reason": "TBridge.cpp:393 binds a null flit_addr for device-injected RSP/DAT",
             "flow_control": extra.get("flow_control", args.flow_control),
+            "cc_scheme": extra.get("cc_scheme", getattr(args, "cc_scheme", "none")),
+            "deficit_law": extra.get("deficit_law", getattr(args, "deficit_law", "drr")),
+            "deficit_window": extra.get("deficit_window", getattr(args, "deficit_window", 16)),
+            "deficit_bits": extra.get("deficit_bits", getattr(args, "deficit_bits", 6)),
+            "deficit_delay": extra.get("deficit_delay", getattr(args, "deficit_delay", 3)),
+            "dbid_depth": extra.get("dbid_depth", getattr(args, "dbid_depth", 8)),
+            "dbid_policy": extra.get("dbid_policy", getattr(args, "dbid_policy", "fcfs")),
             "fc": extra.get("fc", {}),
             "op": extra.get("op", args.op),
             "target": extra.get("target", args.target),
@@ -358,6 +419,48 @@ def main():
         payload = write_payload(run_dir, {
             "target": "coc", "op": "write", "batch": [str(p) for _, p in labeled],
             "grid": [item[0] for item in labeled],
+        }, [])
+        payload["report_rc"] = emit_report(run_dir, extra)
+        (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
+        print("Run directory: " + str(run_dir), flush=True)
+        return 0 if all_ok else 1
+
+    if args.batch_cc_compare:
+        labeled = []
+        all_ok = True
+        extra = ["--cc"]
+        for label, flow, fc, cc in cc_compare_jobs():
+            child = run_dir / label
+            child.mkdir(parents=True, exist_ok=False)
+            config = child / "config"
+            generate_config(config, flow, args.top_3dio, fc)
+            shutil.copy2(config / "assumptions.json", child / "assumptions.json")
+            args.op = "write"
+            args.flow_control = flow
+            args.cc_scheme = cc.get("cc_scheme", "none")
+            args.deficit_law = cc.get("deficit_law", "drr")
+            args.deficit_window = cc.get("deficit_window", 16)
+            args.deficit_bits = cc.get("deficit_bits", 6)
+            args.deficit_delay = cc.get("deficit_delay", 3)
+            args.dbid_depth = cc.get("dbid_depth", 8)
+            args.dbid_policy = cc.get("dbid_policy", "fcfs")
+            print("Running " + label, flush=True)
+            result = run_stage(exe, "T", config, child, args.cycles, env, timeouts["T"], args)
+            print(label + ": rc=" + str(result["returncode"]), flush=True)
+            payload_extra = {
+                "op": "write", "flow_control": flow, "target": "coc",
+                "fc": fc, "label": label,
+            }
+            payload_extra.update(cc)
+            write_payload(child, payload_extra, [result])
+            labeled.append((label, child))
+            extra += ["--run", f"{label}={child}"]
+            if result["returncode"] != 0:
+                all_ok = False
+        payload = write_payload(run_dir, {
+            "target": "coc", "op": "write",
+            "batch": [str(p) for _, p in labeled],
+            "cc_compare": [item[0] for item in labeled],
         }, [])
         payload["report_rc"] = emit_report(run_dir, extra)
         (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")

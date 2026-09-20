@@ -1,4 +1,5 @@
 #pragma once
+#include "CongestionCtrl.h"
 #include "Endpoint.h"
 #include "Mux3dio.h"
 #include "TDaw.h++"
@@ -62,6 +63,13 @@ class Soc {
     std::string mode;
     std::string op_name = "read";
     std::string flow_control = "off";
+    std::string cc_scheme = "none";
+    std::string deficit_law = "drr";
+    uint32_t deficit_window = 16;
+    uint32_t deficit_bits = 6;
+    uint32_t deficit_delay = 3;
+    uint32_t dbid_depth = 8;
+    std::string dbid_policy = "fcfs";
     std::string target_name = "ha";
     uint64_t max_cycles = 200;
     uint32_t max_outstanding = 512;
@@ -78,6 +86,9 @@ class Soc {
     std::vector<std::unique_ptr<DieBox>> dies;
     Mux3dio mux;
     TrafficGen traffic;
+    CongestionCtrl congestion;
+    std::unordered_map<uint32_t, uint32_t> port_to_core;
+    std::unordered_map<uint32_t, uint32_t> port_to_cs;
     uint64_t ticks = 0;
     std::vector<OccupancySample> samples;
     std::vector<GroupProgressSample> group_samples;
@@ -100,6 +111,9 @@ class Soc {
     void dump_return_routes();
     void dump_top_routes();
     void dump_ring_counts();
+    void bind_control();
+    void dump_cc_stats();
+    void dump_dbid_stats();
     void sample_occupancy();
     void sample_groups();
     void explicit_init(DieBox& die);

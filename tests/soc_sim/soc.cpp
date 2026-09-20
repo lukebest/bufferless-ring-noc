@@ -384,6 +384,69 @@ void Soc::connect() {
         }
         explicit_init(*die);
     }
+    bind_control();
+}
+
+void Soc::bind_control() {
+    traffic.dbid_mode = (cc_scheme == "dbid");
+    congestion.enabled = (cc_scheme == "deficit");
+    congestion.law = deficit_law;
+    congestion.window = std::max<uint32_t>(1, deficit_window);
+    congestion.bits = std::max<uint32_t>(1, deficit_bits);
+    congestion.delay = deficit_delay;
+    port_to_core.clear();
+    port_to_cs.clear();
+    for (auto& die : dies) {
+        if (!die->ring) continue;
+        for (auto& ep : die->endpoints) {
+            try {
+                uint32_t cs = die->ring->getCsIdFromPortId(ep->encoded_port);
+                port_to_cs[ep->encoded_port] = cs;
+                ep->my_cs = cs;
+            } catch (...) {
+            }
+            if (ep->role == EndpointRole::Aic && ep->raw_port < 20)
+                port_to_core[ep->encoded_port] = ep->raw_port / 2;
+        }
+    }
+    for (auto& die : dies) {
+        for (auto& ep : die->endpoints) {
+            ep->port_to_core = &port_to_core;
+            ep->port_to_cs = &port_to_cs;
+            ep->dbid_mode = (cc_scheme == "dbid");
+            ep->dbid_depth = std::max<uint32_t>(1, dbid_depth);
+            ep->dbid_policy = dbid_policy;
+        }
+    }
+    if (cc_scheme != "deficit") return;
+    for (auto& die : dies) {
+        if (!die->ring || die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
+        for (auto& ep : die->endpoints) {
+            if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
+            uint32_t core = ep->raw_port / 2;
+            uint32_t ring_id = 0, cs_id = 0;
+            try {
+                ring_id = die->ring->getRingIdFromPortId(ep->encoded_port);
+                cs_id = die->ring->getCsIdFromPortId(ep->encoded_port);
+            } catch (...) {
+                continue;
+            }
+            for (auto* ring : die->ring->m_ringList) {
+                if (ring->m_ringId != ring_id) continue;
+                if (ring->m_networkList.size() <= chi_interface::Dat_CHANNEL) continue;
+                for (auto* net : ring->m_networkList[chi_interface::Dat_CHANNEL]) {
+                    if (!net || cs_id >= net->m_csList.size()) continue;
+                    auto* cs = net->m_csList[cs_id];
+                    if (!cs || !cs->m_pCsHighWay) continue;
+                    auto* hw = cs->m_pCsHighWay;
+                    TNetworkInterfaceBase* ni = nullptr;
+                    if (hw->m_linkNi.size() > UP_DIRECTION) ni = hw->m_linkNi.at(UP_DIRECTION);
+                    if (!ni && cs->m_niList.size() > UP_DIRECTION) ni = cs->m_niList.at(UP_DIRECTION);
+                    if (ni) congestion.add_ni(core, ni);
+                }
+            }
+        }
+    }
 }
 
 void Soc::load_mux_cfg() {
@@ -557,6 +620,7 @@ void Soc::step() {
         for (auto& ep : die->endpoints) ep->work();
     traffic.tick(ticks);
     chi_interface::CHIPort::commit_all();
+    if (cc_scheme == "deficit") congestion.apply(ticks);
     for (auto& die : dies) {
         if (!die->ring) continue;
         for (auto* ring : die->ring->m_ringList) ring->work();
@@ -605,12 +669,39 @@ void Soc::run() {
     }
 }
 
+void Soc::dump_cc_stats() {
+    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
+    std::filesystem::create_directories(text_dir);
+    congestion.dump(text_dir + "/cc_stats.csv");
+}
+
+void Soc::dump_dbid_stats() {
+    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
+    std::filesystem::create_directories(text_dir);
+    std::ofstream out(text_dir + "/dbid_stats.csv");
+    out << "coc_raw,src_core,grants,wait_sum,queue_depth_sum,schedule_ticks,pending,outstanding,"
+           "grants_issued\n";
+    for (auto& die : dies) {
+        for (auto& ep : die->endpoints) {
+            if (ep->role != EndpointRole::Coc || !ep->responder) continue;
+            for (uint32_t src = 0; src < 10; ++src) {
+                out << ep->raw_port << ',' << src << ',' << ep->grants_by_src[src] << ','
+                    << ep->dbid_wait_sum << ',' << ep->dbid_queue_depth_sum << ','
+                    << ep->dbid_schedule_ticks << ',' << ep->dbid_pending.size() << ','
+                    << ep->outstanding_grants << ',' << ep->dbid_grants_issued << '\n';
+            }
+        }
+    }
+}
+
 void Soc::dump_artifacts() {
     const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
     std::filesystem::create_directories(text_dir);
     dump_return_routes();
     dump_top_routes();
     dump_ring_counts();
+    dump_cc_stats();
+    dump_dbid_stats();
     uint64_t ha_rx_total = 0, aic_snp_total = 0;
     for (auto& die : dies)
         for (auto& ep : die->endpoints) {
@@ -626,6 +717,13 @@ void Soc::dump_artifacts() {
     summary << "  \"known_defects\": [\"TBridge.cpp:393 null flit_addr on RSP/DAT\"],\n";
     summary << "  \"op\": \"" << op_name << "\",\n";
     summary << "  \"flow_control\": \"" << flow_control << "\",\n";
+    summary << "  \"cc_scheme\": \"" << cc_scheme << "\",\n";
+    summary << "  \"deficit_law\": \"" << deficit_law << "\",\n";
+    summary << "  \"deficit_window\": " << deficit_window << ",\n";
+    summary << "  \"deficit_bits\": " << deficit_bits << ",\n";
+    summary << "  \"deficit_delay\": " << deficit_delay << ",\n";
+    summary << "  \"dbid_depth\": " << dbid_depth << ",\n";
+    summary << "  \"dbid_policy\": \"" << dbid_policy << "\",\n";
     summary << "  \"target\": \"" << target_name << "\",\n";
     summary << "  \"l15_latency\": " << l15_latency << ",\n";
     summary << "  \"return_path\": \"" << (target_name == "coc"

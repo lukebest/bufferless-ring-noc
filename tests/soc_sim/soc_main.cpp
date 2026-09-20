@@ -13,6 +13,13 @@ int main(int argc, char** argv) {
     std::string output;
     std::string op = "read";
     std::string flow = "off";
+    std::string cc_scheme = "none";
+    std::string deficit_law = "drr";
+    uint32_t deficit_window = 16;
+    uint32_t deficit_bits = 6;
+    uint32_t deficit_delay = 3;
+    uint32_t dbid_depth = 8;
+    std::string dbid_policy = "fcfs";
     std::string target = "ha";
     uint64_t cycles = 200;
     uint32_t outstanding = 512;
@@ -38,6 +45,13 @@ int main(int argc, char** argv) {
         else if (take("--sample-every")) sample_every = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--top-dies")) top_dies = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--flow-control")) flow = argv[i];
+        else if (take("--cc-scheme")) cc_scheme = argv[i];
+        else if (take("--deficit-law")) deficit_law = argv[i];
+        else if (take("--deficit-window")) deficit_window = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--deficit-bits")) deficit_bits = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--deficit-delay")) deficit_delay = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dbid-depth")) dbid_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dbid-policy")) dbid_policy = argv[i];
         else if (take("--target")) target = argv[i];
         else if (take("--l15-latency")) l15_latency = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--injections")) { /* kept for older wrappers */ }
@@ -58,6 +72,19 @@ int main(int argc, char** argv) {
         std::cerr << "--target must be ha or coc\n";
         return 2;
     }
+    if (cc_scheme != "none" && cc_scheme != "srcfc" && cc_scheme != "deficit" && cc_scheme != "dbid") {
+        std::cerr << "--cc-scheme must be none|srcfc|deficit|dbid\n";
+        return 2;
+    }
+    if (deficit_law != "drr" && deficit_law != "prop" && deficit_law != "fixed") {
+        std::cerr << "--deficit-law must be drr|prop|fixed\n";
+        return 2;
+    }
+    if (dbid_policy != "fcfs" && dbid_policy != "rr" && dbid_policy != "maxdef" &&
+        dbid_policy != "far" && dbid_policy != "sjf") {
+        std::cerr << "--dbid-policy must be fcfs|rr|maxdef|far\n";
+        return 2;
+    }
     if (!top_dies || top_dies > chi_interface::kSocTopDieCount) {
         std::cerr << "--top-dies must be 1..12\n";
         return 2;
@@ -76,6 +103,13 @@ int main(int argc, char** argv) {
     soc.top_die_count = top_dies;
     soc.op_name = op;
     soc.flow_control = flow;
+    soc.cc_scheme = cc_scheme;
+    soc.deficit_law = deficit_law;
+    soc.deficit_window = deficit_window;
+    soc.deficit_bits = deficit_bits;
+    soc.deficit_delay = deficit_delay;
+    soc.dbid_depth = dbid_depth;
+    soc.dbid_policy = dbid_policy;
     soc.target_name = target;
     soc.l15_latency = l15_latency;
     soc.configure(config, output, mode);
