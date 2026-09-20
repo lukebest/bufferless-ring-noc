@@ -24,6 +24,21 @@ struct OccupancySample {
     uint64_t wrap_fail = 0;
     uint64_t ni_inject_fail = 0;
     uint64_t live = 0;
+    uint64_t accepted = 0;
+    uint64_t rsp = 0;
+    uint64_t dat = 0;
+    uint64_t snp = 0;
+    uint64_t blocked = 0;
+    uint64_t done = 0;
+};
+
+struct GroupProgressSample {
+    uint64_t tick = 0;
+    double time_ns = 0;
+    uint32_t group = 0;
+    uint64_t bytes_done = 0;
+    uint64_t txns_done = 0;
+    uint64_t inflight = 0;
 };
 
 struct DieBox {
@@ -45,9 +60,15 @@ class Soc {
     std::string config_root;
     std::string output_dir;
     std::string mode;
+    std::string op_name = "read";
+    std::string flow_control = "off";
     uint64_t max_cycles = 200;
-    uint32_t max_outstanding = 2;
-    uint32_t injections_per_src = 2;
+    uint32_t max_outstanding = 512;
+    uint32_t txns_per_pair = 4;
+    uint32_t bytes_per_txn = 512;
+    uint32_t beat_bytes = 64;
+    uint32_t sample_every = 500;
+    uint32_t top_die_count = 12;
     bool connect_devices = false;
     bool run_traffic = false;
     std::vector<uint32_t> die_ids;
@@ -57,11 +78,13 @@ class Soc {
     TrafficGen traffic;
     uint64_t ticks = 0;
     std::vector<OccupancySample> samples;
+    std::vector<GroupProgressSample> group_samples;
     std::string abort_note;
 
     void configure(const std::string& cfg_root, const std::string& out_dir, const std::string& run_mode);
     void construct();
     void connect();
+    void load_mux_cfg();
     void wire_mux();
     void program_traffic();
     void step();
@@ -72,9 +95,10 @@ class Soc {
     DieBox* find_die(uint32_t die_id);
     Endpoint* find_ep(uint32_t die_id, uint32_t raw_port);
     void dump_routes(DieBox& die);
+    void dump_return_routes();
     void sample_occupancy();
+    void sample_groups();
     void explicit_init(DieBox& die);
-    void sideband_reverse();
 };
 
 } // namespace soc_sim

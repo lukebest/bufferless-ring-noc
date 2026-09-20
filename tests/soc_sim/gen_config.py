@@ -25,8 +25,10 @@ ASSUMPTIONS = [
     "D2D 0x00-0x1f: two ports per V ring at CS0 and last CS, 1x1.",
     "D2U 0x20-0x29: 1x2 on adjacent V rings at CS 16/18.",
     "Link rows after Topology FullRing only override latency/weighted_latency of existing neighbors. LEFT-port latency sum per ring is forced even because TRingConfig asserts m_oneCycleLatency % 2 == 0.",
-    "Source-side flowCtrl_En is false by default; --flow-control on writes top Req overlay only.",
-    "shareBufferEn with singleSplitEn leaves flits in share (inputBufferFlow only drains share when doubleSplitEn). Reconstruction uses share+doubleSplit so inject can reach the highway.",
+    "Source-side flowCtrl_En is false by default; --flow-control on writes Req overlays for top rings and all 28 bottom rings.",
+    "flowCtrl_Static_CS is (1<<cs_num)-1 on UP and DOWN so every CS participates when flow control is on.",
+    "Top-facing bottom 3DIO 0x100-0x11d hang as 1x2 DOWN on the same V-ring CS as HA UP so HA→3DIO return is 0-hop; leftover 3DIO stay on H/V UP.",
+    "shareBufferEn with singleSplitEn leaves flits in share (inputBufferFlow only drains share when doubleSplitEn). Reconstruction uses share+doubleSplit on AIC/HA/3DIO including the 8 ha_special_routing ports so inject can reach the highway.",
     "TBridge.cpp:393 binds a null flit_addr for device-injected RSP/DAT (original UB under UBSan). Closed-loop return uses SNP on the Mux3dio sideband after HA receives REQ on the NoC.",
     "Device-injected SNP from HA onto the bottom V ring was observed to remain on the highway (no 3DIO eject) within the reconstructed ConnectPoint/ChangeRing layout; reverse hop is therefore abstracted at Mux3dio.",
 ]
@@ -118,13 +120,13 @@ def write_port_tomls(cfg: Path, flow_on: bool):
         channel_section("dat", maxSplitNum=2, outputBufferDepth=12, outLatency=2))
 
     write(cfg / "port_ha_special_routing.toml", toml_base(
-        insertAfterRemoval=True, shareBufferEn=True, shareBufferDepth=14, singleSplitEn=True,
+        insertAfterRemoval=True, shareBufferEn=True, shareBufferDepth=14, singleSplitEn=False, doubleSplitEn=True,
         inLatency=2, dualRingRRFlag=True, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         ha_special_routing=False,
     ) + channel_section("req", maxSplitNum=2, outputBufferDepth=10, outLatency=1) +
         channel_section("rsp", maxSplitNum=2, outputBufferDepth=6, outLatency=2, ha_special_routing="true") +
         channel_section("snp", maxSplitNum=2, outputBufferDepth=10, outLatency=1) +
-        channel_section("dat", maxSplitNum=1, outputBufferDepth=12, outLatency=2, ha_special_routing="true"))
+        channel_section("dat", maxSplitNum=2, outputBufferDepth=12, outLatency=2, ha_special_routing="true"))
 
     sllc = toml_base(
         insertAfterRemoval=True, shareBufferEn=True, singleSplitEn=False, doubleSplitEn=True, maxSplitNum=2,
@@ -156,6 +158,25 @@ def write_port_tomls(cfg: Path, flow_on: bool):
           channel_section("dat", l1SwapDirection=0))
     write(cfg / "port_ChangeRing_cw.toml", toml_base(**changering, l1SwapDirection=1) +
           channel_section("dat", l1SwapDirection=1))
+
+
+def static_cs_mask(cs_num: int) -> str:
+    mask = (1 << cs_num) - 1
+    return f"0x{mask:x}"
+
+
+def flow_req_overlay(flow_on: bool, cs_num: int):
+    mask = static_cs_mask(cs_num)
+    return [
+        "flowCtrl_En true" if flow_on else "flowCtrl_En false",
+        "flowCtrl_Static_Rate 72",
+        "flowCtrl_Credit 4",
+        f"flowCtrl_Static_CS {mask} {mask}",
+        "flowCtrlLevel 8 16 24 32 40 48 56",
+        "flowCtrlWindow 64",
+        "flowCtrlTimeoutLine 128",
+        "flowCtrlSpreadCnt 8",
+    ]
 
 
 def write_ring_csv(path: Path, cs_num: int, extra=None, links=None):
@@ -222,12 +243,7 @@ def generate_top(out: Path, flow_on: bool):
     hot = {(9, 10), (10, 11), (20, 0)}
     for ring in (0, 1):
         write_ring_csv(cfg / f"Network_parameter{ring}.csv", TOP_CS, links=link_overrides(TOP_CS, 3, hot))
-        req = ["flowCtrl_En false" if not flow_on else "flowCtrl_En true",
-               "flowCtrl_Static_Rate 72", "flowCtrl_Credit 4",
-               "flowCtrl_Static_CS 0x55555 0",
-               "flowCtrlLevel 8 16 24 32 40 48 56",
-               "flowCtrlWindow 64", "flowCtrlTimeoutLine 128", "flowCtrlSpreadCnt 8"]
-        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(req))
+        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_on, TOP_CS)))
         dat = ["reservedChangeRingSlot true",
                "sta_leaf_tag_cc_cs 0 2 4 6 8",
                "sta_leaf_tag_cw_cs 1 3 5 7 9",
@@ -248,7 +264,29 @@ def generate_top(out: Path, flow_on: bool):
     }
 
 
-def generate_bottom(out: Path):
+def top_facing_dio_slots():
+    """30 unique (pair, slot) so each top's 5 3DIO spread across disjoint V pairs."""
+    slots = []
+    seen = set()
+    for i in range(30):
+        top, local = i // 5, i % 5
+        pair, slot = (top + local * 3) % 8, (top + local) % 4
+        if (pair, slot) in seen:
+            found = False
+            for slot_try in range(4):
+                for pair_try in range(8):
+                    if (pair_try, slot_try) not in seen:
+                        pair, slot = pair_try, slot_try
+                        found = True
+                        break
+                if found:
+                    break
+        seen.add((pair, slot))
+        slots.append((pair, slot))
+    return slots
+
+
+def generate_bottom(out: Path, flow_on: bool):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
     write_port_tomls(cfg, False)
     ha = str(cfg / "port_ha.toml")
@@ -306,8 +344,15 @@ def generate_bottom(out: Path):
         ha_ports.append(port)
 
     dio_ports = []
+    dio_slots = top_facing_dio_slots()
     for i in range(64):
-        if i < 32:
+        if i < 30:
+            pair, slot = dio_slots[i]
+            v0 = 12 + 2 * pair
+            v1 = v0 + 1
+            cs = 12 + slot
+            lines.append(connect_1x2("3DIO", 0x100 + i, v0, cs, "DOWN", v1, cs, "DOWN", dio))
+        elif i < 32:
             h0 = (2 * (i % 6)) % 12
             h1 = (h0 + 1) % 12
             cs = 16 + (i // 6)
@@ -328,6 +373,7 @@ def generate_bottom(out: Path):
         n = H_CS[ring] if ring < 12 else V_CS[ring]
         hot = {(n - 1, 0), (n // 2, n // 2 + 1)}
         write_ring_csv(cfg / f"Network_parameter{ring}.csv", n, links=link_overrides(n, 4, hot))
+        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_on, n)))
     return {
         "die": "bottom",
         "ring_cnt": 28,
@@ -338,6 +384,8 @@ def generate_bottom(out: Path):
         "ha": ha_ports,
         "3dio": dio_ports,
         "stars": [0x280],
+        "flowCtrl_En": flow_on,
+        "top_facing_3dio": list(range(0x100, 0x11e)),
     }
 
 
@@ -392,12 +440,17 @@ def main():
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     top = generate_top(out, args.flow_control == "on")
-    bot = generate_bottom(out)
+    bot = generate_bottom(out, args.flow_control == "on")
     validate(top, bot, out)
     record = {
         "source_documents": ["noc_setup.md", "flowcontrol_setup.md"],
         "assumptions": ASSUMPTIONS,
         "flow_control": args.flow_control,
+        "flow_control_scope": {
+            "top_req_rings": [0, 1],
+            "bottom_req_rings": list(range(28)),
+            "static_cs": "all_cs",
+        },
         "top": top,
         "bottom": bot,
         "clocks": {

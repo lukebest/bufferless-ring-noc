@@ -100,7 +100,28 @@ public:
         return raw >= 0x100 && raw < 0x180;
     }
 
-    uint32_t getPaPort(uint32_t, uint32_t tgt, uint32_t, uint32_t, bool, TMultiPathWrrCounter& wrr) const {
+    static uint32_t ha_pair(uint32_t ha_raw) { return ((ha_raw - 0x200) / 6) % 16; }
+    static uint32_t dio_pair(uint32_t dio_raw) {
+        uint32_t want = dio_raw - 0x100;
+        if (want >= 30) return 0xffffffffu;
+        bool seen[8][4] = {};
+        uint32_t pair = 0, slot = 0;
+        for (uint32_t j = 0; j <= want; ++j) {
+            uint32_t top = j / 5, local = j % 5;
+            pair = (top + local * 3) % 8;
+            slot = (top + local) % 4;
+            if (seen[pair][slot]) {
+                bool found = false;
+                for (uint32_t s = 0; s < 4 && !found; ++s)
+                    for (uint32_t p = 0; p < 8 && !found; ++p)
+                        if (!seen[p][s]) { pair = p; slot = s; found = true; }
+            }
+            seen[pair][slot] = true;
+        }
+        return pair;
+    }
+
+    uint32_t getPaPort(uint32_t src, uint32_t tgt, uint32_t, uint32_t flit_srcid, bool, TMultiPathWrrCounter& wrr) const {
         uint32_t tgt_die = getDieId(tgt);
         if (m_dieType == soc_platform::DIE_TYPE::AI_TOP_DIE) {
             uint32_t idx = (wrr.m_3dioCnt++) % kTop3dioPerDie;
@@ -114,8 +135,18 @@ public:
                 return catChipDiePortId(d2d);
             }
             uint32_t local = soc_local_top_on_bottom(tgt_die);
+            uint32_t base = 0x100 + local * kTop3dioPerDie;
+            uint32_t src_raw = getPortId(src ? src : flit_srcid);
+            if (isHaPort(src_raw)) {
+                uint32_t hp = ha_pair(src_raw);
+                uint32_t want = hp / 2;  // disjoint pair index 0..7
+                for (uint32_t k = 0; k < kTop3dioPerDie; ++k) {
+                    uint32_t raw = base + k;
+                    if (dio_pair(raw) == want) return catChipDiePortId(raw);
+                }
+            }
             uint32_t idx = (wrr.m_3dioCnt++) % kTop3dioPerDie;
-            return catChipDiePortId(0x100 + local * kTop3dioPerDie + idx);
+            return catChipDiePortId(base + idx);
         }
         if (tgt_die != m_dieId) {
             uint32_t d2d = (wrr.m_d2dSllcCnt++) % 32;

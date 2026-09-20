@@ -11,10 +11,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
+#include <set>
 #include <sstream>
 
 namespace soc_sim {
@@ -80,7 +83,13 @@ void Soc::configure(const std::string& cfg_root, const std::string& out_dir, con
         connect_devices = true;
         run_traffic = true;
     } else {
-        for (uint32_t i = 0; i < chi_interface::kSocDieCount; ++i) die_ids.push_back(i);
+        const uint32_t ntop = std::min(top_die_count, chi_interface::kSocTopDieCount);
+        std::set<uint32_t> bots;
+        for (uint32_t i = 0; i < ntop; ++i) {
+            die_ids.push_back(i);
+            bots.insert(chi_interface::soc_bottom_for_top(i));
+        }
+        for (uint32_t b : bots) die_ids.push_back(b);
         connect_devices = true;
         run_traffic = true;
     }
@@ -140,6 +149,51 @@ void Soc::dump_routes(DieBox& die) {
     }
 }
 
+void Soc::dump_return_routes() {
+    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
+    std::filesystem::create_directories(text_dir);
+    std::ofstream out(text_dir + "/return_routes.csv");
+    out << "die,channel,ha_raw,ha_enc,dio_raw,dio_enc,has,arrived,hops\n";
+    uint64_t pairs = 0, arrived = 0;
+    for (auto& die : dies) {
+        if (!die->ring || die->type != soc_platform::DIE_TYPE::AI_BOTTOM_DIE) continue;
+        std::vector<std::pair<uint32_t, uint32_t>> has, dios;
+        for (const auto& kv : die->ring->m_portIdToChiId) {
+            uint32_t enc = kv.first;
+            uint32_t raw = die->cfg.m_pDaw->getPortId(enc);
+            if (raw >= 0x200 && raw < 0x260) has.push_back({raw, enc});
+            if (raw >= 0x100 && raw < 0x180) dios.push_back({raw, enc});
+        }
+        for (uint32_t ch : {static_cast<uint32_t>(chi_interface::Rsp_CHANNEL),
+                            static_cast<uint32_t>(chi_interface::Dat_CHANNEL)}) {
+            if (ch >= die->ring->m_routerMap.size()) continue;
+            const auto& srcs = die->ring->m_routerMap.at(ch);
+            for (const auto& ha : has) {
+                for (const auto& dio : dios) {
+                    bool has_entry = srcs.count(ha.second) && srcs.at(ha.second).count(dio.second);
+                    bool ok = false;
+                    uint32_t hops = 0;
+                    if (has_entry) {
+                        const auto& r = srcs.at(ha.second).at(dio.second);
+                        ok = r.m_isCanArrived;
+                        if (!r.m_routerPath.empty() && !r.m_routerPath.front().empty())
+                            hops = static_cast<uint32_t>(r.m_routerPath.front().size() - 1);
+                    }
+                    ++pairs;
+                    if (ok) ++arrived;
+                    out << die->die_id << ',' << ch << ',' << ha.first << ',' << ha.second << ','
+                        << dio.first << ',' << dio.second << ',' << has_entry << ',' << ok << ','
+                        << hops << '\n';
+                }
+            }
+        }
+    }
+    std::ofstream sum(text_dir + "/return_routes_summary.txt");
+    sum << "pairs " << pairs << " arrived " << arrived << "\n";
+    if (pairs)
+        sum << "frac " << (100.0 * arrived / pairs) << "\n";
+}
+
 void Soc::explicit_init(DieBox& die) {
     if (!die.ring) return;
     // TCsHighWay.cpp:678 reads an uninitialized bool on any NI that is not a
@@ -158,10 +212,10 @@ void Soc::explicit_init(DieBox& die) {
                     if (ni) ni->m_injectFailByFc = false;
         for (uint32_t ch = 0; ch < 4; ++ch) {
             auto channel = static_cast<chi_interface::EChannelType>(ch);
-            uint32_t cap = 32;
+            uint32_t cap = 512;
             if (!bridge->NIs.empty() && !bridge->NIs[0].empty() && ch < bridge->NIs[0].size() &&
                 !bridge->NIs[0][ch].empty() && bridge->NIs[0][ch][0])
-                cap = std::max<uint32_t>(32, bridge->NIs[0][ch][0]->getCreditNum());
+                cap = std::max<uint32_t>(512, bridge->NIs[0][ch][0]->getCreditNum());
             for (uint32_t sub = 0; sub < bridge->get_chi_port(0)->sub_count(channel); ++sub)
                 bridge->get_chi_port(0)->configure_receive_capacity(channel, cap, sub);
         }
@@ -190,7 +244,8 @@ void Soc::connect() {
                 (top ? "T" : "B") + std::to_string(die->die_id) + "_p" + std::to_string(raw),
                 role, die->die_id, raw, encoded, kSubs);
             ep->freq_div = freq;
-            ep->configure_all_capacity(16);
+            ep->beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, beat_bytes));
+            ep->configure_all_capacity(1024);
             if (!die->ring->connectDevice(ep->port(), encoded, freq, ctype, cross)) {
                 abort_note = "connectDevice failed die=" + std::to_string(die->die_id);
                 return;
@@ -200,6 +255,27 @@ void Soc::connect() {
         }
         explicit_init(*die);
     }
+}
+
+void Soc::load_mux_cfg() {
+    const std::string path = config_root + "/mux3dio.cfg";
+    std::ifstream in(path);
+    if (!in) return;
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    auto grab = [&](const char* key, uint32_t& dst) {
+        auto pos = text.find(std::string("\"") + key + "\"");
+        if (pos == std::string::npos) pos = text.find(key);
+        if (pos == std::string::npos) return;
+        auto colon = text.find(':', pos);
+        if (colon == std::string::npos) return;
+        dst = static_cast<uint32_t>(std::strtoul(text.c_str() + colon + 1, nullptr, 10));
+    };
+    grab("rx_tx_buffer", mux.rx_tx_buffer);
+    grab("pipe", mux.pipe_delay);
+    grab("resource_pool_size", mux.resource_pool_size);
+    grab("interleave_size", mux.interleave_size);
+    grab("afifo_latency", mux.afifo_latency);
+    grab("afifo_depth", mux.afifo_depth);
 }
 
 void Soc::wire_mux() {
@@ -226,28 +302,29 @@ void Soc::wire_mux() {
 
 void Soc::program_traffic() {
     if (!run_traffic) return;
+    traffic.op = (op_name == "write") ? TrafficOp::Write : TrafficOp::Read;
     traffic.max_outstanding = max_outstanding;
-    traffic.injections_per_src = injections_per_src;
+    traffic.txns_per_pair = txns_per_pair;
+    traffic.bytes_per_txn = bytes_per_txn;
+    traffic.beat_bytes = beat_bytes;
+    traffic.beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, beat_bytes));
     for (auto& die : dies) {
         if (die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
         uint32_t bot = chi_interface::soc_bottom_for_top(die->die_id);
         auto* bottom = find_die(bot);
         if (!bottom) continue;
-        uint32_t ha_raw = 0x200 + (die->die_id % 6) * 6;
-        uint32_t ha_enc = bottom->cfg.catDiePortId(ha_raw);
-        uint32_t used = 0;
-        Endpoint* first_aic = nullptr;
-        Endpoint* second_aic = nullptr;
-        for (auto& ep : die->endpoints) {
-            if (ep->role != EndpointRole::Aic) continue;
-            if (!first_aic) first_aic = ep.get();
-            else if (!second_aic && ep->raw_port % 2 == first_aic->raw_port % 2) second_aic = ep.get();
-            traffic.add_source(ep.get(), ha_enc, bot, ha_raw);
-            if (mode == "B" && ++used >= 2) break;
-            if (mode == "C" && ++used >= 1) break;
+        std::vector<TrafficGen::HaTarget> targets;
+        for (uint32_t i = 0; i < 96; ++i) {
+            uint32_t ha_raw = 0x200 + i;
+            targets.push_back({bottom->cfg.catDiePortId(ha_raw), bot, ha_raw});
         }
-        if (mode == "B" && first_aic && second_aic)
-            traffic.add_source(first_aic, second_aic->encoded_port, first_aic->die_id, second_aic->raw_port);
+        for (uint32_t c = 0; c < 10; ++c) {
+            auto* even = find_ep(die->die_id, 2 * c);
+            auto* odd = find_ep(die->die_id, 2 * c + 1);
+            if (!even || !odd) continue;
+            uint32_t start = (c * 96 / 10 + die->die_id) % 96;
+            traffic.add_core(die->die_id, even, odd, start, targets);
+        }
     }
 }
 
@@ -280,11 +357,25 @@ void Soc::sample_occupancy() {
         for (auto* b : die->ring->m_bridgeList)
             s.highway_occ += b->get_chi_port(0)->ready_count(chi_interface::Req_CHANNEL);
     }
-    s.live = traffic.accepted - std::min(traffic.accepted, traffic.completed_rsp);
+    s.accepted = traffic.accepted;
+    s.rsp = traffic.completed_rsp;
+    s.dat = traffic.completed_dat;
+    s.snp = traffic.completed_snp;
+    s.blocked = traffic.blocked;
+    s.done = traffic.completed_txns;
+    s.live = traffic.accepted - traffic.completed_txns;
     samples.push_back(s);
 }
 
 void Soc::step() {
+    g_cross_dat_tokens = 0;
+    for (const auto& link : mux.links)
+        if (link.stats.name.compare(0, 5, "3dio_") == 0) ++g_cross_dat_tokens;
+    if (!g_cross_dat_tokens) g_cross_dat_tokens = 1;
+    // Per-bottom cap: 48 completed 1-top B. 576 (48/top) livelocked 12-top C at 98%.
+    g_bottom_dat_cap_each = 96;
+    g_bottom_dat_cap = g_bottom_dat_cap_each * 2;
+    g_bottom_req_cap_each = 48;
     g_soc_time += 0.2;
     ++ticks;
     for (auto& die : dies)
@@ -303,29 +394,27 @@ void Soc::step() {
         for (auto* b : die->ring->m_manyBridgeList) b->xfer();
         for (auto* b : die->ring->m_schedulerBridgeList) b->xfer();
     }
-    sideband_reverse();
     mux.tick();
     chi_interface::CHIPort::commit_all();
     chi_interface::CHIPort::validate_all();
-    if (ticks % 4 == 0) sample_occupancy();
+    if (ticks == 1 || ticks % sample_every == 0) {
+        sample_occupancy();
+        sample_groups();
+    }
 }
 
-void Soc::sideband_reverse() {
-    for (auto& die : dies) {
-        for (auto& ep : die->endpoints) {
-            if (ep->role != EndpointRole::Ha) continue;
-            while (!ep->reverse_q.empty()) {
-                auto snp = ep->reverse_q.front();
-                ep->reverse_q.pop_front();
-                uint32_t tgt_die = die->cfg.m_pDaw->getDieId(snp.flit_tgtid);
-                if (tgt_die >= chi_interface::kSocTopDieCount) continue;
-                uint32_t bot = chi_interface::soc_bottom_for_top(tgt_die);
-                uint32_t local = chi_interface::soc_local_top_on_bottom(tgt_die);
-                uint32_t dio = 0x100 + local * chi_interface::kTop3dioPerDie +
-                               (snp.flit_txnid % chi_interface::kTop3dioPerDie);
-                if (auto* dst = find_ep(bot, dio)) dst->accept_ingress(snp);
-            }
-        }
+void Soc::sample_groups() {
+    for (uint32_t g = 0; g < chi_interface::kSocTopDieCount; ++g) {
+        const auto& snap = traffic.groups[g];
+        if (!snap.first_issue && !snap.bytes_done && !snap.inflight) continue;
+        GroupProgressSample s;
+        s.tick = ticks;
+        s.time_ns = static_cast<double>(ticks) * 0.2;
+        s.group = g;
+        s.bytes_done = snap.bytes_done;
+        s.txns_done = snap.txns_done;
+        s.inflight = snap.inflight;
+        group_samples.push_back(s);
     }
 }
 
@@ -333,14 +422,18 @@ void Soc::run() {
     if (!run_traffic) return;
     for (uint64_t i = 0; i < max_cycles; ++i) {
         step();
-        if (traffic.accepted && traffic.completed_rsp >= traffic.accepted)
+        if (traffic.all_done()) {
+            sample_occupancy();
+            sample_groups();
             break;
+        }
     }
 }
 
 void Soc::dump_artifacts() {
     const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
     std::filesystem::create_directories(text_dir);
+    dump_return_routes();
     uint64_t ha_rx_total = 0, aic_snp_total = 0;
     for (auto& die : dies)
         for (auto& ep : die->endpoints) {
@@ -353,14 +446,32 @@ void Soc::dump_artifacts() {
     summary << "  \"ticks\": " << ticks << ",\n";
     summary << "  \"g_soc_time\": " << g_soc_time << ",\n";
     summary << "  \"abort_note\": \"" << abort_note << "\",\n";
-    summary << "  \"known_defects\": [\"TBridge.cpp:393 null flit_addr on RSP/DAT\",\"HA SNP V-ring wrap; reverse via Mux3dio\"],\n";
+    summary << "  \"known_defects\": [\"TBridge.cpp:393 null flit_addr on RSP/DAT\"],\n";
+    summary << "  \"op\": \"" << op_name << "\",\n";
+    summary << "  \"flow_control\": \"" << flow_control << "\",\n";
+    summary << "  \"return_path\": \"HA chi_send DAT/RSP through bottom NoC to 3DIO\",\n";
     summary << "  \"traffic\": {\"accepted\": " << traffic.accepted
+            << ", \"done\": " << traffic.completed_txns
+            << ", \"bytes\": " << traffic.bytes_done
             << ", \"rsp\": " << traffic.completed_rsp
             << ", \"dat\": " << traffic.completed_dat
             << ", \"snp\": " << traffic.completed_snp
             << ", \"blocked\": " << traffic.blocked
             << ", \"ha_rx\": " << ha_rx_total
-            << ", \"aic_rx_snp\": " << aic_snp_total << "},\n";
+            << ", \"aic_rx_snp\": " << aic_snp_total
+            << ", \"cores\": " << traffic.cores.size()
+            << ", \"txns_per_pair\": " << txns_per_pair
+            << ", \"bytes_per_txn\": " << bytes_per_txn
+            << ", \"beats_per_txn\": " << traffic.beats_per_txn
+            << ", \"outstanding\": " << max_outstanding << "},\n";
+    summary << "  \"mux\": {\"rx_tx_buffer\": " << mux.rx_tx_buffer
+            << ", \"pipe\": " << mux.pipe_delay
+            << ", \"afifo_latency\": " << mux.afifo_latency
+            << ", \"afifo_depth\": " << mux.afifo_depth
+            << ", \"occupancy\": " << mux.occupancy()
+            << ", \"hop_delay\": " << mux.hop_delay()
+            << ", \"resource_pool_size\": " << mux.resource_pool_size
+            << ", \"interleave_size\": " << mux.interleave_size << "},\n";
     summary << "  \"dies\": [\n";
     for (size_t i = 0; i < dies.size(); ++i) {
         auto& d = *dies[i];
@@ -413,9 +524,9 @@ void Soc::dump_artifacts() {
     std::ofstream cycles(text_dir + "/cycles.csv");
     cycles << "cycle,accepted,rsp,dat,snp,blocked,highway_occ,ni_inject_fail,live\n";
     for (auto& s : samples) {
-        cycles << s.cycle << ',' << traffic.accepted << ',' << traffic.completed_rsp << ','
-               << traffic.completed_dat << ',' << traffic.completed_snp << ',' << traffic.blocked << ','
-               << s.highway_occ << ',' << s.ni_inject_fail << ',' << s.live << '\n';
+        cycles << s.cycle << ',' << s.accepted << ',' << s.rsp << ',' << s.dat << ',' << s.snp
+               << ',' << s.blocked << ',' << s.highway_occ << ',' << s.ni_inject_fail << ',' << s.live
+               << '\n';
     }
 
     std::ofstream ha(text_dir + "/ha_counts.csv");
@@ -505,10 +616,13 @@ void Soc::dump_artifacts() {
     uint64_t ha_rx = 0, ha_rev = 0, aic_snp = 0;
     for (auto& die : dies)
         for (auto& ep : die->endpoints) {
-            if (ep->role == EndpointRole::Ha) { ha_rx += ep->rx_req; ha_rev += ep->reverse_q.size(); }
+            if (ep->role == EndpointRole::Ha) { ha_rx += ep->rx_req; ha_rev += ep->write_beats_left.size() + ep->replies.size(); }
             if (ep->role == EndpointRole::Aic) aic_snp += ep->rx_snp;
         }
-    extra << "ha_rx " << ha_rx << " ha_reverse_q " << ha_rev << " aic_rx_snp " << aic_snp << "\n";
+    extra << "ha_rx " << ha_rx << " ha_write_open " << ha_rev << " aic_rx_snp " << aic_snp
+          << " bottom_dat_inflight " << g_bottom_dat_inflight
+          << " bot0 " << g_bottom_dat_in[0] << " bot1 " << g_bottom_dat_in[1]
+          << " req0 " << g_bottom_req_in[0] << " req1 " << g_bottom_req_in[1] << "\n";
 
     std::ofstream occ(text_dir + "/ring_occ.csv");
     occ << "die,ring,channel,cs,highway,eject_fail\n";
@@ -559,6 +673,32 @@ void Soc::dump_artifacts() {
                    << r.hop0 << ',' << r.hop1 << ',' << r.hop2 << ',' << r.detour << '\n';
         }
 
+    std::ofstream gprog(text_dir + "/group_progress.csv");
+    gprog << "tick,time_ns,group,bytes_done,txns_done,inflight\n";
+    for (const auto& s : group_samples)
+        gprog << s.tick << ',' << s.time_ns << ',' << s.group << ',' << s.bytes_done << ','
+              << s.txns_done << ',' << s.inflight << '\n';
+
+    auto pct_ns = [](std::vector<uint64_t> xs, double p) {
+        if (xs.empty()) return 0.0;
+        std::sort(xs.begin(), xs.end());
+        size_t i = static_cast<size_t>(p / 100.0 * (xs.size() - 1));
+        if (i >= xs.size()) i = xs.size() - 1;
+        return static_cast<double>(xs[i]) * 0.2;
+    };
+    std::ofstream gsum(text_dir + "/group_summary.csv");
+    gsum << "group,op,flow_control,txns,bytes,first_issue_ns,last_done_ns,makespan_ns,lat_p50,lat_p99\n";
+    for (uint32_t g = 0; g < chi_interface::kSocTopDieCount; ++g) {
+        const auto& snap = traffic.groups[g];
+        if (!snap.first_issue && !snap.txns_done) continue;
+        double first_ns = static_cast<double>(snap.first_issue) * 0.2;
+        double last_ns = static_cast<double>(snap.last_done) * 0.2;
+        gsum << g << ',' << op_name << ',' << flow_control << ',' << snap.txns_done << ','
+             << snap.bytes_done << ',' << first_ns << ',' << last_ns << ','
+             << (last_ns - first_ns) << ',' << pct_ns(snap.latencies, 50) << ','
+             << pct_ns(snap.latencies, 99) << '\n';
+    }
+
     std::ofstream sample_txn(output_dir + "/sample_paths.json");
     sample_txn << "[\n";
     size_t shown = 0;
@@ -568,7 +708,7 @@ void Soc::dump_artifacts() {
         sample_txn << "  {\"id\": " << t.id << ", \"src_die\": " << t.src_die << ", \"src\": " << t.src_port
                    << ", \"dst_die\": " << t.dst_die << ", \"dst\": " << t.dst_port
                    << ", \"accepted\": " << t.accepted << ", \"rsp\": " << t.rsp_at
-                   << ", \"dat\": " << t.dat_at << ", \"snp\": " << t.snp_at << "}";
+                   << ", \"dat\": " << t.dat_at << ", \"done\": " << t.done_at << "}";
         ++shown;
     }
     sample_txn << "\n]\n";

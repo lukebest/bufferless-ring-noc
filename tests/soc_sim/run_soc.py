@@ -149,12 +149,18 @@ def build(sanitize: bool, jobs: int):
     return executable, build_dir, record
 
 
-def run_stage(exe, stage, config, run_dir, cycles, env, timeout):
+def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
     stage_dir = run_dir / stage
     stage_dir.mkdir(parents=True, exist_ok=True)
     command = [str(exe), "--mode", stage, "--config", str(config),
                "--output", str(stage_dir), "--cycles", str(cycles),
-               "--outstanding", "2", "--injections", "2"]
+               "--outstanding", str(args.outstanding),
+               "--op", args.op,
+               "--txns-per-pair", str(args.txns_per_pair),
+               "--bytes-per-txn", str(args.bytes_per_txn),
+               "--sample-every", str(args.sample_every),
+               "--top-dies", str(args.top_dies),
+               "--flow-control", args.flow_control]
     code = bounded(command, stage_dir, stage_dir / "console.log", timeout=timeout, env=env)
     summary = {}
     if (stage_dir / "summary.json").exists():
@@ -172,14 +178,27 @@ def main():
     parser.add_argument("--stages", nargs="+", choices=("A", "B", "C"), default=["A", "B", "C"])
     parser.add_argument("--output", type=Path)
     parser.add_argument("--jobs", type=int, default=8)
-    parser.add_argument("--no-sanitize", action="store_true")
+    parser.add_argument("--sanitize", action="store_true",
+                        help="ASan/UBSan; off by default because TBridge.cpp:393 null-derefs RSP/DAT flit_addr")
+    parser.add_argument("--no-sanitize", action="store_true", help="default; kept for compatibility")
     parser.add_argument("--flow-control", choices=("off", "on"), default="off")
-    parser.add_argument("--cycles", type=int, default=200)
+    parser.add_argument("--op", choices=("read", "write"), default="read")
+    parser.add_argument("--txns-per-pair", type=int, default=4)
+    parser.add_argument("--bytes-per-txn", type=int, default=512)
+    parser.add_argument("--sample-every", type=int, default=500)
+    parser.add_argument("--top-dies", type=int, default=12)
+    parser.add_argument("--outstanding", type=int, default=512)
+    parser.add_argument("--cycles", type=int, default=200000)
+    parser.add_argument("--timeout", type=int, default=7200)
     parser.add_argument("--build-only", action="store_true")
     args = parser.parse_args()
     if args.jobs < 1 or args.jobs > 16:
         parser.error("--jobs must be 1..16")
-    exe, build_dir, record = build(not args.no_sanitize, args.jobs)
+    if args.top_dies < 1 or args.top_dies > 12:
+        parser.error("--top-dies must be 1..12")
+    if args.txns_per_pair < 1:
+        parser.error("--txns-per-pair must be >= 1")
+    exe, build_dir, record = build(args.sanitize, args.jobs)
     if args.build_only:
         print("Build ready: " + str(exe))
         return 0
@@ -189,12 +208,12 @@ def main():
     config = run_dir / "config"
     generate_config(config, args.flow_control)
     shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
-    env = sanitizer_env()
-    timeouts = {"A": 900, "B": 900, "C": 1800}
+    env = sanitizer_env() if args.sanitize else dict(os.environ)
+    timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
     results = []
     for stage in args.stages:
         print("Running stage " + stage, flush=True)
-        result = run_stage(exe, stage, config, run_dir, args.cycles, env, timeouts[stage])
+        result = run_stage(exe, stage, config, run_dir, args.cycles, env, timeouts[stage], args)
         results.append(result)
         print(stage + ": rc=" + str(result["returncode"]), flush=True)
         if result["returncode"] not in (0,) and stage != "C":
@@ -205,14 +224,31 @@ def main():
         "command": sys.argv,
         "compiler": record["compiler_version"],
         "flags": record["flags"],
-        "sanitize": not args.no_sanitize,
+        "sanitize": args.sanitize,
+        "no_sanitize_reason": "TBridge.cpp:393 binds a null flit_addr for device-injected RSP/DAT",
         "flow_control": args.flow_control,
+        "op": args.op,
+        "txns_per_pair": args.txns_per_pair,
+        "bytes_per_txn": args.bytes_per_txn,
+        "outstanding": args.outstanding,
+        "top_dies": args.top_dies,
+        "sample_every": args.sample_every,
         "original_hashes": original_hashes,
         "build": str(build_dir),
         "results": results,
         "originals_unchanged": True,
+        "return_path": "HA chi_send DAT/RSP through bottom NoC; top-facing 3DIO remounted V-ring DOWN",
     }
     (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
+    try:
+        report_py = ARTIFACTS / "venv" / "bin" / "python"
+        reporter = str(report_py) if report_py.exists() else sys.executable
+        report = subprocess.call([reporter, str(HERE / "makespan_report.py"),
+                                  str(run_dir), "--output", str(run_dir / "report.html")])
+        payload["report_rc"] = report
+        (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
+    except Exception as exc:
+        print("HTML report skipped: " + str(exc), flush=True)
     print("Run directory: " + str(run_dir), flush=True)
     return 0 if all(item["returncode"] == 0 for item in results) else 1
 
