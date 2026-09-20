@@ -56,7 +56,7 @@ class TrafficGen {
     std::vector<Transaction> txns;
     std::unordered_map<uint32_t, size_t> by_id;
     std::ofstream* events = nullptr;
-    std::array<GroupSnap, chi_interface::kSocTopDieCount> groups{};
+    std::array<GroupSnap, 16> groups{};
 
     struct HaTarget {
         uint32_t encoded = 0;
@@ -70,29 +70,37 @@ class TrafficGen {
         uint32_t port_rr = 0;
         uint32_t issued = 0;
         uint32_t inflight = 0;
-        uint32_t ha_cursor = 0;
+        uint32_t cursor[2] = {0, 0};
+        uint32_t issued_port[2] = {0, 0};
+        uint32_t quota_port[2] = {0, 0};
         uint32_t quota = 0;
         struct WriteBurst {
             Endpoint* port = nullptr;
             uint32_t tgt_enc = 0;
+            uint32_t tgt_die = 0;
             uint32_t txn_id = 0;
             uint32_t beats_left = 0;
         };
         std::vector<WriteBurst> write_q;
-        std::vector<HaTarget> targets;
+        std::vector<HaTarget> targets[2];
     };
     std::vector<Core> cores;
     uint32_t next_id = 1;
 
-    void add_core(uint32_t group, Endpoint* even, Endpoint* odd, uint32_t ha_start,
-                  const std::vector<HaTarget>& targets) {
+    void add_core(uint32_t group, Endpoint* even, Endpoint* odd,
+                  const std::vector<HaTarget>& even_tgts, const std::vector<HaTarget>& odd_tgts,
+                  uint32_t even_start = 0, uint32_t odd_start = 0) {
         Core c;
         c.group = group;
         c.ports[0] = even;
         c.ports[1] = odd;
-        c.ha_cursor = targets.empty() ? 0 : (ha_start % static_cast<uint32_t>(targets.size()));
-        c.quota = static_cast<uint32_t>(targets.size()) * txns_per_pair;
-        c.targets = targets;
+        c.targets[0] = even_tgts;
+        c.targets[1] = odd_tgts;
+        c.cursor[0] = even_tgts.empty() ? 0 : (even_start % static_cast<uint32_t>(even_tgts.size()));
+        c.cursor[1] = odd_tgts.empty() ? 0 : (odd_start % static_cast<uint32_t>(odd_tgts.size()));
+        c.quota_port[0] = static_cast<uint32_t>(even_tgts.size()) * txns_per_pair;
+        c.quota_port[1] = static_cast<uint32_t>(odd_tgts.size()) * txns_per_pair;
+        c.quota = c.quota_port[0] + c.quota_port[1];
         cores.push_back(c);
     }
 
@@ -112,13 +120,6 @@ class TrafficGen {
  private:
     static constexpr uint32_t kReadOp = 0;
     static constexpr uint32_t kWriteOp = 1;
-
-    Endpoint* pick_port(Core& core) {
-        Endpoint* p = core.ports[core.port_rr & 1];
-        core.port_rr ^= 1;
-        if (p) return p;
-        return core.ports[core.port_rr & 1];
-    }
 
     void record_event(const char* ev, uint64_t cycle, const Transaction& t, uint64_t rsp_lat,
                       uint64_t dat_lat) {
@@ -143,9 +144,16 @@ class TrafficGen {
     void flush_write_data(Core& core) {
         while (!core.write_q.empty()) {
             auto& burst = core.write_q.front();
-            const uint32_t bot = 12 + core.group / 6;
-            if (!g_cross_dat_tokens || !bottom_dat_can_inject(bot) ||
-                !burst.port || !burst.port->chi_exist_credit(chi_interface::Dat_CHANNEL)) {
+            if (!burst.port) {
+                ++blocked;
+                break;
+            }
+            const bool cross = burst.tgt_die != burst.port->die_id;
+            if (cross && (!g_cross_dat_tokens || !bottom_dat_can_inject(burst.tgt_die))) {
+                ++blocked;
+                break;
+            }
+            if (!burst.port->chi_exist_credit(chi_interface::Dat_CHANNEL)) {
                 ++blocked;
                 break;
             }
@@ -158,23 +166,36 @@ class TrafficGen {
                 ++blocked;
                 break;
             }
-            if (g_cross_dat_tokens) --g_cross_dat_tokens;
+            if (cross && g_cross_dat_tokens) --g_cross_dat_tokens;
             if (burst.beats_left) --burst.beats_left;
             if (!burst.beats_left) core.write_q.erase(core.write_q.begin());
         }
     }
 
     void issue(Core& core, uint64_t cycle) {
-        if (core.targets.empty()) return;
         while (core.inflight < max_outstanding && core.issued < core.quota) {
-            Endpoint* port = pick_port(core);
-            if (!port) break;
-            if (!port->chi_exist_credit(chi_interface::Req_CHANNEL)) {
-                ++blocked;
+            int pick = -1;
+            bool any_credit_miss = false;
+            for (int k = 0; k < 2; ++k) {
+                int i = static_cast<int>((core.port_rr + static_cast<uint32_t>(k)) & 1);
+                if (!core.ports[i] || core.issued_port[i] >= core.quota_port[i] || core.targets[i].empty())
+                    continue;
+                if (!core.ports[i]->chi_exist_credit(chi_interface::Req_CHANNEL)) {
+                    any_credit_miss = true;
+                    continue;
+                }
+                pick = i;
                 break;
             }
-            const auto& tgt = core.targets[core.ha_cursor % core.targets.size()];
-            core.ha_cursor = (core.ha_cursor + 1) % static_cast<uint32_t>(core.targets.size());
+            if (pick < 0) {
+                if (any_credit_miss) ++blocked;
+                break;
+            }
+            core.port_rr = static_cast<uint32_t>(pick + 1) & 1u;
+            Endpoint* port = core.ports[pick];
+            const auto n = static_cast<uint32_t>(core.targets[pick].size());
+            const auto& tgt = core.targets[pick][core.cursor[pick] % n];
+            core.cursor[pick] = (core.cursor[pick] + 1) % n;
             Transaction t;
             t.id = next_id++;
             t.src_die = port->die_id;
@@ -200,6 +221,7 @@ class TrafficGen {
             t.accepted = cycle;
             ++accepted;
             ++core.issued;
+            ++core.issued_port[pick];
             ++core.inflight;
             auto& g = groups[core.group];
             ++g.inflight;
@@ -208,7 +230,7 @@ class TrafficGen {
             txns.push_back(t);
             record_event("accepted", cycle, t, 0, 0);
             if (op == TrafficOp::Write) {
-                core.write_q.push_back({port, tgt.encoded, t.id, beats_per_txn});
+                core.write_q.push_back({port, tgt.encoded, tgt.die, t.id, beats_per_txn});
                 flush_write_data(core);
             }
         }

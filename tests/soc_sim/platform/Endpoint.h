@@ -71,7 +71,9 @@ class Endpoint : public chi_public_modules::ChiModule {
     uint32_t encoded_port = 0;
     uint32_t freq_div = 1;
     uint32_t ha_service_delay = 8;
+    uint32_t service_delay = 8;
     uint32_t beats_per_txn = 1;
+    bool responder = false;
     uint64_t rx_req = 0, rx_rsp = 0, rx_snp = 0, rx_dat = 0;
     uint64_t tx_req = 0, tx_rsp = 0, tx_snp = 0, tx_dat = 0;
     uint64_t credit_grants = 0;
@@ -188,7 +190,7 @@ class Endpoint : public chi_public_modules::ChiModule {
 
     void enqueue_read_reply(const chi_interface::CHIReqInfo& req) {
         PendingReply reply;
-        reply.ready_tick = static_cast<uint64_t>(g_soc_time) + ha_service_delay;
+        reply.ready_tick = static_cast<uint64_t>(g_soc_time) + service_delay;
         reply.dat_beats = req.flit_paid ? req.flit_paid : beats_per_txn;
         if (!reply.dat_beats) reply.dat_beats = 1;
         reply.req = req;
@@ -197,7 +199,7 @@ class Endpoint : public chi_public_modules::ChiModule {
 
     void enqueue_write_comp(const chi_interface::CHIReqInfo& req) {
         PendingReply reply;
-        reply.ready_tick = static_cast<uint64_t>(g_soc_time) + ha_service_delay;
+        reply.ready_tick = static_cast<uint64_t>(g_soc_time) + service_delay;
         reply.send_rsp = true;
         reply.req = req;
         replies.push_back(reply);
@@ -211,8 +213,8 @@ class Endpoint : public chi_public_modules::ChiModule {
         for (uint32_t sub = 0; sub < port()->sub_count(chi_interface::Req_CHANNEL); ++sub) {
             while (chi_get_flit(chi_interface::Req_CHANNEL, &req, 0, sub)) {
                 ++rx_req;
-                if (role == EndpointRole::Ha) {
-                    bottom_req_add(die_id, -1);
+                if (role == EndpointRole::Ha || responder) {
+                    if (role == EndpointRole::Ha) bottom_req_add(die_id, -1);
                     if (req.flit_opcode == kWriteOp) {
                         uint32_t beats = req.flit_paid ? req.flit_paid : beats_per_txn;
                         if (!beats) beats = 1;
@@ -235,7 +237,7 @@ class Endpoint : public chi_public_modules::ChiModule {
         for (uint32_t sub = 0; sub < port()->sub_count(chi_interface::Rsp_CHANNEL); ++sub) {
             while (chi_get_flit(chi_interface::Rsp_CHANNEL, &rsp, 0, sub)) {
                 ++rx_rsp;
-                if (role == EndpointRole::Aic || role == EndpointRole::Coc)
+                if ((role == EndpointRole::Aic || role == EndpointRole::Coc) && !responder)
                     completed_txns.push_back(rsp.flit_txnid);
                 else if (role == EndpointRole::Dio || role == EndpointRole::Sllc)
                     ingress_rsp.push_back(rsp);
@@ -244,7 +246,7 @@ class Endpoint : public chi_public_modules::ChiModule {
         for (uint32_t sub = 0; sub < port()->sub_count(chi_interface::Snp_CHANNEL); ++sub) {
             while (chi_get_flit(chi_interface::Snp_CHANNEL, &snp, 0, sub)) {
                 ++rx_snp;
-                if (role == EndpointRole::Aic || role == EndpointRole::Coc)
+                if ((role == EndpointRole::Aic || role == EndpointRole::Coc) && !responder)
                     completed_snp.push_back(snp.flit_txnid);
                 else if (role == EndpointRole::Dio || role == EndpointRole::Sllc)
                     ingress_snp.push_back(snp);
@@ -253,8 +255,8 @@ class Endpoint : public chi_public_modules::ChiModule {
         for (uint32_t sub = 0; sub < port()->sub_count(chi_interface::Dat_CHANNEL); ++sub) {
             while (chi_get_flit(chi_interface::Dat_CHANNEL, &dat, 0, sub)) {
                 ++rx_dat;
-                if (role == EndpointRole::Ha) {
-                    bottom_dat_add(die_id, -1);
+                if (role == EndpointRole::Ha || responder) {
+                    if (role == EndpointRole::Ha) bottom_dat_add(die_id, -1);
                     auto it = write_beats_left.find(dat.flit_txnid);
                     if (it != write_beats_left.end()) {
                         if (it->second) --it->second;
@@ -273,7 +275,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                 } else if (role == EndpointRole::Dio && die_id >= 12) {
                     bottom_dat_add(die_id, -1);
                     ingress_dat.push_back(dat);
-                } else if (role == EndpointRole::Aic || role == EndpointRole::Coc) {
+                } else if (role == EndpointRole::Aic || (role == EndpointRole::Coc && !responder)) {
                     completed_dat.push_back(dat.flit_txnid);
                 } else if (role == EndpointRole::Dio || role == EndpointRole::Sllc) {
                     ingress_dat.push_back(dat);
@@ -309,9 +311,9 @@ class Endpoint : public chi_public_modules::ChiModule {
                 }
             }
             if (!stalled && reply.dat_beats) {
-                if ((role == EndpointRole::Ha &&
-                     (!g_cross_dat_tokens || !bottom_dat_can_inject(die_id))) ||
-                    !chi_exist_credit(chi_interface::Dat_CHANNEL)) {
+                const bool gate_bottom = role == EndpointRole::Ha &&
+                    (!g_cross_dat_tokens || !bottom_dat_can_inject(die_id));
+                if (gate_bottom || !chi_exist_credit(chi_interface::Dat_CHANNEL)) {
                     stalled = true;
                 } else {
                     chi_interface::CHIDatInfo dat{};

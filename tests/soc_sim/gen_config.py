@@ -25,8 +25,11 @@ ASSUMPTIONS = [
     "D2D 0x00-0x1f: two ports per V ring at CS0 and last CS, 1x1.",
     "D2U 0x20-0x29: 1x2 on adjacent V rings at CS 16/18.",
     "Link rows after Topology FullRing only override latency/weighted_latency of existing neighbors. LEFT-port latency sum per ring is forced even because TRingConfig asserts m_oneCycleLatency % 2 == 0.",
-    "Source-side flowCtrl_En is false by default; --flow-control on writes Req overlays for top rings and all 28 bottom rings.",
-    "flowCtrl_Static_CS is (1<<cs_num)-1 on UP and DOWN so every CS participates when flow control is on.",
+    "Source-side flowCtrl_En is false by default; --flow-control req writes Req overlays, req_dat also writes Dat overlays.",
+    "flowCtrl_Static_CS is (1<<cs_num)-1 on UP and DOWN so every CS participates when flow control is on (hardware bitmap is 0x55555 even CS only).",
+    "Single-die COC L1.5 runs omit top-die 3DIO ConnectDev (--top-3dio off) so each CS has one UP NI and per-CS counters map 1:1 to AIC/COC ports.",
+    "AIC/COC TBridge freqDivision is 1 in the harness so inject can exceed the 0.5625 flit/cycle token refill (rate 72/128) and source-side FC can bind.",
+    "Single-die COC L1.5 runs disable Dat reservedChangeRingSlot / sta_leaf_tag / dyn_leaf_tag. Those reserved slots sit on AIC CS (0/2/4/6/8) and were observed to pin write DAT in NI share buffers with valid_hw=0.",
     "Top-facing bottom 3DIO 0x100-0x11d hang as 1x2 DOWN on the same V-ring CS as HA UP so HA→3DIO return is 0-hop; leftover 3DIO stay on H/V UP.",
     "shareBufferEn with singleSplitEn leaves flits in share (inputBufferFlow only drains share when doubleSplitEn). Reconstruction uses share+doubleSplit on AIC/HA/3DIO including the 8 ha_special_routing ports so inject can reach the highway.",
     "TBridge.cpp:393 binds a null flit_addr for device-injected RSP/DAT (original UB under UBSan). Closed-loop return uses SNP on the Mux3dio sideband after HA receives REQ on the NoC.",
@@ -188,9 +191,9 @@ def write_ring_csv(path: Path, cs_num: int, extra=None, links=None):
     write(path, "\n".join(rows))
 
 
-def generate_top(out: Path, flow_on: bool):
+def generate_top(out: Path, flow_req: bool, flow_dat: bool, top_3dio: bool):
     cfg = out / "parameter_AI_top" / "ring_cfg"
-    write_port_tomls(cfg, flow_on)
+    write_port_tomls(cfg, flow_req)
     aic = str(cfg / "port_aic.toml")
     coc = str(cfg / "port_coc.toml")
     dio = str(cfg / "port_3dio.toml")
@@ -219,11 +222,14 @@ def generate_top(out: Path, flow_on: bool):
         lines.append(connect_1x1("COC", port, ring, cs, "UP", coc))
     for g in range(8):
         lines.append(f"portIdGroup {g}  {hex_port(0x40 + 2 * g)} {hex_port(0x41 + 2 * g)}")
-    # DOWN on CS that already have AIC UP so the CS is never DOWN-only
-    # (TCsHighWay::tryLocalToWay null-deref when UP is missing).
-    top_3dio_cs = [0, 2, 4, 6, 8]
-    for i, cs in enumerate(top_3dio_cs):
-        lines.append(connect_1x2("3DIO", 0x100 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio))
+    dio_ports = []
+    if top_3dio:
+        # DOWN on CS that already have AIC UP so the CS is never DOWN-only
+        # (TCsHighWay::tryLocalToWay null-deref when UP is missing).
+        top_3dio_cs = [0, 2, 4, 6, 8]
+        for i, cs in enumerate(top_3dio_cs):
+            lines.append(connect_1x2("3DIO", 0x100 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio))
+            dio_ports.append(0x100 + i)
     write(cfg / "manyring.csv", "\n".join(lines))
 
     common = [
@@ -243,14 +249,20 @@ def generate_top(out: Path, flow_on: bool):
     hot = {(9, 10), (10, 11), (20, 0)}
     for ring in (0, 1):
         write_ring_csv(cfg / f"Network_parameter{ring}.csv", TOP_CS, links=link_overrides(TOP_CS, 3, hot))
-        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_on, TOP_CS)))
-        dat = ["reservedChangeRingSlot true",
-               "sta_leaf_tag_cc_cs 0 2 4 6 8",
-               "sta_leaf_tag_cw_cs 1 3 5 7 9",
-               "dyn_leaf_tag_en true",
-               "dyn_leaf_tag_monitor_window 100",
-               "dyn_leaf_tag_th 80 90 95",
-               "dyn_leaf_tag_num 1 2 3"]
+        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req, TOP_CS)))
+        if top_3dio:
+            dat = ["reservedChangeRingSlot true",
+                   "sta_leaf_tag_cc_cs 0 2 4 6 8",
+                   "sta_leaf_tag_cw_cs 1 3 5 7 9",
+                   "dyn_leaf_tag_en true",
+                   "dyn_leaf_tag_monitor_window 100",
+                   "dyn_leaf_tag_th 80 90 95",
+                   "dyn_leaf_tag_num 1 2 3"]
+        else:
+            dat = ["reservedChangeRingSlot false",
+                   "dyn_leaf_tag_en false"]
+        if flow_dat:
+            dat.extend(flow_req_overlay(True, TOP_CS))
         write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat))
     return {
         "die": "top",
@@ -259,8 +271,10 @@ def generate_top(out: Path, flow_on: bool):
         "cs_num": TOP_CS,
         "aic": sorted(aic_map),
         "coc": sorted(coc_map),
-        "3dio": list(range(0x100, 0x100 + TOP_3DIO_COUNT)),
-        "flowCtrl_En": flow_on,
+        "3dio": dio_ports,
+        "flowCtrl_En_req": flow_req,
+        "flowCtrl_En_dat": flow_dat,
+        "flowCtrl_En": flow_req or flow_dat,
     }
 
 
@@ -435,21 +449,38 @@ def validate(top_meta, bot_meta, out: Path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=REPO / "artifacts/soc_sim/config")
-    parser.add_argument("--flow-control", choices=("off", "on"), default="off")
+    parser.add_argument("--flow-control", choices=("off", "on", "req", "req_dat"), default="off",
+                        help="on is an alias for req")
+    parser.add_argument("--top-3dio", choices=("on", "off"), default="on")
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    top = generate_top(out, args.flow_control == "on")
-    bot = generate_bottom(out, args.flow_control == "on")
-    validate(top, bot, out)
+    flow = "req" if args.flow_control == "on" else args.flow_control
+    flow_req = flow in ("req", "req_dat")
+    flow_dat = flow == "req_dat"
+    top_3dio = args.top_3dio == "on"
+    top = generate_top(out, flow_req, flow_dat, top_3dio)
+    bot = generate_bottom(out, flow_req)
+    if top_3dio:
+        validate(top, bot, out)
+    else:
+        errors = occupied_slots((out / "parameter_AI_top/ring_cfg/manyring.csv").read_text())
+        errors.extend(occupied_slots((out / "parameter_AI_bottom/ring_cfg/manyring.csv").read_text()))
+        if len(top["aic"]) != 20 or len(top["coc"]) != 16:
+            errors.append("top AIC/COC counts")
+        if errors:
+            raise RuntimeError("; ".join(errors[:8]))
     record = {
         "source_documents": ["noc_setup.md", "flowcontrol_setup.md"],
         "assumptions": ASSUMPTIONS,
-        "flow_control": args.flow_control,
+        "flow_control": flow,
+        "top_3dio": args.top_3dio,
         "flow_control_scope": {
-            "top_req_rings": [0, 1],
-            "bottom_req_rings": list(range(28)),
+            "top_req_rings": [0, 1] if flow_req else [],
+            "top_dat_rings": [0, 1] if flow_dat else [],
+            "bottom_req_rings": list(range(28)) if flow_req else [],
             "static_cs": "all_cs",
+            "hardware_static_cs": "0x55555 even CS only",
         },
         "top": top,
         "bottom": bot,

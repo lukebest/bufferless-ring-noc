@@ -62,6 +62,7 @@ class Soc {
     std::string mode;
     std::string op_name = "read";
     std::string flow_control = "off";
+    std::string target_name = "ha";
     uint64_t max_cycles = 200;
     uint32_t max_outstanding = 512;
     uint32_t txns_per_pair = 4;
@@ -69,6 +70,7 @@ class Soc {
     uint32_t beat_bytes = 64;
     uint32_t sample_every = 500;
     uint32_t top_die_count = 12;
+    uint32_t l15_latency = 8;
     bool connect_devices = false;
     bool run_traffic = false;
     std::vector<uint32_t> die_ids;
@@ -96,9 +98,12 @@ class Soc {
     Endpoint* find_ep(uint32_t die_id, uint32_t raw_port);
     void dump_routes(DieBox& die);
     void dump_return_routes();
+    void dump_top_routes();
+    void dump_ring_counts();
     void sample_occupancy();
     void sample_groups();
     void explicit_init(DieBox& die);
+    bool route_ok(DieBox& die, uint32_t channel, uint32_t src_enc, uint32_t dst_enc) const;
 };
 
 } // namespace soc_sim

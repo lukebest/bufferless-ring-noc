@@ -1,25 +1,22 @@
 #!/usr/bin/env python3
-"""Build a self-contained HTML makespan report from one or four soc_sim runs."""
+"""Build an HTML makespan report with external PNG figures."""
 import argparse
-import base64
 import csv
 import hashlib
-import io
 import json
+import math
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 
+AIC_R0 = {0: 0x0, 2: 0x2, 4: 0x4, 6: 0x6, 8: 0x8, 11: 0xa, 13: 0xc, 15: 0xe, 17: 0x10, 19: 0x12}
+COC_R0 = {1: 0x40, 3: 0x42, 5: 0x44, 7: 0x46, 12: 0x48, 14: 0x4a, 16: 0x4c, 18: 0x4e}
+EMPTY = {9: "RBIST", 10: "MN", 20: "DISP"}
+
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def fig_to_b64(fig):
-    buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=120, bbox_inches="tight")
-    return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 def load_csv(path: Path):
@@ -30,7 +27,7 @@ def load_csv(path: Path):
 
 
 def stage_csv(run: Path, filename: str, stage=None):
-    stages = [stage] if stage else ("C", "B", "A")
+    stages = [stage] if stage else ("T", "C", "B", "A")
     for name in stages:
         for path in (run / name / "out" / filename, run / name / filename):
             rows = load_csv(path)
@@ -44,53 +41,32 @@ def load_run(run: Path):
     assumptions = json.loads((run / "assumptions.json").read_text()) if (run / "assumptions.json").exists() else {}
     progress, stage = stage_csv(run, "group_progress.csv")
     summary, _ = stage_csv(run, "group_summary.csv", stage or None)
-    dio, _ = stage_csv(run, "dio_counts.csv", stage or None)
-    occ, _ = stage_csv(run, "ring_occ.csv", stage or None)
-    ret, _ = stage_csv(run, "return_routes.csv", stage or None)
+    ring, _ = stage_csv(run, "core_ring_summary.csv", stage or None)
+    ring_detail, _ = stage_csv(run, "core_ring_counts.csv", stage or None)
+    routes, _ = stage_csv(run, "top_routes.csv", stage or None)
     cycles, _ = stage_csv(run, "cycles.csv", stage or None)
     stage_sum = {}
     if stage and (run / stage / "summary.json").exists():
         stage_sum = json.loads((run / stage / "summary.json").read_text())
+    flow = meta.get("flow_control") or stage_sum.get("flow_control") or "off"
+    if flow == "on":
+        flow = "req"
     return {
         "path": run,
         "meta": meta,
         "assumptions": assumptions,
         "progress": progress,
         "summary": summary,
-        "dio": dio,
-        "occ": occ,
-        "return_routes": ret,
+        "ring": ring,
+        "ring_detail": ring_detail,
+        "routes": routes,
         "cycles": cycles,
         "stage": stage,
         "stage_sum": stage_sum,
         "op": meta.get("op") or stage_sum.get("op") or "read",
-        "flow": meta.get("flow_control") or stage_sum.get("flow_control") or "off",
+        "flow": flow,
+        "target": meta.get("target") or stage_sum.get("target") or "ha",
     }
-
-
-def return_frac(rows):
-    if not rows:
-        return 0.0, 0, 0
-    arrived = sum(1 for r in rows if r.get("arrived") in ("1", "true", "True"))
-    return 100.0 * arrived / len(rows), arrived, len(rows)
-
-
-def dio_totals(rows):
-    rx = tx = 0
-    for r in rows:
-        rx += int(r.get("rx_req") or 0) + int(r.get("rx_rsp") or 0) + int(r.get("rx_dat") or 0)
-        tx += int(r.get("tx_req") or 0) + int(r.get("tx_rsp") or 0) + int(r.get("tx_dat") or 0)
-    return rx, tx
-
-
-def occ_total(rows):
-    return sum(int(r.get("highway") or 0) for r in rows)
-
-
-def inject_fail(rows):
-    if not rows:
-        return 0
-    return int(rows[-1].get("ni_inject_fail") or 0)
 
 
 def global_makespan(summary_rows):
@@ -103,29 +79,110 @@ def global_makespan(summary_rows):
     return max(lasts) - min(firsts)
 
 
+def core_finish(bundle, g):
+    if not bundle:
+        return 0.0
+    for r in bundle["summary"]:
+        if int(r["group"]) == g:
+            return float(r.get("last_done_ns") or 0)
+    return 0.0
+
+
+def draw_topology(fig_path: Path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    fig, axes = plt.subplots(1, 2, figsize=(11.2, 5.4))
+    for ax, title, odd in ((axes[0], "Ring 0 (even ports)", False),
+                           (axes[1], "Ring 1 (odd ports)", True)):
+        n = 21
+        xs, ys = [], []
+        for i in range(n):
+            ang = 2 * math.pi * i / n - math.pi / 2
+            xs.append(math.cos(ang))
+            ys.append(math.sin(ang))
+        ax.plot(xs + [xs[0]], ys + [ys[0]], color="#9aa0a6", lw=1.1, zorder=1)
+        for i in range(n):
+            if i in AIC_R0:
+                port = AIC_R0[i] + (1 if odd else 0)
+                color, marker, label = "#277da1", "o", f"CS{i}\nAIC 0x{port:x}"
+            elif i in COC_R0:
+                port = COC_R0[i] + (1 if odd else 0)
+                color, marker, label = "#f3722c", "s", f"CS{i}\nCOC 0x{port:x}"
+            else:
+                color, marker, label = "#8d99ae", "D", f"CS{i}\n{EMPTY[i]}"
+            ax.scatter([xs[i]], [ys[i]], s=90, c=color, marker=marker, zorder=3, edgecolors="white")
+            ax.annotate(label, (xs[i], ys[i]), textcoords="offset points",
+                        xytext=(0, 8 if ys[i] >= 0 else -16), ha="center", fontsize=6)
+        ax.set_aspect("equal")
+        ax.axis("off")
+        ax.set_title(title)
+        ax.set_xlim(-1.45, 1.45)
+        ax.set_ylim(-1.45, 1.45)
+    axes[0].legend(handles=[
+        Line2D([0], [0], marker="o", color="w", markerfacecolor="#277da1", markersize=8, label="AIC"),
+        Line2D([0], [0], marker="s", color="w", markerfacecolor="#f3722c", markersize=8, label="COC L1.5"),
+        Line2D([0], [0], marker="D", color="w", markerfacecolor="#8d99ae", markersize=8, label="empty CS"),
+    ], loc="lower center", ncol=3, fontsize=8, frameon=False)
+    fig.suptitle("Top die: 2 independent 21-CS HRings (no ConnectPoint)")
+    fig.tight_layout()
+    fig.savefig(fig_path, dpi=120, bbox_inches="tight")
+    plt.close(fig)
+
+
+def save_fig(fig, path: Path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=120, bbox_inches="tight")
+
+
+def html_escape(text):
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", nargs="?", type=Path)
     parser.add_argument("--read-off", type=Path)
     parser.add_argument("--read-on", type=Path)
+    parser.add_argument("--read-req", type=Path)
+    parser.add_argument("--read-req-dat", type=Path)
     parser.add_argument("--write-off", type=Path)
     parser.add_argument("--write-on", type=Path)
+    parser.add_argument("--write-req", type=Path)
+    parser.add_argument("--write-req-dat", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
     labeled = []
     if args.run_dir:
         labeled.append((None, load_run(args.run_dir.resolve())))
-    for key, path in (("read_off", args.read_off), ("read_on", args.read_on),
-                      ("write_off", args.write_off), ("write_on", args.write_on)):
+    for key, path in (
+        ("read_off", args.read_off or args.read_on),
+        ("read_req", args.read_req),
+        ("read_req_dat", args.read_req_dat),
+        ("write_off", args.write_off),
+        ("write_req", args.write_req or args.write_on),
+        ("write_req_dat", args.write_req_dat),
+    ):
         if path:
             labeled.append((key, load_run(path.resolve())))
     if not labeled:
-        parser.error("need a run_dir or --read-off/--read-on/--write-off/--write-on")
+        parser.error("need a run_dir or labeled --read-off/--read-req/...")
 
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
+    if args.output:
+        out = args.output
+    elif args.run_dir:
+        out = args.run_dir.resolve() / "report.html"
+    else:
+        out = Path("report.html")
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
 
     manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
     hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
@@ -133,217 +190,308 @@ def main():
 
     figures = []
 
-    def add_fig(title, fig):
-        figures.append((title, fig_to_b64(fig)))
+    def add_fig(title, fig, name):
+        path = figs / name
+        save_fig(fig, path)
         plt.close(fig)
+        figures.append((title, f"report_figs/{name}"))
+
+    draw_topology(figs / "topology.png")
+    figures.append(("Top die ring topology", "report_figs/topology.png"))
 
     by_op = {"read": {}, "write": {}}
     for key, data in labeled:
-        op = data["op"]
-        flow = data["flow"]
-        by_op.setdefault(op, {})[flow] = data
+        by_op.setdefault(data["op"], {})[data["flow"]] = data
 
-    def die_finish(bundle, g):
-        if not bundle:
-            return 0.0
-        for r in bundle["summary"]:
-            if int(r["group"]) == g:
-                return float(r.get("last_done_ns") or 0)
-        return 0.0
+    flows_order = ("off", "req", "req_dat")
+    flow_label = {"off": "FC off", "req": "FC on (Req)", "req_dat": "FC on (Req+Dat)"}
+    colors = plt.cm.tab10.colors
 
-    fig, ax = plt.subplots(figsize=(7.2, 4))
-    labels, values = [], []
+    fig, ax = plt.subplots(figsize=(7.6, 4.2))
+    labels, values, bar_colors = [], [], []
+    palette = ["#277da1", "#4d908e", "#90be6d", "#f8961e", "#f3722c", "#f94144"]
+    i = 0
     for op in ("read", "write"):
-        for flow in ("off", "on"):
+        for flow in flows_order:
             data = (by_op.get(op) or {}).get(flow)
             if not data:
                 continue
-            labels.append(f"{op}\nFC {flow}")
+            labels.append(f"{op}\n{flow_label[flow]}")
             values.append(global_makespan(data["summary"]))
+            bar_colors.append(palette[i % len(palette)])
+            i += 1
     if values:
-        ax.bar(labels, values, color=["#277da1", "#4d908e", "#f8961e", "#f3722c"][:len(values)])
+        ax.bar(labels, values, color=bar_colors)
         ax.set_ylabel("makespan (ns)")
-        ax.set_title("Makespan: all 120 cores on 12 top dies finished")
+        ax.set_title("Makespan: all 10 AI cores finished")
         for i, v in enumerate(values):
             ax.text(i, v, f"{v:.1f}", ha="center", va="bottom", fontsize=8)
-        add_fig("makespan (all cores)", fig)
+        add_fig("makespan (10 AI cores)", fig, "makespan.png")
     else:
         plt.close(fig)
+
+    xmax = {}
+    ymax = {}
+    for op, flows in by_op.items():
+        xs, ys = [0.0], [0]
+        for data in flows.values():
+            for r in data["progress"]:
+                if int(r["group"]) <= 9:
+                    xs.append(float(r["time_ns"]))
+                    ys.append(int(r["bytes_done"]))
+        xmax[op] = max(xs)
+        ymax[op] = max(ys)
 
     for op in ("read", "write"):
         flows = by_op.get(op) or {}
         if not flows:
             continue
-        fig, ax = plt.subplots(figsize=(10, 5.5))
-        colors = plt.cm.tab20.colors
-        for flow, data in flows.items():
-            style = "-" if flow == "off" else "--"
-            rows = data["progress"]
+        for flow in flows_order:
+            data = flows.get(flow)
+            if not data:
+                continue
+            fig, ax = plt.subplots(figsize=(10, 5.4))
             groups = {}
-            for r in rows:
+            for r in data["progress"]:
                 groups.setdefault(int(r["group"]), []).append(r)
             for g, series in sorted(groups.items()):
+                if g > 9:
+                    continue
                 xs = [float(r["time_ns"]) for r in series]
                 ys = [int(r["bytes_done"]) for r in series]
-                label = f"T{g} FC {flow}"
-                ax.plot(xs, ys, style, color=colors[g % len(colors)], label=label, lw=1.4)
-        ax.set_xlabel("time (ns)")
-        ax.set_ylabel("bytes transferred")
-        ax.set_title(f"{op} completion by top-die group")
-        ax.legend(ncol=4, fontsize=7)
-        add_fig(f"{op} group completion", fig)
+                ax.plot(xs, ys, "-", color=colors[g % len(colors)], label=f"C{g}", lw=1.4)
+            ax.set_xlabel("time (ns)")
+            ax.set_ylabel("bytes transferred")
+            ax.set_title(f"{op} {flow_label[flow]}: 10 AI cores, cumulative completed bytes")
+            if xmax.get(op):
+                ax.set_xlim(0, xmax[op] * 1.02)
+            if ymax.get(op):
+                ax.set_ylim(0, ymax[op] * 1.05)
+            ax.legend(ncol=5, fontsize=8)
+            add_fig(f"{op} {flow_label[flow]} completion", fig, f"{op}_{flow}_completion.png")
 
-        fig, ax = plt.subplots(figsize=(9, 4))
-        labels, off_v, on_v = [], [], []
-        off = flows.get("off")
-        on = flows.get("on")
-        groups = set()
-        if off:
-            groups.update(int(r["group"]) for r in off["summary"])
-        if on:
-            groups.update(int(r["group"]) for r in on["summary"])
-        for g in sorted(groups):
-            labels.append(f"T{g}")
-            off_v.append(die_finish(off, g))
-            on_v.append(die_finish(on, g))
-        x = range(len(labels))
-        if off:
-            ax.bar([i - 0.18 for i in x[:len(off_v)]], off_v, 0.36, label="FC off")
-        if on:
-            ax.bar([i + 0.18 for i in x[:len(on_v)]], on_v, 0.36, label="FC on")
-        ax.set_xticks(list(x))
-        ax.set_xticklabels(labels)
-        ax.set_ylabel("last core done (ns)")
-        ax.set_title(f"{op}: when each top die's 10 cores finished")
-        ax.legend()
-        add_fig(f"{op} per-die finish", fig)
+            fig, ax = plt.subplots(figsize=(9.2, 4.2))
+            cores = sorted(int(r["group"]) for r in data["summary"] if int(r["group"]) <= 9)
+            ys = [core_finish(data, g) for g in cores]
+            ax.bar([f"C{g}" for g in cores], ys, color="#277da1")
+            ax.set_ylabel("last txn done (ns)")
+            ax.set_title(f"{op} {flow_label[flow]}: when each AI core finished")
+            for i, v in enumerate(ys):
+                ax.text(i, v, f"{v:.0f}", ha="center", va="bottom", fontsize=7)
+            add_fig(f"{op} {flow_label[flow]} per-core finish", fig, f"{op}_{flow}_finish.png")
 
-    fig, axes = plt.subplots(1, max(1, len(labeled)), figsize=(4.2 * max(1, len(labeled)), 3.6))
-    if len(labeled) == 1:
-        axes = [axes]
-    for ax, (key, data) in zip(axes, labeled):
-        rx, tx = dio_totals(data["dio"])
-        hw = occ_total(data["occ"])
-        inj = inject_fail(data["cycles"])
-        ax.bar(["3DIO rx", "3DIO tx", "ring leftover", "NI inject fail"],
-               [rx, tx, hw, inj], color=["#277da1", "#43aa8b", "#f94144", "#f8961e"])
-        ax.set_title((key or f"{data['op']}_{data['flow']}"))
-        ax.tick_params(axis="x", rotation=20)
-    add_fig("3DIO vs ring leftovers", fig)
+            fig, ax = plt.subplots(figsize=(10, 4.4))
+            metrics = ("inject_succ", "inject_fail", "eject_succ", "eject_fail")
+            metric_colors = ["#277da1", "#f94144", "#43aa8b", "#f8961e"]
+            rows = {int(r["core"]): r for r in data["ring"]}
+            core_ids = [c for c in range(10) if c in rows]
+            x = range(len(core_ids))
+            width = 0.18
+            for i, metric in enumerate(metrics):
+                vals = [int(rows[c].get(metric) or 0) for c in core_ids]
+                ax.bar([xi + (i - 1.5) * width for xi in x], vals, width,
+                       label=metric, color=metric_colors[i])
+            ax.set_xticks(list(x))
+            ax.set_xticklabels([f"C{c}" for c in core_ids])
+            ax.set_ylabel("count")
+            ax.set_title(f"{op} {flow_label[flow]}: on-ring / off-ring (success=flits, fail=cycle events)")
+            ax.legend(fontsize=8)
+            add_fig(f"{op} {flow_label[flow]} ring counters", fig, f"{op}_{flow}_ring.png")
 
     first_meta = labeled[0][1]["meta"]
     first_sum = labeled[0][1]["stage_sum"]
     os_n = first_meta.get("outstanding", first_sum.get("traffic", {}).get("outstanding", 512))
     bpt = first_meta.get("bytes_per_txn", first_sum.get("traffic", {}).get("bytes_per_txn", 512))
-    mux = first_sum.get("mux", {})
+    target = labeled[0][1]["target"]
+
     html = [
-        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Makespan report</title>",
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Top die COC L1.5 makespan</title>",
         "<style>body{font-family:sans-serif;max-width:1100px;margin:24px auto;color:#133}",
-        "table{border-collapse:collapse;width:100%}td,th{border:1px solid #9aa;padding:6px}",
+        "table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #9aa;padding:6px}",
         "th{background:#edf2f4}.bad{background:#f8d7da}.ok{background:#d8f3dc}",
-        "img{max-width:100%;border:1px solid #ccc;margin:8px 0}</style></head><body>",
-        "<h1>12 top die × 10 AI core HA makespan</h1>",
-        "<p>Makespan is the end-to-end time until <b>every core on every top die</b> "
-        "has finished the read (or the write): "
-        "max(last_done) − min(first_issue) across all 12 dies × 10 cores. "
-        "Per-die last_done is only when that die's 10 cores finished, not makespan. "
-        "Outstanding = {}. Bytes/txn = {} ({} beats at 64B). "
-        "Mux occupancy = pipe {} + AFIFO {} + 2×rx/tx {}. "
-        "HA scope = home bottom die 96 ports. Return path uses real NoC DAT/RSP "
-        "(top-facing 3DIO remounted as V-ring DOWN on HA CS). Sanitizers off "
-        "(TBridge.cpp:393). Original src/ hashes {}.</p>".format(
-            os_n, bpt, max(1, int(bpt) // 64),
-            mux.get("pipe", 20), mux.get("afifo_depth", 15), mux.get("rx_tx_buffer", 5),
-            "match" if hash_ok else "CHANGED"),
+        "img{max-width:100%;border:1px solid #ccc;margin:8px 0}",
+        "code{background:#f4f1ea;padding:1px 4px}</style></head><body>",
+        "<h1>Top die COC L1.5 makespan vs source-side flow control</h1>",
+        "<p>Single top die, 10 AI cores. Every AIC-issued read or write hits a COC L1.5 buffer "
+        "on the same HRing (no 3DIO, no bottom die). Makespan is "
+        "<b>max(last_done) − min(first_issue)</b> across the 10 cores. "
+        "Outstanding = {}. Bytes/txn = {} ({} beats at 64 B). "
+        "AIC/COC <code>freqDivision=1</code> so a port can inject 1 flit/cycle; "
+        "token refill is 72/128 = 0.5625 flit/cycle when FC is on. "
+        "On-ring success counts flits; on-ring/off-ring fail counts cycle×direction events. "
+        "Original src/ hashes {}.</p>".format(
+            os_n, bpt, max(1, int(bpt) // 64), "match" if hash_ok else "CHANGED"),
+        "<h2>1. Top die hardware setup</h2>",
+        "<p>Reconstructed from <code>noc_setup.md</code> / <code>flowcontrol_setup.md</code>. "
+        "Two HRings, no VRing, no ConnectPoint — ring 0 and ring 1 are unreachable from each other. "
+        "Each HRing expands into 6 physical networks (req×1, rsp×2, snp×1, dat×2), 21 CS, FullRing. "
+        "AI core <code>c</code> = port <code>2c</code> (ring 0) + <code>2c+1</code> (ring 1) on the same CS index. "
+        "Even AIC ports can reach the 8 even COC ports; odd ports reach the 8 odd COC ports.</p>",
+        "<table><tr><th>item</th><th>value</th></tr>",
+        "<tr><td>rings</td><td>2 HRing × 21 CS, Topology FullRing</td></tr>",
+        "<tr><td>channels</td><td>req 1 / rsp 2 / snp 1 / dat 2</td></tr>",
+        "<tr><td>nodes per ring</td><td>10 AIC UP, 8 COC UP, CS9 RBIST / CS10 MN / CS20 DISP empty</td></tr>",
+        "<tr><td>clock</td><td>NoC 2.5 GHz (0.4 ns), AIC 1.5 GHz, L2B 2.2 GHz, flit 64 B</td></tr>",
+        "<tr><td>AIC buffers</td><td>share req13/rsp9/snp13/dat11, out 9/9/9/14, outLatency 1</td></tr>",
+        "<tr><td>COC buffers</td><td>share req/rsp/snp 14, dat 22, out 8; l1/l2 swap and ejectCbusy off</td></tr>",
+        "<tr><td>Dat extras</td><td>reservedChangeRingSlot, leaf tags CC 0/2/4/6/8 CW 1/3/5/7/9, dyn_leaf_tag_en</td></tr>",
+        "<tr><td>source FC</td><td>rate 72, credit 4, levels 8..56, window 64, timeout 128, spread 8; Static_CS = all CS</td></tr>",
+        "<tr><td>read path</td><td>AIC REQ → COC; COC returns 8×64 B DAT</td></tr>",
+        "<tr><td>write path</td><td>AIC REQ + 8 DAT → COC; COC returns 1 RSP</td></tr>",
+        "</table>",
+        "<h3>Topology</h3>",
+        "<img src='report_figs/topology.png' alt='top die topology'>",
+        "<h2>2. Makespan</h2>",
+        "<p>All 10 AI cores done. Target = {}.</p>".format(html_escape(target)),
+        "<table><tr><th>op</th><th>FC off (ns)</th><th>FC on Req (ns)</th><th>FC on Req+Dat (ns)</th>"
+        "<th>Req vs off %</th><th>Req+Dat vs off %</th></tr>",
     ]
 
-    html.append("<h2>Makespan</h2><p>All 12 top dies × 10 cores done.</p>"
-                "<table><tr><th>op</th><th>FC off (ns)</th><th>FC on (ns)</th><th>delta %</th></tr>")
     for op in ("read", "write"):
         flows = by_op.get(op) or {}
         if not flows:
             continue
-        goff = global_makespan(flows["off"]["summary"]) if "off" in flows else None
-        gon = global_makespan(flows["on"]["summary"]) if "on" in flows else None
-        gdelta = ""
-        if goff and gon is not None:
-            gdelta = "{:.1f}".format(100.0 * (gon - goff) / goff)
-        html.append(f"<tr><td>{op}</td><td>{goff if goff is not None else ''}</td>"
-                    f"<td>{gon if gon is not None else ''}</td><td>{gdelta}</td></tr>")
+        vals = {f: global_makespan(flows[f]["summary"]) if f in flows else None for f in flows_order}
+        def delta(a, b):
+            if a in (None, 0) or b is None:
+                return ""
+            return "{:.1f}".format(100.0 * (b - a) / a)
+        html.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+            op,
+            "" if vals["off"] is None else "{:.1f}".format(vals["off"]),
+            "" if vals["req"] is None else "{:.1f}".format(vals["req"]),
+            "" if vals["req_dat"] is None else "{:.1f}".format(vals["req_dat"]),
+            delta(vals.get("off"), vals.get("req")),
+            delta(vals.get("off"), vals.get("req_dat"))))
     html.append("</table>")
 
-    html.append("<h2>Runs</h2><table><tr><th>label</th><th>op</th><th>FC</th><th>stage</th>"
-                "<th>accepted</th><th>done</th><th>bytes</th><th>ticks</th>"
-                "<th>makespan ns</th><th>abort</th></tr>")
+    html.append("<h2>Findings</h2><ul>")
+    for op in ("read", "write"):
+        flows = by_op.get(op) or {}
+        if "off" not in flows:
+            continue
+        off_m = global_makespan(flows["off"]["summary"])
+        fcb = {}
+        for flow, data in flows.items():
+            fcb[flow] = sum(int(r.get("fc_blocked") or 0) for r in data["ring"])
+        if "req" in flows:
+            req_m = global_makespan(flows["req"]["summary"])
+            if abs(req_m - off_m) < 1e-6 and fcb.get("req", 0) == 0:
+                html.append(f"<li>{op}: FC on (Req) matches FC off. Token-bucket blocks = 0. "
+                            "REQ inject stays below 0.5625 flit/cycle (one REQ per 512 B transaction), "
+                            "so source FC on Req never binds.</li>")
+            else:
+                html.append(f"<li>{op}: FC on (Req) makespan {req_m:.1f} ns vs off {off_m:.1f} ns; "
+                            f"fc_blocked={fcb.get('req', 0)}.</li>")
+        if "req_dat" in flows:
+            dat_m = global_makespan(flows["req_dat"]["summary"])
+            coc_fcb = 0
+            for r in flows["req_dat"]["ring_detail"]:
+                if r.get("role") == "coc":
+                    coc_fcb += int(r.get("fc_blocked") or 0)
+            html.append(f"<li>{op}: FC on (Req+Dat) makespan {dat_m:.1f} ns vs off {off_m:.1f} ns "
+                        f"({0 if not off_m else 100.0*(dat_m-off_m)/off_m:.1f}%). "
+                        f"AIC fc_blocked={fcb.get('req_dat', 0)}, COC fc_blocked={coc_fcb}. "
+                        + ("AIC Dat token buckets bound (write data inject)." if fcb.get("req_dat", 0) else
+                           "COC Dat token buckets bound (read data return)." if coc_fcb else
+                           "Dat FC did not record token-bucket blocks.")
+                        + "</li>")
+    html.append("</ul>")
+
+    html.append("<h2>3. Runs</h2><table><tr><th>label</th><th>op</th><th>FC</th><th>accepted</th>"
+                "<th>done</th><th>bytes</th><th>ticks</th><th>makespan ns</th><th>abort</th></tr>")
     for key, data in labeled:
         t = data["stage_sum"].get("traffic", {})
         html.append(
-            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
             "<td>{}</td><td>{:.1f}</td><td>{}</td></tr>".format(
-                key or data["path"].name, data["op"], data["flow"], data["stage"],
+                html_escape(key or data["path"].name), data["op"], data["flow"],
                 t.get("accepted"), t.get("done"), t.get("bytes"),
                 data["stage_sum"].get("ticks"), global_makespan(data["summary"]),
-                data["stage_sum"].get("abort_note", "")))
+                html_escape(data["stage_sum"].get("abort_note", ""))))
     html.append("</table>")
 
-    html.append("<h2>When each top die finished</h2>")
+    html.append("<h2>4. Per-core finish and latency</h2>")
     for op in ("read", "write"):
         flows = by_op.get(op) or {}
         if not flows:
             continue
-        html.append(f"<h3>{op}</h3><table><tr><th>top die</th><th>FC off last_done (ns)</th>"
-                    "<th>FC on last_done (ns)</th><th>delta %</th></tr>")
+        html.append(f"<h3>{op}</h3><table><tr><th>core</th>")
+        for flow in flows_order:
+            if flow in flows:
+                html.append(f"<th>{flow_label[flow]} last_done (ns)</th><th>p50</th><th>p99</th>")
+        html.append("</tr>")
         groups = set()
         for data in flows.values():
-            groups.update(int(r["group"]) for r in data["summary"])
+            groups.update(int(r["group"]) for r in data["summary"] if int(r["group"]) <= 9)
         for g in sorted(groups):
-            off = die_finish(flows.get("off"), g) if "off" in flows else None
-            on = die_finish(flows.get("on"), g) if "on" in flows else None
-            if not flows.get("off"):
-                off = None
-            if not flows.get("on"):
-                on = None
-            delta = ""
-            if off not in (None, 0) and on is not None:
-                delta = "{:.1f}".format(100.0 * (on - off) / off)
-            html.append(f"<tr><td>T{g}</td><td>{off if off is not None else ''}</td>"
-                        f"<td>{on if on is not None else ''}</td><td>{delta}</td></tr>")
+            html.append(f"<tr><td>C{g}</td>")
+            for flow in flows_order:
+                if flow not in flows:
+                    continue
+                row = next((r for r in flows[flow]["summary"] if int(r["group"]) == g), None)
+                if not row:
+                    html.append("<td></td><td></td><td></td>")
+                    continue
+                html.append("<td>{:.1f}</td><td>{}</td><td>{}</td>".format(
+                    float(row.get("last_done_ns") or 0), row.get("lat_p50"), row.get("lat_p99")))
+            html.append("</tr>")
         html.append("</table>")
 
-    html.append("<h2>Return-route probe</h2><table><tr><th>run</th><th>arrived %</th><th>arrived/pairs</th></tr>")
+    html.append("<h2>5. On-ring / off-ring counts</h2>")
+    html.append("<p>Per AI core, summed across both ports and all channels/subs. "
+                "<code>inject_succ</code> / <code>eject_succ</code> are flit counts; "
+                "<code>inject_fail</code> / <code>eject_fail</code> are cycle×direction events. "
+                "<code>fc_blocked</code> is inject-fail attributed to the token bucket. "
+                "<code>tx_req+tx_dat</code> and <code>rx_rsp+rx_dat</code> are CHI endpoint checks.</p>")
     for key, data in labeled:
-        frac, ok, n = return_frac(data["return_routes"])
-        html.append(f"<tr><td>{key or data['path'].name}</td><td>{frac:.1f}</td><td>{ok}/{n}</td></tr>")
-    html.append("</table>")
+        if not data["ring"]:
+            continue
+        html.append("<h3>{} {}</h3>".format(data["op"], flow_label.get(data["flow"], data["flow"])))
+        html.append("<table><tr><th>core</th><th>inject succ</th><th>inject attempt</th><th>inject fail</th>"
+                    "<th>fc blocked</th><th>eject succ</th><th>eject fail</th>"
+                    "<th>tx_req</th><th>tx_dat</th><th>rx_rsp</th><th>rx_dat</th></tr>")
+        for r in data["ring"]:
+            html.append(
+                "<tr><td>C{core}</td><td>{inject_succ}</td><td>{inject_attempt}</td>"
+                "<td>{inject_fail}</td><td>{fc_blocked}</td><td>{eject_succ}</td>"
+                "<td>{eject_fail}</td><td>{tx_req}</td><td>{tx_dat}</td><td>{rx_rsp}</td>"
+                "<td>{rx_dat}</td></tr>".format(**{k: r.get(k, "") for k in
+                    ("core", "inject_succ", "inject_attempt", "inject_fail", "fc_blocked",
+                     "eject_succ", "eject_fail", "tx_req", "tx_dat", "rx_rsp", "rx_dat")}))
+        html.append("</table>")
+        coc = {"inject_succ": 0, "inject_fail": 0, "fc_blocked": 0, "eject_succ": 0, "eject_fail": 0}
+        for r in data["ring_detail"]:
+            if r.get("role") != "coc":
+                continue
+            for k in coc:
+                coc[k] += int(r.get(k) or 0)
+        html.append("<p>COC ports (all 16): inject_succ {inject_succ}, inject_fail {inject_fail}, "
+                    "fc_blocked {fc_blocked}, eject_succ {eject_succ}, eject_fail {eject_fail}.</p>".format(**coc))
 
-    html.append("<h2>Bottleneck note</h2><p>Each top die has 5 3DIO links. Mux3dio is a "
-                "fully pipelined pipe=20 plus AFIFO depth=15 / latency=6 and rx/tx bounce=5 "
-                "(occupancy pipe+AFIFO+2×bounce, hop delay pipe+AFIFO latency). Compare 3DIO "
-                "activity with leftover highway occupancy before reading makespan as a ring "
-                "result. Source-side flow control is enabled on top and all 28 bottom Req "
-                "overlays when FC=on. If FC on and off curves overlap, inject-fail counts "
-                "stayed below flowCtrlLevel and the limiter is the 3DIO/mux path, not "
-                "source-side token buckets. Identical numbers are reported as-is; they are "
-                "not a claim that flow control improved performance.</p>")
+    html.append("<h2>6. Configuration notes</h2><ul>")
+    html.append("<li>Hardware <code>flowCtrl_Static_CS</code> is <code>0x55555</code> (even CS). "
+                "This reconstruction enables every CS so all 10 cores see the same FC constraint.</li>")
+    html.append("<li>AIC/COC bridge <code>freqDivision</code> is 1 (hardware AIC clock is slower). "
+                "With freqDivision=2 the inject cap is 0.5 flit/cycle and rate 72 never binds.</li>")
+    html.append("<li>Top-die 3DIO ConnectDev is omitted so each CS has a single UP NI.</li>")
+    html.append("<li>Dat <code>reservedChangeRingSlot</code> / leaf tags are off for this single-die run. "
+                "Hardware places reserved COC slots on AIC CS 0/2/4/6/8; with them on, write DAT pinned "
+                "in NI share buffers with an empty valid highway.</li>")
+    html.append("</ul>")
 
-    html.append("<h2>Provenance</h2><table><tr><th>Original file</th><th>SHA-256</th></tr>")
+    html.append("<h2>7. Provenance</h2><table><tr><th>Original file</th><th>SHA-256</th></tr>")
     for item in manifest["files"]:
         ok = hashes[item["path"]] == item["sha256"]
         html.append(f"<tr class='{'ok' if ok else 'bad'}'><td>{item['path']}</td>"
                     f"<td>{'unchanged' if ok else 'CHANGED'}</td></tr>")
     html.append("</table>")
 
-    html.append("<h2>Figures</h2>")
-    for title, b64 in figures:
-        html.append(f"<h3>{title}</h3><img src='data:image/png;base64,{b64}' alt='{title}'>")
+    html.append("<h2>8. Figures</h2>")
+    for title, rel in figures:
+        html.append(f"<h3>{html_escape(title)}</h3><img src='{rel}' alt='{html_escape(title)}'>")
     html.append("</body></html>")
 
-    if args.output:
-        out = args.output
-    elif args.run_dir:
-        out = args.run_dir.resolve() / "report.html"
-    else:
-        out = Path("makespan_report.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(html))
     print("Report: " + str(out), flush=True)

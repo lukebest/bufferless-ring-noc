@@ -55,9 +55,10 @@ def sanitizer_env(base=None):
     return env
 
 
-def generate_config(output: Path, flow: str):
+def generate_config(output: Path, flow: str, top_3dio: str = "on"):
     code = subprocess.call([sys.executable, str(HERE / "gen_config.py"),
-                            "--output", str(output), "--flow-control", flow])
+                            "--output", str(output), "--flow-control", flow,
+                            "--top-3dio", top_3dio])
     if code:
         raise RuntimeError("gen_config.py failed")
     mux = {
@@ -160,7 +161,9 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                "--bytes-per-txn", str(args.bytes_per_txn),
                "--sample-every", str(args.sample_every),
                "--top-dies", str(args.top_dies),
-               "--flow-control", args.flow_control]
+               "--flow-control", args.flow_control,
+               "--target", args.target,
+               "--l15-latency", str(args.l15_latency)]
     code = bounded(command, stage_dir, stage_dir / "console.log", timeout=timeout, env=env)
     summary = {}
     if (stage_dir / "summary.json").exists():
@@ -175,13 +178,18 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stages", nargs="+", choices=("A", "B", "C"), default=["A", "B", "C"])
+    parser.add_argument("--stages", nargs="+", choices=("A", "B", "C", "T"), default=["A", "B", "C"])
     parser.add_argument("--output", type=Path)
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument("--sanitize", action="store_true",
                         help="ASan/UBSan; off by default because TBridge.cpp:393 null-derefs RSP/DAT flit_addr")
     parser.add_argument("--no-sanitize", action="store_true", help="default; kept for compatibility")
-    parser.add_argument("--flow-control", choices=("off", "on"), default="off")
+    parser.add_argument("--flow-control", choices=("off", "on", "req", "req_dat"), default="off")
+    parser.add_argument("--target", choices=("ha", "coc"), default="ha")
+    parser.add_argument("--l15-latency", type=int, default=8)
+    parser.add_argument("--top-3dio", choices=("on", "off"), default="on")
+    parser.add_argument("--batch-top-die", action="store_true",
+                        help="run read/write x FC off/req/req_dat on one top die targeting COC L1.5")
     parser.add_argument("--op", choices=("read", "write"), default="read")
     parser.add_argument("--txns-per-pair", type=int, default=4)
     parser.add_argument("--bytes-per-txn", type=int, default=512)
@@ -198,6 +206,13 @@ def main():
         parser.error("--top-dies must be 1..12")
     if args.txns_per_pair < 1:
         parser.error("--txns-per-pair must be >= 1")
+    if args.batch_top_die:
+        args.target = "coc"
+    if args.target == "coc":
+        if args.stages == ["A", "B", "C"]:
+            args.stages = ["T"]
+        if args.top_3dio == "on":
+            args.top_3dio = "off"
     exe, build_dir, record = build(args.sanitize, args.jobs)
     if args.build_only:
         print("Build ready: " + str(exe))
@@ -205,11 +220,87 @@ def main():
     now = datetime.datetime.now(datetime.timezone.utc)
     run_dir = (args.output or OUT_ROOT / now.strftime("%Y%m%dT%H%M%S%fZ")).resolve()
     run_dir.mkdir(parents=True, exist_ok=False)
-    config = run_dir / "config"
-    generate_config(config, args.flow_control)
-    shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
     env = sanitizer_env() if args.sanitize else dict(os.environ)
-    timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
+    timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout, "T": args.timeout}
+    original_hashes = verify_originals()
+
+    def write_payload(path, extra, results):
+        payload = {
+            "command": sys.argv,
+            "compiler": record["compiler_version"],
+            "flags": record["flags"],
+            "sanitize": args.sanitize,
+            "no_sanitize_reason": "TBridge.cpp:393 binds a null flit_addr for device-injected RSP/DAT",
+            "flow_control": extra.get("flow_control", args.flow_control),
+            "op": extra.get("op", args.op),
+            "target": extra.get("target", args.target),
+            "l15_latency": args.l15_latency,
+            "top_3dio": args.top_3dio,
+            "txns_per_pair": args.txns_per_pair,
+            "bytes_per_txn": args.bytes_per_txn,
+            "outstanding": args.outstanding,
+            "top_dies": args.top_dies,
+            "sample_every": args.sample_every,
+            "original_hashes": original_hashes,
+            "build": str(build_dir),
+            "results": results,
+            "originals_unchanged": True,
+            "return_path": extra.get("return_path", "COC L1.5 on the same top die" if args.target == "coc"
+                                     else "HA chi_send DAT/RSP through bottom NoC"),
+        }
+        payload.update(extra)
+        (path / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
+        return payload
+
+    def emit_report(path, extra_args=None):
+        try:
+            report_py = ARTIFACTS / "venv" / "bin" / "python"
+            reporter = str(report_py) if report_py.exists() else sys.executable
+            cmd = [reporter, str(HERE / "makespan_report.py"), str(path),
+                   "--output", str(path / "report.html")]
+            if extra_args:
+                cmd.extend(extra_args)
+            return subprocess.call(cmd)
+        except Exception as exc:
+            print("HTML report skipped: " + str(exc), flush=True)
+            return 1
+
+    if args.batch_top_die:
+        labeled = []
+        all_ok = True
+        for op in ("read", "write"):
+            for flow in ("off", "req", "req_dat"):
+                label = f"{op}_{flow}"
+                child = run_dir / label
+                child.mkdir(parents=True, exist_ok=False)
+                config = child / "config"
+                generate_config(config, flow, args.top_3dio)
+                shutil.copy2(config / "assumptions.json", child / "assumptions.json")
+                args.op = op
+                args.flow_control = flow
+                print("Running " + label, flush=True)
+                result = run_stage(exe, "T", config, child, args.cycles, env, timeouts["T"], args)
+                print(label + ": rc=" + str(result["returncode"]), flush=True)
+                write_payload(child, {"op": op, "flow_control": flow, "target": "coc"}, [result])
+                labeled.append((label, child))
+                if result["returncode"] != 0:
+                    all_ok = False
+        extra = []
+        key_map = {
+            "read_off": "--read-off", "read_req": "--read-req", "read_req_dat": "--read-req-dat",
+            "write_off": "--write-off", "write_req": "--write-req", "write_req_dat": "--write-req-dat",
+        }
+        for label, child in labeled:
+            extra += [key_map[label], str(child)]
+        payload = write_payload(run_dir, {"target": "coc", "batch": [str(p) for _, p in labeled]}, [])
+        payload["report_rc"] = emit_report(run_dir, extra)
+        (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
+        print("Run directory: " + str(run_dir), flush=True)
+        return 0 if all_ok else 1
+
+    config = run_dir / "config"
+    generate_config(config, args.flow_control, args.top_3dio)
+    shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
     results = []
     for stage in args.stages:
         print("Running stage " + stage, flush=True)
@@ -219,36 +310,9 @@ def main():
         if result["returncode"] not in (0,) and stage != "C":
             print("Stopping before later stages after " + stage, flush=True)
             break
-    original_hashes = verify_originals()
-    payload = {
-        "command": sys.argv,
-        "compiler": record["compiler_version"],
-        "flags": record["flags"],
-        "sanitize": args.sanitize,
-        "no_sanitize_reason": "TBridge.cpp:393 binds a null flit_addr for device-injected RSP/DAT",
-        "flow_control": args.flow_control,
-        "op": args.op,
-        "txns_per_pair": args.txns_per_pair,
-        "bytes_per_txn": args.bytes_per_txn,
-        "outstanding": args.outstanding,
-        "top_dies": args.top_dies,
-        "sample_every": args.sample_every,
-        "original_hashes": original_hashes,
-        "build": str(build_dir),
-        "results": results,
-        "originals_unchanged": True,
-        "return_path": "HA chi_send DAT/RSP through bottom NoC; top-facing 3DIO remounted V-ring DOWN",
-    }
+    payload = write_payload(run_dir, {}, results)
+    payload["report_rc"] = emit_report(run_dir)
     (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
-    try:
-        report_py = ARTIFACTS / "venv" / "bin" / "python"
-        reporter = str(report_py) if report_py.exists() else sys.executable
-        report = subprocess.call([reporter, str(HERE / "makespan_report.py"),
-                                  str(run_dir), "--output", str(run_dir / "report.html")])
-        payload["report_rc"] = report
-        (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
-    except Exception as exc:
-        print("HTML report skipped: " + str(exc), flush=True)
     print("Run directory: " + str(run_dir), flush=True)
     return 0 if all(item["returncode"] == 0 for item in results) else 1
 

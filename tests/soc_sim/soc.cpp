@@ -5,11 +5,13 @@
 #include "TCsHighWay.h"
 #include "TNetwork.h"
 #include "TNetworkInterface.h"
+#include "TNetworkInterfaceBase.h"
 #include "TRing.h"
 #include "TSchedulerBridge.h"
 #include "TSpdLogger.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -24,6 +26,8 @@ namespace soc_sim {
 using totem_v2_chi_ring::TMultiRing;
 using totem_v2_chi_ring::TBridge;
 using totem_v2_chi_ring::TNetworkInterface;
+using totem_v2_chi_ring::TNetworkInterfaceBase;
+using totem_v2_chi_ring::UP_DIRECTION;
 
 static const std::vector<uint32_t> kSubs{1, 2, 1, 2};
 
@@ -74,7 +78,11 @@ void Soc::configure(const std::string& cfg_root, const std::string& out_dir, con
         die_types[chi_interface::kSocTopDieCount + i] = soc_platform::DIE_TYPE::AI_BOTTOM_DIE;
 
     die_ids.clear();
-    if (mode == "A") {
+    if (target_name == "coc" || mode == "T") {
+        die_ids = {0};
+        connect_devices = true;
+        run_traffic = true;
+    } else if (mode == "A") {
         die_ids = {12};
         connect_devices = false;
         run_traffic = false;
@@ -194,6 +202,124 @@ void Soc::dump_return_routes() {
         sum << "frac " << (100.0 * arrived / pairs) << "\n";
 }
 
+void Soc::dump_top_routes() {
+    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
+    std::filesystem::create_directories(text_dir);
+    std::ofstream out(text_dir + "/top_routes.csv");
+    out << "core,aic_raw,aic_enc,coc_raw,coc_enc,req_fwd,dat_fwd,dat_back,rsp_back,ok\n";
+    for (auto& die : dies) {
+        if (!die->ring || die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
+        for (uint32_t c = 0; c < 10; ++c) {
+            for (uint32_t side = 0; side < 2; ++side) {
+                auto* aic = find_ep(die->die_id, 2 * c + side);
+                if (!aic) continue;
+                for (uint32_t p = 0x40; p <= 0x4f; ++p) {
+                    auto* coc = find_ep(die->die_id, p);
+                    if (!coc) continue;
+                    bool req_fwd = route_ok(*die, chi_interface::Req_CHANNEL, aic->encoded_port, coc->encoded_port);
+                    bool dat_fwd = route_ok(*die, chi_interface::Dat_CHANNEL, aic->encoded_port, coc->encoded_port);
+                    bool dat_back = route_ok(*die, chi_interface::Dat_CHANNEL, coc->encoded_port, aic->encoded_port);
+                    bool rsp_back = route_ok(*die, chi_interface::Rsp_CHANNEL, coc->encoded_port, aic->encoded_port);
+                    bool ok = req_fwd && dat_fwd && dat_back && rsp_back;
+                    out << c << ',' << aic->raw_port << ',' << aic->encoded_port << ','
+                        << coc->raw_port << ',' << coc->encoded_port << ','
+                        << req_fwd << ',' << dat_fwd << ',' << dat_back << ',' << rsp_back << ','
+                        << ok << '\n';
+                }
+            }
+        }
+    }
+}
+
+void Soc::dump_ring_counts() {
+    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
+    std::filesystem::create_directories(text_dir);
+    std::ofstream detail(text_dir + "/core_ring_counts.csv");
+    detail << "role,core,port,raw,ring,channel,sub,inject_succ,inject_attempt,inject_fail,fc_blocked,eject_succ,eject_fail\n";
+    std::ofstream summary(text_dir + "/core_ring_summary.csv");
+    summary << "core,inject_succ,inject_attempt,inject_fail,fc_blocked,eject_succ,eject_fail,tx_req,tx_dat,rx_rsp,rx_dat\n";
+
+    struct Agg {
+        uint64_t inject_succ = 0, inject_attempt = 0, inject_fail = 0, fc_blocked = 0;
+        uint64_t eject_succ = 0, eject_fail = 0;
+        uint64_t tx_req = 0, tx_dat = 0, rx_rsp = 0, rx_dat = 0;
+    };
+    std::array<Agg, 10> cores{};
+
+    for (auto& die : dies) {
+        if (!die->ring) continue;
+        for (auto& ep : die->endpoints) {
+            if (ep->role != EndpointRole::Aic && ep->role != EndpointRole::Coc) continue;
+            uint32_t ring_id = 0, cs_id = 0;
+            try {
+                ring_id = die->ring->getRingIdFromPortId(ep->encoded_port);
+                cs_id = die->ring->getCsIdFromPortId(ep->encoded_port);
+            } catch (...) {
+                continue;
+            }
+            const char* role = ep->role == EndpointRole::Aic ? "aic" : "coc";
+            int core = -1;
+            if (ep->role == EndpointRole::Aic && ep->raw_port < 20)
+                core = static_cast<int>(ep->raw_port / 2);
+            for (auto* ring : die->ring->m_ringList) {
+                if (ring->m_ringId != ring_id) continue;
+                for (uint32_t ch = 0; ch < ring->m_networkList.size(); ++ch) {
+                    for (auto* net : ring->m_networkList[ch]) {
+                        if (!net || cs_id >= net->m_csList.size()) continue;
+                        auto* cs = net->m_csList[cs_id];
+                        if (!cs || !cs->m_pCsHighWay) continue;
+                        auto* hw = cs->m_pCsHighWay;
+                        uint64_t inj_s = 0, inj_f = 0, ej_s = 0, ej_f = 0, att = 0, fcb = 0;
+                        if (hw->m_niInputCnt.size() > UP_DIRECTION) inj_s += hw->m_niInputCnt.at(UP_DIRECTION);
+                        if (hw->m_niOutputCnt.size() > UP_DIRECTION) ej_s += hw->m_niOutputCnt.at(UP_DIRECTION);
+                        if (hw->m_inputFailCntList.size() > UP_DIRECTION)
+                            for (auto v : hw->m_inputFailCntList.at(UP_DIRECTION)) inj_f += v;
+                        if (hw->m_outputFailCntList.size() > UP_DIRECTION)
+                            for (auto v : hw->m_outputFailCntList.at(UP_DIRECTION)) ej_f += v;
+                        TNetworkInterfaceBase* ni = nullptr;
+                        if (hw->m_linkNi.size() > UP_DIRECTION) ni = hw->m_linkNi.at(UP_DIRECTION);
+                        if (!ni && cs->m_niList.size() > UP_DIRECTION) ni = cs->m_niList.at(UP_DIRECTION);
+                        if (ni) {
+                            for (auto v : ni->m_injectAttemptCnt) att += v;
+                            for (size_t d = 0; d < ni->m_injectFailCntAll.size(); ++d) {
+                                uint64_t all = ni->m_injectFailCntAll.at(d);
+                                uint64_t nofc = d < ni->m_injectFailCntNoFlowCtrl.size()
+                                                   ? ni->m_injectFailCntNoFlowCtrl.at(d)
+                                                   : 0;
+                                fcb += (all > nofc) ? (all - nofc) : 0;
+                            }
+                        }
+                        detail << role << ',' << (core < 0 ? -1 : core) << ',' << ep->encoded_port << ','
+                               << ep->raw_port << ',' << ring_id << ',' << ch << ',' << net->m_subChannel
+                               << ',' << inj_s << ',' << att << ',' << inj_f << ',' << fcb << ','
+                               << ej_s << ',' << ej_f << '\n';
+                        if (core >= 0 && core < 10) {
+                            cores[core].inject_succ += inj_s;
+                            cores[core].inject_attempt += att;
+                            cores[core].inject_fail += inj_f;
+                            cores[core].fc_blocked += fcb;
+                            cores[core].eject_succ += ej_s;
+                            cores[core].eject_fail += ej_f;
+                        }
+                    }
+                }
+            }
+            if (core >= 0 && core < 10) {
+                cores[core].tx_req += ep->tx_req;
+                cores[core].tx_dat += ep->tx_dat;
+                cores[core].rx_rsp += ep->rx_rsp;
+                cores[core].rx_dat += ep->rx_dat;
+            }
+        }
+    }
+    for (uint32_t c = 0; c < 10; ++c) {
+        const auto& a = cores[c];
+        summary << c << ',' << a.inject_succ << ',' << a.inject_attempt << ',' << a.inject_fail << ','
+                << a.fc_blocked << ',' << a.eject_succ << ',' << a.eject_fail << ','
+                << a.tx_req << ',' << a.tx_dat << ',' << a.rx_rsp << ',' << a.rx_dat << '\n';
+    }
+}
+
 void Soc::explicit_init(DieBox& die) {
     if (!die.ring) return;
     // TCsHighWay.cpp:678 reads an uninitialized bool on any NI that is not a
@@ -238,12 +364,15 @@ void Soc::connect() {
             auto ctype = connect_type(top, raw, by_port);
             auto role = role_from_type(by_port, top, raw);
             if (role == EndpointRole::Other && ctype == chi_interface::NORMAL) continue;
-            uint32_t freq = (role == EndpointRole::Aic || role == EndpointRole::Coc) ? 2 : 1;
+            uint32_t freq = 1;
             bool cross = (role == EndpointRole::Dio || ctype == chi_interface::SLLC_D2D);
             auto ep = std::make_unique<Endpoint>(
                 (top ? "T" : "B") + std::to_string(die->die_id) + "_p" + std::to_string(raw),
                 role, die->die_id, raw, encoded, kSubs);
             ep->freq_div = freq;
+            ep->service_delay = l15_latency;
+            ep->ha_service_delay = l15_latency;
+            ep->responder = (target_name == "coc" && role == EndpointRole::Coc);
             ep->beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, beat_bytes));
             ep->configure_all_capacity(1024);
             if (!die->ring->connectDevice(ep->port(), encoded, freq, ctype, cross)) {
@@ -300,6 +429,15 @@ void Soc::wire_mux() {
     }
 }
 
+bool Soc::route_ok(DieBox& die, uint32_t channel, uint32_t src_enc, uint32_t dst_enc) const {
+    if (!die.ring || channel >= die.ring->m_routerMap.size()) return false;
+    const auto& srcs = die.ring->m_routerMap.at(channel);
+    auto sit = srcs.find(src_enc);
+    if (sit == srcs.end()) return false;
+    auto dit = sit->second.find(dst_enc);
+    return dit != sit->second.end() && dit->second.m_isCanArrived;
+}
+
 void Soc::program_traffic() {
     if (!run_traffic) return;
     traffic.op = (op_name == "write") ? TrafficOp::Write : TrafficOp::Read;
@@ -308,6 +446,43 @@ void Soc::program_traffic() {
     traffic.bytes_per_txn = bytes_per_txn;
     traffic.beat_bytes = beat_bytes;
     traffic.beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, beat_bytes));
+    if (target_name == "coc") {
+        for (auto& die : dies) {
+            if (die->type != soc_platform::DIE_TYPE::AI_TOP_DIE || !die->ring) continue;
+            std::vector<Endpoint*> cocs;
+            for (uint32_t p = 0x40; p <= 0x4f; ++p) {
+                if (auto* ep = find_ep(die->die_id, p)) cocs.push_back(ep);
+            }
+            for (uint32_t c = 0; c < 10; ++c) {
+                auto* even = find_ep(die->die_id, 2 * c);
+                auto* odd = find_ep(die->die_id, 2 * c + 1);
+                if (!even || !odd) continue;
+                std::vector<TrafficGen::HaTarget> even_tgts, odd_tgts;
+                for (auto* coc : cocs) {
+                    const bool even_ok =
+                        route_ok(*die, chi_interface::Req_CHANNEL, even->encoded_port, coc->encoded_port) &&
+                        route_ok(*die, chi_interface::Dat_CHANNEL, even->encoded_port, coc->encoded_port) &&
+                        route_ok(*die, chi_interface::Dat_CHANNEL, coc->encoded_port, even->encoded_port) &&
+                        route_ok(*die, chi_interface::Rsp_CHANNEL, coc->encoded_port, even->encoded_port);
+                    const bool odd_ok =
+                        route_ok(*die, chi_interface::Req_CHANNEL, odd->encoded_port, coc->encoded_port) &&
+                        route_ok(*die, chi_interface::Dat_CHANNEL, odd->encoded_port, coc->encoded_port) &&
+                        route_ok(*die, chi_interface::Dat_CHANNEL, coc->encoded_port, odd->encoded_port) &&
+                        route_ok(*die, chi_interface::Rsp_CHANNEL, coc->encoded_port, odd->encoded_port);
+                    if (even_ok) even_tgts.push_back({coc->encoded_port, die->die_id, coc->raw_port});
+                    if (odd_ok) odd_tgts.push_back({coc->encoded_port, die->die_id, coc->raw_port});
+                }
+                if (even_tgts.size() != 8 || odd_tgts.size() != 8) {
+                    abort_note = "core " + std::to_string(c) + " reachable COC even=" +
+                                 std::to_string(even_tgts.size()) + " odd=" + std::to_string(odd_tgts.size());
+                    return;
+                }
+                traffic.add_core(c, even, odd, even_tgts, odd_tgts, c, c);
+            }
+        }
+        dump_top_routes();
+        return;
+    }
     for (auto& die : dies) {
         if (die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
         uint32_t bot = chi_interface::soc_bottom_for_top(die->die_id);
@@ -323,7 +498,7 @@ void Soc::program_traffic() {
             auto* odd = find_ep(die->die_id, 2 * c + 1);
             if (!even || !odd) continue;
             uint32_t start = (c * 96 / 10 + die->die_id) % 96;
-            traffic.add_core(die->die_id, even, odd, start, targets);
+            traffic.add_core(die->die_id, even, odd, targets, targets, start, start);
         }
     }
 }
@@ -404,7 +579,7 @@ void Soc::step() {
 }
 
 void Soc::sample_groups() {
-    for (uint32_t g = 0; g < chi_interface::kSocTopDieCount; ++g) {
+    for (uint32_t g = 0; g < traffic.groups.size(); ++g) {
         const auto& snap = traffic.groups[g];
         if (!snap.first_issue && !snap.bytes_done && !snap.inflight) continue;
         GroupProgressSample s;
@@ -434,6 +609,8 @@ void Soc::dump_artifacts() {
     const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
     std::filesystem::create_directories(text_dir);
     dump_return_routes();
+    dump_top_routes();
+    dump_ring_counts();
     uint64_t ha_rx_total = 0, aic_snp_total = 0;
     for (auto& die : dies)
         for (auto& ep : die->endpoints) {
@@ -449,7 +626,11 @@ void Soc::dump_artifacts() {
     summary << "  \"known_defects\": [\"TBridge.cpp:393 null flit_addr on RSP/DAT\"],\n";
     summary << "  \"op\": \"" << op_name << "\",\n";
     summary << "  \"flow_control\": \"" << flow_control << "\",\n";
-    summary << "  \"return_path\": \"HA chi_send DAT/RSP through bottom NoC to 3DIO\",\n";
+    summary << "  \"target\": \"" << target_name << "\",\n";
+    summary << "  \"l15_latency\": " << l15_latency << ",\n";
+    summary << "  \"return_path\": \"" << (target_name == "coc"
+            ? "AIC unicast to COC L1.5 on the same top die"
+            : "HA chi_send DAT/RSP through bottom NoC to 3DIO") << "\",\n";
     summary << "  \"traffic\": {\"accepted\": " << traffic.accepted
             << ", \"done\": " << traffic.completed_txns
             << ", \"bytes\": " << traffic.bytes_done
@@ -688,7 +869,7 @@ void Soc::dump_artifacts() {
     };
     std::ofstream gsum(text_dir + "/group_summary.csv");
     gsum << "group,op,flow_control,txns,bytes,first_issue_ns,last_done_ns,makespan_ns,lat_p50,lat_p99\n";
-    for (uint32_t g = 0; g < chi_interface::kSocTopDieCount; ++g) {
+    for (uint32_t g = 0; g < traffic.groups.size(); ++g) {
         const auto& snap = traffic.groups[g];
         if (!snap.first_issue && !snap.txns_done) continue;
         double first_ns = static_cast<double>(snap.first_issue) * 0.2;

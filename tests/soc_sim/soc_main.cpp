@@ -13,12 +13,14 @@ int main(int argc, char** argv) {
     std::string output;
     std::string op = "read";
     std::string flow = "off";
+    std::string target = "ha";
     uint64_t cycles = 200;
     uint32_t outstanding = 512;
     uint32_t txns_per_pair = 4;
     uint32_t bytes_per_txn = 512;
     uint32_t sample_every = 500;
     uint32_t top_dies = 12;
+    uint32_t l15_latency = 8;
     for (int i = 1; i < argc; ++i) {
         auto take = [&](const char* key) {
             if (std::strcmp(argv[i], key) || i + 1 >= argc) return false;
@@ -36,6 +38,8 @@ int main(int argc, char** argv) {
         else if (take("--sample-every")) sample_every = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--top-dies")) top_dies = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--flow-control")) flow = argv[i];
+        else if (take("--target")) target = argv[i];
+        else if (take("--l15-latency")) l15_latency = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--injections")) { /* kept for older wrappers */ }
         else {
             std::cerr << "unknown argument " << argv[i] << "\n";
@@ -43,11 +47,15 @@ int main(int argc, char** argv) {
         }
     }
     if (config.empty() || output.empty()) {
-        std::cerr << "Usage: soc_sim --mode A|B|C --config DIR --output DIR [--op read|write]\n";
+        std::cerr << "Usage: soc_sim --mode A|B|C|T --config DIR --output DIR [--op read|write] [--target ha|coc]\n";
         return 2;
     }
     if (op != "read" && op != "write") {
         std::cerr << "--op must be read or write\n";
+        return 2;
+    }
+    if (target != "ha" && target != "coc") {
+        std::cerr << "--target must be ha or coc\n";
         return 2;
     }
     if (!top_dies || top_dies > chi_interface::kSocTopDieCount) {
@@ -68,6 +76,8 @@ int main(int argc, char** argv) {
     soc.top_die_count = top_dies;
     soc.op_name = op;
     soc.flow_control = flow;
+    soc.target_name = target;
+    soc.l15_latency = l15_latency;
     soc.configure(config, output, mode);
     std::ofstream events((text_dir / "events.csv").string());
     events << "event,cycle,id,src_die,dst_die,offer,accepted,rsp_lat,dat_lat,snp_lat\n";
