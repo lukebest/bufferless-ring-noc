@@ -931,62 +931,216 @@ def soc_scheme_name(data):
 
 
 def draw_bottom_topology(fig_path: Path):
+    """Draw the architectural data path; keep indexing details in a separate figure."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyBboxPatch
+
+    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    fig, ax = plt.subplots(figsize=(14.5, 7.8))
+    ax.set_xlim(0, 14)
+    ax.set_ylim(0, 8)
+    ax.axis("off")
+
+    def box(x, y, w, h, text, fc, ec, size=10, weight="normal"):
+        patch = FancyBboxPatch(
+            (x, y), w, h, boxstyle="round,pad=0.04,rounding_size=0.08",
+            facecolor=fc, edgecolor=ec, linewidth=1.4)
+        ax.add_patch(patch)
+        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center",
+                fontsize=size, weight=weight, color="#17202a")
+        return patch
+
+    def arrow(x0, y0, x1, y1, color="#475569", label=None, label_dx=0, label_dy=0):
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
+                    arrowprops=dict(arrowstyle="-|>", color=color, lw=1.5,
+                                    shrinkA=2, shrinkB=2))
+        if label:
+            ax.text((x0 + x1) / 2 + label_dx, (y0 + y1) / 2 + label_dy,
+                    label, ha="center", va="center", fontsize=8, color=color,
+                    bbox=dict(fc="white", ec="none", alpha=0.88, pad=1.0))
+
+    bottom_ranges = [(0x100 + 5 * top, 0x104 + 5 * top) for top in range(6)]
+    for top, (first, last) in enumerate(bottom_ranges):
+        x = 0.45 + top * 2.25
+        box(x, 6.83, 1.68, 0.70,
+            f"Top die T{top}\n5×3DIO → B 0x{first:03x}–0x{last:03x}",
+            "#dbeafe", "#277da1", size=8.5, weight="bold")
+        arrow(x + 0.84, 6.83, x + 0.84, 6.18, "#277da1")
+
+    box(0.55, 5.57, 12.90, 0.57,
+        "Mux3dio：每个 Top 的本地端口 0x100–0x104 映射到 Bottom 的连续 5 个端口",
+        "#eff6ff", "#60a5fa", size=10, weight="bold")
+
+    boundary = FancyBboxPatch(
+        (0.35, 0.35), 13.30, 4.85, boxstyle="round,pad=0.06,rounding_size=0.12",
+        facecolor="#fbfdff", edgecolor="#334155", linewidth=2.0)
+    ax.add_patch(boundary)
+    ax.text(0.56, 4.94, "Bottom die", ha="left", va="top",
+            fontsize=14, weight="bold", color="#0f172a")
+
+    box(1.00, 4.08, 12.00, 0.60,
+        "30 个 top-facing 3DIO：B 0x100–0x11d（DOWN）",
+        "#dcfce7", "#43aa8b", size=10.5, weight="bold")
+    arrow(7.0, 5.57, 7.0, 4.68, "#277da1", "请求进入 / 返回离开", label_dx=1.05)
+
+    box(1.00, 2.92, 12.00, 0.72,
+        "V-ring 12–27（16 条）\n承载 HA 与 top-facing 3DIO，是 Top↔HA 流量的主路径",
+        "#d1fae5", "#059669", size=10.5, weight="bold")
+    arrow(7.0, 4.08, 7.0, 3.64, "#059669")
+
+    box(0.92, 0.82, 3.05, 1.36,
+        "96 个 HA\n0x200–0x25f\n16 组 × 每组 6 个\n每个 HA 以 1×2 连接相邻 V-ring",
+        "#fff3cd", "#f3722c", size=9.5, weight="bold")
+    arrow(2.45, 2.92, 2.45, 2.18, "#f3722c", "REQ 到 HA", label_dx=-0.72)
+    arrow(3.05, 2.18, 3.05, 2.92, "#d97706", "RSP/DAT 返回", label_dx=0.95)
+
+    box(5.05, 0.82, 7.95, 1.36,
+        "H-ring 0–11（12 条）  ⇄  192 个 ConnectPoint  ⇄  V-ring 12–27\n"
+        "ConnectPoint 负责 H/V 换环；HA 与 Top 3DIO 不直接挂在 H-ring",
+        "#e8eef5", "#577590", size=10.0, weight="bold")
+    arrow(9.0, 2.92, 9.0, 2.18, "#577590", "需要换环时进入 H-ring", label_dx=1.35)
+
+    ax.text(7.0, 7.84,
+            "先看数据路径：Top die → Mux3dio → Bottom 3DIO → V-ring → HA",
+            ha="center", va="top", fontsize=16, weight="bold")
+    ax.text(7.0, 0.16,
+            "橙色是 HA；绿色是本次 Top↔HA 通信主路径；灰蓝色是 H/V 换环结构。",
+            ha="center", va="center", fontsize=9, color="#475569")
+    fig.subplots_adjust(left=0.02, right=0.98, bottom=0.04, top=0.96)
+    fig_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(fig_path, dpi=145, bbox_inches="tight")
+    plt.close(fig)
+
+
+def draw_bottom_topology_detail(fig_path: Path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.6))
-    ax = axes[0]
-    for h in range(12):
-        for v in range(16):
-            ax.add_patch(plt.Rectangle((v, 11 - h), 0.92, 0.92, facecolor="#dbe7f3",
-                                       edgecolor="#5b7c99", lw=0.4))
-    ax.set_xlim(-0.2, 16.2)
-    ax.set_ylim(-0.4, 12.4)
-    ax.set_xticks(range(16))
-    ax.set_xticklabels([f"V{12 + i}" for i in range(16)], fontsize=6, rotation=45)
-    ax.set_yticks(range(12))
-    ax.set_yticklabels([f"H{11 - i}\n{H_CS[11 - i]}CS" for i in range(12)], fontsize=6)
-    ax.set_title("Bottom ConnectPoint matrix (12 H × 16 V = 192)")
-    ax.set_aspect("equal")
+    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
 
-    ax = axes[1]
-    n = V_CS[12]
-    labels = []
-    colors = []
-    for cs in range(n):
-        if cs <= 11:
-            labels.append(f"{cs}\nCP")
-            colors.append("#8d99ae")
-        elif 12 <= cs <= 17:
-            labels.append(f"{cs}\nHA")
-            colors.append("#f3722c")
-        elif 18 <= cs <= 23:
-            labels.append(f"{cs}\nHA")
-            colors.append("#f9c74f")
-        elif cs == 24:
-            labels.append(f"{cs}\nD2D")
-            colors.append("#277da1")
-        elif cs in (25, 26):
-            labels.append(f"{cs}\nD2U")
-            colors.append("#43aa8b")
-        elif cs == 31:
-            labels.append(f"{cs}\nSTARS")
-            colors.append("#9b5de5")
-        elif cs == n - 1:
-            labels.append(f"{cs}\nD2D")
-            colors.append("#277da1")
-        else:
-            labels.append(str(cs))
-            colors.append("#edf2f4")
-    ax.barh(range(n), [1] * n, color=colors, edgecolor="#555", height=0.9)
-    ax.set_yticks(range(n))
-    ax.set_yticklabels(labels, fontsize=5)
-    ax.invert_yaxis()
-    ax.set_xticks([])
-    ax.set_title(f"V-ring 12 CS occupancy ({n} CS)")
-    ax.set_xlabel("UP unless noted: 3DIO 0x100-0x11d share HA CS as DOWN")
-    fig.tight_layout()
+    def top_facing_slots():
+        """Mirror gen_config.py::top_facing_dio_slots exactly."""
+        slots = []
+        seen = set()
+        for i in range(30):
+            top, local = i // 5, i % 5
+            pair, slot = (top + local * 3) % 8, (top + local) % 4
+            if (pair, slot) in seen:
+                found = False
+                for slot_try in range(4):
+                    for pair_try in range(8):
+                        if (pair_try, slot_try) not in seen:
+                            pair, slot = pair_try, slot_try
+                            found = True
+                            break
+                    if found:
+                        break
+            seen.add((pair, slot))
+            slots.append((pair, slot))
+        return slots
+
+    fig = plt.figure(figsize=(18.0, 11.5))
+    gs = fig.add_gridspec(2, 2, width_ratios=(1.05, 1.35),
+                          height_ratios=(1.0, 1.12), hspace=0.26, wspace=0.16)
+
+    # Physical ring fabric: every H ring crosses every V ring.
+    ax = fig.add_subplot(gs[:, 0])
+    ax.add_patch(plt.Rectangle((-1.0, -1.0), 17.0, 13.0, facecolor="#f8fafc",
+                               edgecolor="#334155", lw=1.6, zorder=0))
+    for h in range(12):
+        ax.plot([0, 15], [h, h], color="#577590", lw=1.2, zorder=1)
+        ax.text(-0.28, h, f"H{h}", va="center", ha="right", fontsize=7,
+                color="#1d3557")
+    for vi in range(16):
+        ax.plot([vi, vi], [0, 11], color="#43aa8b", lw=1.2, zorder=1)
+        ax.text(vi, 11.35, f"V{12 + vi}", va="bottom", ha="center",
+                fontsize=7, rotation=45, color="#116466")
+    for h in range(12):
+        ax.scatter(range(16), [h] * 16, s=14, c="#8d99ae",
+                   edgecolors="white", linewidths=0.25, zorder=2)
+    ax.text(7.5, 5.5, "192 个 ConnectPoint\nH CS=V−12；V CS=H",
+            ha="center", va="center", fontsize=12, color="#334155",
+            bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="#94a3b8", alpha=0.92))
+    ax.text(7.5, -0.55, "96 个 HA 与 30 个 top-facing 3DIO 均挂在 V-ring；详见右侧",
+            ha="center", va="center", fontsize=9, color="#7c2d12")
+    ax.set_xlim(-1.15, 16.15)
+    ax.set_ylim(-1.15, 12.15)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_title("Bottom die 环网络总览（12 H-ring × 16 V-ring）", fontsize=13)
+
+    # HA mapping: 16 banks × 6 HA, each bank is attached 1x2 to adjacent V rings.
+    ax = fig.add_subplot(gs[0, 1])
+    ax.set_xlim(0, 2)
+    ax.set_ylim(0, 8.7)
+    special = {0x205, 0x211, 0x21d, 0x229, 0x23b, 0x247, 0x253, 0x25f}
+    for bank in range(16):
+        col, row = bank // 8, 7 - bank % 8
+        x, y = col + 0.03, row + 0.08
+        first, last = 0x200 + 6 * bank, 0x205 + 6 * bank
+        v0, v1 = 12 + bank, 12 + ((bank + 1) % 16)
+        members = [p for p in range(first, last + 1) if p in special]
+        ax.add_patch(plt.Rectangle((x, y), 0.92, 0.78, facecolor="#fff3cd",
+                                   edgecolor="#f3722c", lw=1.0))
+        ax.text(x + 0.46, y + 0.57,
+                f"HA 0x{first:03x}–0x{last:03x}" + ("  ★" if members else ""),
+                ha="center", va="center", fontsize=8, weight="bold")
+        ax.text(x + 0.46, y + 0.25,
+                f"V{v0} CS12–17  ⇄  V{v1} CS18–23",
+                ha="center", va="center", fontsize=7, color="#5f370e")
+    ax.text(1.0, 8.48,
+            "每个 HA 同时连接两条相邻 V-ring（1×2，UP）；共 16 组 × 6 = 96 HA",
+            ha="center", va="center", fontsize=10)
+    ax.text(1.0, -0.08,
+            "★ 特殊路由 HA：" + ", ".join(f"0x{x:03x}" for x in sorted(special)),
+            ha="center", va="top", fontsize=7.5, color="#7c2d12")
+    ax.axis("off")
+    ax.set_title("HA 到 V-ring 的连接示意", fontsize=13)
+
+    # Exact six-top to bottom-3DIO map used by Soc::wire_mux.
+    ax = fig.add_subplot(gs[1, 1])
+    slots = top_facing_slots()
+    ax.set_xlim(-0.75, 5.05)
+    ax.set_ylim(-0.75, 6.3)
+    for top in range(6):
+        y = 5 - top
+        ax.add_patch(plt.Rectangle((-0.68, y - 0.34), 0.62, 0.68,
+                                   facecolor="#dbeafe", edgecolor="#277da1", lw=1.2))
+        ax.text(-0.37, y, f"Top T{top}", ha="center", va="center",
+                fontsize=9, weight="bold", color="#1d4ed8")
+        for local in range(5):
+            idx = 5 * top + local
+            pair, slot = slots[idx]
+            v0, v1, cs = 12 + 2 * pair, 13 + 2 * pair, 12 + slot
+            x = local + 0.03
+            ax.annotate("", xy=(x + 0.41, y + 0.30), xytext=(-0.04, y),
+                        arrowprops=dict(arrowstyle="-", color="#94a3b8", lw=0.55))
+            ax.add_patch(plt.Rectangle((x, y - 0.34), 0.82, 0.68,
+                                       facecolor="#dcfce7", edgecolor="#43aa8b", lw=0.9))
+            ax.text(x + 0.41, y + 0.16, f"P{local} → B:0x{0x100 + idx:03x}",
+                    ha="center", va="center", fontsize=7.2, weight="bold")
+            ax.text(x + 0.41, y - 0.10, f"V{v0}/V{v1} · CS{cs} DOWN",
+                    ha="center", va="center", fontsize=6.6, color="#14532d")
+    for local in range(5):
+        ax.text(local + 0.44, 5.72, f"Top 端口 0x{0x100 + local:03x}",
+                ha="center", va="bottom", fontsize=8, color="#1d4ed8")
+    ax.text(2.1, -0.56,
+            "Mux3dio 映射：Top Tn 的本地 0x100–0x104 → Bottom 0x100+5n … 0x104+5n",
+            ha="center", va="center", fontsize=9,
+            bbox=dict(boxstyle="round,pad=0.25", fc="#eff6ff", ec="#93c5fd"))
+    ax.axis("off")
+    ax.set_title("六个 Top die 与 Bottom die 的 30 个连接点", fontsize=13)
+
+    fig.suptitle("Bottom die、HA 与 Top die 连接拓扑（与 gen_config.py / Soc::wire_mux 一致）",
+                 fontsize=16, weight="bold", y=0.995)
+    fig.subplots_adjust(left=0.025, right=0.985, bottom=0.035, top=0.945,
+                        hspace=0.28, wspace=0.16)
     fig_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(fig_path, dpi=140, bbox_inches="tight")
     plt.close(fig)
@@ -1010,6 +1164,8 @@ def emit_soc_report(labeled, out: Path, hash_ok, hashes, manifest):
     figures.append(("Top die ring topology", "report_figs/topology_top.png"))
     draw_bottom_topology(figs / "topology_bottom.png")
     figures.append(("Bottom die topology", "report_figs/topology_bottom.png"))
+    draw_bottom_topology_detail(figs / "topology_bottom_detail.png")
+    figures.append(("Bottom die port mapping", "report_figs/topology_bottom_detail.png"))
 
     rows = []
     for key, data in labeled:
@@ -1216,6 +1372,8 @@ def emit_soc_report(labeled, out: Path, hash_ok, hashes, manifest):
         "</table>",
         "<img src='report_figs/topology_top.png' alt='top topology'>",
         "<img src='report_figs/topology_bottom.png' alt='bottom topology'>",
+        "<details><summary>展开 Bottom die 端口与 CS 映射明细</summary>"
+        "<img src='report_figs/topology_bottom_detail.png' alt='bottom topology detail'></details>",
         "<h2>2. Harness-layer modeling</h2>",
         "<p><code>src/*.cpp</code> and <code>include/*.h</code> stay provenance-locked. "
         "DBID and deficit live in <code>tests/soc_sim/</code>. "
@@ -1509,6 +1667,9 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
     figures.append(("Top die 拓扑", "report_figs/sweep_topology_top.png"))
     draw_bottom_topology(figs / "sweep_topology_bottom.png")
     figures.append(("Bottom die 拓扑", "report_figs/sweep_topology_bottom.png"))
+    draw_bottom_topology_detail(figs / "sweep_topology_bottom_detail.png")
+    figures.append(("Bottom die 端口映射明细",
+                    "report_figs/sweep_topology_bottom_detail.png"))
 
     rows = []
     for supplied_label, data in labeled:
@@ -1738,6 +1899,14 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
         "存在分组汇总、进程成功退出且 makespan 非零时，才将该次仿真判定为有效。</p>",
         "<img src='report_figs/sweep_topology_top.png' alt='top topology'>",
         "<img src='report_figs/sweep_topology_bottom.png' alt='bottom topology'>",
+        "<details><summary>展开 Bottom die 端口与 CS 映射明细</summary>"
+        "<img src='report_figs/sweep_topology_bottom_detail.png' "
+        "alt='bottom topology detail'></details>",
+        "<p><b>Bottom 拓扑核对：</b>12 条 H-ring 与 16 条 V-ring 全交叉形成 192 个 "
+        "ConnectPoint。HA 0x200–0x25f 分成 16 组，每组 6 个，以 1×2 UP 端口连接相邻 "
+        "V-ring。Top T0–T5 各有 5 个本地 3DIO 端口 0x100–0x104，经 "
+        "<code>Soc::wire_mux</code> 映射到 bottom 端口 0x100–0x11d；图中已逐点标出 "
+        "bottom 端口号、V-ring 对和 CS 编号。</p>",
         "<h2>2. 拥塞控制方案及代码对应</h2>",
         "<h3>FC 关闭 / 容量护栏</h3>",
         "<p>不使用拥塞调度器限制注入。bottom DAT 在途上限只是仿真防活锁护栏，"
