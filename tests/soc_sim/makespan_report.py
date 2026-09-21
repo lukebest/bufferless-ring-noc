@@ -1382,17 +1382,18 @@ def sweep_status(data):
                 result_codes.append(1)
     reasons = []
     if not data["path"].exists():
-        reasons.append("missing directory")
+        reasons.append("目录不存在")
     if not data.get("stage"):
-        reasons.append("no output stage")
+        reasons.append("没有输出阶段")
     if not data.get("summary"):
-        reasons.append("no group summary")
+        reasons.append("没有分组汇总")
     if done_i != SWEEP_EXPECTED_TXNS:
-        reasons.append("done unknown" if done_i is None else f"done {done_i}/{SWEEP_EXPECTED_TXNS}")
+        reasons.append("完成数未知" if done_i is None
+                       else f"仅完成 {done_i}/{SWEEP_EXPECTED_TXNS}")
     if abort:
         reasons.append(abort)
     if any(code != 0 for code in result_codes):
-        reasons.append("nonzero return code")
+        reasons.append("进程返回码非零")
     return not reasons, done_i, "; ".join(dict.fromkeys(reasons))
 
 
@@ -1401,10 +1402,99 @@ def safe_figure_name(text):
     return name.strip("_") or "run"
 
 
+AREA_PROXY_DENOM = 100000.0
+SWEEP_STAGE_CN = {
+    "baseline": "基线",
+    "cap sensitivity": "容量护栏敏感性",
+    "DBID": "DBID 目的端调度",
+    "deficit": "赤字流控",
+    "tag optimization": "i-tag / e-tag / 预留槽优化",
+    "other": "其他",
+}
+SWEEP_FAMILY_CN = {
+    "FC off": "FC 关闭",
+    "Source FC": "源端流控",
+    "DBID": "DBID",
+    "Deficit": "赤字流控",
+    "Tag tuning": "Tag 参数优化",
+    "DBID + tag tuning": "DBID + Tag 优化",
+    "Deficit + tag tuning": "赤字流控 + Tag 优化",
+}
+
+
+def sweep_scheme_family(row):
+    data = row["data"]
+    cc = str(data.get("cc_scheme") or sweep_value(data, "cc_scheme") or "none").lower()
+    tagged = row.get("stage") == "tag optimization"
+    if cc == "dbid":
+        return "DBID + tag tuning" if tagged else "DBID"
+    if cc == "deficit":
+        return "Deficit + tag tuning" if tagged else "Deficit"
+    if cc == "srcfc":
+        return "Source FC"
+    if tagged:
+        return "Tag tuning"
+    return "FC off"
+
+
+def sweep_area_proxy(row):
+    """Weighted bit-equivalent area model; base NoC is normalized to 1.0."""
+    data = row["data"]
+    op = row.get("op", "read")
+    cc = str(data.get("cc_scheme") or sweep_value(data, "cc_scheme") or "none").lower()
+    members = 96 if op == "read" else 60
+    weighted_bits = 0.0
+    if cc == "srcfc":
+        # Per-source token/credit state, add/compare logic, and FC payload handling.
+        weighted_bits += members * (24 + 16 + 6)
+    elif cc == "dbid":
+        depth_name = "dbid_read_depth" if op == "read" else "dbid_depth"
+        depth = max(1, int(sweep_value(data, depth_name) or 1))
+        policy = str(sweep_value(data, "dbid_policy") or "fcfs").lower()
+        # 96 HA-local queues. An entry represents txn/source/hop/age state.
+        weighted_bits += 96 * depth * 80
+        weighted_bits += 96 * (48 + max(1, depth.bit_length()) * 8)
+        if policy == "rr":
+            weighted_bits += 96 * 7
+        elif policy == "far":
+            weighted_bits += 96 * depth * 12
+        elif policy == "maxdef":
+            weighted_bits += 96 * (128 * 12 + depth * 16)
+    elif cc == "deficit":
+        bits = max(1, int(sweep_value(data, "deficit_bits") or 6))
+        delay = max(0, int(sweep_value(data, "deficit_delay") or 0))
+        law = str(sweep_value(data, "deficit_law") or "drr").lower()
+        # Token gate + per-member counters/deficit/rate state + delayed FC payload.
+        weighted_bits += members * 40
+        weighted_bits += members * 120
+        weighted_bits += members * bits * max(1, delay)
+        weighted_bits += members * (48 if law == "prop" else 32 if law == "drr" else 16)
+    # i/e-tag thresholds and reserved slots configure hardware already present in
+    # this NoC setup, so tag-only parameter changes add no proxy area.
+    return 1.0 + weighted_bits / AREA_PROXY_DENOM
+
+
+def pareto_front(rows):
+    front = []
+    for row in rows:
+        dominated = any(
+            other["area_proxy"] <= row["area_proxy"]
+            and other["makespan"] <= row["makespan"]
+            and (other["area_proxy"] < row["area_proxy"]
+                 or other["makespan"] < row["makespan"])
+            for other in rows if other is not row
+        )
+        if not dominated:
+            front.append(row)
+    return sorted(front, key=lambda r: (r["area_proxy"], r["makespan"]))
+
+
 def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
 
     figs = out.parent / "report_figs"
     figs.mkdir(parents=True, exist_ok=True)
@@ -1416,9 +1506,9 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
         figures.append((title, f"report_figs/{name}"))
 
     draw_topology(figs / "sweep_topology_top.png")
-    figures.append(("Top die topology", "report_figs/sweep_topology_top.png"))
+    figures.append(("Top die 拓扑", "report_figs/sweep_topology_top.png"))
     draw_bottom_topology(figs / "sweep_topology_bottom.png")
-    figures.append(("Bottom die topology", "report_figs/sweep_topology_bottom.png"))
+    figures.append(("Bottom die 拓扑", "report_figs/sweep_topology_bottom.png"))
 
     rows = []
     for supplied_label, data in labeled:
@@ -1439,9 +1529,12 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
             "makespan": ms,
             "valid": bool(valid and ms > 0),
             "done": done,
-            "failure": failure or ("zero makespan" if not ms else ""),
+            "failure": failure or ("makespan 为零" if not ms else ""),
             "gbps": bytes_done / ms if ms else 0.0,
         })
+    for row in rows:
+        row["scheme_family"] = sweep_scheme_family(row)
+        row["area_proxy"] = sweep_area_proxy(row)
 
     stage_order = {
         "baseline": 0, "cap sensitivity": 1, "DBID": 2,
@@ -1467,9 +1560,10 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
                color=[SCHEME_COLOR.get(r["data"].get("cc_scheme"), "#277da1") for r in ordered])
         ax.set_xticks(range(len(ordered)))
         ax.set_xticklabels([r["label"] for r in ordered], rotation=35, ha="right", fontsize=7)
-        ax.set_ylabel("makespan (ns)")
-        ax.set_title(f"{stage}: valid runs sorted by makespan")
-        add_fig(f"{stage} makespan", fig, f"sweep_{safe_figure_name(stage)}_makespan.png")
+        ax.set_ylabel("完成时间 makespan（ns）")
+        ax.set_title(f"{SWEEP_STAGE_CN.get(stage, stage)}：有效配置按完成时间排序")
+        add_fig(f"{SWEEP_STAGE_CN.get(stage, stage)}完成时间",
+                fig, f"sweep_{safe_figure_name(stage)}_makespan.png")
 
     cap_rows = by_stage.get("cap sensitivity", [])
     if cap_rows:
@@ -1479,9 +1573,9 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
                color=["#277da1" if r["valid"] else "#d3d3d3" for r in cap_rows])
         ax.set_xticks(range(len(cap_rows)))
         ax.set_xticklabels([r["label"] for r in cap_rows], rotation=35, ha="right", fontsize=7)
-        ax.set_ylabel("makespan (ns; 0 = invalid)")
-        ax.set_title("Capacity sensitivity")
-        add_fig("capacity sensitivity", fig, "sweep_cap_sensitivity.png")
+        ax.set_ylabel("完成时间（ns；0 表示无效）")
+        ax.set_title("Bottom DAT 容量护栏敏感性")
+        add_fig("容量护栏敏感性", fig, "sweep_cap_sensitivity.png")
 
     dbid_rows = [r for r in rows if r["stage"] == "DBID" and r["valid"]]
     if dbid_rows:
@@ -1496,12 +1590,12 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
                 [float(sweep_value(r["data"], "dbid_read_depth", "dbid_depth") or 0)
                  for r in items],
                 [r["makespan"] for r in items], "o-", label=policy)
-        ax.set_xlabel("DBID depth (read depth preferred)")
-        ax.set_ylabel("makespan (ns)")
-        ax.set_title("DBID depth and policy")
+        ax.set_xlabel("DBID 深度（读操作优先显示 read_depth）")
+        ax.set_ylabel("完成时间 makespan（ns）")
+        ax.set_title("DBID 深度与调度策略")
         ax.legend(fontsize=8)
         ax.grid(True, alpha=0.25)
-        add_fig("DBID depth and policy", fig, "sweep_dbid_depth_policy.png")
+        add_fig("DBID 深度与调度策略", fig, "sweep_dbid_depth_policy.png")
 
     deficit_rows = [r for r in rows if r["stage"] == "deficit" and r["valid"]]
     if deficit_rows:
@@ -1518,9 +1612,59 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
         ax.bar(range(len(ordered)), [r["makespan"] for r in ordered], color="#90be6d")
         ax.set_xticks(range(len(ordered)))
         ax.set_xticklabels(labels, rotation=35, ha="right", fontsize=7)
-        ax.set_ylabel("makespan (ns)")
-        ax.set_title("Deficit parameter sensitivity")
-        add_fig("deficit parameters", fig, "sweep_deficit_parameters.png")
+        ax.set_ylabel("完成时间 makespan（ns）")
+        ax.set_title("赤字流控参数敏感性")
+        add_fig("赤字流控参数", fig, "sweep_deficit_parameters.png")
+
+    pareto_rows = {}
+    pareto_fronts = {}
+    family_colors = {
+        "FC off": "#6c757d",
+        "Source FC": "#f8961e",
+        "DBID": "#277da1",
+        "Deficit": "#90be6d",
+        "Tag tuning": "#f9844a",
+        "DBID + tag tuning": "#577590",
+        "Deficit + tag tuning": "#43aa8b",
+    }
+    for op in ("read", "write"):
+        representatives = []
+        families = sorted({r["scheme_family"] for r in rows
+                           if r["op"] == op and r["valid"]})
+        for family in families:
+            candidates = [r for r in rows if r["op"] == op and r["valid"]
+                          and r["scheme_family"] == family]
+            if candidates:
+                representatives.append(min(candidates, key=lambda r: r["makespan"]))
+        pareto_rows[op] = representatives
+        pareto_fronts[op] = pareto_front(representatives)
+        if representatives:
+            fig, ax = plt.subplots(figsize=(8.0, 5.0))
+            for row in representatives:
+                on_front = row in pareto_fronts[op]
+                ax.scatter(
+                    row["area_proxy"], row["makespan"],
+                    s=90 if on_front else 55,
+                    marker="D" if on_front else "o",
+                    color=family_colors.get(row["scheme_family"], "#277da1"),
+                    edgecolor="black" if on_front else "none",
+                    zorder=3)
+                ax.annotate(
+                    SWEEP_FAMILY_CN.get(row["scheme_family"], row["scheme_family"]),
+                    (row["area_proxy"], row["makespan"]),
+                    xytext=(5, 5), textcoords="offset points", fontsize=8)
+            front = pareto_fronts[op]
+            if len(front) > 1:
+                ax.plot([r["area_proxy"] for r in front],
+                        [r["makespan"] for r in front],
+                        color="#d00000", lw=1.5, linestyle="--", label="Pareto 前沿")
+                ax.legend(fontsize=8)
+            ax.set_xlabel("归一化实现面积估算（FC 关闭 = 1.0）")
+            ax.set_ylabel("完成时间 makespan（ns）")
+            ax.set_title(f"{'读' if op == 'read' else '写'}：完成时间—面积 Pareto 前沿")
+            ax.grid(True, alpha=0.25)
+            add_fig(f"{'读' if op == 'read' else '写'}完成时间—面积 Pareto 前沿",
+                    fig, f"sweep_pareto_{op}.png")
 
     off_by_op = {}
     for op in ("read", "write"):
@@ -1566,82 +1710,179 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
             ax.plot([float(rec.get("time_ns") or 0) for rec in recs],
                     [int(rec.get("bytes_done") or 0) for rec in recs],
                     lw=1.2, label=f"T{group}")
-        ax.set_xlabel("time (ns)")
-        ax.set_ylabel("completed bytes")
-        ax.set_title(f"{row['op']} {row['stage']} winner: {row['label']}")
+        ax.set_xlabel("时间（ns）")
+        ax.set_ylabel("已完成字节数")
+        op_cn = "读" if row["op"] == "read" else "写"
+        ax.set_title(f"{op_cn} {SWEEP_STAGE_CN.get(row['stage'], row['stage'])}最优：{row['label']}")
         ax.legend(ncol=3, fontsize=8)
         ax.grid(True, alpha=0.25)
-        add_fig(f"{row['label']} completion by top die", fig,
+        add_fig(f"{row['label']} 按 top die 分组的完成曲线", fig,
                 f"sweep_{row['file_key']}_completion.png")
 
     def delta(base, value):
         return "" if not base else f"{100.0 * (value - base) / base:+.1f}%"
 
     html = [
-        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>6-top SoC sweep</title>",
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>6 Top + 1 Bottom SoC 参数扫描报告</title>",
         "<style>body{font-family:sans-serif;max-width:1180px;margin:24px auto;color:#133}",
         "table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #9aa;padding:6px}",
         "th{background:#edf2f4}.bad{background:#f8d7da}.ok{background:#d8f3dc}",
         ".cards{display:flex;gap:12px;flex-wrap:wrap}.card{border:1px solid #9aa;padding:12px;min-width:240px}",
         "img{max-width:100%;border:1px solid #ccc;margin:8px 0}",
         "code{background:#f4f1ea;padding:1px 4px}</style></head><body>",
-        "<h1>Six-top SoC parameter sweep</h1>",
-        "<h2>1. Setup</h2>",
-        "<p>One bottom die serves six top dies. The workload is "
+        "<h1>6 Top + 1 Bottom SoC 参数扫描报告</h1>",
+        "<h2>1. 实验配置</h2>",
+        "<p>一个 bottom die 服务六个 top die。工作负载为 "
         "<code>txns_per_pair=2</code>: 6 tops × 10 cores × 96 HA × 2 = "
-        "<b>11520 transactions</b>, with completion grouped by top die T0–T5. "
-        "A run is valid only when all 11520 transactions complete, a group summary exists, "
-        "the process reports success, and makespan is nonzero.</p>",
+        "<b>11520 笔事务</b>，完成进度按 top die T0–T5 分组。仅当 11520 笔事务全部完成、"
+        "存在分组汇总、进程成功退出且 makespan 非零时，才将该次仿真判定为有效。</p>",
         "<img src='report_figs/sweep_topology_top.png' alt='top topology'>",
         "<img src='report_figs/sweep_topology_bottom.png' alt='bottom topology'>",
-        "<h2>2. Best valid configurations</h2><div class='cards'>",
+        "<h2>2. 拥塞控制方案及代码对应</h2>",
+        "<h3>FC 关闭 / 容量护栏</h3>",
+        "<p>不使用拥塞调度器限制注入。bottom DAT 在途上限只是仿真防活锁护栏，"
+        "并非硬件拥塞控制方案。对 96/192/384 的扫描表明，cap=96 会掩盖读侧策略差异，"
+        "因此读比较采用 cap=384，写比较保留 cap=96。</p>",
+        "<h3>源端流控（Source FC）</h3>",
+        "<p>源 NI 注入前消耗令牌桶额度，并通过已有 FC 通路获得反馈；既有默认参数为 "
+        "rate=112/128、credit=2、spread=3。该方案能减少无效注入尝试，但写流量的控制环"
+        "距离 bottom-die 瓶颈较远。本次缩小 SoC 扫描未包含独立 Source-FC 数据点，"
+        "因此只说明其机制，不将其放入 Pareto 图。</p>",
+        "<h3>DBID 目的端调度</h3>",
+        "<p>每个 HA 仅允许有限笔事务并发进入。写操作先获得显式 DBID RSP 授权，"
+        "随后 AIC 才发送 8 个 DAT beat；读操作使用 HA 本地返回准入，不额外发送 CHI flit。"
+        "depth 控制并发授权数。策略包括 FCFS、轮询、最少服务/max-deficit 和最远源优先。"
+        "队列存储随 depth 线性增长，max-deficit 还需要逐源服务计数器。</p>",
+        "<h3>赤字流控（Deficit）</h3>",
+        "<p>写域在每个 top die 中包含 10 个 AIC 成员；读域在 bottom die 中包含 96 个 HA 成员。"
+        "每个窗口结束后，量化服务计数经可配置延迟发布。DRR 会硬阻塞正赤字成员，"
+        "Proportional 按赤字缩放速率，Fixed 对高于均值的成员施加 112/128 固定速率。"
+        "面积随成员状态、FC 总线位宽及延迟快照数量增长。</p>",
+        "<h3>i-tag、e-tag 与 change-ring 预留槽</h3>",
+        "<p>i-tag 通过回收返回环槽保护长期无法注入的 NI；e-tag 为长期无法弹出的 flit "
+        "预留目的端输出能力；change-ring 预留槽则让 RBRG 或 3DIO 流量优先使用空槽。"
+        "这些硬件已存在于当前 NoC 模型中，因此参数调优在面积估算中不增加面积。"
+        "部分激进参数会停止推进，报告将其标为无效，而不是当作普通慢点。</p>",
+        "<h3>组合方案</h3>",
+        "<p>Tag 参数也叠加到当轮最优 DBID/Deficit 配置上。由于没有增加新的 Tag 硬件，"
+        "组合方案的面积估算与底层调度器相同。</p>",
+        "<h3>方案—实现代码映射</h3>",
+        "<table><tr><th>方案</th><th>模型中的核心实现</th><th>本次实验的参数接线</th></tr>",
+        "<tr><td>FC 关闭 / 容量护栏</td><td><code>src/TCsHighWay.cpp::tryLocalToWay</code>；"
+        "<code>tests/soc_sim/platform/Endpoint.h::bottom_dat_can_inject</code></td>"
+        "<td><code>tests/soc_sim/soc.cpp::Soc::configure</code> 设置 "
+        "<code>g_bottom_dat_cap_each</code></td></tr>",
+        "<tr><td>源端流控</td><td><code>src/TNetworkInterfaceBase.cpp::updateFlowCtrlResult</code>、"
+        "<code>updateTokenBucket</code>；<code>src/TCsHighWay.cpp::tryLocalToWay</code> "
+        "执行注入门控</td><td><code>tests/soc_sim/soc.cpp::Soc::bind_control</code></td></tr>",
+        "<tr><td>DBID</td><td><code>tests/soc_sim/platform/Endpoint.h::schedule_dbid</code> "
+        "维护 pending/grant 队列并选择策略</td><td><code>tests/soc_sim/soc_main.cpp</code> "
+        "解析 <code>--dbid-*</code>，<code>run_soc.py</code> 生成扫描点</td></tr>",
+        "<tr><td>赤字流控</td><td><code>tests/soc_sim/platform/CongestionCtrl.h::apply_law_domain</code> "
+        "计算 DRR/Proportional/Fixed，<code>write_tokens</code> 写回门控令牌</td>"
+        "<td><code>tests/soc_sim/soc.cpp::Soc::bind_control</code> 建立成员域；"
+        "<code>run_soc.py</code> 扫描 law/window/bits/delay/side/min_rate</td></tr>",
+        "<tr><td>i-tag</td><td><code>src/TCsHighWay.cpp::tryItagProcess</code></td>"
+        "<td><code>tests/soc_sim/gen_config.py</code> 写入 <code>itagThreshold</code></td></tr>",
+        "<tr><td>e-tag</td><td><code>src/TReserveState.cpp::tryToTag</code>、"
+        "<code>grantReserveSlot</code></td><td><code>tests/soc_sim/gen_config.py</code> "
+        "写入 <code>etagReserveCycle</code></td></tr>",
+        "<tr><td>change-ring 预留槽</td><td><code>src/TCsHighWay.cpp::tryRbrgSlotProcess</code>、"
+        "<code>canUseResvervedSlot</code></td><td><code>tests/soc_sim/gen_config.py</code> 写入 "
+        "<code>reservedChangeRingSlot*</code> 和槽号</td></tr></table>",
+        "<p>因此，报告中的每类方案名称、扫描参数和结果，均可沿上表追溯到实际执行路径；"
+        "报告脚本本身只汇总结果，不重新实现流控算法。</p>",
+        "<h2>3. 归一化实现面积模型</h2>",
+        "<p>这里使用的是体系结构级<b>面积估算</b>，不是综合结果。FC 关闭归一化为 1.0。"
+        "每个状态位计一个加权 bit-equivalent；队列项包含事务、源、hop 和 age 状态；"
+        "计数器、加法器、比较器和策略选择器按操作数位宽计入。总和除以 100,000 后加到 1.0。"
+        "由于基线 NoC 已包含 Tag 与预留槽机制，调整阈值或槽位不增加面积。</p>",
+        "<table><tr><th>方案</th><th>面积估算组成</th><th>主要缩放变量</th></tr>",
+        "<tr><td>源端流控</td><td>令牌/额度状态、加法/比较、FC 载荷处理</td><td>受控源数量</td></tr>",
+        "<tr><td>DBID</td><td>96 个 HA 队列、授权状态、策略选择器/计数器</td><td>队列深度和策略</td></tr>",
+        "<tr><td>赤字流控</td><td>成员计数器、赤字/速率状态、令牌门控、延迟快照</td>"
+        "<td>成员数、位宽、延迟和控制律</td></tr>",
+        "<tr><td>Tag 参数优化</td><td>已有 i/e-tag 与预留槽硬件</td><td>无增量面积</td></tr></table>",
+        "<h2>4. 各操作最优有效配置</h2><div class='cards'>",
     ]
     for op in ("read", "write"):
         candidates = [r for r in rows if r["op"] == op and r["valid"]]
+        op_cn = "读" if op == "read" else "写"
         if not candidates:
-            html.append(f"<div class='card'><h3>{op}</h3><p>No valid run.</p></div>")
+            html.append(f"<div class='card'><h3>{op_cn}</h3><p>没有有效仿真。</p></div>")
             continue
         best = min(candidates, key=lambda r: r["makespan"])
         off = off_by_op.get(op)
-        comparison = (f"{delta(off['makespan'], best['makespan'])} versus off"
-                      if off else "no off baseline available")
+        comparison = (f"相对 FC 关闭：{delta(off['makespan'], best['makespan'])}"
+                      if off else "缺少 FC 关闭基线")
         html.append(
             "<div class='card'><h3>{}</h3><b>{}</b><p>{:.1f} ns<br>{}</p></div>".format(
-                op, html_escape(best["label"]), best["makespan"],
+                op_cn, html_escape(best["label"]), best["makespan"],
                 comparison))
     html.append("</div>")
 
-    html.append("<h2>3. Stage tables</h2>")
+    html.append("<h2>5. 完成时间—面积 Pareto 前沿</h2>")
+    for op in ("read", "write"):
+        op_cn = "读" if op == "read" else "写"
+        reps = pareto_rows.get(op, [])
+        front_ids = {id(row) for row in pareto_fronts.get(op, [])}
+        html.append(f"<h3>{op_cn}</h3>")
+        if reps:
+            html.append(f"<img src='report_figs/sweep_pareto_{op}.png' "
+                        f"alt='{html_escape(op)} makespan-area Pareto'>")
+            html.append("<table><tr><th>方案</th><th>代表配置</th>"
+                        "<th>面积估算</th><th>makespan（ns）</th><th>Pareto 点</th></tr>")
+            for row in sorted(reps, key=lambda r: (r["area_proxy"], r["makespan"])):
+                html.append(
+                    "<tr class='{}'><td>{}</td><td>{}</td><td>{:.4f}</td>"
+                    "<td>{:.1f}</td><td>{}</td></tr>".format(
+                        "ok" if id(row) in front_ids else "",
+                        html_escape(SWEEP_FAMILY_CN.get(row["scheme_family"],
+                                                       row["scheme_family"])),
+                        html_escape(row["label"]),
+                        row["area_proxy"], row["makespan"],
+                        "是" if id(row) in front_ids else "否"))
+            html.append("</table>")
+        else:
+            html.append("<p>没有有效的代表点。</p>")
+
+    html.append("<h2>6. 分阶段扫描结果</h2>")
     for stage in sorted(by_stage, key=lambda s: stage_order.get(s, 99)):
         items = sorted(by_stage[stage], key=lambda r: (
             0 if r["valid"] else 1,
             r["makespan"] if r["valid"] else float("inf"), r["label"]))
-        html.append(f"<h3>{html_escape(stage)}</h3>")
+        stage_cn = SWEEP_STAGE_CN.get(stage, stage)
+        html.append(f"<h3>{html_escape(stage_cn)}</h3>")
         fig_name = f"sweep_{safe_figure_name(stage)}_makespan.png"
         if (figs / fig_name).exists():
             html.append(f"<img src='report_figs/{fig_name}' alt='{html_escape(stage)} makespan'>")
-        html.append("<table><tr><th>rank</th><th>label</th><th>op</th><th>valid</th>"
-                    "<th>done</th><th>makespan ns</th><th>GB/s</th><th>status</th></tr>")
+        html.append("<table><tr><th>排名</th><th>配置标签</th><th>方案</th><th>操作</th>"
+                    "<th>面积估算</th><th>有效</th><th>完成事务</th><th>makespan（ns）</th>"
+                    "<th>GB/s</th><th>状态</th></tr>")
         rank = 0
         for row in items:
             if row["valid"]:
                 rank += 1
             html.append(
                 "<tr class='{}'><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
-                "<td>{}</td><td>{}</td><td>{:.2f}</td><td>{}</td></tr>".format(
+                "<td>{:.4f}</td><td>{}</td><td>{}</td><td>{}</td>"
+                "<td>{:.2f}</td><td>{}</td></tr>".format(
                     "ok" if row["valid"] and rank == 1 else ("bad" if not row["valid"] else ""),
                     rank if row["valid"] else "—", html_escape(row["label"]),
-                    html_escape(row["op"]), "yes" if row["valid"] else "no",
+                    html_escape(SWEEP_FAMILY_CN.get(row["scheme_family"],
+                                                   row["scheme_family"])),
+                    "读" if row["op"] == "read" else "写",
+                    row["area_proxy"], "是" if row["valid"] else "否",
                     row["done"] if row["done"] is not None else "",
                     f"{row['makespan']:.1f}" if row["makespan"] else "",
-                    row["gbps"], html_escape(row["failure"] or "complete")))
+                    row["gbps"], html_escape(row["failure"] or "完成")))
         html.append("</table>")
 
-    html.append("<h2>4. Capacity sensitivity</h2>")
+    html.append("<h2>7. 容量护栏敏感性</h2>")
     if cap_rows:
         html.append("<img src='report_figs/sweep_cap_sensitivity.png' alt='cap sensitivity'>")
-        html.append("<table><tr><th>label</th><th>cap parameters found in metadata</th>"
-                    "<th>makespan ns</th></tr>")
+        html.append("<table><tr><th>配置标签</th><th>元数据中的容量/预留参数</th>"
+                    "<th>makespan（ns）</th></tr>")
         for row in sorted(cap_rows, key=lambda r: r["makespan"] if r["valid"] else float("inf")):
             flat = {}
             flat.update(flatten_dict(row["data"].get("stage_sum") or {}))
@@ -1652,42 +1893,43 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
                 if "cap" in leaf or "reserve" in leaf:
                     params.append(f"{key.rsplit('.', 1)[-1]}={value}")
             html.append("<tr><td>{}</td><td>{}</td><td>{}</td></tr>".format(
-                html_escape(row["label"]), html_escape(", ".join(params) or "label only"),
-                f"{row['makespan']:.1f}" if row["valid"] else "invalid"))
+                html_escape(row["label"]), html_escape(", ".join(params) or "仅见于标签"),
+                f"{row['makespan']:.1f}" if row["valid"] else "无效"))
         html.append("</table>")
     else:
-        html.append("<p>No capacity-stage run was supplied.</p>")
+        html.append("<p>未提供容量阶段的仿真数据。</p>")
 
-    html.append("<h2>5. DBID depth / policy and deficit parameters</h2>")
+    html.append("<h2>8. DBID 深度/策略与赤字流控参数</h2>")
     if dbid_rows:
         html.append("<img src='report_figs/sweep_dbid_depth_policy.png' alt='DBID depth and policy'>")
     else:
-        html.append("<p>No valid DBID parameter data was supplied.</p>")
+        html.append("<p>未提供有效的 DBID 参数数据。</p>")
     if deficit_rows:
         html.append("<img src='report_figs/sweep_deficit_parameters.png' alt='deficit parameters'>")
     else:
-        html.append("<p>No valid deficit parameter data was supplied.</p>")
+        html.append("<p>未提供有效的赤字流控参数数据。</p>")
 
-    html.append("<h2>6. Completion-byte curves</h2>")
+    html.append("<h2>9. 已完成字节随时间变化曲线</h2>")
     if not curve_rows:
-        html.append("<p>No baseline or stage winner has progress samples.</p>")
+        html.append("<p>基线和各阶段最优点均无进度采样。</p>")
     for row in curve_rows:
-        html.append(f"<h3>{html_escape(row['op'])}: {html_escape(row['label'])}</h3>")
+        op_cn = "读" if row["op"] == "read" else "写"
+        html.append(f"<h3>{op_cn}：{html_escape(row['label'])}</h3>")
         html.append(f"<img src='report_figs/sweep_{row['file_key']}_completion.png' "
                     f"alt='{html_escape(row['label'])} completion'>")
 
     html.extend([
-        "<h2>7. Limitations</h2><ul>",
-        "<li><code>sjf</code> is unimplemented; SJF-labelled points must not be interpreted as a scheduler comparison.</li>",
-        "<li><code>maxReserveSlots</code> is locked and was not swept.</li>",
-        "<li>The bottom-die leaf-tag setting is ineffective in this model.</li>",
-        "<li><code>etag</code> was originally uninitialized; affected historical points require rerunning.</li>",
-        "<li>Runs marked invalid either reached the cycle limit or were terminated after "
-        "their completion counters stopped advancing; they are excluded from all winner selections.</li>",
+        "<h2>10. 限制与注意事项</h2><ul>",
+        "<li><code>sjf</code> 尚未实现；带 SJF 标签的数据点不能解释为一种独立调度策略。</li>",
+        "<li><code>maxReserveSlots</code> 已锁定，本次未扫描。</li>",
+        "<li>bottom-die 的 leaf-tag 设置在当前模型中不生效。</li>",
+        "<li><code>etag</code> 曾存在未初始化问题；受影响的历史数据点必须重跑。</li>",
+        "<li>标为无效的仿真或达到周期上限，或在完成计数器停止推进后被终止；"
+        "这些点不会参与任何最优配置选择。</li>",
         "</ul>",
-        "<h2>8. Provenance</h2><p>Original source hashes {}.</p>".format(
-            "match" if hash_ok else "CHANGED"),
-        "<h2>9. All figures</h2>",
+        "<h2>11. 源码来源校验</h2><p>原始源码哈希{}。</p>".format(
+            "一致" if hash_ok else "已变化"),
+        "<h2>12. 全部图表</h2>",
     ])
     for title, rel in figures:
         html.append(f"<h3>{html_escape(title)}</h3><img src='{rel}' alt='{html_escape(title)}'>")
