@@ -6,6 +6,7 @@
 #include "TMultiRing.h"
 #include "TrafficGen.h"
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -69,7 +70,10 @@ class Soc {
     uint32_t deficit_bits = 6;
     uint32_t deficit_delay = 3;
     uint32_t dbid_depth = 8;
+    uint32_t dbid_read_depth = 2;
     std::string dbid_policy = "fcfs";
+    std::string deficit_side = "auto";
+    uint32_t cc_sample_stride = 25;
     std::string target_name = "ha";
     uint64_t max_cycles = 200;
     uint32_t max_outstanding = 512;
@@ -114,6 +118,9 @@ class Soc {
     void bind_control();
     void dump_cc_stats();
     void dump_dbid_stats();
+    void dump_die_ring_summary();
+    void collect_dat_nis(DieBox& die, uint32_t encoded,
+                         const std::function<void(totem_v2_chi_ring::TNetworkInterfaceBase*)>& fn);
     void sample_occupancy();
     void sample_groups();
     void explicit_init(DieBox& die);

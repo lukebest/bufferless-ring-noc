@@ -47,6 +47,7 @@ def load_run(run: Path):
     cycles, _ = stage_csv(run, "cycles.csv", stage or None)
     cc_stats, _ = stage_csv(run, "cc_stats.csv", stage or None)
     dbid_stats, _ = stage_csv(run, "dbid_stats.csv", stage or None)
+    die_ring, _ = stage_csv(run, "die_ring_summary.csv", stage or None)
     stage_sum = {}
     if stage and (run / stage / "summary.json").exists():
         stage_sum = json.loads((run / stage / "summary.json").read_text())
@@ -72,9 +73,12 @@ def load_run(run: Path):
         "fc": ({} if flow == "off" else (meta["fc"] if "fc" in meta else assumptions.get("flowCtrl") or {})),
         "cc_stats": cc_stats,
         "dbid_stats": dbid_stats,
+        "die_ring": die_ring,
         "cc_scheme": meta.get("cc_scheme") or stage_sum.get("cc_scheme") or "none",
         "dbid_depth": meta.get("dbid_depth", stage_sum.get("dbid_depth")),
+        "dbid_read_depth": meta.get("dbid_read_depth", stage_sum.get("dbid_read_depth")),
         "dbid_policy": meta.get("dbid_policy") or stage_sum.get("dbid_policy") or "",
+        "deficit_side": meta.get("deficit_side") or stage_sum.get("deficit_side") or "",
         "deficit_law": meta.get("deficit_law") or stage_sum.get("deficit_law") or "",
         "deficit_window": meta.get("deficit_window", stage_sum.get("deficit_window")),
         "deficit_delay": meta.get("deficit_delay", stage_sum.get("deficit_delay")),
@@ -503,12 +507,12 @@ def cc_label(data):
 def dbid_avg_wait(data):
     waits = {}
     for rec in data.get("dbid_stats") or []:
-        coc = rec.get("coc_raw")
-        if coc in waits:
+        key = rec.get("raw") or rec.get("coc_raw")
+        if key in waits:
             continue
         issued = int(rec.get("grants_issued") or 0)
         wait = float(rec.get("wait_sum") or 0)
-        waits[coc] = (wait / issued) if issued else 0.0
+        waits[key] = (wait / issued) if issued else 0.0
     if not waits:
         return 0.0
     return sum(waits.values()) / len(waits)
@@ -517,14 +521,17 @@ def dbid_avg_wait(data):
 def dbid_grants_total(data):
     seen = {}
     for rec in data.get("dbid_stats") or []:
-        coc = rec.get("coc_raw")
-        if coc in seen:
+        key = rec.get("raw") or rec.get("coc_raw")
+        if key in seen:
             continue
-        seen[coc] = int(rec.get("grants_issued") or 0)
+        seen[key] = int(rec.get("grants_issued") or 0)
     return sum(seen.values())
 
 
 def aic_rx_rsp(data):
+    die_rows = [r for r in (data.get("die_ring") or []) if r.get("role") == "aic"]
+    if die_rows:
+        return sum(int(r.get("rx_rsp") or 0) for r in die_rows)
     return sum(int(r.get("rx_rsp") or 0) for r in data.get("ring") or [])
 
 
@@ -892,6 +899,399 @@ def emit_cc_report(labeled, out: Path, hash_ok, hashes, manifest):
     return 0
 
 
+H_CS = {0: 25, 1: 25, 2: 24, 3: 24, 4: 25, 5: 25, 6: 24, 7: 24, 8: 24, 9: 24, 10: 25, 11: 25}
+V_CS = {12: 37, 13: 37, **{r: 33 for r in range(14, 26)}, 26: 38, 27: 38}
+
+
+def soc_scheme_name(data):
+    scheme = data.get("cc_scheme") or "none"
+    if scheme == "deficit":
+        return f"def {data.get('deficit_law') or 'drr'}"
+    if scheme == "dbid":
+        return "dbid"
+    if scheme == "srcfc":
+        return "srcfc"
+    return "off"
+
+
+def draw_bottom_topology(fig_path: Path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.6))
+    ax = axes[0]
+    for h in range(12):
+        for v in range(16):
+            ax.add_patch(plt.Rectangle((v, 11 - h), 0.92, 0.92, facecolor="#dbe7f3",
+                                       edgecolor="#5b7c99", lw=0.4))
+    ax.set_xlim(-0.2, 16.2)
+    ax.set_ylim(-0.4, 12.4)
+    ax.set_xticks(range(16))
+    ax.set_xticklabels([f"V{12 + i}" for i in range(16)], fontsize=6, rotation=45)
+    ax.set_yticks(range(12))
+    ax.set_yticklabels([f"H{11 - i}\n{H_CS[11 - i]}CS" for i in range(12)], fontsize=6)
+    ax.set_title("Bottom ConnectPoint matrix (12 H × 16 V = 192)")
+    ax.set_aspect("equal")
+
+    ax = axes[1]
+    n = V_CS[12]
+    labels = []
+    colors = []
+    for cs in range(n):
+        if cs <= 11:
+            labels.append(f"{cs}\nCP")
+            colors.append("#8d99ae")
+        elif 12 <= cs <= 17:
+            labels.append(f"{cs}\nHA")
+            colors.append("#f3722c")
+        elif 18 <= cs <= 23:
+            labels.append(f"{cs}\nHA")
+            colors.append("#f9c74f")
+        elif cs == 24:
+            labels.append(f"{cs}\nD2D")
+            colors.append("#277da1")
+        elif cs in (25, 26):
+            labels.append(f"{cs}\nD2U")
+            colors.append("#43aa8b")
+        elif cs == 31:
+            labels.append(f"{cs}\nSTARS")
+            colors.append("#9b5de5")
+        elif cs == n - 1:
+            labels.append(f"{cs}\nD2D")
+            colors.append("#277da1")
+        else:
+            labels.append(str(cs))
+            colors.append("#edf2f4")
+    ax.barh(range(n), [1] * n, color=colors, edgecolor="#555", height=0.9)
+    ax.set_yticks(range(n))
+    ax.set_yticklabels(labels, fontsize=5)
+    ax.invert_yaxis()
+    ax.set_xticks([])
+    ax.set_title(f"V-ring 12 CS occupancy ({n} CS)")
+    ax.set_xlabel("UP unless noted: 3DIO 0x100-0x11d share HA CS as DOWN")
+    fig.tight_layout()
+    fig_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(fig_path, dpi=140, bbox_inches="tight")
+    plt.close(fig)
+
+
+def emit_soc_report(labeled, out: Path, hash_ok, hashes, manifest):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
+    figures = []
+
+    def add_fig(title, fig, name):
+        save_fig(fig, figs / name)
+        plt.close(fig)
+        figures.append((title, f"report_figs/{name}"))
+
+    draw_topology(figs / "topology_top.png")
+    figures.append(("Top die ring topology", "report_figs/topology_top.png"))
+    draw_bottom_topology(figs / "topology_bottom.png")
+    figures.append(("Bottom die topology", "report_figs/topology_bottom.png"))
+
+    rows = []
+    for key, data in labeled:
+        lasts = [float(r.get("last_done_ns") or 0) for r in data["summary"] if int(r.get("group") or 0) <= 11]
+        firsts = [float(r.get("first_issue_ns") or 0) for r in data["summary"] if int(r.get("group") or 0) <= 11]
+        traffic = data["stage_sum"].get("traffic", {})
+        bytes_done = float(traffic.get("bytes") or 0)
+        ms = global_makespan(data["summary"])
+        fcb = 0
+        for rec in data.get("die_ring") or []:
+            fcb += int(rec.get("fc_blocked") or 0)
+        if not fcb:
+            fcb = fc_blocked_total(data)
+        rows.append({
+            "key": key or data.get("label") or data["path"].name,
+            "name": soc_scheme_name(data),
+            "data": data,
+            "op": data.get("op") or "read",
+            "scheme": data.get("cc_scheme") or "none",
+            "makespan": ms,
+            "spread": (max(lasts) - min(lasts)) if lasts else 0.0,
+            "gbps": (bytes_done / ms) if ms else 0.0,
+            "done": traffic.get("done"),
+            "accepted": traffic.get("accepted"),
+            "fc_blocked": fcb,
+            "dbid_wait": dbid_avg_wait(data),
+            "rx_rsp": aic_rx_rsp(data),
+            "abort": data["stage_sum"].get("abort_note", ""),
+            "ticks": data["stage_sum"].get("ticks"),
+            "dbid_read_depth": data.get("dbid_read_depth"),
+        })
+
+    by_op = {"read": [r for r in rows if r["op"] == "read"],
+             "write": [r for r in rows if r["op"] == "write"]}
+
+    for op, items in by_op.items():
+        if not items:
+            continue
+        fig, ax = plt.subplots(figsize=(7.4, 4.2))
+        ax.bar(range(len(items)), [r["makespan"] for r in items],
+               color=[SCHEME_COLOR.get(r["scheme"], "#277da1") for r in items])
+        ax.set_xticks(range(len(items)))
+        ax.set_xticklabels([r["name"] for r in items], rotation=20, ha="right")
+        ax.set_ylabel("makespan (ns)")
+        ax.set_title(f"{op} makespan, 12 top + 2 bottom")
+        add_fig(f"{op} makespan", fig, f"soc_{op}_makespan.png")
+
+        fig, ax = plt.subplots(figsize=(7.4, 4.2))
+        ax.bar(range(len(items)), [r["spread"] for r in items],
+               color=[SCHEME_COLOR.get(r["scheme"], "#f3722c") for r in items])
+        ax.set_xticks(range(len(items)))
+        ax.set_xticklabels([r["name"] for r in items], rotation=20, ha="right")
+        ax.set_ylabel("max last_done − min last_done (ns)")
+        ax.set_title(f"{op} finish spread across 12 top dies")
+        add_fig(f"{op} die spread", fig, f"soc_{op}_spread.png")
+
+        xmax = ymax = 0.0
+        for r in items:
+            for rec in r["data"]["progress"]:
+                if int(rec["group"]) <= 11:
+                    xmax = max(xmax, float(rec["time_ns"]))
+                    ymax = max(ymax, float(rec["bytes_done"]))
+
+        def draw_die_curves(ax, data, title):
+            groups = {}
+            for rec in data["progress"]:
+                g = int(rec["group"])
+                if g <= 11:
+                    groups.setdefault(g, []).append(rec)
+            for g, recs in sorted(groups.items()):
+                ax.plot([float(x["time_ns"]) for x in recs],
+                        [int(x["bytes_done"]) for x in recs], lw=1.1, label=f"T{g}")
+            ax.set_title(title, fontsize=8)
+            ax.set_xlim(0, xmax * 1.02 if xmax else 1)
+            ax.set_ylim(0, ymax * 1.05 if ymax else 1)
+            ax.set_xlabel("time (ns)", fontsize=7)
+            ax.set_ylabel("bytes done", fontsize=7)
+            ax.tick_params(labelsize=6)
+            ax.grid(True, alpha=0.25)
+
+        n = len(items)
+        fig, axes = plt.subplots(1, n, figsize=(4.0 * n, 3.4), squeeze=False)
+        for i, r in enumerate(items):
+            draw_die_curves(axes[0][i], r["data"], r["name"])
+        fig.suptitle(f"{op}: 12 top-die completion (shared axes)")
+        fig.tight_layout()
+        add_fig(f"{op} completion overview", fig, f"soc_{op}_overview.png")
+
+        for r in items:
+            fig, ax = plt.subplots(figsize=(7.4, 4.2))
+            draw_die_curves(ax, r["data"], f"{op} {r['name']}")
+            ax.legend(ncol=4, fontsize=6, loc="lower right")
+            add_fig(f"{op} {r['name']} completion", fig, f"{r['key']}_completion.png")
+
+        fig, ax = plt.subplots(figsize=(7.6, 4.4))
+        best = min(items, key=lambda r: r["makespan"] or 1e18)
+        for r in items:
+            groups = {}
+            for rec in r["data"]["progress"]:
+                g = int(rec["group"])
+                if g <= 11:
+                    groups.setdefault(g, []).append(rec)
+            for g, recs in sorted(groups.items()):
+                ax.plot([float(x["time_ns"]) for x in recs],
+                        [int(x["bytes_done"]) for x in recs],
+                        color=SCHEME_COLOR.get(r["scheme"], "#333"),
+                        alpha=0.25 if r is not best else 0.85, lw=1.0,
+                        label=r["name"] if g == 0 else None)
+        ax.set_xlabel("time (ns)")
+        ax.set_ylabel("bytes done")
+        ax.set_title(f"{op}: scheme overlay (T0 labeled)")
+        ax.legend(fontsize=8)
+        add_fig(f"{op} overlay", fig, f"soc_{op}_overlay.png")
+
+        for r in items:
+            if r["scheme"] != "deficit":
+                continue
+            stats = r["data"].get("cc_stats") or []
+            if not stats:
+                continue
+            fig, ax = plt.subplots(figsize=(8.4, 4.2))
+            dies = sorted({int(s.get("die") or 0) for s in stats})
+            for die in dies[:4]:
+                xs, ys, mean = [], [], []
+                for rec in stats:
+                    if int(rec.get("die") or -1) != die or int(rec.get("member") or 0) != 0:
+                        continue
+                    xs.append(float(rec.get("noc_cycle") or 0))
+                    ys.append(float(rec.get("inject_succ") or 0))
+                    mean.append(float(rec.get("mean") or 0))
+                if xs:
+                    ax.plot(xs, ys, lw=0.9, label=f"die{die} m0")
+                    ax.plot(xs, mean, lw=1.0, ls="--", label=f"die{die} mean")
+            ax.set_xlabel("NoC cycle")
+            ax.set_ylabel("window inject_succ")
+            ax.set_title(f"{op} {r['name']} deficit snapshot")
+            ax.legend(fontsize=6, ncol=2)
+            add_fig(f"{op} {r['name']} deficit", fig, f"{r['key']}_deficit.png")
+
+        for r in items:
+            if r["scheme"] != "dbid":
+                continue
+            grants = [0] * 120
+            waits = {}
+            for rec in r["data"].get("dbid_stats") or []:
+                src = int(rec.get("src_core") or -1)
+                if 0 <= src < 120:
+                    grants[src] += int(rec.get("grants") or 0)
+                raw = rec.get("raw")
+                if raw not in waits:
+                    issued = int(rec.get("grants_issued") or 0)
+                    wait = float(rec.get("wait_sum") or 0)
+                    waits[raw] = (wait / issued) if issued else 0.0
+            heat = [[grants[d * 10 + c] for c in range(10)] for d in range(12)]
+            fig, ax = plt.subplots(figsize=(7.2, 4.6))
+            im = ax.imshow(heat, aspect="auto", cmap="Oranges")
+            ax.set_xticks(range(10))
+            ax.set_xticklabels([f"C{c}" for c in range(10)], fontsize=7)
+            ax.set_yticks(range(12))
+            ax.set_yticklabels([f"T{d}" for d in range(12)], fontsize=7)
+            ax.set_title(f"{op} {r['name']} grants by source")
+            fig.colorbar(im, ax=ax, shrink=0.8)
+            add_fig(f"{op} {r['name']} DBID grants", fig, f"{r['key']}_dbid_grants.png")
+            fig, ax = plt.subplots(figsize=(7.2, 3.6))
+            vals = list(waits.values())
+            if vals:
+                ax.hist(vals, bins=min(24, max(6, len(vals) // 4)), color="#f3722c")
+            ax.set_xlabel("mean grant wait (ticks)")
+            ax.set_ylabel("HA count")
+            ax.set_title(f"{op} {r['name']} DBID wait")
+            add_fig(f"{op} {r['name']} DBID wait", fig, f"{r['key']}_dbid_wait.png")
+
+    html = [
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Full SoC congestion compare</title>",
+        "<style>body{font-family:sans-serif;max-width:1180px;margin:24px auto;color:#133}",
+        "table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #9aa;padding:6px}",
+        "th{background:#edf2f4}.bad{background:#f8d7da}.ok{background:#d8f3dc}",
+        "img{max-width:100%;border:1px solid #ccc;margin:8px 0}",
+        "code{background:#f4f1ea;padding:1px 4px}</style></head><body>",
+        "<h1>Full SoC: source FC / DBID / deficit on 12 top + 2 bottom</h1>",
+        "<p>120 AI cores issue uniform 512 B transactions to the home bottom HA. "
+        "Makespan is <b>max(last_done) − min(first_issue)</b> across the 12 top dies. "
+        "Curves are one line per top die. Original <code>src/</code> hashes {}.</p>".format(
+            "match" if hash_ok else "CHANGED"),
+        "<h2>1. Hardware setup</h2>",
+        "<table>",
+        "<tr><th>item</th><th>value</th></tr>",
+        "<tr><td>dies</td><td>top 0-11 (2 isolated 21-CS HRings each); bottom 12 (tops 0-5), bottom 13 (tops 6-11)</td></tr>",
+        "<tr><td>bottom rings</td><td>12 H (24-25 CS) + 16 V (33-38 CS); 192 ConnectPoints, H CS = (V-12) mod H_CS, V CS = H mod V_CS</td></tr>",
+        "<tr><td>ports / top</td><td>20 AIC, 16 COC, 5 3DIO (0x100-0x104, DOWN on AIC CS)</td></tr>",
+        "<tr><td>ports / bottom</td><td>96 HA 1x2 (0x200-0x25f), 32 D2D, 10 D2U, 64 3DIO, STARS 0x280</td></tr>",
+        "<tr><td>clocks</td><td>top 2.5 GHz / 0.4 ns; bottom 1.8 GHz; harness tick 0.2 ns</td></tr>",
+        "<tr><td>3DIO + Mux3dio</td><td>5 links/top; rx_tx_buffer 5, pipe 20, afifo_latency 6, occupancy 45, hop_delay 26</td></tr>",
+        "<tr><td>write path</td><td>AIC REQ+8 DAT → 3DIO → Mux → bottom → HA; HA returns Comp RSP</td></tr>",
+        "<tr><td>read path</td><td>AIC REQ → HA; HA injects 8 DAT back through Mux/3DIO</td></tr>",
+        "<tr><td>workload</td><td>txns_per_pair 4 × 96 HA × 120 cores = 46080 txns, 512 B, outstanding 512</td></tr>",
+        "<tr><td>srcfc</td><td>Read: Dat r112/c2/s3 on top+bottom. Write: top Dat + AIC tokens "
+        "held at 112/128 on the FC bus (CSV token bucket livelocks across 3DIO)</td></tr>",
+        "<tr><td>DBID write</td><td>depth 8, fcfs; REQ → DBID RSP → 8 DAT → Comp</td></tr>",
+        "<tr><td>DBID read</td><td>HA-local return admission (no extra flit), "
+        "dbid_read_depth={} (not a CHI handshake)</td></tr>".format(
+            next((r.get("dbid_read_depth") for r in rows if r["scheme"] == "dbid"), 2)),
+        "<tr><td>deficit</td><td>write: 12 top-die domains × 10 cores; read: 2 bottom-die domains × 96 HA</td></tr>",
+        "</table>",
+        "<img src='report_figs/topology_top.png' alt='top topology'>",
+        "<img src='report_figs/topology_bottom.png' alt='bottom topology'>",
+        "<h2>2. Harness-layer modeling</h2>",
+        "<p><code>src/*.cpp</code> and <code>include/*.h</code> stay provenance-locked. "
+        "DBID and deficit live in <code>tests/soc_sim/</code>. "
+        "Read-side DBID is local HA admission, not a CHI DBID handshake. "
+        "Deficit broadcast is a delayed, 6-bit model of extra FC-bus bits, not a real flit. "
+        "<code>g_bottom_dat_cap_each = 96</code> is the existing livelock guard and stacks with read DBID depth. "
+        "Write source-FC (CSV token bucket on AIC Dat, with or without bottom Dat overlay) "
+        "stops completing after a few thousand transactions on the 3DIO path and hits the "
+        "400000-tick ceiling; read source-FC completes.</p>",
+        "<h2>3. Summary</h2>",
+        "<table><tr><th>label</th><th>op</th><th>scheme</th><th>done</th><th>accepted</th>"
+        "<th>makespan ns</th><th>die spread ns</th><th>GB/s</th><th>fc_blocked</th>"
+        "<th>DBID wait</th><th>AIC rx_rsp</th><th>ticks</th><th>abort</th></tr>",
+    ]
+    for r in rows:
+        html.append(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
+            "<td>{:.1f}</td><td>{:.1f}</td><td>{:.1f}</td><td>{}</td><td>{:.2f}</td>"
+            "<td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                html_escape(r["key"]), html_escape(r["op"]), html_escape(r["name"]),
+                r["done"], r["accepted"], r["makespan"], r["spread"], r["gbps"],
+                r["fc_blocked"], r["dbid_wait"], r["rx_rsp"], r["ticks"],
+                html_escape(r["abort"])))
+    html.append("</table>")
+    html.append("<img src='report_figs/soc_read_makespan.png' alt='read makespan'>")
+    html.append("<img src='report_figs/soc_write_makespan.png' alt='write makespan'>")
+    html.append("<h2>4. Per-top-die completion</h2>")
+    for op in ("read", "write"):
+        if not by_op[op]:
+            continue
+        html.append(f"<h3>{op}</h3>")
+        html.append(f"<img src='report_figs/soc_{op}_overview.png' alt='{op} overview'>")
+        html.append(f"<img src='report_figs/soc_{op}_overlay.png' alt='{op} overlay'>")
+        for r in by_op[op]:
+            html.append(f"<h4>{html_escape(r['name'])}</h4>")
+            html.append(f"<img src='report_figs/{html_escape(r['key'])}_completion.png' alt='completion'>")
+        html.append("<table><tr><th>top die</th>")
+        for r in by_op[op]:
+            html.append(f"<th>{html_escape(r['name'])}</th>")
+        html.append("</tr>")
+        for g in range(12):
+            html.append(f"<tr><td>T{g}</td>")
+            for r in by_op[op]:
+                html.append("<td>{:.1f}</td>".format(core_finish(r["data"], g)))
+            html.append("</tr>")
+        html.append("</table>")
+    html.append("<h2>5. On-ring / off-ring by die</h2>")
+    for r in rows:
+        if not r["data"].get("die_ring"):
+            continue
+        html.append(f"<h3>{html_escape(r['key'])}</h3>")
+        html.append("<table><tr><th>die</th><th>role</th><th>core</th><th>inject succ</th>"
+                    "<th>fc blocked</th><th>tx_req</th><th>tx_dat</th><th>rx_rsp</th></tr>")
+        for rec in r["data"]["die_ring"]:
+            if rec.get("role") == "aic" or (rec.get("role") == "ha" and int(rec.get("core") or 0) % 16 == 0):
+                html.append(
+                    "<tr><td>{die}</td><td>{role}</td><td>{core}</td><td>{inject_succ}</td>"
+                    "<td>{fc_blocked}</td><td>{tx_req}</td><td>{tx_dat}</td><td>{rx_rsp}</td></tr>".format(
+                        **{k: rec.get(k, "") for k in
+                           ("die", "role", "core", "inject_succ", "fc_blocked",
+                            "tx_req", "tx_dat", "rx_rsp")}))
+        html.append("</table>")
+    html.append("<h2>6. Deficit timelines</h2>")
+    for r in rows:
+        if r["scheme"] == "deficit":
+            html.append(f"<h3>{html_escape(r['key'])}</h3>")
+            html.append(f"<img src='report_figs/{html_escape(r['key'])}_deficit.png' alt='deficit'>")
+    html.append("<h2>7. DBID grants and wait</h2>")
+    html.append("<p>Write DBID is a real RSP handshake (AIC rx_rsp should be 2×txns). "
+                "Read DBID only reorders/limits HA return DAT; it does not emit extra flits.</p>")
+    for r in rows:
+        if r["scheme"] != "dbid":
+            continue
+        html.append(f"<h3>{html_escape(r['key'])}</h3>")
+        html.append(f"<img src='report_figs/{html_escape(r['key'])}_dbid_grants.png' alt='dbid grants'>")
+        html.append(f"<img src='report_figs/{html_escape(r['key'])}_dbid_wait.png' alt='dbid wait'>")
+    html.append("<h2>8. Provenance</h2><table><tr><th>Original file</th><th>SHA-256</th></tr>")
+    for item in manifest["files"]:
+        ok = hashes[item["path"]] == item["sha256"]
+        html.append(f"<tr class='{'ok' if ok else 'bad'}'><td>{item['path']}</td>"
+                    f"<td>{'unchanged' if ok else 'CHANGED'}</td></tr>")
+    html.append("</table>")
+    html.append("<h2>9. All figures</h2>")
+    for title, rel in figures:
+        html.append(f"<h3>{html_escape(title)}</h3><img src='{rel}' alt='{html_escape(title)}'>")
+    html.append("</body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", nargs="?", type=Path)
@@ -909,6 +1309,8 @@ def main():
                         help="write-only FC parameter-grid report")
     parser.add_argument("--cc", action="store_true",
                         help="write-only congestion-control comparison report")
+    parser.add_argument("--soc", action="store_true",
+                        help="full 12-top + 2-bottom congestion-control report")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
@@ -933,7 +1335,7 @@ def main():
     if not labeled:
         parser.error("need a run_dir or labeled --read-off/--read-req/... or --run")
 
-    if args.grid or args.cc:
+    if args.grid or args.cc or args.soc:
         if args.output:
             out = args.output
         elif args.run_dir:
@@ -943,6 +1345,8 @@ def main():
         manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
         hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
         hash_ok = all(hashes[item["path"]] == item["sha256"] for item in manifest["files"])
+        if args.soc:
+            return emit_soc_report(labeled, out, hash_ok, hashes, manifest)
         if args.cc:
             return emit_cc_report(labeled, out, hash_ok, hashes, manifest)
         return emit_write_grid_report(labeled, out, hash_ok, hashes, manifest)

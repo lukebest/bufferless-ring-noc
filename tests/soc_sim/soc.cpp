@@ -19,6 +19,7 @@
 #include <iomanip>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <set>
 #include <sstream>
 
@@ -320,6 +321,72 @@ void Soc::dump_ring_counts() {
     }
 }
 
+void Soc::dump_die_ring_summary() {
+    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
+    std::filesystem::create_directories(text_dir);
+    std::ofstream out(text_dir + "/die_ring_summary.csv");
+    out << "die,role,core,inject_succ,inject_attempt,inject_fail,fc_blocked,eject_succ,eject_fail,"
+           "tx_req,tx_dat,rx_rsp,rx_dat\n";
+    struct Agg {
+        uint64_t inject_succ = 0, inject_attempt = 0, inject_fail = 0, fc_blocked = 0;
+        uint64_t eject_succ = 0, eject_fail = 0;
+        uint64_t tx_req = 0, tx_dat = 0, rx_rsp = 0, rx_dat = 0;
+    };
+    struct Key {
+        uint32_t die = 0;
+        std::string role;
+        uint32_t core = 0;
+        bool operator<(const Key& o) const {
+            if (die != o.die) return die < o.die;
+            if (role != o.role) return role < o.role;
+            return core < o.core;
+        }
+    };
+    std::map<Key, Agg> rows;
+    for (auto& die : dies) {
+        if (!die->ring) continue;
+        for (auto& ep : die->endpoints) {
+            if (ep->role != EndpointRole::Aic && ep->role != EndpointRole::Ha) continue;
+            Key key;
+            key.die = die->die_id;
+            if (ep->role == EndpointRole::Aic && ep->raw_port < 20) {
+                key.role = "aic";
+                key.core = ep->raw_port / 2;
+            } else if (ep->role == EndpointRole::Ha && ep->raw_port >= 0x200 && ep->raw_port < 0x260) {
+                key.role = "ha";
+                key.core = ep->raw_port - 0x200;
+            } else {
+                continue;
+            }
+            auto& agg = rows[key];
+            agg.tx_req += ep->tx_req;
+            agg.tx_dat += ep->tx_dat;
+            agg.rx_rsp += ep->rx_rsp;
+            agg.rx_dat += ep->rx_dat;
+            collect_dat_nis(*die, ep->encoded_port, [&](TNetworkInterfaceBase* ni) {
+                for (auto v : ni->m_injectAttemptCnt) agg.inject_attempt += v;
+                for (auto v : ni->m_injectSuccCnt) agg.inject_succ += v;
+                for (size_t d = 0; d < ni->m_injectFailCntAll.size(); ++d) {
+                    uint64_t all = ni->m_injectFailCntAll.at(d);
+                    uint64_t nofc = d < ni->m_injectFailCntNoFlowCtrl.size()
+                                        ? ni->m_injectFailCntNoFlowCtrl.at(d)
+                                        : 0;
+                    agg.fc_blocked += (all > nofc) ? (all - nofc) : 0;
+                    agg.inject_fail += all;
+                }
+            });
+        }
+    }
+    for (const auto& kv : rows) {
+        const auto& k = kv.first;
+        const auto& a = kv.second;
+        out << k.die << ',' << k.role << ',' << k.core << ',' << a.inject_succ << ','
+            << a.inject_attempt << ',' << a.inject_fail << ',' << a.fc_blocked << ','
+            << a.eject_succ << ',' << a.eject_fail << ',' << a.tx_req << ',' << a.tx_dat << ','
+            << a.rx_rsp << ',' << a.rx_dat << '\n';
+    }
+}
+
 void Soc::explicit_init(DieBox& die) {
     if (!die.ring) return;
     // TCsHighWay.cpp:678 reads an uninitialized bool on any NI that is not a
@@ -387,13 +454,52 @@ void Soc::connect() {
     bind_control();
 }
 
+void Soc::collect_dat_nis(DieBox& die, uint32_t encoded,
+                          const std::function<void(TNetworkInterfaceBase*)>& fn) {
+    if (!die.ring) return;
+    auto it = die.ring->m_portIdToChiId.find(encoded);
+    if (it == die.ring->m_portIdToChiId.end()) return;
+    std::vector<std::pair<uint32_t, uint32_t>> slots;
+    const auto& v = it->second;
+    for (size_t i = 0; i + 2 < v.size(); i += 3) {
+        uint32_t ring_id = v[i];
+        uint32_t cs_id = v[i + 1];
+        bool seen = false;
+        for (const auto& s : slots)
+            if (s.first == ring_id && s.second == cs_id) {
+                seen = true;
+                break;
+            }
+        if (!seen) slots.emplace_back(ring_id, cs_id);
+    }
+    for (auto [ring_id, cs_id] : slots) {
+        for (auto* ring : die.ring->m_ringList) {
+            if (ring->m_ringId != ring_id) continue;
+            if (ring->m_networkList.size() <= chi_interface::Dat_CHANNEL) continue;
+            for (auto* net : ring->m_networkList[chi_interface::Dat_CHANNEL]) {
+                if (!net || cs_id >= net->m_csList.size()) continue;
+                auto* cs = net->m_csList[cs_id];
+                if (!cs || !cs->m_pCsHighWay) continue;
+                auto* hw = cs->m_pCsHighWay;
+                TNetworkInterfaceBase* ni = nullptr;
+                if (hw->m_linkNi.size() > UP_DIRECTION) ni = hw->m_linkNi.at(UP_DIRECTION);
+                if (!ni && cs->m_niList.size() > UP_DIRECTION) ni = cs->m_niList.at(UP_DIRECTION);
+                if (ni) fn(ni);
+            }
+        }
+    }
+}
+
 void Soc::bind_control() {
     traffic.dbid_mode = (cc_scheme == "dbid");
-    congestion.enabled = (cc_scheme == "deficit");
-    congestion.law = deficit_law;
+    const bool srcfc_write = (cc_scheme == "srcfc" && op_name == "write");
+    congestion.enabled = (cc_scheme == "deficit" || srcfc_write);
+    congestion.law = srcfc_write ? "srcfc" : deficit_law;
     congestion.window = std::max<uint32_t>(1, deficit_window);
     congestion.bits = std::max<uint32_t>(1, deficit_bits);
     congestion.delay = deficit_delay;
+    congestion.sample_stride = std::max<uint32_t>(1, cc_sample_stride);
+    congestion.domains.clear();
     port_to_core.clear();
     port_to_cs.clear();
     for (auto& die : dies) {
@@ -406,7 +512,7 @@ void Soc::bind_control() {
             } catch (...) {
             }
             if (ep->role == EndpointRole::Aic && ep->raw_port < 20)
-                port_to_core[ep->encoded_port] = ep->raw_port / 2;
+                port_to_core[ep->encoded_port] = ep->die_id * 10 + ep->raw_port / 2;
         }
     }
     for (auto& die : dies) {
@@ -415,36 +521,31 @@ void Soc::bind_control() {
             ep->port_to_cs = &port_to_cs;
             ep->dbid_mode = (cc_scheme == "dbid");
             ep->dbid_depth = std::max<uint32_t>(1, dbid_depth);
+            ep->dbid_read_depth = std::max<uint32_t>(1, dbid_read_depth);
             ep->dbid_policy = dbid_policy;
         }
     }
-    if (cc_scheme != "deficit") return;
+    if (cc_scheme != "deficit" && !srcfc_write) return;
+    std::string side = deficit_side;
+    if (srcfc_write) side = "aic";
+    else if (side == "auto") side = (op_name == "read") ? "ha" : "aic";
     for (auto& die : dies) {
-        if (!die->ring || die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
+        if (!die->ring) continue;
+        if (side == "aic" && die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
+        if (side == "ha" && die->type != soc_platform::DIE_TYPE::AI_BOTTOM_DIE) continue;
         for (auto& ep : die->endpoints) {
-            if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
-            uint32_t core = ep->raw_port / 2;
-            uint32_t ring_id = 0, cs_id = 0;
-            try {
-                ring_id = die->ring->getRingIdFromPortId(ep->encoded_port);
-                cs_id = die->ring->getCsIdFromPortId(ep->encoded_port);
-            } catch (...) {
-                continue;
+            uint32_t member = 0;
+            if (side == "aic") {
+                if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
+                member = ep->raw_port / 2;
+            } else {
+                if (ep->role != EndpointRole::Ha || ep->raw_port < 0x200 || ep->raw_port >= 0x260)
+                    continue;
+                member = ep->raw_port - 0x200;
             }
-            for (auto* ring : die->ring->m_ringList) {
-                if (ring->m_ringId != ring_id) continue;
-                if (ring->m_networkList.size() <= chi_interface::Dat_CHANNEL) continue;
-                for (auto* net : ring->m_networkList[chi_interface::Dat_CHANNEL]) {
-                    if (!net || cs_id >= net->m_csList.size()) continue;
-                    auto* cs = net->m_csList[cs_id];
-                    if (!cs || !cs->m_pCsHighWay) continue;
-                    auto* hw = cs->m_pCsHighWay;
-                    TNetworkInterfaceBase* ni = nullptr;
-                    if (hw->m_linkNi.size() > UP_DIRECTION) ni = hw->m_linkNi.at(UP_DIRECTION);
-                    if (!ni && cs->m_niList.size() > UP_DIRECTION) ni = cs->m_niList.at(UP_DIRECTION);
-                    if (ni) congestion.add_ni(core, ni);
-                }
-            }
+            collect_dat_nis(*die, ep->encoded_port, [&](TNetworkInterfaceBase* ni) {
+                congestion.add_ni(die->die_id, member, ni);
+            });
         }
     }
 }
@@ -562,6 +663,14 @@ void Soc::program_traffic() {
             if (!even || !odd) continue;
             uint32_t start = (c * 96 / 10 + die->die_id) % 96;
             traffic.add_core(die->die_id, even, odd, targets, targets, start, start);
+            // Shared 96-HA pair quota: both ports may inject, but stop at
+            // 96*txns_per_pair (384) total. Independent per-port quotas of 384
+            // would issue 768 and miss the 46080 baseline.
+            auto& core = traffic.cores.back();
+            const uint32_t per = static_cast<uint32_t>(targets.size()) * txns_per_pair;
+            core.quota = per;
+            core.quota_port[0] = per;
+            core.quota_port[1] = per;
         }
     }
 }
@@ -679,13 +788,27 @@ void Soc::dump_dbid_stats() {
     const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
     std::filesystem::create_directories(text_dir);
     std::ofstream out(text_dir + "/dbid_stats.csv");
-    out << "coc_raw,src_core,grants,wait_sum,queue_depth_sum,schedule_ticks,pending,outstanding,"
+    out << "role,die,raw,src_core,grants,wait_sum,queue_depth_sum,schedule_ticks,pending,outstanding,"
            "grants_issued\n";
     for (auto& die : dies) {
         for (auto& ep : die->endpoints) {
-            if (ep->role != EndpointRole::Coc || !ep->responder) continue;
-            for (uint32_t src = 0; src < 10; ++src) {
-                out << ep->raw_port << ',' << src << ',' << ep->grants_by_src[src] << ','
+            const bool coc = ep->role == EndpointRole::Coc && ep->responder;
+            const bool ha = ep->role == EndpointRole::Ha;
+            if (!coc && !ha) continue;
+            if (!ep->dbid_mode && !ep->dbid_grants_issued) continue;
+            const char* role = ha ? "ha" : "coc";
+            bool any = false;
+            for (uint32_t src = 0; src < Endpoint::kMaxSrc; ++src) {
+                if (!ep->grants_by_src[src]) continue;
+                any = true;
+                out << role << ',' << die->die_id << ',' << ep->raw_port << ',' << src << ','
+                    << ep->grants_by_src[src] << ',' << ep->dbid_wait_sum << ','
+                    << ep->dbid_queue_depth_sum << ',' << ep->dbid_schedule_ticks << ','
+                    << ep->dbid_pending.size() << ',' << ep->outstanding_grants << ','
+                    << ep->dbid_grants_issued << '\n';
+            }
+            if (!any && ep->dbid_grants_issued) {
+                out << role << ',' << die->die_id << ',' << ep->raw_port << ",-1,0,"
                     << ep->dbid_wait_sum << ',' << ep->dbid_queue_depth_sum << ','
                     << ep->dbid_schedule_ticks << ',' << ep->dbid_pending.size() << ','
                     << ep->outstanding_grants << ',' << ep->dbid_grants_issued << '\n';
@@ -700,6 +823,7 @@ void Soc::dump_artifacts() {
     dump_return_routes();
     dump_top_routes();
     dump_ring_counts();
+    dump_die_ring_summary();
     dump_cc_stats();
     dump_dbid_stats();
     uint64_t ha_rx_total = 0, aic_snp_total = 0;
@@ -723,7 +847,10 @@ void Soc::dump_artifacts() {
     summary << "  \"deficit_bits\": " << deficit_bits << ",\n";
     summary << "  \"deficit_delay\": " << deficit_delay << ",\n";
     summary << "  \"dbid_depth\": " << dbid_depth << ",\n";
+    summary << "  \"dbid_read_depth\": " << dbid_read_depth << ",\n";
     summary << "  \"dbid_policy\": \"" << dbid_policy << "\",\n";
+    summary << "  \"deficit_side\": \"" << deficit_side << "\",\n";
+    summary << "  \"cc_sample_stride\": " << cc_sample_stride << ",\n";
     summary << "  \"target\": \"" << target_name << "\",\n";
     summary << "  \"l15_latency\": " << l15_latency << ",\n";
     summary << "  \"return_path\": \"" << (target_name == "coc"

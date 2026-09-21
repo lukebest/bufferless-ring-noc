@@ -152,41 +152,48 @@ class TrafficGen {
             while (!port->dbid_grants.empty()) {
                 auto g = port->dbid_grants.front();
                 port->dbid_grants.pop_front();
-                core.write_q.push_back({port, g.tgt_enc, port->die_id, g.txn_id, beats_per_txn});
+                auto it = by_id.find(g.txn_id);
+                if (it == by_id.end()) continue;
+                const auto& t = txns[it->second];
+                core.write_q.push_back({port, t.dst_port, t.dst_die, g.txn_id, beats_per_txn});
                 if (core.awaiting_grant) --core.awaiting_grant;
             }
         }
     }
 
     void flush_write_data(Core& core) {
-        while (!core.write_q.empty()) {
-            auto& burst = core.write_q.front();
-            if (!burst.port) {
-                ++blocked;
-                break;
+        std::vector<Core::WriteBurst> keep;
+        keep.reserve(core.write_q.size());
+        for (auto burst : core.write_q) {
+            while (burst.beats_left) {
+                if (!burst.port) {
+                    ++blocked;
+                    break;
+                }
+                const bool cross = burst.tgt_die != burst.port->die_id;
+                if (cross && (!g_cross_dat_tokens || !bottom_dat_can_inject(burst.tgt_die))) {
+                    ++blocked;
+                    break;
+                }
+                if (!burst.port->chi_exist_credit(chi_interface::Dat_CHANNEL)) {
+                    ++blocked;
+                    break;
+                }
+                chi_interface::CHIDatInfo dat{};
+                dat.flit_srcid = burst.port->encoded_port;
+                dat.flit_tgtid = burst.tgt_enc;
+                dat.flit_txnid = burst.txn_id;
+                dat.flit_opcode = kWriteOp;
+                if (!burst.port->try_send_dat(dat)) {
+                    ++blocked;
+                    break;
+                }
+                if (cross && g_cross_dat_tokens) --g_cross_dat_tokens;
+                --burst.beats_left;
             }
-            const bool cross = burst.tgt_die != burst.port->die_id;
-            if (cross && (!g_cross_dat_tokens || !bottom_dat_can_inject(burst.tgt_die))) {
-                ++blocked;
-                break;
-            }
-            if (!burst.port->chi_exist_credit(chi_interface::Dat_CHANNEL)) {
-                ++blocked;
-                break;
-            }
-            chi_interface::CHIDatInfo dat{};
-            dat.flit_srcid = burst.port->encoded_port;
-            dat.flit_tgtid = burst.tgt_enc;
-            dat.flit_txnid = burst.txn_id;
-            dat.flit_opcode = kWriteOp;
-            if (!burst.port->try_send_dat(dat)) {
-                ++blocked;
-                break;
-            }
-            if (cross && g_cross_dat_tokens) --g_cross_dat_tokens;
-            if (burst.beats_left) --burst.beats_left;
-            if (!burst.beats_left) core.write_q.erase(core.write_q.begin());
+            if (burst.beats_left) keep.push_back(burst);
         }
+        core.write_q.swap(keep);
     }
 
     void issue(Core& core, uint64_t cycle) {

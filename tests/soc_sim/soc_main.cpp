@@ -19,7 +19,10 @@ int main(int argc, char** argv) {
     uint32_t deficit_bits = 6;
     uint32_t deficit_delay = 3;
     uint32_t dbid_depth = 8;
+    uint32_t dbid_read_depth = 2;
     std::string dbid_policy = "fcfs";
+    std::string deficit_side = "auto";
+    uint32_t cc_sample_stride = 25;
     std::string target = "ha";
     uint64_t cycles = 200;
     uint32_t outstanding = 512;
@@ -51,7 +54,10 @@ int main(int argc, char** argv) {
         else if (take("--deficit-bits")) deficit_bits = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--deficit-delay")) deficit_delay = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dbid-depth")) dbid_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dbid-read-depth")) dbid_read_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dbid-policy")) dbid_policy = argv[i];
+        else if (take("--deficit-side")) deficit_side = argv[i];
+        else if (take("--cc-sample-stride")) cc_sample_stride = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--target")) target = argv[i];
         else if (take("--l15-latency")) l15_latency = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--injections")) { /* kept for older wrappers */ }
@@ -85,6 +91,10 @@ int main(int argc, char** argv) {
         std::cerr << "--dbid-policy must be fcfs|rr|maxdef|far\n";
         return 2;
     }
+    if (deficit_side != "auto" && deficit_side != "aic" && deficit_side != "ha") {
+        std::cerr << "--deficit-side must be auto|aic|ha\n";
+        return 2;
+    }
     if (!top_dies || top_dies > chi_interface::kSocTopDieCount) {
         std::cerr << "--top-dies must be 1..12\n";
         return 2;
@@ -109,7 +119,10 @@ int main(int argc, char** argv) {
     soc.deficit_bits = deficit_bits;
     soc.deficit_delay = deficit_delay;
     soc.dbid_depth = dbid_depth;
+    soc.dbid_read_depth = dbid_read_depth;
     soc.dbid_policy = dbid_policy;
+    soc.deficit_side = deficit_side;
+    soc.cc_sample_stride = cc_sample_stride;
     soc.target_name = target;
     soc.l15_latency = l15_latency;
     soc.configure(config, output, mode);

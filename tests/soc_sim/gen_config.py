@@ -27,7 +27,8 @@ ASSUMPTIONS = [
     "Link rows after Topology FullRing only override latency/weighted_latency of existing neighbors. LEFT-port latency sum per ring is forced even because TRingConfig asserts m_oneCycleLatency % 2 == 0.",
     "Source-side flowCtrl_En is false by default; --flow-control req writes Req overlays, dat writes Dat overlays, req_dat writes both.",
     "Default Dat FC is rate 112 / credit 2 / spread 3 / window 16 / timeout 64: the write-grid best makespan (5297 ns, finish spread 3584 ns). Hardware defaults remain 72 / 4 / 8 / 64 / 128.",
-    "Receiver-driven DBID and deficit flow control live in tests/soc_sim only. src/*.cpp and include/*.h stay provenance-locked; deficit overwrites AIC Dat token buckets before ring->work().",
+    "Receiver-driven DBID and deficit flow control live in tests/soc_sim only. src/*.cpp and include/*.h stay provenance-locked; deficit overwrites AIC or HA Dat token buckets before ring->work().",
+    "Bottom-die Dat source FC is written when --flow-control is dat or req_dat so HA-injected read data can bind the token gate. Read-side DBID is local return admission at HA, not a CHI DBID handshake.",
     "flowCtrl_Static_CS is (1<<cs_num)-1 on UP and DOWN so every CS participates when flow control is on (hardware bitmap is 0x55555 even CS only).",
     "Single-die COC L1.5 runs omit top-die 3DIO ConnectDev (--top-3dio off) so each CS has one UP NI and per-CS counters map 1:1 to AIC/COC ports.",
     "AIC/COC TBridge freqDivision is 1 in the harness so inject can exceed the 0.5625 flit/cycle token refill (rate 72/128) and source-side FC can bind.",
@@ -324,7 +325,7 @@ def top_facing_dio_slots():
     return slots
 
 
-def generate_bottom(out: Path, flow_on: bool, fc=None):
+def generate_bottom(out: Path, flow_req: bool, flow_dat: bool = False, fc=None):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
     write_port_tomls(cfg, False)
     ha = str(cfg / "port_ha.toml")
@@ -411,7 +412,9 @@ def generate_bottom(out: Path, flow_on: bool, fc=None):
         n = H_CS[ring] if ring < 12 else V_CS[ring]
         hot = {(n - 1, 0), (n // 2, n // 2 + 1)}
         write_ring_csv(cfg / f"Network_parameter{ring}.csv", n, links=link_overrides(n, 4, hot))
-        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_on, n, fc)))
+        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req, n, fc)))
+        if flow_dat:
+            write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(flow_req_overlay(True, n, fc)))
     return {
         "die": "bottom",
         "ring_cnt": 28,
@@ -422,7 +425,9 @@ def generate_bottom(out: Path, flow_on: bool, fc=None):
         "ha": ha_ports,
         "3dio": dio_ports,
         "stars": [0x280],
-        "flowCtrl_En": flow_on,
+        "flowCtrl_En": flow_req or flow_dat,
+        "flowCtrl_En_req": flow_req,
+        "flowCtrl_En_dat": flow_dat,
         "top_facing_3dio": list(range(0x100, 0x11e)),
     }
 
@@ -476,6 +481,9 @@ def main():
     parser.add_argument("--flow-control", choices=("off", "on", "req", "dat", "req_dat"), default="off",
                         help="on is an alias for req; dat enables Dat-channel source FC only")
     parser.add_argument("--top-3dio", choices=("on", "off"), default="on")
+    parser.add_argument("--bottom-dat", choices=("auto", "on", "off"), default="auto",
+                        help="Dat FC on bottom rings; auto follows --flow-control. "
+                             "Write jobs should use off so 3DIO can forward AIC DAT.")
     parser.add_argument("--fc-rate", type=int)
     parser.add_argument("--fc-credit", type=int)
     parser.add_argument("--fc-window", type=int)
@@ -488,6 +496,12 @@ def main():
     flow = "req" if args.flow_control == "on" else args.flow_control
     flow_req = flow in ("req", "req_dat")
     flow_dat = flow in ("dat", "req_dat")
+    if args.bottom_dat == "on":
+        flow_dat_bottom = True
+    elif args.bottom_dat == "off":
+        flow_dat_bottom = False
+    else:
+        flow_dat_bottom = flow_dat
     top_3dio = args.top_3dio == "on"
     fc = merge_fc({
         "rate": args.fc_rate,
@@ -498,7 +512,7 @@ def main():
         "level": args.fc_level,
     })
     top = generate_top(out, flow_req, flow_dat, top_3dio, fc)
-    bot = generate_bottom(out, flow_req, fc)
+    bot = generate_bottom(out, flow_req, flow_dat_bottom, fc)
     if top_3dio:
         validate(top, bot, out)
     else:
@@ -518,6 +532,7 @@ def main():
             "top_req_rings": [0, 1] if flow_req else [],
             "top_dat_rings": [0, 1] if flow_dat else [],
             "bottom_req_rings": list(range(28)) if flow_req else [],
+            "bottom_dat_rings": list(range(28)) if flow_dat_bottom else [],
             "static_cs": "all_cs",
             "hardware_static_cs": "0x55555 even CS only",
         },
