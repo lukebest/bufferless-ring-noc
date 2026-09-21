@@ -69,6 +69,7 @@ class Soc {
     uint32_t deficit_window = 16;
     uint32_t deficit_bits = 6;
     uint32_t deficit_delay = 3;
+    double deficit_min_rate = 0.25;
     uint32_t dbid_depth = 8;
     uint32_t dbid_read_depth = 2;
     std::string dbid_policy = "fcfs";
@@ -82,6 +83,7 @@ class Soc {
     uint32_t beat_bytes = 64;
     uint32_t sample_every = 500;
     uint32_t top_die_count = 12;
+    uint32_t bottom_dat_cap_each = 96;
     uint32_t l15_latency = 8;
     bool connect_devices = false;
     bool run_traffic = false;

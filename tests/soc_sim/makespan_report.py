@@ -22,8 +22,21 @@ def sha(path: Path) -> str:
 def load_csv(path: Path):
     if not path.exists():
         return []
-    with path.open() as f:
-        return list(csv.DictReader(f))
+    try:
+        with path.open() as f:
+            return list(csv.DictReader(f))
+    except (OSError, csv.Error, UnicodeError):
+        return []
+
+
+def load_json(path: Path):
+    if not path.exists():
+        return {}
+    try:
+        value = json.loads(path.read_text())
+        return value if isinstance(value, dict) else {}
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return {}
 
 
 def stage_csv(run: Path, filename: str, stage=None):
@@ -37,8 +50,8 @@ def stage_csv(run: Path, filename: str, stage=None):
 
 
 def load_run(run: Path):
-    meta = json.loads((run / "run.json").read_text()) if (run / "run.json").exists() else {}
-    assumptions = json.loads((run / "assumptions.json").read_text()) if (run / "assumptions.json").exists() else {}
+    meta = load_json(run / "run.json")
+    assumptions = load_json(run / "assumptions.json")
     progress, stage = stage_csv(run, "group_progress.csv")
     summary, _ = stage_csv(run, "group_summary.csv", stage or None)
     ring, _ = stage_csv(run, "core_ring_summary.csv", stage or None)
@@ -50,7 +63,7 @@ def load_run(run: Path):
     die_ring, _ = stage_csv(run, "die_ring_summary.csv", stage or None)
     stage_sum = {}
     if stage and (run / stage / "summary.json").exists():
-        stage_sum = json.loads((run / stage / "summary.json").read_text())
+        stage_sum = load_json(run / stage / "summary.json")
     flow = meta.get("flow_control") or stage_sum.get("flow_control") or "off"
     if flow == "on":
         flow = "req"
@@ -89,8 +102,11 @@ def load_run(run: Path):
 def global_makespan(summary_rows):
     firsts, lasts = [], []
     for r in summary_rows:
-        firsts.append(float(r.get("first_issue_ns") or 0))
-        lasts.append(float(r.get("last_done_ns") or 0))
+        try:
+            firsts.append(float(r.get("first_issue_ns") or 0))
+            lasts.append(float(r.get("last_done_ns") or 0))
+        except (TypeError, ValueError):
+            continue
     if not firsts or not lasts:
         return 0.0
     return max(lasts) - min(firsts)
@@ -1292,6 +1308,396 @@ def emit_soc_report(labeled, out: Path, hash_ok, hashes, manifest):
     return 0
 
 
+SWEEP_EXPECTED_TXNS = 11520
+
+
+def flatten_dict(value, prefix=""):
+    out = {}
+    if not isinstance(value, dict):
+        return out
+    for key, item in value.items():
+        name = f"{prefix}.{key}" if prefix else str(key)
+        if isinstance(item, dict):
+            out.update(flatten_dict(item, name))
+        elif not isinstance(item, (list, tuple)):
+            out[name] = item
+    return out
+
+
+def sweep_value(data, *names):
+    flat = {}
+    flat.update(flatten_dict(data.get("assumptions") or {}))
+    flat.update(flatten_dict(data.get("stage_sum") or {}))
+    flat.update(flatten_dict(data.get("meta") or {}))
+    wanted = {str(name).lower().replace("-", "_") for name in names}
+    for key, value in reversed(list(flat.items())):
+        leaf = key.rsplit(".", 1)[-1].lower().replace("-", "_")
+        if leaf in wanted:
+            return value
+    return None
+
+
+def sweep_stage(label, data):
+    """Classify planned and ad-hoc sweep labels without requiring one spelling."""
+    explicit = sweep_value(data, "sweep_stage", "report_stage", "experiment_stage", "category")
+    explicit_text = str(explicit or "").lower().replace("-", "_")
+    if explicit_text.startswith("s4"):
+        return "tag optimization"
+    if explicit_text.startswith("s3"):
+        return "deficit"
+    if explicit_text.startswith("s2"):
+        return "DBID"
+    if explicit_text.startswith("s1"):
+        return "cap sensitivity"
+    text = " ".join(str(x) for x in (
+        label, data.get("label"), explicit, data.get("cc_scheme"),
+    ) if x is not None).lower().replace("-", "_")
+    if "cap" in text or "reserve_slot" in text or "maxreserve" in text:
+        return "cap sensitivity"
+    if "dbid" in text:
+        return "DBID"
+    if "deficit" in text or "_def_" in f"_{text}_":
+        return "deficit"
+    if any(word in text for word in ("baseline", "base_", "_base", "off")):
+        return "baseline"
+    if (data.get("cc_scheme") or "none") in ("none", "off"):
+        return "baseline"
+    return str(explicit) if explicit else "other"
+
+
+def sweep_status(data):
+    traffic = data.get("stage_sum", {}).get("traffic") or {}
+    done = traffic.get("done")
+    try:
+        done_i = int(done)
+    except (TypeError, ValueError):
+        done_i = None
+    abort = str(data.get("stage_sum", {}).get("abort_note") or "").strip()
+    result_codes = []
+    for result in data.get("meta", {}).get("results") or []:
+        if isinstance(result, dict) and result.get("returncode") is not None:
+            try:
+                result_codes.append(int(result["returncode"]))
+            except (TypeError, ValueError):
+                result_codes.append(1)
+    reasons = []
+    if not data["path"].exists():
+        reasons.append("missing directory")
+    if not data.get("stage"):
+        reasons.append("no output stage")
+    if not data.get("summary"):
+        reasons.append("no group summary")
+    if done_i != SWEEP_EXPECTED_TXNS:
+        reasons.append("done unknown" if done_i is None else f"done {done_i}/{SWEEP_EXPECTED_TXNS}")
+    if abort:
+        reasons.append(abort)
+    if any(code != 0 for code in result_codes):
+        reasons.append("nonzero return code")
+    return not reasons, done_i, "; ".join(dict.fromkeys(reasons))
+
+
+def safe_figure_name(text):
+    name = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in str(text))
+    return name.strip("_") or "run"
+
+
+def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
+    figures = []
+
+    def add_fig(title, fig, name):
+        save_fig(fig, figs / name)
+        plt.close(fig)
+        figures.append((title, f"report_figs/{name}"))
+
+    draw_topology(figs / "sweep_topology_top.png")
+    figures.append(("Top die topology", "report_figs/sweep_topology_top.png"))
+    draw_bottom_topology(figs / "sweep_topology_bottom.png")
+    figures.append(("Bottom die topology", "report_figs/sweep_topology_bottom.png"))
+
+    rows = []
+    for supplied_label, data in labeled:
+        label = supplied_label or data.get("label") or data["path"].name
+        valid, done, failure = sweep_status(data)
+        traffic = data.get("stage_sum", {}).get("traffic") or {}
+        try:
+            bytes_done = float(traffic.get("bytes") or 0)
+        except (TypeError, ValueError):
+            bytes_done = 0.0
+        ms = global_makespan(data.get("summary") or [])
+        rows.append({
+            "label": label,
+            "file_key": safe_figure_name(label),
+            "data": data,
+            "stage": sweep_stage(label, data),
+            "op": str(data.get("op") or sweep_value(data, "op") or "read").lower(),
+            "makespan": ms,
+            "valid": bool(valid and ms > 0),
+            "done": done,
+            "failure": failure or ("zero makespan" if not ms else ""),
+            "gbps": bytes_done / ms if ms else 0.0,
+        })
+
+    stage_order = {
+        "baseline": 0, "cap sensitivity": 1, "DBID": 2,
+        "deficit": 3, "tag optimization": 4, "other": 5,
+    }
+    rows.sort(key=lambda r: (
+        stage_order.get(r["stage"], 99), r["op"],
+        0 if r["valid"] else 1, r["makespan"] if r["valid"] else float("inf"),
+        r["label"],
+    ))
+
+    by_stage = {}
+    for row in rows:
+        by_stage.setdefault(row["stage"], []).append(row)
+
+    for stage, items in by_stage.items():
+        valid_items = [r for r in items if r["valid"]]
+        if not valid_items:
+            continue
+        ordered = sorted(valid_items, key=lambda r: r["makespan"])
+        fig, ax = plt.subplots(figsize=(max(7.2, 0.5 * len(ordered) + 2), 4.2))
+        ax.bar(range(len(ordered)), [r["makespan"] for r in ordered],
+               color=[SCHEME_COLOR.get(r["data"].get("cc_scheme"), "#277da1") for r in ordered])
+        ax.set_xticks(range(len(ordered)))
+        ax.set_xticklabels([r["label"] for r in ordered], rotation=35, ha="right", fontsize=7)
+        ax.set_ylabel("makespan (ns)")
+        ax.set_title(f"{stage}: valid runs sorted by makespan")
+        add_fig(f"{stage} makespan", fig, f"sweep_{safe_figure_name(stage)}_makespan.png")
+
+    cap_rows = by_stage.get("cap sensitivity", [])
+    if cap_rows:
+        fig, ax = plt.subplots(figsize=(max(7.2, 0.55 * len(cap_rows) + 2), 4.2))
+        vals = [r["makespan"] if r["valid"] else 0 for r in cap_rows]
+        ax.bar(range(len(cap_rows)), vals,
+               color=["#277da1" if r["valid"] else "#d3d3d3" for r in cap_rows])
+        ax.set_xticks(range(len(cap_rows)))
+        ax.set_xticklabels([r["label"] for r in cap_rows], rotation=35, ha="right", fontsize=7)
+        ax.set_ylabel("makespan (ns; 0 = invalid)")
+        ax.set_title("Capacity sensitivity")
+        add_fig("capacity sensitivity", fig, "sweep_cap_sensitivity.png")
+
+    dbid_rows = [r for r in rows if r["stage"] == "DBID" and r["valid"]]
+    if dbid_rows:
+        policies = sorted({str(sweep_value(r["data"], "dbid_policy") or "unspecified") for r in dbid_rows})
+        fig, ax = plt.subplots(figsize=(7.4, 4.4))
+        for policy in policies:
+            items = [r for r in dbid_rows
+                     if str(sweep_value(r["data"], "dbid_policy") or "unspecified") == policy]
+            items.sort(key=lambda r: float(sweep_value(
+                r["data"], "dbid_read_depth", "dbid_depth") or 0))
+            ax.plot(
+                [float(sweep_value(r["data"], "dbid_read_depth", "dbid_depth") or 0)
+                 for r in items],
+                [r["makespan"] for r in items], "o-", label=policy)
+        ax.set_xlabel("DBID depth (read depth preferred)")
+        ax.set_ylabel("makespan (ns)")
+        ax.set_title("DBID depth and policy")
+        ax.legend(fontsize=8)
+        ax.grid(True, alpha=0.25)
+        add_fig("DBID depth and policy", fig, "sweep_dbid_depth_policy.png")
+
+    deficit_rows = [r for r in rows if r["stage"] == "deficit" and r["valid"]]
+    if deficit_rows:
+        ordered = sorted(deficit_rows, key=lambda r: r["makespan"])
+        labels = []
+        for r in ordered:
+            d = r["data"]
+            labels.append("{} w{} d{} b{}".format(
+                sweep_value(d, "deficit_law") or "?",
+                sweep_value(d, "deficit_window") or "?",
+                sweep_value(d, "deficit_delay") or "?",
+                sweep_value(d, "deficit_bits") or "?"))
+        fig, ax = plt.subplots(figsize=(max(7.2, 0.55 * len(ordered) + 2), 4.2))
+        ax.bar(range(len(ordered)), [r["makespan"] for r in ordered], color="#90be6d")
+        ax.set_xticks(range(len(ordered)))
+        ax.set_xticklabels(labels, rotation=35, ha="right", fontsize=7)
+        ax.set_ylabel("makespan (ns)")
+        ax.set_title("Deficit parameter sensitivity")
+        add_fig("deficit parameters", fig, "sweep_deficit_parameters.png")
+
+    off_by_op = {}
+    for op in ("read", "write"):
+        candidates = [
+            r for r in rows
+            if r["op"] == op and r["valid"] and r["stage"] == "cap sensitivity"
+            and "off" in r["label"].lower()
+        ]
+        if not candidates:
+            candidates = [
+                r for r in rows
+                if r["op"] == op and r["valid"]
+                and ((r["data"].get("cc_scheme") or "none") in ("none", "off")
+                     or "off" in r["label"].lower())
+            ]
+        if candidates:
+            off_by_op[op] = min(candidates, key=lambda r: r["makespan"])
+
+    winners = []
+    for stage, items in by_stage.items():
+        for op in ("read", "write"):
+            candidates = [r for r in items if r["op"] == op and r["valid"]]
+            if candidates:
+                winners.append(min(candidates, key=lambda r: r["makespan"]))
+    curve_rows = []
+    seen = set()
+    for row in list(off_by_op.values()) + winners:
+        if row["label"] not in seen and row["data"].get("progress"):
+            curve_rows.append(row)
+            seen.add(row["label"])
+    for row in curve_rows:
+        fig, ax = plt.subplots(figsize=(7.6, 4.3))
+        groups = {}
+        for rec in row["data"]["progress"]:
+            try:
+                group = int(rec["group"])
+                if 0 <= group < 6:
+                    groups.setdefault(group, []).append(rec)
+            except (KeyError, TypeError, ValueError):
+                continue
+        for group, recs in sorted(groups.items()):
+            recs.sort(key=lambda rec: float(rec.get("time_ns") or 0))
+            ax.plot([float(rec.get("time_ns") or 0) for rec in recs],
+                    [int(rec.get("bytes_done") or 0) for rec in recs],
+                    lw=1.2, label=f"T{group}")
+        ax.set_xlabel("time (ns)")
+        ax.set_ylabel("completed bytes")
+        ax.set_title(f"{row['op']} {row['stage']} winner: {row['label']}")
+        ax.legend(ncol=3, fontsize=8)
+        ax.grid(True, alpha=0.25)
+        add_fig(f"{row['label']} completion by top die", fig,
+                f"sweep_{row['file_key']}_completion.png")
+
+    def delta(base, value):
+        return "" if not base else f"{100.0 * (value - base) / base:+.1f}%"
+
+    html = [
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>6-top SoC sweep</title>",
+        "<style>body{font-family:sans-serif;max-width:1180px;margin:24px auto;color:#133}",
+        "table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #9aa;padding:6px}",
+        "th{background:#edf2f4}.bad{background:#f8d7da}.ok{background:#d8f3dc}",
+        ".cards{display:flex;gap:12px;flex-wrap:wrap}.card{border:1px solid #9aa;padding:12px;min-width:240px}",
+        "img{max-width:100%;border:1px solid #ccc;margin:8px 0}",
+        "code{background:#f4f1ea;padding:1px 4px}</style></head><body>",
+        "<h1>Six-top SoC parameter sweep</h1>",
+        "<h2>1. Setup</h2>",
+        "<p>One bottom die serves six top dies. The workload is "
+        "<code>txns_per_pair=2</code>: 6 tops × 10 cores × 96 HA × 2 = "
+        "<b>11520 transactions</b>, with completion grouped by top die T0–T5. "
+        "A run is valid only when all 11520 transactions complete, a group summary exists, "
+        "the process reports success, and makespan is nonzero.</p>",
+        "<img src='report_figs/sweep_topology_top.png' alt='top topology'>",
+        "<img src='report_figs/sweep_topology_bottom.png' alt='bottom topology'>",
+        "<h2>2. Best valid configurations</h2><div class='cards'>",
+    ]
+    for op in ("read", "write"):
+        candidates = [r for r in rows if r["op"] == op and r["valid"]]
+        if not candidates:
+            html.append(f"<div class='card'><h3>{op}</h3><p>No valid run.</p></div>")
+            continue
+        best = min(candidates, key=lambda r: r["makespan"])
+        off = off_by_op.get(op)
+        comparison = (f"{delta(off['makespan'], best['makespan'])} versus off"
+                      if off else "no off baseline available")
+        html.append(
+            "<div class='card'><h3>{}</h3><b>{}</b><p>{:.1f} ns<br>{}</p></div>".format(
+                op, html_escape(best["label"]), best["makespan"],
+                comparison))
+    html.append("</div>")
+
+    html.append("<h2>3. Stage tables</h2>")
+    for stage in sorted(by_stage, key=lambda s: stage_order.get(s, 99)):
+        items = sorted(by_stage[stage], key=lambda r: (
+            0 if r["valid"] else 1,
+            r["makespan"] if r["valid"] else float("inf"), r["label"]))
+        html.append(f"<h3>{html_escape(stage)}</h3>")
+        fig_name = f"sweep_{safe_figure_name(stage)}_makespan.png"
+        if (figs / fig_name).exists():
+            html.append(f"<img src='report_figs/{fig_name}' alt='{html_escape(stage)} makespan'>")
+        html.append("<table><tr><th>rank</th><th>label</th><th>op</th><th>valid</th>"
+                    "<th>done</th><th>makespan ns</th><th>GB/s</th><th>status</th></tr>")
+        rank = 0
+        for row in items:
+            if row["valid"]:
+                rank += 1
+            html.append(
+                "<tr class='{}'><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
+                "<td>{}</td><td>{}</td><td>{:.2f}</td><td>{}</td></tr>".format(
+                    "ok" if row["valid"] and rank == 1 else ("bad" if not row["valid"] else ""),
+                    rank if row["valid"] else "—", html_escape(row["label"]),
+                    html_escape(row["op"]), "yes" if row["valid"] else "no",
+                    row["done"] if row["done"] is not None else "",
+                    f"{row['makespan']:.1f}" if row["makespan"] else "",
+                    row["gbps"], html_escape(row["failure"] or "complete")))
+        html.append("</table>")
+
+    html.append("<h2>4. Capacity sensitivity</h2>")
+    if cap_rows:
+        html.append("<img src='report_figs/sweep_cap_sensitivity.png' alt='cap sensitivity'>")
+        html.append("<table><tr><th>label</th><th>cap parameters found in metadata</th>"
+                    "<th>makespan ns</th></tr>")
+        for row in sorted(cap_rows, key=lambda r: r["makespan"] if r["valid"] else float("inf")):
+            flat = {}
+            flat.update(flatten_dict(row["data"].get("stage_sum") or {}))
+            flat.update(flatten_dict(row["data"].get("meta") or {}))
+            params = []
+            for key, value in flat.items():
+                leaf = key.rsplit(".", 1)[-1].lower()
+                if "cap" in leaf or "reserve" in leaf:
+                    params.append(f"{key.rsplit('.', 1)[-1]}={value}")
+            html.append("<tr><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                html_escape(row["label"]), html_escape(", ".join(params) or "label only"),
+                f"{row['makespan']:.1f}" if row["valid"] else "invalid"))
+        html.append("</table>")
+    else:
+        html.append("<p>No capacity-stage run was supplied.</p>")
+
+    html.append("<h2>5. DBID depth / policy and deficit parameters</h2>")
+    if dbid_rows:
+        html.append("<img src='report_figs/sweep_dbid_depth_policy.png' alt='DBID depth and policy'>")
+    else:
+        html.append("<p>No valid DBID parameter data was supplied.</p>")
+    if deficit_rows:
+        html.append("<img src='report_figs/sweep_deficit_parameters.png' alt='deficit parameters'>")
+    else:
+        html.append("<p>No valid deficit parameter data was supplied.</p>")
+
+    html.append("<h2>6. Completion-byte curves</h2>")
+    if not curve_rows:
+        html.append("<p>No baseline or stage winner has progress samples.</p>")
+    for row in curve_rows:
+        html.append(f"<h3>{html_escape(row['op'])}: {html_escape(row['label'])}</h3>")
+        html.append(f"<img src='report_figs/sweep_{row['file_key']}_completion.png' "
+                    f"alt='{html_escape(row['label'])} completion'>")
+
+    html.extend([
+        "<h2>7. Limitations</h2><ul>",
+        "<li><code>sjf</code> is unimplemented; SJF-labelled points must not be interpreted as a scheduler comparison.</li>",
+        "<li><code>maxReserveSlots</code> is locked and was not swept.</li>",
+        "<li>The bottom-die leaf-tag setting is ineffective in this model.</li>",
+        "<li><code>etag</code> was originally uninitialized; affected historical points require rerunning.</li>",
+        "<li>Runs marked invalid either reached the cycle limit or were terminated after "
+        "their completion counters stopped advancing; they are excluded from all winner selections.</li>",
+        "</ul>",
+        "<h2>8. Provenance</h2><p>Original source hashes {}.</p>".format(
+            "match" if hash_ok else "CHANGED"),
+        "<h2>9. All figures</h2>",
+    ])
+    for title, rel in figures:
+        html.append(f"<h3>{html_escape(title)}</h3><img src='{rel}' alt='{html_escape(title)}'>")
+    html.append("</body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", nargs="?", type=Path)
@@ -1304,13 +1710,15 @@ def main():
     parser.add_argument("--write-req", type=Path)
     parser.add_argument("--write-req-dat", type=Path)
     parser.add_argument("--run", action="append", default=[],
-                        help="labeled run LABEL=DIR; used with --grid")
+                        help="labeled run LABEL=DIR; repeat for comparison reports")
     parser.add_argument("--grid", action="store_true",
                         help="write-only FC parameter-grid report")
     parser.add_argument("--cc", action="store_true",
                         help="write-only congestion-control comparison report")
     parser.add_argument("--soc", action="store_true",
                         help="full 12-top + 2-bottom congestion-control report")
+    parser.add_argument("--sweep", action="store_true",
+                        help="6-top + 1-bottom staged parameter-sweep report")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
@@ -1335,7 +1743,7 @@ def main():
     if not labeled:
         parser.error("need a run_dir or labeled --read-off/--read-req/... or --run")
 
-    if args.grid or args.cc or args.soc:
+    if args.grid or args.cc or args.soc or args.sweep:
         if args.output:
             out = args.output
         elif args.run_dir:
@@ -1345,6 +1753,8 @@ def main():
         manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
         hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
         hash_ok = all(hashes[item["path"]] == item["sha256"] for item in manifest["files"])
+        if args.sweep:
+            return emit_sweep_report(labeled, out, hash_ok, hashes, manifest)
         if args.soc:
             return emit_soc_report(labeled, out, hash_ok, hashes, manifest)
         if args.cc:

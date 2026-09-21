@@ -18,6 +18,7 @@ int main(int argc, char** argv) {
     uint32_t deficit_window = 16;
     uint32_t deficit_bits = 6;
     uint32_t deficit_delay = 3;
+    double deficit_min_rate = 0.25;
     uint32_t dbid_depth = 8;
     uint32_t dbid_read_depth = 2;
     std::string dbid_policy = "fcfs";
@@ -30,6 +31,7 @@ int main(int argc, char** argv) {
     uint32_t bytes_per_txn = 512;
     uint32_t sample_every = 500;
     uint32_t top_dies = 12;
+    uint32_t bottom_dat_cap = 96;
     uint32_t l15_latency = 8;
     for (int i = 1; i < argc; ++i) {
         auto take = [&](const char* key) {
@@ -47,12 +49,14 @@ int main(int argc, char** argv) {
         else if (take("--bytes-per-txn")) bytes_per_txn = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--sample-every")) sample_every = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--top-dies")) top_dies = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--bottom-dat-cap")) bottom_dat_cap = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--flow-control")) flow = argv[i];
         else if (take("--cc-scheme")) cc_scheme = argv[i];
         else if (take("--deficit-law")) deficit_law = argv[i];
         else if (take("--deficit-window")) deficit_window = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--deficit-bits")) deficit_bits = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--deficit-delay")) deficit_delay = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--deficit-min-rate")) deficit_min_rate = std::strtod(argv[i], nullptr);
         else if (take("--dbid-depth")) dbid_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dbid-read-depth")) dbid_read_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dbid-policy")) dbid_policy = argv[i];
@@ -99,6 +103,14 @@ int main(int argc, char** argv) {
         std::cerr << "--top-dies must be 1..12\n";
         return 2;
     }
+    if (!(deficit_min_rate > 0.0 && deficit_min_rate <= 1.0)) {
+        std::cerr << "--deficit-min-rate must be in (0,1]\n";
+        return 2;
+    }
+    if (!bottom_dat_cap) {
+        std::cerr << "--bottom-dat-cap must be >= 1\n";
+        return 2;
+    }
     if (!sample_every) sample_every = 1;
     SPD_LOGGER::esl_log::set_interval(1e9);
     const auto text_dir = std::filesystem::path(output) / "out";
@@ -111,6 +123,7 @@ int main(int argc, char** argv) {
     soc.bytes_per_txn = bytes_per_txn;
     soc.sample_every = sample_every;
     soc.top_die_count = top_dies;
+    soc.bottom_dat_cap_each = bottom_dat_cap;
     soc.op_name = op;
     soc.flow_control = flow;
     soc.cc_scheme = cc_scheme;
@@ -118,6 +131,7 @@ int main(int argc, char** argv) {
     soc.deficit_window = deficit_window;
     soc.deficit_bits = deficit_bits;
     soc.deficit_delay = deficit_delay;
+    soc.deficit_min_rate = deficit_min_rate;
     soc.dbid_depth = dbid_depth;
     soc.dbid_read_depth = dbid_read_depth;
     soc.dbid_policy = dbid_policy;

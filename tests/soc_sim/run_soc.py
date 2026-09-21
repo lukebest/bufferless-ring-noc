@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the reconstructed 12-top + 2-bottom SoC harness and run stages A/B/C."""
 import argparse
+import copy
 import datetime
 import hashlib
 import json
@@ -133,7 +134,9 @@ def soc_cc_jobs(dbid_read_depth=2):
     return jobs
 
 
-def generate_config(output: Path, flow: str, top_3dio: str = "on", fc=None, op=None):
+def generate_config(output: Path, flow: str, top_3dio: str = "on", fc=None, op=None,
+                    etag_reserve_cycle=10, itag_threshold=100,
+                    bottom_reserved_slots="off", bottom_reserved_slot_num=1):
     command = [sys.executable, str(HERE / "gen_config.py"),
                "--output", str(output), "--flow-control", flow,
                "--top-3dio", top_3dio]
@@ -141,6 +144,12 @@ def generate_config(output: Path, flow: str, top_3dio: str = "on", fc=None, op=N
     # livelocks full-SoC writes (write_srcfc froze at 1280/46080).
     if op == "write" and flow in ("dat", "req_dat"):
         command += ["--bottom-dat", "off"]
+    command += [
+        "--etag-reserve-cycle", str(etag_reserve_cycle),
+        "--itag-threshold", str(itag_threshold),
+        "--bottom-reserved-slots", bottom_reserved_slots,
+        "--bottom-reserved-slot-num", str(bottom_reserved_slot_num),
+    ]
     for key, flag in (("rate", "--fc-rate"), ("credit", "--fc-credit"),
                       ("window", "--fc-window"), ("timeout", "--fc-timeout"),
                       ("spread", "--fc-spread"), ("level", "--fc-level")):
@@ -197,6 +206,11 @@ def build(sanitize: bool, jobs: int):
     local_hashes = {str(p.relative_to(REPO)): sha(p)
                     for p in list(HERE.rglob("*"))
                     if p.is_file() and p.suffix in (".cpp", ".h", ".hpp", ".h++") and "__pycache__" not in p.parts}
+    local_hashes.update({
+        str(p.relative_to(REPO)): sha(p)
+        for p in (WRAPPER / "compat").rglob("*")
+        if p.is_file() and p.suffix in (".h", ".hpp", ".h++")
+    })
     signature = hashlib.sha256(json.dumps(
         [originals, local_hashes, lock, boost_profile, version, flags], sort_keys=True).encode()).hexdigest()
     build_dir = ARTIFACTS / "build" / signature[:16]
@@ -257,10 +271,12 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                "--deficit-window", str(getattr(args, "deficit_window", 16)),
                "--deficit-bits", str(getattr(args, "deficit_bits", 6)),
                "--deficit-delay", str(getattr(args, "deficit_delay", 3)),
+               "--deficit-min-rate", str(getattr(args, "deficit_min_rate", 0.25)),
                "--dbid-depth", str(getattr(args, "dbid_depth", 8)),
                "--dbid-read-depth", str(getattr(args, "dbid_read_depth", 2)),
                "--dbid-policy", getattr(args, "dbid_policy", "fcfs"),
                "--deficit-side", getattr(args, "deficit_side", "auto"),
+               "--bottom-dat-cap", str(getattr(args, "bottom_dat_cap", 96)),
                "--cc-sample-stride", str(getattr(args, "cc_sample_stride", 25))]
     code = bounded(command, stage_dir, stage_dir / "console.log", timeout=timeout, env=env)
     summary = {}
@@ -294,6 +310,9 @@ def main():
                         help="write-only congestion-control compare: srcfc / DBID / deficit")
     parser.add_argument("--batch-soc-cc", action="store_true",
                         help="full 12-top + 2-bottom read/write x 5 congestion schemes")
+    parser.add_argument("--batch-soc-sweep", action="store_true",
+                        help="6-top + 1-bottom staged DBID/deficit/tag sweep")
+    parser.add_argument("--batch-workers", type=int, default=6)
     parser.add_argument("--dbid-read-depth", type=int, default=2)
     parser.add_argument("--deficit-side", choices=("auto", "aic", "ha"), default="auto")
     parser.add_argument("--cc-sample-stride", type=int, default=25)
@@ -302,6 +321,7 @@ def main():
     parser.add_argument("--deficit-window", type=int, default=16)
     parser.add_argument("--deficit-bits", type=int, default=6)
     parser.add_argument("--deficit-delay", type=int, default=3)
+    parser.add_argument("--deficit-min-rate", type=float, default=0.25)
     parser.add_argument("--dbid-depth", type=int, default=8)
     parser.add_argument("--dbid-policy", choices=("fcfs", "rr", "maxdef", "far", "sjf"), default="fcfs")
     parser.add_argument("--fc-rate", type=int)
@@ -315,6 +335,12 @@ def main():
     parser.add_argument("--bytes-per-txn", type=int, default=512)
     parser.add_argument("--sample-every", type=int, default=500)
     parser.add_argument("--top-dies", type=int, default=12)
+    parser.add_argument("--bottom-dat-cap", type=int, default=96)
+    parser.add_argument("--etag-reserve-cycle", type=int, default=10)
+    parser.add_argument("--itag-threshold", type=int, default=100)
+    parser.add_argument("--bottom-reserved-slots",
+                        choices=("off", "rbrg", "dio", "both"), default="off")
+    parser.add_argument("--bottom-reserved-slot-num", type=int, choices=(1, 2), default=1)
     parser.add_argument("--outstanding", type=int, default=512)
     parser.add_argument("--cycles", type=int, default=200000)
     parser.add_argument("--timeout", type=int, default=7200)
@@ -322,6 +348,8 @@ def main():
     args = parser.parse_args()
     if args.jobs < 1 or args.jobs > 16:
         parser.error("--jobs must be 1..16")
+    if args.batch_workers < 1 or args.batch_workers > 16:
+        parser.error("--batch-workers must be 1..16")
     if args.top_dies < 1 or args.top_dies > 12:
         parser.error("--top-dies must be 1..12")
     if args.txns_per_pair < 1:
@@ -345,6 +373,18 @@ def main():
         args.sample_every = 400
         if args.cycles == 200000:
             args.cycles = 800000
+        if args.stages == ["A", "B", "C"]:
+            args.stages = ["C"]
+    if args.batch_soc_sweep:
+        args.target = "ha"
+        args.top_dies = 6
+        args.top_3dio = "on"
+        args.txns_per_pair = 2
+        args.bytes_per_txn = 512
+        args.outstanding = 512
+        args.sample_every = 400
+        if args.cycles == 200000:
+            args.cycles = 400000
         if args.stages == ["A", "B", "C"]:
             args.stages = ["C"]
     if args.target == "coc":
@@ -376,11 +416,19 @@ def main():
             "deficit_window": extra.get("deficit_window", getattr(args, "deficit_window", 16)),
             "deficit_bits": extra.get("deficit_bits", getattr(args, "deficit_bits", 6)),
             "deficit_delay": extra.get("deficit_delay", getattr(args, "deficit_delay", 3)),
+            "deficit_min_rate": extra.get("deficit_min_rate", getattr(args, "deficit_min_rate", 0.25)),
             "dbid_depth": extra.get("dbid_depth", getattr(args, "dbid_depth", 8)),
             "dbid_read_depth": extra.get("dbid_read_depth", getattr(args, "dbid_read_depth", 2)),
             "dbid_policy": extra.get("dbid_policy", getattr(args, "dbid_policy", "fcfs")),
             "deficit_side": extra.get("deficit_side", getattr(args, "deficit_side", "auto")),
             "cc_sample_stride": extra.get("cc_sample_stride", getattr(args, "cc_sample_stride", 25)),
+            "bottom_dat_cap": extra.get("bottom_dat_cap", getattr(args, "bottom_dat_cap", 96)),
+            "etag_reserve_cycle": extra.get("etag_reserve_cycle", getattr(args, "etag_reserve_cycle", 10)),
+            "itag_threshold": extra.get("itag_threshold", getattr(args, "itag_threshold", 100)),
+            "bottom_reserved_slots": extra.get("bottom_reserved_slots",
+                                                  getattr(args, "bottom_reserved_slots", "off")),
+            "bottom_reserved_slot_num": extra.get("bottom_reserved_slot_num",
+                                                     getattr(args, "bottom_reserved_slot_num", 1)),
             "fc": extra.get("fc", {}),
             "op": extra.get("op", args.op),
             "target": extra.get("target", args.target),
@@ -414,6 +462,232 @@ def main():
         except Exception as exc:
             print("HTML report skipped: " + str(exc), flush=True)
             return 1
+
+    if args.batch_soc_sweep:
+        srcfc = {"rate": 112, "credit": 2, "spread": 3, "window": 16, "timeout": 64}
+        labeled = []
+        all_ok = True
+
+        def job(label, op, stage, **overrides):
+            item = {
+                "label": label, "op": op, "sweep_stage": stage,
+                "flow_control": "off", "fc": {}, "cc_scheme": "none",
+                "deficit_law": "drr", "deficit_window": 16, "deficit_bits": 6,
+                "deficit_delay": 3, "deficit_min_rate": 0.25, "deficit_side": "auto",
+                "dbid_depth": 8, "dbid_read_depth": 2, "dbid_policy": "fcfs",
+                "bottom_dat_cap": 96, "etag_reserve_cycle": 10,
+                "itag_threshold": 100, "bottom_reserved_slots": "off",
+                "bottom_reserved_slot_num": 1,
+            }
+            item.update(overrides)
+            return item
+
+        def run_one(item):
+            label = item["label"]
+            child = run_dir / label
+            child.mkdir(parents=True, exist_ok=False)
+            config = child / "config"
+            generate_config(
+                config, item["flow_control"], args.top_3dio, item["fc"], item["op"],
+                item["etag_reserve_cycle"], item["itag_threshold"],
+                item["bottom_reserved_slots"], item["bottom_reserved_slot_num"])
+            shutil.copy2(config / "assumptions.json", child / "assumptions.json")
+            local = copy.copy(args)
+            for key, value in item.items():
+                if hasattr(local, key):
+                    setattr(local, key, value)
+            result = run_stage(exe, "C", config, child, args.cycles, env, timeouts["C"], local)
+            extra = dict(item)
+            extra.update({"target": "ha", "top_dies": 6, "txns_per_pair": 2})
+            write_payload(child, extra, [result])
+            return item, child, result
+
+        def run_group(items):
+            nonlocal all_ok
+            if not items:
+                return []
+            print(f"Running sweep group {items[0]['sweep_stage']} ({len(items)} jobs)", flush=True)
+            completed = []
+            with ThreadPoolExecutor(max_workers=min(args.batch_workers, len(items))) as pool:
+                futures = [pool.submit(run_one, item) for item in items]
+                for future in futures:
+                    item, child, result = future.result()
+                    print(item["label"] + ": rc=" + str(result["returncode"]), flush=True)
+                    completed.append((item, child, result))
+                    labeled.append((item["label"], child))
+                    summary = result.get("summary", {})
+                    traffic = summary.get("traffic", {})
+                    if (result["returncode"] != 0 or summary.get("abort_note") or
+                            traffic.get("accepted") != 11520 or traffic.get("done") != 11520):
+                        all_ok = False
+            return completed
+
+        def valid(entry):
+            summary = entry[2].get("summary", {})
+            traffic = summary.get("traffic", {})
+            return (entry[2].get("returncode") == 0 and not summary.get("abort_note") and
+                    traffic.get("accepted") == 11520 and traffic.get("done") == 11520)
+
+        def best(entries):
+            candidates = [entry for entry in entries if valid(entry)]
+            if not candidates:
+                raise RuntimeError("No valid sweep candidate in " +
+                                   (entries[0][0]["sweep_stage"] if entries else "empty group"))
+            return min(candidates, key=lambda entry: entry[2]["summary"]["g_soc_time"])
+
+        # Stage 1: setup baselines and bottom DAT guard sensitivity.
+        stage1 = run_group([
+            job("s1_read_off_cap96", "read", "s1_cap", bottom_dat_cap=96),
+            job("s1_read_off_cap192", "read", "s1_cap", bottom_dat_cap=192),
+            job("s1_read_off_cap384", "read", "s1_cap", bottom_dat_cap=384),
+            job("s1_write_off_cap96", "write", "s1_cap", bottom_dat_cap=96),
+        ])
+        read_caps = {entry[0]["bottom_dat_cap"]: entry for entry in stage1 if entry[0]["op"] == "read"}
+        cap96 = read_caps[96][2]["summary"]["g_soc_time"]
+        cap192 = read_caps[192][2]["summary"]["g_soc_time"]
+        read_cap_sensitive = cap192 < 0.9 * cap96
+        read_cap = best([read_caps[192], read_caps[384]])[0]["bottom_dat_cap"] if read_cap_sensitive else 96
+
+        # Stage 2a: independent read/write admission depths.
+        dbid_depth = []
+        for depth in (2, 4, 8, 16, 32):
+            dbid_depth.append(job(
+                f"s2a_write_dbid_d{depth}_fcfs", "write", "s2a_dbid_depth",
+                cc_scheme="dbid", dbid_depth=depth))
+        for depth in (1, 2, 4, 8, 16):
+            dbid_depth.append(job(
+                f"s2a_read_dbid_rd{depth}_fcfs", "read", "s2a_dbid_depth",
+                cc_scheme="dbid", dbid_read_depth=depth, bottom_dat_cap=read_cap))
+        stage2a = run_group(dbid_depth)
+        top_depth = {}
+        for op in ("read", "write"):
+            rows = [entry for entry in stage2a if entry[0]["op"] == op and valid(entry)]
+            top_depth[op] = sorted(rows, key=lambda e: e[2]["summary"]["g_soc_time"])[:2]
+
+        # Stage 2b: policy sweep at the two best depths.
+        dbid_policy = []
+        for op in ("read", "write"):
+            for base in top_depth[op]:
+                depth_key = "dbid_read_depth" if op == "read" else "dbid_depth"
+                depth = base[0][depth_key]
+                for policy in ("rr", "maxdef", "far"):
+                    dbid_policy.append(job(
+                        f"s2b_{op}_dbid_{depth_key}{depth}_{policy}", op, "s2b_dbid_policy",
+                        cc_scheme="dbid", dbid_policy=policy, bottom_dat_cap=read_cap if op == "read" else 96,
+                        **{depth_key: depth}))
+        stage2b = run_group(dbid_policy)
+        dbid_best = {
+            op: best([entry for entry in stage2a + stage2b if entry[0]["op"] == op])
+            for op in ("read", "write")
+        }
+
+        # Stage 2c: apply the other operation's best tuple as a cross-check.
+        cross = []
+        for op, other in (("read", "write"), ("write", "read")):
+            source = dbid_best[other][0]
+            cross.append(job(
+                f"s2c_{op}_dbid_cross_from_{other}", op, "s2c_dbid_cross",
+                cc_scheme="dbid", dbid_depth=source["dbid_depth"],
+                dbid_read_depth=source["dbid_read_depth"], dbid_policy=source["dbid_policy"],
+                bottom_dat_cap=read_cap if op == "read" else 96))
+        run_group(cross)
+
+        # Stage 3a: law x window.
+        def_grid = []
+        for op in ("read", "write"):
+            for law in ("drr", "prop", "fixed"):
+                for window in (16, 64, 256):
+                    def_grid.append(job(
+                        f"s3a_{op}_def_{law}_w{window}", op, "s3a_def_law_window",
+                        flow_control="dat", fc=srcfc, cc_scheme="deficit",
+                        deficit_law=law, deficit_window=window,
+                        bottom_dat_cap=read_cap if op == "read" else 96))
+        stage3a = run_group(def_grid)
+        def_best = {
+            op: best([entry for entry in stage3a if entry[0]["op"] == op])
+            for op in ("read", "write")
+        }
+
+        # Stage 3b: one-at-a-time delay and broadcast-width coordinates.
+        tune = []
+        for op in ("read", "write"):
+            base = def_best[op][0]
+            for delay in (0, 21):
+                tune.append({**base, "label": f"s3b_{op}_def_delay{delay}",
+                             "sweep_stage": "s3b_def_delay_bits", "deficit_delay": delay})
+            for bits in (3, 10):
+                tune.append({**base, "label": f"s3b_{op}_def_bits{bits}",
+                             "sweep_stage": "s3b_def_delay_bits", "deficit_bits": bits})
+        stage3b = run_group(tune)
+        for op in ("read", "write"):
+            def_best[op] = best([def_best[op]] + [e for e in stage3b if e[0]["op"] == op])
+
+        # Stage 3c: place the control domain on either endpoint side.
+        side_jobs = []
+        for op in ("read", "write"):
+            base = def_best[op][0]
+            for side in ("aic", "ha"):
+                fields = {**base, "label": f"s3c_{op}_def_side_{side}",
+                          "sweep_stage": "s3c_def_side", "deficit_side": side}
+                side_jobs.append(fields)
+        stage3c = run_group(side_jobs)
+        for op in ("read", "write"):
+            def_best[op] = best([def_best[op]] + [e for e in stage3c if e[0]["op"] == op])
+
+        # Stage 3d: only meaningful when proportional control won.
+        rate_jobs = []
+        for op in ("read", "write"):
+            base = def_best[op][0]
+            if base["deficit_law"] == "prop":
+                for rate in (0.5, 0.75):
+                    fields = {**base, "label": f"s3d_{op}_def_minrate{rate}",
+                              "sweep_stage": "s3d_def_minrate", "deficit_min_rate": rate}
+                    rate_jobs.append(fields)
+        stage3d = run_group(rate_jobs)
+        for op in ("read", "write"):
+            rows = [def_best[op]] + [e for e in stage3d if e[0]["op"] == op]
+            def_best[op] = best(rows)
+
+        # Stage 4: tag knobs on FC-off and on the best DBID/deficit control base.
+        control_best = {
+            op: best([dbid_best[op], def_best[op]])
+            for op in ("read", "write")
+        }
+        tag_jobs = []
+        for op in ("read", "write"):
+            off_base = job("unused", op, "unused", bottom_dat_cap=read_cap if op == "read" else 96)
+            for base_name, base in (("off", off_base), ("bestcc", control_best[op][0])):
+                for threshold in (4, 8, 16, 32, 100):
+                    fields = {**base, "label": f"s4a_{op}_{base_name}_itag{threshold}",
+                              "sweep_stage": "s4a_itag", "itag_threshold": threshold}
+                    tag_jobs.append(fields)
+                for reserve in (2, 4, 10, 20):
+                    fields = {**base, "label": f"s4b_{op}_{base_name}_etag{reserve}",
+                              "sweep_stage": "s4b_etag", "etag_reserve_cycle": reserve}
+                    tag_jobs.append(fields)
+                for slots in ("rbrg", "dio", "both"):
+                    for count in (1, 2):
+                        fields = {**base, "label": f"s4c_{op}_{base_name}_{slots}_n{count}",
+                                  "sweep_stage": "s4c_reserved_slots",
+                                  "bottom_reserved_slots": slots,
+                                  "bottom_reserved_slot_num": count}
+                        tag_jobs.append(fields)
+        run_group(tag_jobs)
+
+        extra = ["--sweep"]
+        for label, child in labeled:
+            extra += ["--run", f"{label}={child}"]
+        payload = write_payload(run_dir, {
+            "target": "ha", "top_dies": 6, "txns_per_pair": 2,
+            "batch": [str(path) for _, path in labeled],
+            "soc_sweep": [label for label, _ in labeled],
+            "read_cap_sensitive": read_cap_sensitive,
+            "selected_read_bottom_dat_cap": read_cap,
+        }, [])
+        payload["report_rc"] = emit_report(run_dir, extra)
+        (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
+        print("Run directory: " + str(run_dir), flush=True)
+        return 0 if all_ok and payload["report_rc"] == 0 else 1
 
     if args.batch_top_die:
         labeled = []

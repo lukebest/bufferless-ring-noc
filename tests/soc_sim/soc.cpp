@@ -498,6 +498,7 @@ void Soc::bind_control() {
     congestion.window = std::max<uint32_t>(1, deficit_window);
     congestion.bits = std::max<uint32_t>(1, deficit_bits);
     congestion.delay = deficit_delay;
+    congestion.min_rate = deficit_min_rate;
     congestion.sample_stride = std::max<uint32_t>(1, cc_sample_stride);
     congestion.domains.clear();
     port_to_core.clear();
@@ -720,7 +721,7 @@ void Soc::step() {
         if (link.stats.name.compare(0, 5, "3dio_") == 0) ++g_cross_dat_tokens;
     if (!g_cross_dat_tokens) g_cross_dat_tokens = 1;
     // Per-bottom cap: 48 completed 1-top B. 576 (48/top) livelocked 12-top C at 98%.
-    g_bottom_dat_cap_each = 96;
+    g_bottom_dat_cap_each = bottom_dat_cap_each;
     g_bottom_dat_cap = g_bottom_dat_cap_each * 2;
     g_bottom_req_cap_each = 48;
     g_soc_time += 0.2;
@@ -846,11 +847,13 @@ void Soc::dump_artifacts() {
     summary << "  \"deficit_window\": " << deficit_window << ",\n";
     summary << "  \"deficit_bits\": " << deficit_bits << ",\n";
     summary << "  \"deficit_delay\": " << deficit_delay << ",\n";
+    summary << "  \"deficit_min_rate\": " << deficit_min_rate << ",\n";
     summary << "  \"dbid_depth\": " << dbid_depth << ",\n";
     summary << "  \"dbid_read_depth\": " << dbid_read_depth << ",\n";
     summary << "  \"dbid_policy\": \"" << dbid_policy << "\",\n";
     summary << "  \"deficit_side\": \"" << deficit_side << "\",\n";
     summary << "  \"cc_sample_stride\": " << cc_sample_stride << ",\n";
+    summary << "  \"bottom_dat_cap\": " << bottom_dat_cap_each << ",\n";
     summary << "  \"target\": \"" << target_name << "\",\n";
     summary << "  \"l15_latency\": " << l15_latency << ",\n";
     summary << "  \"return_path\": \"" << (target_name == "coc"

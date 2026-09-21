@@ -16,8 +16,9 @@ class esl_log {
     if (auto existing = spdlog::get(key)) return existing;
     auto logger = spdlog::basic_logger_mt(key,path,true);
     logger->set_pattern("%v");
-    logger->set_level(spdlog::level::info);
-    logger->flush_on(spdlog::level::info);
+    const bool perf = category == "RingPerf";
+    logger->set_level(perf ? spdlog::level::info : spdlog::level::off);
+    if (perf) logger->flush_on(spdlog::level::info);
     return logger;
   }
   // Source computes round(interval * nocFrequency) as modulo divisor.

@@ -99,7 +99,7 @@ def channel_section(name, **kwargs):
     return "\n".join(rows) + "\n"
 
 
-def write_port_tomls(cfg: Path, flow_on: bool):
+def write_port_tomls(cfg: Path, flow_on: bool, itag_threshold: int = 100):
     write(cfg / "port_aic.toml", toml_base(
         insertAfterRemoval=True, itagThreshold=64, shareBufferEn=True, singleSplitEn=False, doubleSplitEn=True,
         inLatency=0, outLatency=1, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
@@ -119,7 +119,7 @@ def write_port_tomls(cfg: Path, flow_on: bool):
     write(cfg / "port_ha.toml", toml_base(
         insertAfterRemoval=True, shareBufferEn=True, shareBufferDepth=14, singleSplitEn=False, doubleSplitEn=True,
         inLatency=2, dualRingRRFlag=True, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
-        ha_special_routing=False,
+        ha_special_routing=False, itagThreshold=itag_threshold,
     ) + channel_section("req", maxSplitNum=2, outputBufferDepth=10, outLatency=1) +
         channel_section("rsp", maxSplitNum=2, outputBufferDepth=6, outLatency=2) +
         channel_section("snp", maxSplitNum=2, outputBufferDepth=10, outLatency=1) +
@@ -128,7 +128,7 @@ def write_port_tomls(cfg: Path, flow_on: bool):
     write(cfg / "port_ha_special_routing.toml", toml_base(
         insertAfterRemoval=True, shareBufferEn=True, shareBufferDepth=14, singleSplitEn=False, doubleSplitEn=True,
         inLatency=2, dualRingRRFlag=True, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
-        ha_special_routing=False,
+        ha_special_routing=False, itagThreshold=itag_threshold,
     ) + channel_section("req", maxSplitNum=2, outputBufferDepth=10, outLatency=1) +
         channel_section("rsp", maxSplitNum=2, outputBufferDepth=6, outLatency=2, ha_special_routing="true") +
         channel_section("snp", maxSplitNum=2, outputBufferDepth=10, outLatency=1) +
@@ -149,6 +149,7 @@ def write_port_tomls(cfg: Path, flow_on: bool):
     write(cfg / "port_3dio.toml", toml_base(
         insertAfterRemoval=True, shareBufferEn=True, singleSplitEn=False, doubleSplitEn=True, dualRingRRFlag=True,
         inLatency=2, outLatency=2, ejectCbusyEn=False, bufCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
+        itagThreshold=itag_threshold,
     ) + channel_section("req", shareBufferDepth=18, maxSplitNum=2, outputBufferDepth=9) +
         channel_section("rsp", shareBufferDepth=14, maxSplitNum=2, outputBufferDepth=9) +
         channel_section("snp", shareBufferDepth=18, maxSplitNum=2, outputBufferDepth=9) +
@@ -159,6 +160,7 @@ def write_port_tomls(cfg: Path, flow_on: bool):
         outLatency=4, inLatency=0, crdReadyTime=0, l1SwapEn=True, l1SwapEnterByOutBuffer=True,
         l1SwapOutBufferThHigh=8, l1SwapOutBufferThLow=6, l2SwapEn=True, l2SwapInOutTh=64,
         l2SwapDuration=42, ejectCbusyEn=True, ejectCbusyWindowSize=64, bufCbusyEn=False,
+        itagThreshold=itag_threshold,
     )
     write(cfg / "port_ChangeRing_cc.toml", toml_base(**changering, l1SwapDirection=0) +
           channel_section("dat", l1SwapDirection=0))
@@ -214,9 +216,10 @@ def write_ring_csv(path: Path, cs_num: int, extra=None, links=None):
     write(path, "\n".join(rows))
 
 
-def generate_top(out: Path, flow_req: bool, flow_dat: bool, top_3dio: bool, fc=None):
+def generate_top(out: Path, flow_req: bool, flow_dat: bool, top_3dio: bool, fc=None,
+                 etag_reserve_cycle: int = 10, itag_threshold: int = 100):
     cfg = out / "parameter_AI_top" / "ring_cfg"
-    write_port_tomls(cfg, flow_req)
+    write_port_tomls(cfg, flow_req, itag_threshold)
     aic = str(cfg / "port_aic.toml")
     coc = str(cfg / "port_coc.toml")
     dio = str(cfg / "port_3dio.toml")
@@ -260,7 +263,7 @@ def generate_top(out: Path, flow_req: bool, flow_dat: bool, top_3dio: bool, fc=N
         "reservedChangeRingSlot false",
         "reservedChangeRingSlotNum 2",
         "justCcRingSlot true",
-        "etagReserveCycle 10",
+        f"etagReserveCycle {etag_reserve_cycle}",
         "flowCtrl_En false",
         f"flowCtrlWindow {p['window']}",
         f"flowCtrlTimeoutLine {p['timeout']}",
@@ -325,9 +328,11 @@ def top_facing_dio_slots():
     return slots
 
 
-def generate_bottom(out: Path, flow_req: bool, flow_dat: bool = False, fc=None):
+def generate_bottom(out: Path, flow_req: bool, flow_dat: bool = False, fc=None,
+                    etag_reserve_cycle: int = 10, itag_threshold: int = 100,
+                    reserved_slots: str = "off", reserved_slot_num: int = 1):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
-    write_port_tomls(cfg, False)
+    write_port_tomls(cfg, False, itag_threshold)
     ha = str(cfg / "port_ha.toml")
     ha_sp = str(cfg / "port_ha_special_routing.toml")
     d2d = str(cfg / "port_sllc_d2d.toml")
@@ -407,14 +412,24 @@ def generate_bottom(out: Path, flow_req: bool, flow_dat: bool = False, fc=None):
     lines.append(connect_1x2("STARS", 0x280, 12, 31, "UP", 13, 31, "UP", ha))
     write(cfg / "manyring.csv", "\n".join(lines))
     write(cfg / "Network_parameter_common.csv",
-          "reservedChangeRingSlot false\nreservedChangeRingSlotNum 2\nflowCtrl_En false\n")
+          "reservedChangeRingSlot false\nreservedChangeRingSlotNum 2\n"
+          f"etagReserveCycle {etag_reserve_cycle}\nflowCtrl_En false\n")
     for ring in range(28):
         n = H_CS[ring] if ring < 12 else V_CS[ring]
         hot = {(n - 1, 0), (n // 2, n // 2 + 1)}
         write_ring_csv(cfg / f"Network_parameter{ring}.csv", n, links=link_overrides(n, 4, hot))
         write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req, n, fc)))
-        if flow_dat:
-            write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(flow_req_overlay(True, n, fc)))
+        dat = flow_req_overlay(flow_dat, n, fc)
+        if reserved_slots != "off":
+            dat.extend(["reservedChangeRingSlot true",
+                        f"reservedChangeRingSlotNum {reserved_slot_num}"])
+            if reserved_slots in ("rbrg", "both"):
+                cp_max = 15 if ring < 12 else 11
+                dat.append("Change_Ring_Slot " + " ".join(str(i) for i in range(cp_max + 1)))
+            if reserved_slots in ("dio", "both") and ring >= 12:
+                dat.append("Change_Ring_3DIO_Slot 12 13 14 15")
+        if flow_dat or reserved_slots != "off":
+            write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat))
     return {
         "die": "bottom",
         "ring_cnt": 28,
@@ -428,6 +443,10 @@ def generate_bottom(out: Path, flow_req: bool, flow_dat: bool = False, fc=None):
         "flowCtrl_En": flow_req or flow_dat,
         "flowCtrl_En_req": flow_req,
         "flowCtrl_En_dat": flow_dat,
+        "etagReserveCycle": etag_reserve_cycle,
+        "itagThreshold": itag_threshold,
+        "reserved_slots": reserved_slots,
+        "reserved_slot_num": reserved_slot_num,
         "top_facing_3dio": list(range(0x100, 0x11e)),
     }
 
@@ -490,7 +509,16 @@ def main():
     parser.add_argument("--fc-timeout", type=int)
     parser.add_argument("--fc-spread", type=int)
     parser.add_argument("--fc-level", type=str)
+    parser.add_argument("--etag-reserve-cycle", type=int, default=10)
+    parser.add_argument("--itag-threshold", type=int, default=100)
+    parser.add_argument("--bottom-reserved-slots",
+                        choices=("off", "rbrg", "dio", "both"), default="off")
+    parser.add_argument("--bottom-reserved-slot-num", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
+    if args.etag_reserve_cycle < 0:
+        parser.error("--etag-reserve-cycle must be >= 0")
+    if args.itag_threshold < 1:
+        parser.error("--itag-threshold must be >= 1")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     flow = "req" if args.flow_control == "on" else args.flow_control
@@ -511,8 +539,11 @@ def main():
         "spread": args.fc_spread,
         "level": args.fc_level,
     })
-    top = generate_top(out, flow_req, flow_dat, top_3dio, fc)
-    bot = generate_bottom(out, flow_req, flow_dat_bottom, fc)
+    top = generate_top(out, flow_req, flow_dat, top_3dio, fc,
+                       args.etag_reserve_cycle, args.itag_threshold)
+    bot = generate_bottom(out, flow_req, flow_dat_bottom, fc,
+                          args.etag_reserve_cycle, args.itag_threshold,
+                          args.bottom_reserved_slots, args.bottom_reserved_slot_num)
     if top_3dio:
         validate(top, bot, out)
     else:
@@ -528,6 +559,10 @@ def main():
         "flow_control": flow,
         "top_3dio": args.top_3dio,
         "flowCtrl": fc,
+        "etagReserveCycle": args.etag_reserve_cycle,
+        "itagThreshold": args.itag_threshold,
+        "bottom_reserved_slots": args.bottom_reserved_slots,
+        "bottom_reserved_slot_num": args.bottom_reserved_slot_num,
         "flow_control_scope": {
             "top_req_rings": [0, 1] if flow_req else [],
             "top_dat_rings": [0, 1] if flow_dat else [],
