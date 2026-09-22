@@ -23,6 +23,9 @@ inline uint32_t g_bottom_dat_in[2] = {0, 0};
 inline uint32_t g_bottom_dat_cap_each = 48;
 inline uint32_t g_bottom_req_in[2] = {0, 0};
 inline uint32_t g_bottom_req_cap_each = 48;
+// Write DAT leaves the source before it is visible to the bottom-ring cap.
+// Count it at injection so the cap can stop a top-ring backlog.
+inline uint32_t g_src_dat_out = 0;
 
 inline int bottom_dat_idx(uint32_t die_id) {
     if (die_id < 12) return -1;
@@ -486,7 +489,10 @@ class Endpoint : public chi_public_modules::ChiModule {
             while (chi_get_flit(chi_interface::Dat_CHANNEL, &dat, 0, sub)) {
                 ++rx_dat;
                 if (role == EndpointRole::Ha || responder) {
-                    if (role == EndpointRole::Ha) bottom_dat_add(die_id, -1);
+                    if (role == EndpointRole::Ha) {
+                        bottom_dat_add(die_id, -1);
+                        if (g_src_dat_out) --g_src_dat_out;
+                    }
                     auto it = write_beats_left.find(dat.flit_txnid);
                     if (it != write_beats_left.end()) {
                         if (it->second) --it->second;

@@ -304,7 +304,8 @@ class TrafficGen {
                     break;
                 }
                 const bool cross = burst.tgt_die != burst.port->die_id;
-                if (cross && (!g_cross_dat_tokens || !bottom_dat_can_inject(burst.tgt_die))) {
+                if (cross && (!g_cross_dat_tokens || g_src_dat_out >= g_bottom_dat_cap_each ||
+                              !bottom_dat_can_inject(burst.tgt_die))) {
                     ++blocked;
                     break;
                 }
@@ -322,6 +323,7 @@ class TrafficGen {
                     break;
                 }
                 if (cross && g_cross_dat_tokens) --g_cross_dat_tokens;
+                if (cross) ++g_src_dat_out;
                 --burst.beats_left;
             }
             if (burst.beats_left) keep.push_back(burst);
