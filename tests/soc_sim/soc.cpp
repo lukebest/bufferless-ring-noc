@@ -491,14 +491,29 @@ void Soc::collect_dat_nis(DieBox& die, uint32_t encoded,
 }
 
 void Soc::bind_control() {
-    traffic.dbid_mode = (cc_scheme == "dbid");
+    const bool dbid_control =
+        cc_scheme == "dbid" || cc_scheme == "adaptive_dbid" ||
+        cc_scheme == "age_dbid" || cc_scheme == "wdrr_dbid" ||
+        cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age";
+    const bool adaptive_rate =
+        cc_scheme == "aimd" || cc_scheme == "hat" || cc_scheme == "ecn" ||
+        cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age";
+    traffic.dbid_mode = dbid_control;
     const bool srcfc_write = (cc_scheme == "srcfc" && op_name == "write");
-    congestion.enabled = (cc_scheme == "deficit" || srcfc_write);
-    congestion.law = srcfc_write ? "srcfc" : deficit_law;
+    congestion.enabled = (cc_scheme == "deficit" || srcfc_write || adaptive_rate);
+    if (srcfc_write) congestion.law = "srcfc";
+    else if (cc_scheme == "deficit") congestion.law = deficit_law;
+    else if (cc_scheme == "ecn_adaptive") congestion.law = "ecn";
+    else if (cc_scheme == "aimd_age") congestion.law = "aimd";
+    else congestion.law = cc_scheme;
     congestion.window = std::max<uint32_t>(1, deficit_window);
     congestion.bits = std::max<uint32_t>(1, deficit_bits);
     congestion.delay = deficit_delay;
     congestion.min_rate = deficit_min_rate;
+    congestion.target = cc_target;
+    congestion.alpha = cc_alpha;
+    congestion.beta = cc_beta;
+    congestion.additive = cc_additive;
     congestion.sample_stride = std::max<uint32_t>(1, cc_sample_stride);
     congestion.domains.clear();
     port_to_core.clear();
@@ -520,33 +535,52 @@ void Soc::bind_control() {
         for (auto& ep : die->endpoints) {
             ep->port_to_core = &port_to_core;
             ep->port_to_cs = &port_to_cs;
-            ep->dbid_mode = (cc_scheme == "dbid");
+            ep->dbid_mode = dbid_control;
             ep->dbid_depth = std::max<uint32_t>(1, dbid_depth);
             ep->dbid_read_depth = std::max<uint32_t>(1, dbid_read_depth);
-            ep->dbid_policy = dbid_policy;
+            ep->dbid_min_depth = std::max<uint32_t>(1, dbid_min_depth);
+            ep->dbid_max_depth = std::max(ep->dbid_min_depth, dbid_max_depth);
+            ep->dynamic_dbid_depth =
+                std::clamp(ep->dbid_depth, ep->dbid_min_depth, ep->dbid_max_depth);
+            ep->dynamic_dbid_read_depth =
+                std::clamp(ep->dbid_read_depth, ep->dbid_min_depth, ep->dbid_max_depth);
+            ep->dbid_adjust_window = std::max<uint32_t>(1, deficit_window);
+            ep->adaptive_dbid =
+                cc_scheme == "adaptive_dbid" || cc_scheme == "ecn_adaptive";
+            if (cc_scheme == "age_dbid" || cc_scheme == "aimd_age")
+                ep->dbid_policy = "age";
+            else if (cc_scheme == "wdrr_dbid")
+                ep->dbid_policy = "wdrr";
+            else
+                ep->dbid_policy = dbid_policy;
         }
     }
-    if (cc_scheme != "deficit" && !srcfc_write) return;
+    if (!congestion.enabled) return;
     std::string side = deficit_side;
     if (srcfc_write) side = "aic";
     else if (side == "auto") side = (op_name == "read") ? "ha" : "aic";
-    for (auto& die : dies) {
-        if (!die->ring) continue;
-        if (side == "aic" && die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
-        if (side == "ha" && die->type != soc_platform::DIE_TYPE::AI_BOTTOM_DIE) continue;
-        for (auto& ep : die->endpoints) {
-            uint32_t member = 0;
-            if (side == "aic") {
-                if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
-                member = ep->raw_port / 2;
-            } else {
-                if (ep->role != EndpointRole::Ha || ep->raw_port < 0x200 || ep->raw_port >= 0x260)
-                    continue;
-                member = ep->raw_port - 0x200;
+    std::vector<std::string> sides{side};
+    if (traffic_pattern != "uniform" && adaptive_rate) sides = {"aic", "ha"};
+    for (const auto& selected_side : sides) {
+        for (auto& die : dies) {
+            if (!die->ring) continue;
+            if (selected_side == "aic" && die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
+            if (selected_side == "ha" && die->type != soc_platform::DIE_TYPE::AI_BOTTOM_DIE) continue;
+            for (auto& ep : die->endpoints) {
+                uint32_t member = 0;
+                if (selected_side == "aic") {
+                    if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
+                    member = ep->raw_port / 2;
+                } else {
+                    if (ep->role != EndpointRole::Ha || ep->raw_port < 0x200 ||
+                        ep->raw_port >= 0x260)
+                        continue;
+                    member = ep->raw_port - 0x200;
+                }
+                collect_dat_nis(*die, ep->encoded_port, [&](TNetworkInterfaceBase* ni) {
+                    congestion.add_ni(die->die_id, member, ni);
+                });
             }
-            collect_dat_nis(*die, ep->encoded_port, [&](TNetworkInterfaceBase* ni) {
-                congestion.add_ni(die->die_id, member, ni);
-            });
         }
     }
 }
@@ -674,6 +708,8 @@ void Soc::program_traffic() {
             core.quota_port[1] = per;
         }
     }
+    if (traffic_pattern != "uniform")
+        traffic.build_collective(traffic_pattern, collective_root);
 }
 
 void Soc::sample_occupancy() {
@@ -730,7 +766,31 @@ void Soc::step() {
         for (auto& ep : die->endpoints) ep->work();
     traffic.tick(ticks);
     chi_interface::CHIPort::commit_all();
-    if (cc_scheme == "deficit") congestion.apply(ticks);
+    if (congestion.enabled) {
+        const double dat_cap = static_cast<double>(std::max<uint32_t>(1, bottom_dat_cap_each));
+        double bottom_pressure = 0.0;
+        for (uint32_t value : g_bottom_dat_in)
+            bottom_pressure = std::max(bottom_pressure, value / dat_cap);
+        const double mux_cap = static_cast<double>(std::max<size_t>(
+            1, mux.links.size() * std::max<uint32_t>(1, mux.rx_tx_buffer + mux.afifo_depth)));
+        congestion.mux_pressure = std::clamp(mux.occupancy() / mux_cap, 0.0, 1.0);
+        uint64_t pending = 0;
+        uint64_t responders = 0;
+        for (const auto& die : dies) {
+            for (const auto& ep : die->endpoints) {
+                if (ep->role != EndpointRole::Ha) continue;
+                ++responders;
+                pending += ep->dbid_pending.size() + ep->replies.size() +
+                           ep->write_beats_left.size();
+            }
+        }
+        const double pending_cap = static_cast<double>(
+            std::max<uint64_t>(1, responders * std::max<uint32_t>(1, dbid_max_depth)));
+        congestion.destination_pressure =
+            std::clamp(static_cast<double>(pending) / pending_cap, 0.0, 1.0);
+        congestion.global_pressure = std::max(bottom_pressure, congestion.mux_pressure);
+        congestion.apply(ticks);
+    }
     for (auto& die : dies) {
         if (!die->ring) continue;
         for (auto* ring : die->ring->m_ringList) ring->work();
@@ -749,6 +809,21 @@ void Soc::step() {
     if (ticks == 1 || ticks % sample_every == 0) {
         sample_occupancy();
         sample_groups();
+    }
+    const uint64_t heartbeat_stride =
+        std::max<uint64_t>(1000, static_cast<uint64_t>(sample_every) * 10);
+    if (ticks == 1 || ticks % heartbeat_stride == 0) {
+        const uint32_t phase = traffic.collective() ? traffic.collective_phase : 0;
+        if (traffic.accepted != heartbeat_accepted ||
+            traffic.completed_txns != heartbeat_done || phase != heartbeat_phase) {
+            std::ofstream heartbeat(
+                (std::filesystem::path(output_dir) / "out" / "heartbeat.txt").string());
+            heartbeat << ticks << ' ' << traffic.accepted << ' ' << traffic.completed_txns
+                      << ' ' << phase << '\n';
+            heartbeat_accepted = traffic.accepted;
+            heartbeat_done = traffic.completed_txns;
+            heartbeat_phase = phase;
+        }
     }
 }
 
@@ -789,8 +864,8 @@ void Soc::dump_dbid_stats() {
     const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
     std::filesystem::create_directories(text_dir);
     std::ofstream out(text_dir + "/dbid_stats.csv");
-    out << "role,die,raw,src_core,grants,wait_sum,queue_depth_sum,schedule_ticks,pending,outstanding,"
-           "grants_issued\n";
+    out << "role,die,raw,src_core,grants,wait_sum,max_wait,queue_depth_sum,schedule_ticks,"
+           "pending,outstanding,grants_issued,dynamic_write_depth,dynamic_read_depth,adjustments\n";
     for (auto& die : dies) {
         for (auto& ep : die->endpoints) {
             const bool coc = ep->role == EndpointRole::Coc && ep->responder;
@@ -804,15 +879,20 @@ void Soc::dump_dbid_stats() {
                 any = true;
                 out << role << ',' << die->die_id << ',' << ep->raw_port << ',' << src << ','
                     << ep->grants_by_src[src] << ',' << ep->dbid_wait_sum << ','
-                    << ep->dbid_queue_depth_sum << ',' << ep->dbid_schedule_ticks << ','
+                    << ep->dbid_max_wait << ',' << ep->dbid_queue_depth_sum << ','
+                    << ep->dbid_schedule_ticks << ','
                     << ep->dbid_pending.size() << ',' << ep->outstanding_grants << ','
-                    << ep->dbid_grants_issued << '\n';
+                    << ep->dbid_grants_issued << ',' << ep->dynamic_dbid_depth << ','
+                    << ep->dynamic_dbid_read_depth << ',' << ep->dbid_adjustments << '\n';
             }
             if (!any && ep->dbid_grants_issued) {
                 out << role << ',' << die->die_id << ',' << ep->raw_port << ",-1,0,"
-                    << ep->dbid_wait_sum << ',' << ep->dbid_queue_depth_sum << ','
+                    << ep->dbid_wait_sum << ',' << ep->dbid_max_wait << ','
+                    << ep->dbid_queue_depth_sum << ','
                     << ep->dbid_schedule_ticks << ',' << ep->dbid_pending.size() << ','
-                    << ep->outstanding_grants << ',' << ep->dbid_grants_issued << '\n';
+                    << ep->outstanding_grants << ',' << ep->dbid_grants_issued << ','
+                    << ep->dynamic_dbid_depth << ',' << ep->dynamic_dbid_read_depth << ','
+                    << ep->dbid_adjustments << '\n';
             }
         }
     }
@@ -841,6 +921,8 @@ void Soc::dump_artifacts() {
     summary << "  \"abort_note\": \"" << abort_note << "\",\n";
     summary << "  \"known_defects\": [\"TBridge.cpp:393 null flit_addr on RSP/DAT\"],\n";
     summary << "  \"op\": \"" << op_name << "\",\n";
+    summary << "  \"traffic_pattern\": \"" << traffic_pattern << "\",\n";
+    summary << "  \"collective_root\": " << collective_root << ",\n";
     summary << "  \"flow_control\": \"" << flow_control << "\",\n";
     summary << "  \"cc_scheme\": \"" << cc_scheme << "\",\n";
     summary << "  \"deficit_law\": \"" << deficit_law << "\",\n";
@@ -848,8 +930,14 @@ void Soc::dump_artifacts() {
     summary << "  \"deficit_bits\": " << deficit_bits << ",\n";
     summary << "  \"deficit_delay\": " << deficit_delay << ",\n";
     summary << "  \"deficit_min_rate\": " << deficit_min_rate << ",\n";
+    summary << "  \"cc_target\": " << cc_target << ",\n";
+    summary << "  \"cc_alpha\": " << cc_alpha << ",\n";
+    summary << "  \"cc_beta\": " << cc_beta << ",\n";
+    summary << "  \"cc_additive\": " << cc_additive << ",\n";
     summary << "  \"dbid_depth\": " << dbid_depth << ",\n";
     summary << "  \"dbid_read_depth\": " << dbid_read_depth << ",\n";
+    summary << "  \"dbid_min_depth\": " << dbid_min_depth << ",\n";
+    summary << "  \"dbid_max_depth\": " << dbid_max_depth << ",\n";
     summary << "  \"dbid_policy\": \"" << dbid_policy << "\",\n";
     summary << "  \"deficit_side\": \"" << deficit_side << "\",\n";
     summary << "  \"cc_sample_stride\": " << cc_sample_stride << ",\n";
@@ -872,7 +960,17 @@ void Soc::dump_artifacts() {
             << ", \"txns_per_pair\": " << txns_per_pair
             << ", \"bytes_per_txn\": " << bytes_per_txn
             << ", \"beats_per_txn\": " << traffic.beats_per_txn
-            << ", \"outstanding\": " << max_outstanding << "},\n";
+            << ", \"outstanding\": " << max_outstanding
+            << ", \"expected_txns\": "
+            << (traffic.collective() ? traffic.expected_txns
+                                     : uint64_t(top_die_count) * 10 * 96 * txns_per_pair)
+            << ", \"expected_bytes\": "
+            << (traffic.collective()
+                    ? traffic.expected_bytes
+                    : uint64_t(top_die_count) * 10 * 96 * txns_per_pair * bytes_per_txn)
+            << ", \"phases\": " << (traffic.collective() ? traffic.collective_phases : 1)
+            << ", \"phase_reached\": "
+            << (traffic.collective() ? traffic.collective_phase : 1) << "},\n";
     summary << "  \"mux\": {\"rx_tx_buffer\": " << mux.rx_tx_buffer
             << ", \"pipe\": " << mux.pipe_delay
             << ", \"afifo_latency\": " << mux.afifo_latency
@@ -1096,16 +1194,48 @@ void Soc::dump_artifacts() {
         return static_cast<double>(xs[i]) * 0.2;
     };
     std::ofstream gsum(text_dir + "/group_summary.csv");
-    gsum << "group,op,flow_control,txns,bytes,first_issue_ns,last_done_ns,makespan_ns,lat_p50,lat_p99\n";
+    gsum << "group,op,traffic_pattern,flow_control,txns,bytes,first_issue_ns,last_done_ns,"
+            "makespan_ns,lat_p50,lat_p99\n";
     for (uint32_t g = 0; g < traffic.groups.size(); ++g) {
         const auto& snap = traffic.groups[g];
         if (!snap.first_issue && !snap.txns_done) continue;
         double first_ns = static_cast<double>(snap.first_issue) * 0.2;
         double last_ns = static_cast<double>(snap.last_done) * 0.2;
-        gsum << g << ',' << op_name << ',' << flow_control << ',' << snap.txns_done << ','
+        gsum << g << ',' << op_name << ',' << traffic_pattern << ',' << flow_control << ','
+             << snap.txns_done << ','
              << snap.bytes_done << ',' << first_ns << ',' << last_ns << ','
              << (last_ns - first_ns) << ',' << pct_ns(snap.latencies, 50) << ','
              << pct_ns(snap.latencies, 99) << '\n';
+    }
+
+    std::ofstream ranks(text_dir + "/rank_summary.csv");
+    ranks << "rank,traffic_pattern,txns,bytes,first_issue_ns,last_done_ns,makespan_ns,"
+             "lat_p50,lat_p99\n";
+    for (uint32_t rank = 0; rank < traffic.groups.size(); ++rank) {
+        const auto& snap = traffic.groups[rank];
+        if (!snap.first_issue && !snap.txns_done) continue;
+        double first_ns = static_cast<double>(snap.first_issue) * 0.2;
+        double last_ns = static_cast<double>(snap.last_done) * 0.2;
+        ranks << rank << ',' << traffic_pattern << ',' << snap.txns_done << ','
+              << snap.bytes_done << ',' << first_ns << ',' << last_ns << ','
+              << (last_ns - first_ns) << ',' << pct_ns(snap.latencies, 50) << ','
+              << pct_ns(snap.latencies, 99) << '\n';
+    }
+    std::ofstream phases(text_dir + "/phase_summary.csv");
+    phases << "phase,traffic_pattern,txns,bytes,first_issue_ns,last_done_ns,makespan_ns\n";
+    const uint32_t phase_count = traffic.collective() ? traffic.collective_phases : 1;
+    for (uint32_t phase = 0; phase < phase_count; ++phase) {
+        uint64_t count = 0, bytes = 0, first = 0, last = 0;
+        for (const auto& txn : traffic.txns) {
+            if (txn.phase != phase) continue;
+            ++count;
+            bytes += txn.bytes;
+            if (txn.accepted && (!first || txn.accepted < first)) first = txn.accepted;
+            last = std::max(last, txn.done_at);
+        }
+        phases << phase << ',' << traffic_pattern << ',' << count << ',' << bytes << ','
+               << first * 0.2 << ',' << last * 0.2 << ','
+               << (last >= first ? (last - first) * 0.2 : 0.0) << '\n';
     }
 
     std::ofstream sample_txn(output_dir + "/sample_paths.json");

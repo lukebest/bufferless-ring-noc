@@ -11,6 +11,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = Path(__file__).resolve().parent
@@ -35,18 +36,36 @@ def verify_originals():
     return hashes
 
 
-def bounded(command, cwd, log_path, timeout=600, env=None):
+def bounded(command, cwd, log_path, timeout=600, env=None, progress_path=None, stall_timeout=None):
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("w") as log:
         process = subprocess.Popen(command, cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
                                    env=env, start_new_session=True)
-        try:
-            return process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
-            log.write("\nSoC wall-clock timeout.\n")
-            return 124
+        started = time.monotonic()
+        last_progress = started
+        last_mtime = None
+        while True:
+            try:
+                return process.wait(timeout=min(10, max(1, timeout)))
+            except subprocess.TimeoutExpired:
+                now = time.monotonic()
+                if progress_path:
+                    try:
+                        mtime = Path(progress_path).stat().st_mtime_ns
+                        if mtime != last_mtime:
+                            last_mtime = mtime
+                            last_progress = now
+                    except FileNotFoundError:
+                        pass
+                hard_timeout = now - started >= timeout
+                stalled = bool(stall_timeout and progress_path and
+                               now - last_progress >= stall_timeout)
+                if hard_timeout or stalled:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+                    reason = "no-progress watchdog" if stalled else "wall-clock timeout"
+                    log.write(f"\nSoC {reason}.\n")
+                    return 125 if stalled else 124
 
 
 def sanitizer_env(base=None):
@@ -259,6 +278,8 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                "--output", str(stage_dir), "--cycles", str(cycles),
                "--outstanding", str(args.outstanding),
                "--op", args.op,
+               "--traffic-pattern", getattr(args, "traffic_pattern", "uniform"),
+               "--collective-root", str(getattr(args, "collective_root", 0)),
                "--txns-per-pair", str(args.txns_per_pair),
                "--bytes-per-txn", str(args.bytes_per_txn),
                "--sample-every", str(args.sample_every),
@@ -272,13 +293,22 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                "--deficit-bits", str(getattr(args, "deficit_bits", 6)),
                "--deficit-delay", str(getattr(args, "deficit_delay", 3)),
                "--deficit-min-rate", str(getattr(args, "deficit_min_rate", 0.25)),
+               "--cc-target", str(getattr(args, "cc_target", 0.20)),
+               "--cc-alpha", str(getattr(args, "cc_alpha", 0.25)),
+               "--cc-beta", str(getattr(args, "cc_beta", 0.75)),
+               "--cc-additive", str(getattr(args, "cc_additive", 0.05)),
                "--dbid-depth", str(getattr(args, "dbid_depth", 8)),
                "--dbid-read-depth", str(getattr(args, "dbid_read_depth", 2)),
+               "--dbid-min-depth", str(getattr(args, "dbid_min_depth", 1)),
+               "--dbid-max-depth", str(getattr(args, "dbid_max_depth", 32)),
                "--dbid-policy", getattr(args, "dbid_policy", "fcfs"),
                "--deficit-side", getattr(args, "deficit_side", "auto"),
                "--bottom-dat-cap", str(getattr(args, "bottom_dat_cap", 96)),
                "--cc-sample-stride", str(getattr(args, "cc_sample_stride", 25))]
-    code = bounded(command, stage_dir, stage_dir / "console.log", timeout=timeout, env=env)
+    code = bounded(
+        command, stage_dir, stage_dir / "console.log", timeout=timeout, env=env,
+        progress_path=stage_dir / "out" / "heartbeat.txt",
+        stall_timeout=min(timeout, 900))
     summary = {}
     if (stage_dir / "summary.json").exists():
         summary = json.loads((stage_dir / "summary.json").read_text())
@@ -312,18 +342,32 @@ def main():
                         help="full 12-top + 2-bottom read/write x 5 congestion schemes")
     parser.add_argument("--batch-soc-sweep", action="store_true",
                         help="6-top + 1-bottom staged DBID/deficit/tag sweep")
+    parser.add_argument("--batch-collective-pareto", action="store_true",
+                        help="6-top uniform/collective congestion-control Pareto sweep")
     parser.add_argument("--batch-workers", type=int, default=6)
     parser.add_argument("--dbid-read-depth", type=int, default=2)
     parser.add_argument("--deficit-side", choices=("auto", "aic", "ha"), default="auto")
     parser.add_argument("--cc-sample-stride", type=int, default=25)
-    parser.add_argument("--cc-scheme", choices=("none", "srcfc", "deficit", "dbid"), default="none")
+    parser.add_argument(
+        "--cc-scheme",
+        choices=("none", "srcfc", "deficit", "dbid", "aimd", "hat", "ecn",
+                 "adaptive_dbid", "age_dbid", "wdrr_dbid", "ecn_adaptive", "aimd_age"),
+        default="none")
     parser.add_argument("--deficit-law", choices=("drr", "prop", "fixed"), default="drr")
     parser.add_argument("--deficit-window", type=int, default=16)
     parser.add_argument("--deficit-bits", type=int, default=6)
     parser.add_argument("--deficit-delay", type=int, default=3)
     parser.add_argument("--deficit-min-rate", type=float, default=0.25)
+    parser.add_argument("--cc-target", type=float, default=0.20)
+    parser.add_argument("--cc-alpha", type=float, default=0.25)
+    parser.add_argument("--cc-beta", type=float, default=0.75)
+    parser.add_argument("--cc-additive", type=float, default=0.05)
     parser.add_argument("--dbid-depth", type=int, default=8)
-    parser.add_argument("--dbid-policy", choices=("fcfs", "rr", "maxdef", "far", "sjf"), default="fcfs")
+    parser.add_argument("--dbid-min-depth", type=int, default=1)
+    parser.add_argument("--dbid-max-depth", type=int, default=32)
+    parser.add_argument("--dbid-policy",
+                        choices=("fcfs", "rr", "maxdef", "far", "sjf", "age", "wdrr"),
+                        default="fcfs")
     parser.add_argument("--fc-rate", type=int)
     parser.add_argument("--fc-credit", type=int)
     parser.add_argument("--fc-window", type=int)
@@ -331,6 +375,11 @@ def main():
     parser.add_argument("--fc-spread", type=int)
     parser.add_argument("--fc-level", type=str)
     parser.add_argument("--op", choices=("read", "write"), default="read")
+    parser.add_argument("--traffic-pattern",
+                        choices=("uniform", "broadcast", "gather", "reduce",
+                                 "allgather", "allreduce", "alltoall"),
+                        default="uniform")
+    parser.add_argument("--collective-root", type=int, default=0)
     parser.add_argument("--txns-per-pair", type=int, default=4)
     parser.add_argument("--bytes-per-txn", type=int, default=512)
     parser.add_argument("--sample-every", type=int, default=500)
@@ -387,6 +436,18 @@ def main():
             args.cycles = 400000
         if args.stages == ["A", "B", "C"]:
             args.stages = ["C"]
+    if args.batch_collective_pareto:
+        args.target = "ha"
+        args.top_dies = 6
+        args.top_3dio = "on"
+        args.txns_per_pair = 2
+        args.bytes_per_txn = 512
+        args.outstanding = 512
+        args.sample_every = 200
+        if args.cycles == 200000:
+            args.cycles = 600000
+        if args.stages == ["A", "B", "C"]:
+            args.stages = ["C"]
     if args.target == "coc":
         if args.stages == ["A", "B", "C"]:
             args.stages = ["T"]
@@ -417,8 +478,14 @@ def main():
             "deficit_bits": extra.get("deficit_bits", getattr(args, "deficit_bits", 6)),
             "deficit_delay": extra.get("deficit_delay", getattr(args, "deficit_delay", 3)),
             "deficit_min_rate": extra.get("deficit_min_rate", getattr(args, "deficit_min_rate", 0.25)),
+            "cc_target": extra.get("cc_target", getattr(args, "cc_target", 0.20)),
+            "cc_alpha": extra.get("cc_alpha", getattr(args, "cc_alpha", 0.25)),
+            "cc_beta": extra.get("cc_beta", getattr(args, "cc_beta", 0.75)),
+            "cc_additive": extra.get("cc_additive", getattr(args, "cc_additive", 0.05)),
             "dbid_depth": extra.get("dbid_depth", getattr(args, "dbid_depth", 8)),
             "dbid_read_depth": extra.get("dbid_read_depth", getattr(args, "dbid_read_depth", 2)),
+            "dbid_min_depth": extra.get("dbid_min_depth", getattr(args, "dbid_min_depth", 1)),
+            "dbid_max_depth": extra.get("dbid_max_depth", getattr(args, "dbid_max_depth", 32)),
             "dbid_policy": extra.get("dbid_policy", getattr(args, "dbid_policy", "fcfs")),
             "deficit_side": extra.get("deficit_side", getattr(args, "deficit_side", "auto")),
             "cc_sample_stride": extra.get("cc_sample_stride", getattr(args, "cc_sample_stride", 25)),
@@ -431,6 +498,10 @@ def main():
                                                      getattr(args, "bottom_reserved_slot_num", 1)),
             "fc": extra.get("fc", {}),
             "op": extra.get("op", args.op),
+            "traffic_pattern": extra.get("traffic_pattern",
+                                         getattr(args, "traffic_pattern", "uniform")),
+            "collective_root": extra.get("collective_root",
+                                         getattr(args, "collective_root", 0)),
             "target": extra.get("target", args.target),
             "l15_latency": args.l15_latency,
             "top_3dio": args.top_3dio,
@@ -462,6 +533,136 @@ def main():
         except Exception as exc:
             print("HTML report skipped: " + str(exc), flush=True)
             return 1
+
+    if args.batch_collective_pareto:
+        srcfc = {"rate": 112, "credit": 2, "spread": 3, "window": 16, "timeout": 64}
+        patterns = [
+            ("uniform_read", "uniform", "read", 384),
+            ("uniform_write", "uniform", "write", 96),
+            ("broadcast", "broadcast", "read", 384),
+            ("gather", "gather", "read", 384),
+            ("reduce", "reduce", "read", 384),
+            ("allgather", "allgather", "read", 384),
+            ("allreduce", "allreduce", "read", 384),
+            ("alltoall", "alltoall", "read", 384),
+        ]
+        scheme_variants = [
+            ("off", {"cc_scheme": "none"}),
+            ("srcfc", {"cc_scheme": "srcfc", "flow_control": "dat", "fc": srcfc}),
+            ("dbid", {"cc_scheme": "dbid", "dbid_depth": 8, "dbid_read_depth": 1}),
+            ("deficit", {"cc_scheme": "deficit", "deficit_law": "fixed",
+                         "deficit_window": 64, "flow_control": "dat", "fc": srcfc}),
+            ("aimd_t10", {"cc_scheme": "aimd", "cc_target": 0.10,
+                          "flow_control": "dat", "fc": srcfc}),
+            ("aimd_t20", {"cc_scheme": "aimd", "cc_target": 0.20,
+                          "flow_control": "dat", "fc": srcfc}),
+            ("hat_t30", {"cc_scheme": "hat", "cc_target": 0.30,
+                         "flow_control": "dat", "fc": srcfc}),
+            ("hat_t50", {"cc_scheme": "hat", "cc_target": 0.50,
+                         "flow_control": "dat", "fc": srcfc}),
+            ("ecn_t10", {"cc_scheme": "ecn", "cc_target": 0.10,
+                         "flow_control": "dat", "fc": srcfc}),
+            ("ecn_t25", {"cc_scheme": "ecn", "cc_target": 0.25,
+                         "flow_control": "dat", "fc": srcfc}),
+            ("adbid_m8", {"cc_scheme": "adaptive_dbid", "dbid_max_depth": 8}),
+            ("adbid_m32", {"cc_scheme": "adaptive_dbid", "dbid_max_depth": 32}),
+            ("age_d4", {"cc_scheme": "age_dbid", "dbid_depth": 4,
+                        "dbid_read_depth": 1}),
+            ("age_d8", {"cc_scheme": "age_dbid", "dbid_depth": 8,
+                        "dbid_read_depth": 2}),
+            ("wdrr_d4", {"cc_scheme": "wdrr_dbid", "dbid_depth": 4,
+                         "dbid_read_depth": 1}),
+            ("wdrr_d8", {"cc_scheme": "wdrr_dbid", "dbid_depth": 8,
+                         "dbid_read_depth": 2}),
+            ("ecn_adbid", {"cc_scheme": "ecn_adaptive", "cc_target": 0.20,
+                           "dbid_max_depth": 16, "flow_control": "dat", "fc": srcfc}),
+            ("aimd_age", {"cc_scheme": "aimd_age", "cc_target": 0.15,
+                          "dbid_depth": 8, "dbid_read_depth": 1,
+                          "flow_control": "dat", "fc": srcfc}),
+        ]
+        jobs = []
+        for pattern_label, traffic_pattern, op, cap in patterns:
+            for variant, overrides in scheme_variants:
+                item = {
+                    "label": f"{pattern_label}_{variant}",
+                    "pattern_label": pattern_label,
+                    "traffic_pattern": traffic_pattern,
+                    "op": op,
+                    "flow_control": "off",
+                    "fc": {},
+                    "cc_scheme": "none",
+                    "deficit_law": "drr",
+                    "deficit_window": 32,
+                    "deficit_bits": 6,
+                    "deficit_delay": 3,
+                    "deficit_min_rate": 0.25,
+                    "deficit_side": "auto",
+                    "cc_target": 0.20,
+                    "cc_alpha": 0.25,
+                    "cc_beta": 0.75,
+                    "cc_additive": 0.05,
+                    "dbid_depth": 8,
+                    "dbid_read_depth": 2,
+                    "dbid_min_depth": 1,
+                    "dbid_max_depth": 32,
+                    "dbid_policy": "fcfs",
+                    "bottom_dat_cap": cap,
+                    "etag_reserve_cycle": 10,
+                    "itag_threshold": 100,
+                    "bottom_reserved_slots": "off",
+                    "bottom_reserved_slot_num": 1,
+                    "sweep_stage": "collective_pareto",
+                }
+                item.update(overrides)
+                jobs.append(item)
+
+        def run_collective(item):
+            child = run_dir / item["label"]
+            child.mkdir(parents=True, exist_ok=False)
+            config = child / "config"
+            generate_config(
+                config, item["flow_control"], args.top_3dio, item["fc"], item["op"],
+                item["etag_reserve_cycle"], item["itag_threshold"],
+                item["bottom_reserved_slots"], item["bottom_reserved_slot_num"])
+            shutil.copy2(config / "assumptions.json", child / "assumptions.json")
+            local = copy.copy(args)
+            for key, value in item.items():
+                if hasattr(local, key):
+                    setattr(local, key, value)
+            result = run_stage(exe, "C", config, child, args.cycles, env, timeouts["C"], local)
+            write_payload(child, dict(item), [result])
+            return item, child, result
+
+        labeled = []
+        all_ok = True
+        with ThreadPoolExecutor(max_workers=min(args.batch_workers, len(jobs))) as pool:
+            futures = [pool.submit(run_collective, item) for item in jobs]
+            for future in futures:
+                item, child, result = future.result()
+                labeled.append((item["label"], child))
+                summary = result.get("summary", {})
+                traffic = summary.get("traffic", {})
+                expected = traffic.get("expected_txns")
+                valid = (result["returncode"] == 0 and not summary.get("abort_note") and
+                         expected is not None and traffic.get("accepted") == expected and
+                         traffic.get("done") == expected)
+                print(f"{item['label']}: rc={result['returncode']} "
+                      f"done={traffic.get('done')}/{expected}", flush=True)
+                if not valid:
+                    all_ok = False
+        extra = ["--collective-pareto"]
+        for label, child in labeled:
+            extra += ["--run", f"{label}={child}"]
+        payload = write_payload(run_dir, {
+            "target": "ha", "top_dies": 6, "txns_per_pair": 2,
+            "batch": [str(path) for _, path in labeled],
+            "collective_pareto": [label for label, _ in labeled],
+            "patterns": [item[0] for item in patterns],
+        }, [])
+        payload["report_rc"] = emit_report(run_dir, extra)
+        (run_dir / "run.json").write_text(json.dumps(payload, indent=2) + "\n")
+        print("Run directory: " + str(run_dir), flush=True)
+        return 0 if all_ok and payload["report_rc"] == 0 else 1
 
     if args.batch_soc_sweep:
         srcfc = {"rate": 112, "credit": 2, "spread": 3, "window": 16, "timeout": 64}

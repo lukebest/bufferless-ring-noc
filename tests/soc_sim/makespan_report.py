@@ -61,12 +61,30 @@ def load_run(run: Path):
     cc_stats, _ = stage_csv(run, "cc_stats.csv", stage or None)
     dbid_stats, _ = stage_csv(run, "dbid_stats.csv", stage or None)
     die_ring, _ = stage_csv(run, "die_ring_summary.csv", stage or None)
+    rank_summary, _ = stage_csv(run, "rank_summary.csv", stage or None)
+    phase_summary, _ = stage_csv(run, "phase_summary.csv", stage or None)
     stage_sum = {}
     if stage and (run / stage / "summary.json").exists():
         stage_sum = load_json(run / stage / "summary.json")
     flow = meta.get("flow_control") or stage_sum.get("flow_control") or "off"
     if flow == "on":
         flow = "req"
+    heartbeat = {}
+    for stage_name in (stage, "C", "T", "B", "A"):
+        if not stage_name:
+            continue
+        heartbeat_path = run / stage_name / "out" / "heartbeat.txt"
+        if not heartbeat_path.exists():
+            continue
+        try:
+            fields = heartbeat_path.read_text().split()
+            heartbeat = {
+                "ticks": int(fields[0]), "accepted": int(fields[1]),
+                "done": int(fields[2]), "phase": int(fields[3]),
+            }
+        except (IndexError, TypeError, ValueError):
+            heartbeat = {}
+        break
     return {
         "path": run,
         "meta": meta,
@@ -87,6 +105,9 @@ def load_run(run: Path):
         "cc_stats": cc_stats,
         "dbid_stats": dbid_stats,
         "die_ring": die_ring,
+        "rank_summary": rank_summary,
+        "phase_summary": phase_summary,
+        "heartbeat": heartbeat,
         "cc_scheme": meta.get("cc_scheme") or stage_sum.get("cc_scheme") or "none",
         "dbid_depth": meta.get("dbid_depth", stage_sum.get("dbid_depth")),
         "dbid_read_depth": meta.get("dbid_read_depth", stage_sum.get("dbid_read_depth")),
@@ -2109,6 +2130,638 @@ def emit_sweep_report(labeled, out: Path, hash_ok, hashes, manifest):
     return 0
 
 
+COLLECTIVE_PATTERN_ORDER = (
+    "uniform_read", "uniform_write", "broadcast", "gather",
+    "reduce", "allgather", "allreduce", "alltoall",
+)
+COLLECTIVE_PATTERN_CN = {
+    "uniform_read": "均匀读", "uniform_write": "均匀写",
+    "broadcast": "广播", "gather": "聚集", "reduce": "归约",
+    "allgather": "全聚集", "allreduce": "全归约", "alltoall": "全互换",
+}
+COLLECTIVE_FAMILY_ORDER = (
+    "none", "srcfc", "deficit", "dbid", "aimd", "hat", "ecn",
+    "adaptive_dbid", "age_dbid", "wdrr_dbid", "ecn_adaptive",
+    "aimd_age", "tag",
+)
+COLLECTIVE_FAMILY_CN = {
+    "none": "FC 关闭", "srcfc": "源端流控", "deficit": "赤字控制",
+    "dbid": "DBID", "aimd": "AIMD", "hat": "HAT", "ecn": "ECN",
+    "adaptive_dbid": "自适应 DBID", "age_dbid": "Age-DBID",
+    "wdrr_dbid": "WDRR-DBID", "ecn_adaptive": "ECN + 自适应 DBID",
+    "aimd_age": "AIMD + Age-DBID", "tag": "Tag 参数优化",
+}
+COLLECTIVE_FAMILY_COLORS = {
+    "none": "#6c757d", "srcfc": "#f8961e", "deficit": "#90be6d",
+    "dbid": "#277da1", "aimd": "#f94144", "hat": "#f3722c",
+    "ecn": "#f9c74f", "adaptive_dbid": "#577590", "age_dbid": "#4d908e",
+    "wdrr_dbid": "#43aa8b", "ecn_adaptive": "#9b5de5",
+    "aimd_age": "#e76f51", "tag": "#8d99ae",
+}
+
+
+def as_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def collective_traffic(data):
+    """Return traffic counters, preferring the executed stage summary."""
+    candidates = [
+        (data.get("stage_sum") or {}).get("traffic"),
+        (data.get("meta") or {}).get("traffic"),
+        ((data.get("meta") or {}).get("summary") or {}).get("traffic"),
+    ]
+    for result in reversed((data.get("meta") or {}).get("results") or []):
+        if isinstance(result, dict):
+            candidates.append((result.get("summary") or {}).get("traffic"))
+    merged = {}
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            continue
+        for key, value in candidate.items():
+            if key not in merged or merged[key] is None:
+                merged[key] = value
+    return merged
+
+
+def collective_status(data):
+    traffic = collective_traffic(data)
+    done = as_int(traffic.get("done"))
+    if done is None:
+        done = as_int((data.get("heartbeat") or {}).get("done"))
+    expected = as_int(traffic.get("expected_txns"))
+    if expected is None:
+        pattern = collective_pattern(data)
+        top_dies = as_int(sweep_value(data, "top_dies")) or 6
+        ranks = top_dies * 10
+        if pattern in ("uniform_read", "uniform_write"):
+            pairs = as_int(sweep_value(data, "txns_per_pair")) or 2
+            expected = ranks * 96 * pairs
+        elif pattern == "broadcast":
+            expected = ranks
+        elif pattern in ("gather", "reduce"):
+            expected = 2 * ranks
+        elif pattern == "allgather":
+            expected = ranks + ranks * ranks
+        elif pattern == "allreduce":
+            expected = 3 * ranks
+        elif pattern == "alltoall":
+            expected = 2 * ranks * ranks
+    abort_candidates = [
+        (data.get("stage_sum") or {}).get("abort_note"),
+        (data.get("meta") or {}).get("abort_note"),
+    ]
+    result_codes = []
+    for result in (data.get("meta") or {}).get("results") or []:
+        if isinstance(result, dict) and result.get("returncode") is not None:
+            code = as_int(result.get("returncode"))
+            result_codes.append(1 if code is None else code)
+        if isinstance(result, dict):
+            abort_candidates.append((result.get("summary") or {}).get("abort_note"))
+    abort = next(
+        (str(value).strip() for value in abort_candidates if str(value or "").strip()),
+        "",
+    )
+    reasons = []
+    if not data.get("stage"):
+        reasons.append("没有输出阶段")
+    if not (data.get("rank_summary") or data.get("summary")):
+        reasons.append("没有 rank/group 汇总")
+    if expected is None:
+        reasons.append("元数据缺少 expected_txns")
+    if done is None:
+        reasons.append("元数据缺少 done")
+    elif expected is not None and done != expected:
+        reasons.append(f"仅完成 {done}/{expected}")
+    if abort:
+        reasons.append(abort)
+    if any(code != 0 for code in result_codes):
+        reasons.append("进程返回码非零")
+    return not reasons, done, expected, "; ".join(dict.fromkeys(reasons))
+
+
+def collective_pattern(data):
+    pattern = str(sweep_value(data, "traffic_pattern") or "uniform")
+    pattern = pattern.lower().replace("-", "_")
+    if pattern in ("uniform_read", "uniform_write"):
+        return pattern
+    if pattern == "uniform":
+        op = str(data.get("op") or sweep_value(data, "op") or "read").lower()
+        return "uniform_write" if op == "write" else "uniform_read"
+    return pattern
+
+
+def collective_family(label, data):
+    allowed = set(COLLECTIVE_FAMILY_ORDER)
+    explicit = sweep_value(
+        data, "report_family", "controller_family", "scheme_family")
+    explicit = str(explicit or "").lower().replace("-", "_")
+    if explicit in allowed:
+        return explicit
+    text = " ".join(str(value) for value in (
+        label, data.get("label"), sweep_value(data, "sweep_stage", "category"),
+    ) if value is not None).lower().replace("-", "_")
+    if any(token in text for token in (
+            "_itag", "_etag", "reserved_slot", "tag_tun", "family_tag")):
+        return "tag"
+    scheme = str(
+        data.get("cc_scheme") or sweep_value(data, "cc_scheme") or "none"
+    ).lower().replace("-", "_")
+    return scheme if scheme in allowed else "none"
+
+
+def collective_makespan(data):
+    for records in (
+            data.get("rank_summary") or [],
+            data.get("summary") or [],
+            data.get("phase_summary") or []):
+        value = global_makespan(records)
+        if value > 0:
+            return value
+    try:
+        return float((data.get("stage_sum") or {}).get("g_soc_time") or 0) * 0.2
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def collective_param(data, name, default):
+    value = sweep_value(data, name)
+    return default if value is None else value
+
+
+def collective_member_counts(data):
+    traffic = collective_traffic(data)
+    aic = as_int(traffic.get("cores"))
+    if aic is None:
+        ranks = {
+            as_int(row.get("rank"))
+            for row in data.get("rank_summary") or []
+            if as_int(row.get("rank")) is not None
+        }
+        aic = len(ranks) if ranks else None
+    if aic is None:
+        top_dies = as_int(collective_param(data, "top_dies", 0)) or 0
+        aic = top_dies * 10
+    # This reconstructed bottom die has 0x200--0x25f, i.e. 96 HA members.
+    return max(1, aic), 96
+
+
+def collective_area_components(row):
+    """Explicit weighted state-bit proxy; the existing FC-off NoC is 1.0."""
+    data = row["data"]
+    family = row["family"]
+    aic_members, ha_members = collective_member_counts(data)
+    pattern = row["pattern"]
+    is_collective = pattern not in ("uniform_read", "uniform_write")
+    bits = max(1, as_int(collective_param(data, "deficit_bits", 6)) or 6)
+    delay = max(0, as_int(collective_param(data, "deficit_delay", 3)) or 0)
+    write_depth = max(1, as_int(collective_param(data, "dbid_depth", 8)) or 8)
+    read_depth = max(1, as_int(collective_param(data, "dbid_read_depth", 2)) or 2)
+    dbid_depth = max(write_depth, read_depth)
+    side = str(collective_param(data, "deficit_side", "auto")).lower()
+    if side == "aic":
+        rate_members = aic_members
+    elif side == "ha":
+        rate_members = ha_members
+    elif is_collective:
+        rate_members = aic_members + ha_members
+    else:
+        rate_members = ha_members if pattern == "uniform_read" else aic_members
+    components = []
+
+    def add(name, value):
+        components.append((name, float(value)))
+
+    def add_srcfc():
+        add("每成员令牌/额度状态", aic_members * (24 + 16))
+        add("每成员加法与比较器加权位", aic_members * 6)
+
+    def add_deficit():
+        add("成员服务/赤字/速率寄存器",
+            rate_members * (64 + 32 + bits + 64 + 64 + 1))
+        add("延迟发布快照", rate_members * bits * max(1, delay))
+        add("均值、加减与门控逻辑加权位",
+            rate_members * (3 * 64 + 4 * bits))
+
+    def add_rate(kind):
+        add(f"{kind} 成员采样与速率状态",
+            rate_members * (2 * 64 + 2 * 32 + 4 * 64 + 1))
+        add(f"{kind} EWMA/乘加/比较逻辑加权位", rate_members * 5 * 64)
+        add(f"{kind} 压力信号寄存器", 3 * 64)
+        if kind == "HAT":
+            add("HAT heavy-hitter 均值/比值逻辑", rate_members * 2 * 64)
+
+    def add_dbid(policy="fcfs"):
+        add("96 个 HA 的 pending 队列项", ha_members * dbid_depth * 160)
+        add("授权数、游标与调度统计状态", ha_members * (2 * 32 + 4 * 64))
+        if policy == "age":
+            add("Age 比较树加权位", ha_members * dbid_depth * 64)
+        elif policy == "wdrr":
+            add("128 源 WDRR deficit/active 状态",
+                ha_members * 128 * (64 + 1))
+            add("WDRR 加法、封顶和仲裁逻辑", ha_members * 128 * 16)
+        elif policy in ("rr", "maxdef", "far"):
+            add(f"{policy} 策略选择逻辑", ha_members * dbid_depth * 16)
+
+    def add_adaptive_dbid():
+        add("动态读写深度与边界寄存器", ha_members * 4 * 6)
+        add("授权/等待窗口累计状态", ha_members * 6 * 64)
+        add("深度调节比较与加减逻辑", ha_members * 4 * 64)
+
+    if family in ("none", "tag"):
+        pass
+    elif family == "srcfc":
+        add_srcfc()
+    elif family == "deficit":
+        add_deficit()
+    elif family == "dbid":
+        add_dbid(str(collective_param(data, "dbid_policy", "fcfs")).lower())
+    elif family in ("aimd", "hat", "ecn"):
+        add_rate(family.upper())
+    elif family == "adaptive_dbid":
+        add_dbid()
+        add_adaptive_dbid()
+    elif family == "age_dbid":
+        add_dbid("age")
+    elif family == "wdrr_dbid":
+        add_dbid("wdrr")
+    elif family == "ecn_adaptive":
+        add_rate("ECN")
+        add_dbid()
+        add_adaptive_dbid()
+    elif family == "aimd_age":
+        add_rate("AIMD")
+        add_dbid("age")
+    return components
+
+
+def collective_area_proxy(row):
+    weighted_bits = sum(value for _, value in collective_area_components(row))
+    return 1.0 + weighted_bits / AREA_PROXY_DENOM
+
+
+def collective_parameter_summary(row):
+    data = row["data"]
+    family = row["family"]
+    if family == "off":
+        return "无"
+    if family == "srcfc":
+        fc = data.get("fc") or {}
+        return "rate={}, credit={}, window={}".format(
+            fc.get("rate", "-"), fc.get("credit", "-"), fc.get("window", "-"))
+    if family == "deficit":
+        return "law={}, window={}, bits={}, delay={}, side={}".format(
+            collective_param(data, "deficit_law", "drr"),
+            collective_param(data, "deficit_window", 16),
+            collective_param(data, "deficit_bits", 6),
+            collective_param(data, "deficit_delay", 3),
+            collective_param(data, "deficit_side", "auto"))
+    parts = []
+    if family in ("aimd", "hat", "ecn", "ecn_adaptive", "aimd_age"):
+        parts.append("target={}".format(collective_param(data, "cc_target", 0.2)))
+        parts.append("min_rate={}".format(
+            collective_param(data, "deficit_min_rate", 0.25)))
+    if family in ("dbid", "adaptive_dbid", "age_dbid", "wdrr_dbid",
+                  "ecn_adaptive", "aimd_age"):
+        parts.extend([
+            "write_depth={}".format(collective_param(data, "dbid_depth", 8)),
+            "read_depth={}".format(collective_param(data, "dbid_read_depth", 2)),
+        ])
+    if family in ("adaptive_dbid", "ecn_adaptive"):
+        parts.extend([
+            "min_depth={}".format(collective_param(data, "dbid_min_depth", 1)),
+            "max_depth={}".format(collective_param(data, "dbid_max_depth", 32)),
+        ])
+    if family in ("dbid", "age_dbid", "wdrr_dbid", "aimd_age"):
+        policy = {"age_dbid": "age", "wdrr_dbid": "wdrr",
+                  "aimd_age": "age"}.get(
+                      family, collective_param(data, "dbid_policy", "fcfs"))
+        parts.append(f"policy={policy}")
+    return ", ".join(parts) or "默认"
+
+
+def emit_collective_pareto_report(labeled, out: Path, hash_ok, hashes, manifest):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
+    figures = []
+    rows = []
+    for supplied_label, data in labeled:
+        label = supplied_label or data.get("label") or data["path"].name
+        pattern = collective_pattern(data)
+        valid, done, expected, failure = collective_status(data)
+        makespan = collective_makespan(data)
+        if makespan <= 0:
+            valid = False
+            failure = "; ".join(filter(None, (failure, "makespan 为零")))
+        row = {
+            "label": label, "data": data, "pattern": pattern,
+            "family": collective_family(label, data), "valid": valid,
+            "done": done, "expected": expected, "failure": failure,
+            "makespan": makespan,
+        }
+        row["area_proxy"] = collective_area_proxy(row)
+        rows.append(row)
+
+    representatives = {}
+    fronts = {}
+    for pattern in COLLECTIVE_PATTERN_ORDER:
+        reps = []
+        for family in COLLECTIVE_FAMILY_ORDER:
+            candidates = [
+                row for row in rows
+                if row["pattern"] == pattern and row["family"] == family and row["valid"]
+            ]
+            if candidates:
+                reps.append(min(
+                    candidates,
+                    key=lambda row: (row["makespan"], row["area_proxy"], row["label"])))
+        representatives[pattern] = reps
+        fronts[pattern] = pareto_front(reps)
+
+        fig, ax = plt.subplots(figsize=(8.4, 5.2))
+        front_ids = {id(row) for row in fronts[pattern]}
+        for row in reps:
+            on_front = id(row) in front_ids
+            ax.scatter(
+                row["area_proxy"], row["makespan"],
+                s=95 if on_front else 58, marker="D" if on_front else "o",
+                color=COLLECTIVE_FAMILY_COLORS[row["family"]],
+                edgecolor="black" if on_front else "none", zorder=3)
+            ax.annotate(
+                COLLECTIVE_FAMILY_CN[row["family"]],
+                (row["area_proxy"], row["makespan"]),
+                xytext=(5, 5), textcoords="offset points", fontsize=8)
+        front = fronts[pattern]
+        if len(front) > 1:
+            ax.plot(
+                [row["area_proxy"] for row in front],
+                [row["makespan"] for row in front],
+                "--", color="#d00000", lw=1.5, label="Pareto 前沿")
+            ax.legend(fontsize=8)
+        if not reps:
+            ax.text(0.5, 0.5, "没有有效运行", ha="center", va="center",
+                    transform=ax.transAxes, fontsize=14, color="#6c757d")
+        ax.set_xlabel("归一化面积代理（FC 关闭 = 1.0）")
+        ax.set_ylabel("完成时间 makespan（ns）")
+        ax.set_title(f"{COLLECTIVE_PATTERN_CN[pattern]}：完成时间—面积 Pareto")
+        ax.grid(True, alpha=0.25)
+        name = f"collective_pareto_{pattern}.png"
+        save_fig(fig, figs / name)
+        plt.close(fig)
+        figures.append((
+            f"{COLLECTIVE_PATTERN_CN[pattern]} makespan—面积 Pareto",
+            f"report_figs/{name}",
+        ))
+
+        fig, ax = plt.subplots(figsize=(8.4, 5.2))
+        for row in reps:
+            by_time = {}
+            for sample in row["data"].get("progress") or []:
+                try:
+                    time_ns = float(sample.get("time_ns") or 0)
+                    by_time[time_ns] = (
+                        by_time.get(time_ns, 0) + int(sample.get("txns_done") or 0))
+                except (TypeError, ValueError):
+                    continue
+            points = sorted(by_time.items())
+            if not points:
+                continue
+            expected = max(1, row["expected"] or 1)
+            times = [point[0] for point in points]
+            completion = [min(100.0, 100.0 * point[1] / expected) for point in points]
+            if completion[-1] < 100.0:
+                times.append(max(times[-1], row["makespan"]))
+                completion.append(100.0)
+            ax.plot(
+                times, completion, lw=1.4,
+                color=COLLECTIVE_FAMILY_COLORS[row["family"]],
+                label=COLLECTIVE_FAMILY_CN[row["family"]])
+        ax.set_xlabel("时间（ns）")
+        ax.set_ylabel("累计完成事务（%）")
+        ax.set_ylim(0, 102)
+        ax.set_title(f"{COLLECTIVE_PATTERN_CN[pattern]}：代表配置完成曲线")
+        ax.grid(True, alpha=0.25)
+        if reps:
+            ax.legend(fontsize=7, ncol=2)
+        completion_name = f"collective_completion_{pattern}.png"
+        save_fig(fig, figs / completion_name)
+        plt.close(fig)
+        figures.append((
+            f"{COLLECTIVE_PATTERN_CN[pattern]} 代表配置完成曲线",
+            f"report_figs/{completion_name}",
+        ))
+
+    html = [
+        "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+        "<title>Uniform 与 Collective 拥塞控制 Pareto 报告</title>",
+        "<style>body{font-family:sans-serif;max-width:1220px;margin:24px auto;color:#133}"
+        "table{border-collapse:collapse;width:100%;margin:12px 0}"
+        "td,th{border:1px solid #9aa;padding:6px;vertical-align:top}"
+        "th{background:#edf2f4}.bad{background:#f8d7da}.ok{background:#d8f3dc}"
+        "img{max-width:100%;border:1px solid #ccc;margin:8px 0}"
+        "code{background:#f4f1ea;padding:1px 4px}</style></head><body>",
+        "<h1>Uniform 与 Collective 拥塞控制 Pareto 报告</h1>",
+        "<h2>1. 有效性规则与数据口径</h2>",
+        "<p>报告从每次运行的 <code>summary.json</code>/<code>run.json</code> 动态读取 "
+        "<code>traffic.done</code> 与 <code>traffic.expected_txns</code>；二者存在且相等、"
+        "运行无 abort、返回码为零、rank/group 汇总存在且 makespan 非零时才算有效。"
+        "预期事务数不使用固定常量。Collective makespan 优先由 "
+        "<code>rank_summary.csv</code> 的最早发起到最晚完成计算，并读取 "
+        "<code>phase_summary.csv</code> 核对阶段数。</p>",
+        f"<p>本报告收录 {len(rows)} 个配置，其中 "
+        f"{sum(1 for row in rows if row['valid'])} 个有效，"
+        f"{sum(1 for row in rows if not row['valid'])} 个被 watchdog/完整性规则排除。"
+        "被排除配置的最后 heartbeat 进度仍列在“全部运行状态”中，但不参与 Pareto。</p>",
+        "<h2>2. 八类流量的最优有效代表与 Pareto 前沿</h2>",
+    ]
+    for pattern in COLLECTIVE_PATTERN_ORDER:
+        reps = representatives[pattern]
+        front_ids = {id(row) for row in fronts[pattern]}
+        html.append(f"<h3>{COLLECTIVE_PATTERN_CN[pattern]}</h3>")
+        html.append(
+            f"<img src='report_figs/collective_pareto_{pattern}.png' "
+            f"alt='{html_escape(pattern)} Pareto'>")
+        html.append(
+            f"<img src='report_figs/collective_completion_{pattern}.png' "
+            f"alt='{html_escape(pattern)} completion'>")
+        if not reps:
+            html.append("<p>该流量没有有效代表配置。</p>")
+            continue
+        html.append(
+            "<table><tr><th>控制族</th><th>最优配置标签</th><th>最优参数</th><th>面积代理</th>"
+            "<th>makespan（ns）</th><th>完成/预期</th><th>rank 数</th>"
+            "<th>phase 数</th><th>Pareto</th></tr>")
+        for row in sorted(
+                reps, key=lambda item: COLLECTIVE_FAMILY_ORDER.index(item["family"])):
+            data = row["data"]
+            html.append(
+                "<tr class='{}'><td>{}</td><td>{}</td><td>{}</td><td>{:.4f}</td>"
+                "<td>{:.1f}</td><td>{}/{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                    "ok" if id(row) in front_ids else "",
+                    html_escape(COLLECTIVE_FAMILY_CN[row["family"]]),
+                    html_escape(row["label"]),
+                    html_escape(collective_parameter_summary(row)),
+                    row["area_proxy"], row["makespan"],
+                    row["done"], row["expected"], collective_member_counts(data)[0],
+                    len(data.get("phase_summary") or []),
+                    "是" if id(row) in front_ids else "否"))
+        html.append("</table>")
+
+    html.extend([
+        "<h2>3. 信号 → 执行器</h2>",
+        "<table><tr><th>控制族</th><th>观测信号</th><th>执行器</th></tr>",
+        "<tr><td>FC 关闭 / Tag</td><td>无新增闭环信号；Tag 使用已有饥饿/预留状态</td>"
+        "<td>无注入限速；Tag 调整 i-tag、e-tag 或 change-ring 预留阈值</td></tr>",
+        "<tr><td>源端流控</td><td>令牌/credit 反馈</td><td>源 NI token bucket 注入门控</td></tr>",
+        "<tr><td>赤字控制</td><td>窗口内每成员成功服务量相对均值</td>"
+        "<td>成员 fairness cap 与 token bucket</td></tr>",
+        "<tr><td>DBID</td><td>HA pending 队列与在途授权数</td><td>DBID grant 并发深度/选择顺序</td></tr>",
+        "<tr><td>AIMD</td><td>注入失败比例 EWMA</td><td>自适应注入速率上限</td></tr>",
+        "<tr><td>HAT</td><td>全局/3DIO 压力与 heavy-hitter 服务比</td>"
+        "<td>heavy-hitter 的自适应注入速率上限</td></tr>",
+        "<tr><td>ECN</td><td>目的端/3DIO 压力 EWMA</td><td>ECN 式乘性降速、加性恢复</td></tr>",
+        "<tr><td>自适应 DBID</td><td>队列长度、平均等待和窗口授权量</td>"
+        "<td>动态读/写 DBID 深度</td></tr>",
+        "<tr><td>Age-DBID</td><td>请求等待年龄（hop 距离破平局）</td>"
+        "<td>下一笔 DBID grant 的选择</td></tr>",
+        "<tr><td>WDRR-DBID</td><td>每源 active 状态与 deficit</td>"
+        "<td>按量子累加后的 grant 仲裁</td></tr>",
+        "<tr><td>ECN + 自适应 DBID</td><td>ECN 压力 + DBID 队列/等待</td>"
+        "<td>注入速率 + 动态授权深度</td></tr>",
+        "<tr><td>AIMD + Age-DBID</td><td>注入失败 EWMA + 请求年龄</td>"
+        "<td>注入速率 + 年龄优先授权</td></tr></table>",
+        "<h2>4. 显式加权状态位面积模型</h2>",
+        "<p>这是体系结构级代理，不是综合结果。FC 关闭固定为 1.0；各配置把下列寄存器、"
+        "队列字段和按操作数位宽折算的组合逻辑相加，再除以 100,000。成员数从运行元数据/"
+        "rank 汇总取得；bottom HA 数来自本模型固定的 0x200–0x25f 共 96 个端点。"
+        "Tag 只改变当前模型已有硬件的参数，因此增量为零。</p>",
+        "<table><tr><th>控制族</th><th>显式状态位/加权逻辑组成</th></tr>",
+    ])
+    fallback_area = {
+        "none": "0（基线）", "tag": "0（已有 Tag/预留槽硬件）",
+        "srcfc": "成员数 ×（24-bit token + 16-bit credit + 6 加权逻辑位）",
+        "deficit": "成员服务计数、published、deficit、rate、延迟快照及均值/门控逻辑",
+        "dbid": "96 × depth × 160-bit 队列项 + 授权/游标/统计状态",
+        "aimd": "成功/失败计数、EWMA、rate/cap/acc 与乘加比较逻辑",
+        "hat": "AIMD 类状态 + 压力寄存器 + heavy-hitter 比值逻辑",
+        "ecn": "成功/失败计数、压力 EWMA、rate/cap/acc 与乘加比较逻辑",
+        "adaptive_dbid": "DBID + 动态深度边界、等待/授权窗口状态和调节逻辑",
+        "age_dbid": "DBID + 每队列项 64-bit age 比较树",
+        "wdrr_dbid": "DBID + 128 源 ×（64-bit deficit + active）及仲裁逻辑",
+        "ecn_adaptive": "ECN 状态位模型 + 自适应 DBID 状态位模型",
+        "aimd_age": "AIMD 状态位模型 + Age-DBID 状态位模型",
+    }
+    for family in COLLECTIVE_FAMILY_ORDER:
+        example = next((row for row in rows if row["family"] == family), None)
+        parts = collective_area_components(example) if example else []
+        description = (
+            " + ".join(f"{name}={value:.0f}" for name, value in parts)
+            if parts else fallback_area[family])
+        html.append(
+            f"<tr><td>{COLLECTIVE_FAMILY_CN[family]}</td>"
+            f"<td>{html_escape(description)}</td></tr>")
+    html.extend([
+        "</table>",
+        "<h2>5. 实现代码映射</h2>",
+        "<table><tr><th>功能</th><th>实现位置</th></tr>",
+        "<tr><td>collective 事务/phase 构造与推进</td>"
+        "<td><code>tests/soc_sim/platform/TrafficGen.h::build_collective</code>、"
+        "<code>advance_collective_phase</code></td></tr>",
+        "<tr><td>赤字、AIMD、HAT、ECN 与源端令牌</td>"
+        "<td><code>tests/soc_sim/platform/CongestionCtrl.h::apply_law_domain</code>、"
+        "<code>write_tokens</code></td></tr>",
+        "<tr><td>DBID、自适应深度、Age/WDRR 仲裁</td>"
+        "<td><code>tests/soc_sim/platform/Endpoint.h::schedule_dbid</code>、"
+        "<code>pick_dbid_index</code></td></tr>",
+        "<tr><td>控制族组合与 AIC/HA 控制域接线</td>"
+        "<td><code>tests/soc_sim/soc.cpp::Soc::bind_control</code></td></tr>",
+        "<tr><td>summary、rank 与 phase 输出</td>"
+        "<td><code>tests/soc_sim/soc.cpp::Soc::dump_artifacts</code></td></tr>",
+        "<tr><td>运行标签与参数落盘</td>"
+        "<td><code>tests/soc_sim/run_soc.py::run_stage</code>、"
+        "<code>write_payload</code></td></tr></table>",
+        "<h2>6. Collective 事务定义</h2>",
+        "<p>设 rank 数为 R。每个事务传输 <code>bytes_per_txn</code> 字节；以下计数最终均以"
+        "每次运行元数据中的 <code>expected_txns</code> 为准。</p>",
+        "<table><tr><th>模式</th><th>phase 与事务定义</th><th>事务数</th></tr>",
+        "<tr><td>uniform read/write</td><td>各 rank 对 96 个 HA 均匀发起读或写</td>"
+        "<td>由 top 数、每对事务数动态给出</td></tr>",
+        "<tr><td>broadcast</td><td>根写一个 cell；其余 rank 读该 cell</td><td>R</td></tr>",
+        "<tr><td>gather</td><td>各 rank 写自己的 cell；根读取全部 cell</td><td>2R</td></tr>",
+        "<tr><td>reduce</td><td>通信轨迹与 gather 相同，第二 phase 由根读取全部 cell</td>"
+        "<td>2R</td></tr>",
+        "<tr><td>allgather</td><td>各 rank 写自己的 cell；每个 rank 读取全部 cell</td>"
+        "<td>R + R²</td></tr>",
+        "<tr><td>allreduce</td><td>写入、根读取、根写结果、其余 rank 读取结果，共四 phase</td>"
+        "<td>3R</td></tr>",
+        "<tr><td>alltoall</td><td>每个 src 为每个 dst 写 cell；每个 dst 从每个 src 读 cell</td>"
+        "<td>2R²</td></tr></table>",
+        "<p><b>限制：</b>reduce/allreduce 的“归约”只由 harness 用地址、phase 和完成计数做"
+        "账务编排；模型没有执行加法、最大值等 reduction arithmetic。因此结果衡量的是"
+        "相应通信轨迹与同步阶段，不代表归约 ALU 的数值正确性或面积/延迟。</p>",
+        "<h2>7. 相关经典工作</h2><ul>",
+        "<li>HAT：K. K. Chang et al., “HAT: Heterogeneous Adaptive Throttling for "
+        "On-Chip Networks,” SBAC-PAD 2012，DOI 10.1109/SBAC-PAD.2012.44；"
+        "提供 network-load-aware 与 heavy-source throttling 参照。</li>",
+        "<li>G. Nychis et al., “On-Chip Networks from a Networking Perspective: "
+        "Congestion and Scalability in Many-Core Interconnects,” ACM SIGCOMM 2012，"
+        "DOI 10.1145/2342356.2342436；提供 bufferless NoC source throttling 参照。"
+        "本实现只借鉴控制思想，不声称逐拍复现。</li>",
+        "<li>DCTCP：M. Alizadeh et al., “Data Center TCP (DCTCP),” ACM SIGCOMM 2010；"
+        "DOI 10.1145/1851182.1851192；经典 ECN 标记比例反馈与乘性调节参照。</li>",
+        "<li>QCN：R. Pan 等, “QCN: Quantized Congestion Notification”；以及 "
+        "IEEE 802.1Qau，提供显式拥塞反馈/速率调节参照。</li>",
+        "<li>DRR：M. Shreedhar and G. Varghese, “Efficient Fair Queueing Using "
+        "Deficit Round Robin,” ACM SIGCOMM 1995，DOI 10.1145/217382.217453；"
+        "赤字式公平仲裁与 WDRR 的基础。</li>",
+        "</ul>",
+        "<p><b>未实现的方案：</b>RCA/HARE 自适应路由、BLESS/CHIPPER router "
+        "arbitration 与 HiRD bridge guarantee 需要修改 provenance 锁定的 "
+        "<code>src/</code>/<code>include/</code>，因此不在本轮 tests-only 比较中。</p>",
+        "<h2>8. 全部运行状态</h2>",
+        "<table><tr><th>标签</th><th>流量</th><th>控制族</th><th>有效</th>"
+        "<th>done/expected</th><th>makespan（ns）</th><th>状态</th></tr>",
+    ])
+    pattern_pos = {name: i for i, name in enumerate(COLLECTIVE_PATTERN_ORDER)}
+    family_pos = {name: i for i, name in enumerate(COLLECTIVE_FAMILY_ORDER)}
+    for row in sorted(rows, key=lambda item: (
+            pattern_pos.get(item["pattern"], 99),
+            family_pos.get(item["family"], 99), item["label"])):
+        html.append(
+            "<tr class='{}'><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
+            "<td>{}/{}</td><td>{}</td><td>{}</td></tr>".format(
+                "" if row["valid"] else "bad", html_escape(row["label"]),
+                html_escape(COLLECTIVE_PATTERN_CN.get(row["pattern"], row["pattern"])),
+                html_escape(COLLECTIVE_FAMILY_CN[row["family"]]),
+                "是" if row["valid"] else "否",
+                "" if row["done"] is None else row["done"],
+                "" if row["expected"] is None else row["expected"],
+                f"{row['makespan']:.1f}" if row["makespan"] else "",
+                html_escape(row["failure"] or "完成")))
+    html.extend([
+        "</table>",
+        "<h2>9. 来源校验</h2><p>原始源码哈希{}。</p>".format(
+            "一致" if hash_ok else "已变化"),
+        "<h2>10. 全部 Pareto 与完成曲线图</h2>",
+    ])
+    for title, rel in figures:
+        html.append(f"<h3>{html_escape(title)}</h3><img src='{rel}' alt='{html_escape(title)}'>")
+    html.append("</body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", nargs="?", type=Path)
@@ -2130,6 +2783,8 @@ def main():
                         help="full 12-top + 2-bottom congestion-control report")
     parser.add_argument("--sweep", action="store_true",
                         help="6-top + 1-bottom staged parameter-sweep report")
+    parser.add_argument("--collective-pareto", action="store_true",
+                        help="uniform/collective congestion-control Pareto report")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
@@ -2154,7 +2809,7 @@ def main():
     if not labeled:
         parser.error("need a run_dir or labeled --read-off/--read-req/... or --run")
 
-    if args.grid or args.cc or args.soc or args.sweep:
+    if args.grid or args.cc or args.soc or args.sweep or args.collective_pareto:
         if args.output:
             out = args.output
         elif args.run_dir:
@@ -2164,6 +2819,9 @@ def main():
         manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
         hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
         hash_ok = all(hashes[item["path"]] == item["sha256"] for item in manifest["files"])
+        if args.collective_pareto:
+            return emit_collective_pareto_report(
+                labeled, out, hash_ok, hashes, manifest)
         if args.sweep:
             return emit_sweep_report(labeled, out, hash_ok, hashes, manifest)
         if args.soc:

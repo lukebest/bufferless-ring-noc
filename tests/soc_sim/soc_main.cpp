@@ -1,17 +1,21 @@
 #include "soc.h"
 #include "TSpdLogger.h"
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+#include <vector>
 
 int main(int argc, char** argv) {
     std::string mode = "A";
     std::string config;
     std::string output;
     std::string op = "read";
+    std::string traffic_pattern = "uniform";
+    uint32_t collective_root = 0;
     std::string flow = "off";
     std::string cc_scheme = "none";
     std::string deficit_law = "drr";
@@ -19,8 +23,14 @@ int main(int argc, char** argv) {
     uint32_t deficit_bits = 6;
     uint32_t deficit_delay = 3;
     double deficit_min_rate = 0.25;
+    double cc_target = 0.20;
+    double cc_alpha = 0.25;
+    double cc_beta = 0.75;
+    double cc_additive = 0.05;
     uint32_t dbid_depth = 8;
     uint32_t dbid_read_depth = 2;
+    uint32_t dbid_min_depth = 1;
+    uint32_t dbid_max_depth = 32;
     std::string dbid_policy = "fcfs";
     std::string deficit_side = "auto";
     uint32_t cc_sample_stride = 25;
@@ -45,6 +55,9 @@ int main(int argc, char** argv) {
         else if (take("--cycles")) cycles = std::strtoull(argv[i], nullptr, 10);
         else if (take("--outstanding")) outstanding = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--op")) op = argv[i];
+        else if (take("--traffic-pattern")) traffic_pattern = argv[i];
+        else if (take("--collective-root"))
+            collective_root = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--txns-per-pair")) txns_per_pair = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--bytes-per-txn")) bytes_per_txn = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--sample-every")) sample_every = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
@@ -57,8 +70,14 @@ int main(int argc, char** argv) {
         else if (take("--deficit-bits")) deficit_bits = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--deficit-delay")) deficit_delay = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--deficit-min-rate")) deficit_min_rate = std::strtod(argv[i], nullptr);
+        else if (take("--cc-target")) cc_target = std::strtod(argv[i], nullptr);
+        else if (take("--cc-alpha")) cc_alpha = std::strtod(argv[i], nullptr);
+        else if (take("--cc-beta")) cc_beta = std::strtod(argv[i], nullptr);
+        else if (take("--cc-additive")) cc_additive = std::strtod(argv[i], nullptr);
         else if (take("--dbid-depth")) dbid_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dbid-read-depth")) dbid_read_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dbid-min-depth")) dbid_min_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dbid-max-depth")) dbid_max_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dbid-policy")) dbid_policy = argv[i];
         else if (take("--deficit-side")) deficit_side = argv[i];
         else if (take("--cc-sample-stride")) cc_sample_stride = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
@@ -82,8 +101,11 @@ int main(int argc, char** argv) {
         std::cerr << "--target must be ha or coc\n";
         return 2;
     }
-    if (cc_scheme != "none" && cc_scheme != "srcfc" && cc_scheme != "deficit" && cc_scheme != "dbid") {
-        std::cerr << "--cc-scheme must be none|srcfc|deficit|dbid\n";
+    const std::vector<std::string> cc_schemes = {
+        "none", "srcfc", "deficit", "dbid", "aimd", "hat", "ecn",
+        "adaptive_dbid", "age_dbid", "wdrr_dbid", "ecn_adaptive", "aimd_age"};
+    if (std::find(cc_schemes.begin(), cc_schemes.end(), cc_scheme) == cc_schemes.end()) {
+        std::cerr << "--cc-scheme is not supported\n";
         return 2;
     }
     if (deficit_law != "drr" && deficit_law != "prop" && deficit_law != "fixed") {
@@ -91,8 +113,9 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (dbid_policy != "fcfs" && dbid_policy != "rr" && dbid_policy != "maxdef" &&
-        dbid_policy != "far" && dbid_policy != "sjf") {
-        std::cerr << "--dbid-policy must be fcfs|rr|maxdef|far\n";
+        dbid_policy != "far" && dbid_policy != "sjf" && dbid_policy != "age" &&
+        dbid_policy != "wdrr") {
+        std::cerr << "--dbid-policy must be fcfs|rr|maxdef|far|sjf|age|wdrr\n";
         return 2;
     }
     if (deficit_side != "auto" && deficit_side != "aic" && deficit_side != "ha") {
@@ -105,6 +128,31 @@ int main(int argc, char** argv) {
     }
     if (!(deficit_min_rate > 0.0 && deficit_min_rate <= 1.0)) {
         std::cerr << "--deficit-min-rate must be in (0,1]\n";
+        return 2;
+    }
+    const std::vector<std::string> patterns = {
+        "uniform", "broadcast", "gather", "reduce", "allgather", "allreduce", "alltoall"};
+    if (std::find(patterns.begin(), patterns.end(), traffic_pattern) == patterns.end()) {
+        std::cerr << "--traffic-pattern is not supported\n";
+        return 2;
+    }
+    if (traffic_pattern != "uniform" && target != "ha") {
+        std::cerr << "collective traffic requires --target ha\n";
+        return 2;
+    }
+    if (traffic_pattern != "uniform" && collective_root >= top_dies * 10) {
+        std::cerr << "--collective-root is outside the configured rank count\n";
+        return 2;
+    }
+    if (!(cc_target >= 0.0 && cc_target <= 1.0) ||
+        !(cc_alpha > 0.0 && cc_alpha <= 1.0) ||
+        !(cc_beta > 0.0 && cc_beta < 1.0) ||
+        !(cc_additive > 0.0 && cc_additive <= 1.0)) {
+        std::cerr << "invalid adaptive congestion-control gain\n";
+        return 2;
+    }
+    if (!dbid_min_depth || dbid_max_depth < dbid_min_depth) {
+        std::cerr << "invalid DBID adaptive depth range\n";
         return 2;
     }
     if (!bottom_dat_cap) {
@@ -125,6 +173,8 @@ int main(int argc, char** argv) {
     soc.top_die_count = top_dies;
     soc.bottom_dat_cap_each = bottom_dat_cap;
     soc.op_name = op;
+    soc.traffic_pattern = traffic_pattern;
+    soc.collective_root = collective_root;
     soc.flow_control = flow;
     soc.cc_scheme = cc_scheme;
     soc.deficit_law = deficit_law;
@@ -132,8 +182,14 @@ int main(int argc, char** argv) {
     soc.deficit_bits = deficit_bits;
     soc.deficit_delay = deficit_delay;
     soc.deficit_min_rate = deficit_min_rate;
+    soc.cc_target = cc_target;
+    soc.cc_alpha = cc_alpha;
+    soc.cc_beta = cc_beta;
+    soc.cc_additive = cc_additive;
     soc.dbid_depth = dbid_depth;
     soc.dbid_read_depth = dbid_read_depth;
+    soc.dbid_min_depth = dbid_min_depth;
+    soc.dbid_max_depth = dbid_max_depth;
     soc.dbid_policy = dbid_policy;
     soc.deficit_side = deficit_side;
     soc.cc_sample_stride = cc_sample_stride;
@@ -141,7 +197,7 @@ int main(int argc, char** argv) {
     soc.l15_latency = l15_latency;
     soc.configure(config, output, mode);
     std::ofstream events((text_dir / "events.csv").string());
-    events << "event,cycle,id,src_die,dst_die,offer,accepted,rsp_lat,dat_lat,snp_lat\n";
+    events << "event,cycle,id,src_die,dst_die,offer,accepted,rsp_lat,dat_lat,snp_lat,phase,peer\n";
     soc.traffic.events = &events;
     int code = 0;
     try {

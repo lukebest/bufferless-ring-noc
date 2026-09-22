@@ -63,6 +63,8 @@ class Soc {
     std::string output_dir;
     std::string mode;
     std::string op_name = "read";
+    std::string traffic_pattern = "uniform";
+    uint32_t collective_root = 0;
     std::string flow_control = "off";
     std::string cc_scheme = "none";
     std::string deficit_law = "drr";
@@ -70,8 +72,14 @@ class Soc {
     uint32_t deficit_bits = 6;
     uint32_t deficit_delay = 3;
     double deficit_min_rate = 0.25;
+    double cc_target = 0.20;
+    double cc_alpha = 0.25;
+    double cc_beta = 0.75;
+    double cc_additive = 0.05;
     uint32_t dbid_depth = 8;
     uint32_t dbid_read_depth = 2;
+    uint32_t dbid_min_depth = 1;
+    uint32_t dbid_max_depth = 32;
     std::string dbid_policy = "fcfs";
     std::string deficit_side = "auto";
     uint32_t cc_sample_stride = 25;
@@ -99,6 +107,9 @@ class Soc {
     std::vector<OccupancySample> samples;
     std::vector<GroupProgressSample> group_samples;
     std::string abort_note;
+    uint64_t heartbeat_accepted = ~0ull;
+    uint64_t heartbeat_done = ~0ull;
+    uint32_t heartbeat_phase = ~0u;
 
     void configure(const std::string& cfg_root, const std::string& out_dir, const std::string& run_mode);
     void construct();

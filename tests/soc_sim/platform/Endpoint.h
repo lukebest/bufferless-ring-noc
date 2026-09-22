@@ -92,6 +92,12 @@ class Endpoint : public chi_public_modules::ChiModule {
     bool dbid_mode = false;
     uint32_t dbid_depth = 8;
     uint32_t dbid_read_depth = 2;
+    uint32_t dbid_min_depth = 1;
+    uint32_t dbid_max_depth = 32;
+    uint32_t dbid_adjust_window = 64;
+    uint32_t dynamic_dbid_depth = 8;
+    uint32_t dynamic_dbid_read_depth = 2;
+    bool adaptive_dbid = false;
     std::string dbid_policy = "fcfs";
     static constexpr uint32_t kMaxSrc = 128;
     uint32_t my_cs = 0;
@@ -112,10 +118,16 @@ class Endpoint : public chi_public_modules::ChiModule {
     uint32_t outstanding_grants = 0;
     uint32_t rr_cursor = 0;
     uint32_t grants_by_src[kMaxSrc] = {};
+    int64_t wdrr_deficit[kMaxSrc] = {};
+    uint32_t wdrr_quantum = 8;
     uint64_t dbid_grants_issued = 0;
     uint64_t dbid_wait_sum = 0;
+    uint64_t dbid_max_wait = 0;
     uint64_t dbid_queue_depth_sum = 0;
     uint64_t dbid_schedule_ticks = 0;
+    uint64_t dbid_adjustments = 0;
+    uint64_t dbid_last_adjust_grants = 0;
+    uint64_t dbid_last_adjust_wait = 0;
 
     Endpoint(std::string name, EndpointRole r, uint32_t die, uint32_t raw, uint32_t encoded,
              const std::vector<uint32_t>& subs)
@@ -213,7 +225,7 @@ class Endpoint : public chi_public_modules::ChiModule {
         return src < kMaxSrc ? grants_by_src[src] : 0;
     }
 
-    int pick_dbid_index() const {
+    int pick_dbid_index() {
         if (dbid_pending.empty()) return -1;
         if (dbid_policy == "rr") {
             for (uint32_t n = 0; n < kMaxSrc; ++n) {
@@ -231,6 +243,42 @@ class Endpoint : public chi_public_modules::ChiModule {
                 uint32_t ga = src_grant_count(a.src_core);
                 uint32_t gb = src_grant_count(b.src_core);
                 if (ga < gb || (ga == gb && a.arrive_tick < b.arrive_tick)) best = i;
+            }
+            return static_cast<int>(best);
+        }
+        if (dbid_policy == "age") {
+            uint64_t now = static_cast<uint64_t>(g_soc_time);
+            size_t best = 0;
+            uint64_t best_age = now >= dbid_pending[0].arrive_tick
+                                    ? now - dbid_pending[0].arrive_tick : 0;
+            for (size_t i = 1; i < dbid_pending.size(); ++i) {
+                uint64_t age = now >= dbid_pending[i].arrive_tick
+                                   ? now - dbid_pending[i].arrive_tick : 0;
+                if (age > best_age ||
+                    (age == best_age && dbid_pending[i].hop_dist > dbid_pending[best].hop_dist)) {
+                    best = i;
+                    best_age = age;
+                }
+            }
+            return static_cast<int>(best);
+        }
+        if (dbid_policy == "wdrr") {
+            bool active[kMaxSrc] = {};
+            for (const auto& pending : dbid_pending)
+                if (pending.src_core < kMaxSrc) active[pending.src_core] = true;
+            for (uint32_t src = 0; src < kMaxSrc; ++src)
+                if (active[src])
+                    wdrr_deficit[src] = std::min<int64_t>(
+                        wdrr_deficit[src] + wdrr_quantum, int64_t(wdrr_quantum) * 32);
+            size_t best = 0;
+            for (size_t i = 1; i < dbid_pending.size(); ++i) {
+                const auto sa = dbid_pending[i].src_core;
+                const auto sb = dbid_pending[best].src_core;
+                const int64_t da = sa < kMaxSrc ? wdrr_deficit[sa] : 0;
+                const int64_t db = sb < kMaxSrc ? wdrr_deficit[sb] : 0;
+                if (da > db ||
+                    (da == db && dbid_pending[i].arrive_tick < dbid_pending[best].arrive_tick))
+                    best = i;
             }
             return static_cast<int>(best);
         }
@@ -267,8 +315,27 @@ class Endpoint : public chi_public_modules::ChiModule {
         if (!responder && role != EndpointRole::Ha) return;
         ++dbid_schedule_ticks;
         dbid_queue_depth_sum += dbid_pending.size();
+        if (adaptive_dbid && dbid_schedule_ticks % std::max<uint32_t>(1, dbid_adjust_window) == 0) {
+            const bool read_phase =
+                !dbid_pending.empty() && dbid_pending.front().req.flit_opcode != kWriteOp;
+            uint32_t& depth = read_phase ? dynamic_dbid_read_depth : dynamic_dbid_depth;
+            uint64_t grant_delta = dbid_grants_issued - dbid_last_adjust_grants;
+            uint64_t wait_delta = dbid_wait_sum - dbid_last_adjust_wait;
+            double avg_wait = grant_delta ? static_cast<double>(wait_delta) / grant_delta : 0.0;
+            if (dbid_pending.size() > std::max<size_t>(2, size_t(depth) * 2) ||
+                avg_wait > static_cast<double>(service_delay * 8)) {
+                depth = std::max(dbid_min_depth, static_cast<uint32_t>(depth * 3 / 4));
+            } else if (!dbid_pending.empty() && grant_delta >= depth) {
+                depth = std::min(dbid_max_depth, depth + 1);
+            }
+            dbid_last_adjust_grants = dbid_grants_issued;
+            dbid_last_adjust_wait = dbid_wait_sum;
+            ++dbid_adjustments;
+        }
         const bool write_pending = !dbid_pending.empty() && dbid_pending.front().req.flit_opcode == kWriteOp;
-        const uint32_t depth = write_pending ? dbid_depth : dbid_read_depth;
+        const uint32_t depth = adaptive_dbid
+                                   ? (write_pending ? dynamic_dbid_depth : dynamic_dbid_read_depth)
+                                   : (write_pending ? dbid_depth : dbid_read_depth);
         while (outstanding_grants < depth && !dbid_pending.empty()) {
             int idx = pick_dbid_index();
             if (idx < 0) break;
@@ -297,8 +364,15 @@ class Endpoint : public chi_public_modules::ChiModule {
             }
             ++dbid_grants_issued;
             if (pw.src_core < kMaxSrc) ++grants_by_src[pw.src_core];
+            if (dbid_policy == "wdrr" && pw.src_core < kMaxSrc)
+                wdrr_deficit[pw.src_core] -= static_cast<int64_t>(
+                    std::max<uint32_t>(1, pw.req.flit_paid));
             uint64_t now = static_cast<uint64_t>(g_soc_time);
-            if (now >= pw.arrive_tick) dbid_wait_sum += now - pw.arrive_tick;
+            if (now >= pw.arrive_tick) {
+                uint64_t wait = now - pw.arrive_tick;
+                dbid_wait_sum += wait;
+                dbid_max_wait = std::max(dbid_max_wait, wait);
+            }
             if (dbid_policy == "rr") rr_cursor = (pw.src_core + 1) % kMaxSrc;
         }
     }
