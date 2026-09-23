@@ -110,11 +110,6 @@ void TPortConfig::applySection(const toml::value& sec) {
     m_NI2DeviceBufSize     = toml::find_or<uint32_t>(sec, "ni2DeviceBufSize",      m_NI2DeviceBufSize);
     // i-tag
     m_tagTriggerThreshold  = toml::find_or<uint32_t>(sec, "itagThreshold",         m_tagTriggerThreshold);
-    m_itagPolicy           = toml::find_or<uint32_t>(sec, "itagPolicy",            m_itagPolicy);
-    m_itagMaxTags          = toml::find_or<uint32_t>(sec, "itagMaxTags",           m_itagMaxTags);
-    m_itagAgeBoost         = toml::find_or<uint32_t>(sec, "itagAgeBoost",          m_itagAgeBoost);
-    m_itagWindow           = toml::find_or<uint32_t>(sec, "itagWindow",            m_itagWindow);
-    m_itagThrMin           = toml::find_or<uint32_t>(sec, "itagThrMin",            m_itagThrMin);
     // routing
     m_adaptRouteFlag       = toml::find_or<bool>(sec,     "adaptRouteFlag",        m_adaptRouteFlag);
     m_adaptThreshold       = toml::find_or<double>(sec,   "adaptThreshold",        m_adaptThreshold);
@@ -222,11 +217,6 @@ void TPortConfig::reset() {
 
     // i-tag begin
     m_tagTriggerThreshold = 100;
-    m_itagPolicy = 0;
-    m_itagMaxTags = 1;
-    m_itagAgeBoost = 4;
-    m_itagWindow = 64;
-    m_itagThrMin = 1;
     // i-tag end
 
     // routing begin

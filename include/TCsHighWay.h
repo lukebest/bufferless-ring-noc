@@ -119,15 +119,6 @@ class TCsHighWay {
     bool m_isSwapRR;
 
     bool m_haveItag;
-    uint32_t m_itagLive = 0;
-    uint64_t m_itagIssuedCnt = 0;
-    uint64_t m_itagWinSucc = 0;
-    uint64_t m_itagWinFail = 0;
-    uint64_t m_itagBaseSucc = 0;
-    uint64_t m_itagBaseFail = 0;
-    uint64_t m_itagStamp = 0;
-
-    bool wantItag(NetworkFlit* localFlit, uint32_t inport);
 
     std::vector<uint32_t> m_directToNi;
 

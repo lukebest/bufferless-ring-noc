@@ -203,9 +203,6 @@ class TNetworkInterfaceBase {
     uint32_t m_l2SwapCycleRemain = 0;
     uint32_t m_inputStallCycle = 0;
     uint32_t m_outputStallCycle = 0;
-    uint64_t m_etagFcStamp = 0;
-    uint64_t m_etagFcBase = 0;
-    uint32_t m_etagFcAvg = 0;
     // swap end
 
     // inter-sllc LP: swap 状态查询接口（供 InterSllcLpMgr 调用）

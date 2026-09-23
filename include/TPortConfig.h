@@ -93,12 +93,6 @@ class TPortConfig {
 
     // i-tag begin
     uint32_t m_tagTriggerThreshold;
-    // 0 fixed (legacy), 1 age, 2 deficit. Default keeps the legacy threshold.
-    uint32_t m_itagPolicy = 0;
-    uint32_t m_itagMaxTags = 1;
-    uint32_t m_itagAgeBoost = 4;
-    uint32_t m_itagWindow = 64;
-    uint32_t m_itagThrMin = 1;
     // i-tag end
 
     // routing begin

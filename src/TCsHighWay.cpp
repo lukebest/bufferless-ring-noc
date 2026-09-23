@@ -945,7 +945,6 @@ void TCsHighWay::tryItagProcess(unsigned direction) {
             } else {
                 candidate->sender_tagged = false;
                 m_haveItag = false;
-                if (m_itagLive) --m_itagLive;
             }
 
             delete_chi_flits_in_network_flit(CurFlit);
@@ -968,7 +967,6 @@ void TCsHighWay::tryItagProcess(unsigned direction) {
                     delete_network_flit(CurFlit);
                 }
                 m_haveItag = false;
-                if (m_itagLive) --m_itagLive;
             } else {
                 CurFlit->m_canCancel = true;
             }
@@ -980,45 +978,6 @@ void TCsHighWay::storeFlit(uint32_t direction, NetworkFlit * flit) {
     m_highWayBuf.at(direction).push_back(flit);
 }
 //=======================================================================================================================
-bool TCsHighWay::wantItag(NetworkFlit* localFlit, uint32_t inport) {
-    if (!localFlit || localFlit->sent_tag || !m_linkNi.at(inport)) return false;
-    auto* cfg = m_linkNi.at(inport)->getPortConfig();
-    if (!cfg) return false;
-    const uint64_t now = m_pBelongCS->m_currentTime;
-    const uint32_t thr = cfg->m_tagTriggerThreshold;
-    if (cfg->m_itagPolicy == 0)
-        return m_haveItag == false && localFlit->checked_time + uint64_t(thr) * 2 <= now;
-    const uint32_t max_tags = cfg->m_itagMaxTags ? cfg->m_itagMaxTags : 1;
-    if (m_itagLive >= max_tags) return false;
-    uint64_t wait = uint64_t(thr) * 2;
-    if (cfg->m_itagPolicy == 1) {
-        const uint32_t boost = cfg->m_itagAgeBoost ? cfg->m_itagAgeBoost : 1;
-        wait = uint64_t(thr) * boost;
-    } else {
-        const uint32_t window = cfg->m_itagWindow ? cfg->m_itagWindow : 64;
-        if (m_itagStamp + window <= now) {
-            uint64_t succ = 0, fail = 0;
-            for (auto v : m_niInputCnt) succ += v;
-            for (const auto& row : m_inputFailCntList)
-                for (auto v : row) fail += v;
-            m_itagWinSucc = succ - m_itagBaseSucc;
-            m_itagWinFail = fail - m_itagBaseFail;
-            m_itagBaseSucc = succ;
-            m_itagBaseFail = fail;
-            m_itagStamp = now;
-        }
-        const uint64_t tot = m_itagWinSucc + m_itagWinFail;
-        double ratio = tot ? static_cast<double>(m_itagWinSucc) / static_cast<double>(tot) : 1.0;
-        double thr_eff = static_cast<double>(thr) * 2.0 * ratio;
-        const double lo = cfg->m_itagThrMin ? static_cast<double>(cfg->m_itagThrMin) : 1.0;
-        const double hi = static_cast<double>(thr) * 2.0;
-        if (thr_eff < lo) thr_eff = lo;
-        if (hi > 0 && thr_eff > hi) thr_eff = hi;
-        wait = static_cast<uint64_t>(thr_eff);
-    }
-    return localFlit->checked_time + wait <= now;
-}
-
 bool TCsHighWay::sendFlitToWay(NetworkFlit *&localFlit, uint32_t inport, uint32_t direction) {
     if (m_sendFlit.at(direction) == nullptr) {
         // send flit to highway
@@ -1073,7 +1032,7 @@ bool TCsHighWay::sendFlitToWay(NetworkFlit *&localFlit, uint32_t inport, uint32_
         }
 
         //try to itag
-        if (wantItag(localFlit, inport)) {
+        if (!localFlit->sent_tag && m_haveItag == false && (localFlit->checked_time + (m_linkNi.at(inport)->getPortConfig()->m_tagTriggerThreshold * 2) <= m_pBelongCS->m_currentTime)) {
             NetworkFlit *&CurFlit = m_sendFlit.at(direction);
             if (CurFlit->valid && !isSlotReservedFlit(CurFlit)) {
                 //itag it
@@ -1085,8 +1044,6 @@ bool TCsHighWay::sendFlitToWay(NetworkFlit *&localFlit, uint32_t inport, uint32_
                 //also mark this waiting flit as tagged, and do not tag other flits later
                 localFlit->sent_tag = true;
                 m_haveItag = true;
-                ++m_itagIssuedCnt;
-                if (m_linkNi.at(inport)->getPortConfig()->m_itagPolicy) ++m_itagLive;
 
                 ESL_LOG_DEBUGI(m_pBelongCS->m_pBelongRing->m_debugLogger, "Time : {:d} {:s} itag a flit from ni : {:d} send to direction : {:d} itag flit : {}.", m_pBelongCS->m_currentTime,
                                m_moduleName, inport, direction, *CurFlit);

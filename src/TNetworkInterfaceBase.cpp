@@ -59,13 +59,7 @@ TNetworkInterfaceBase::TNetworkInterfaceBase(std::string moduleName, TCrossStati
 
     // reserve slot begin
     m_pOutputReserve = new TReserveState();
-    {
-        uint32_t slots = 1;
-        auto* ring_cfg = csTop->m_pCsConfig->m_pBelongRingConfig;
-        if (ring_cfg && ring_cfg->m_etagMaxReserveSlots)
-            slots = ring_cfg->m_etagMaxReserveSlots;
-        m_pOutputReserve->setMaxReserveSlots(slots);
-    }
+    m_pOutputReserve->setMaxReserveSlots(1);
     m_pOutputReserve->setInputPortNum(HIGHWAY_DIRECTION_NUM);
     m_pOutputReserve->m_top = csTop;
     if (csTop->m_pCsConfig->m_pBelongRingConfig->m_topology == HalfRing) {
@@ -909,25 +903,6 @@ void TNetworkInterfaceBase::updateSwapState() {
             }
 
             m_ownFcValue.at(direction) = new_fcValue;
-            auto* ring_cfg = m_pBelongCS->m_pBelongRing->m_pRingConfig;
-            if (ring_cfg && ring_cfg->m_etagFcEn && !ring_cfg->m_etagFcLevel.empty() && m_pOutputReserve) {
-                const uint32_t window = std::max<uint32_t>(1, ring_cfg->m_etagFcWindow);
-                if (m_etagFcStamp + window <= m_pBelongCS->m_currentTime) {
-                    const uint64_t now = m_pOutputReserve->m_etagIssuedCnt;
-                    m_etagFcAvg = static_cast<uint32_t>(now - m_etagFcBase);
-                    m_etagFcBase = now;
-                    m_etagFcStamp = m_pBelongCS->m_currentTime;
-                }
-                uint32_t level = 0;
-                const uint32_t signal = std::max(m_etagFcAvg, m_outputStallCycle);
-                for (uint32_t i = ring_cfg->m_etagFcLevel.size(); i > 0; --i) {
-                    if (signal > ring_cfg->m_etagFcLevel.at(i - 1)) {
-                        level = i;
-                        break;
-                    }
-                }
-                if (level > m_ownFcValue.at(direction)) m_ownFcValue.at(direction) = level;
-            }
 
             new_fcValue = 0;
             for(uint32_t i = m_pBelongCS->m_pBelongRing->m_pRingConfig->m_flowCtrlLevel.size(); i > 0; i--){
