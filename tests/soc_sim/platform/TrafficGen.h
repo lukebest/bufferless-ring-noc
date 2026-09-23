@@ -1,4 +1,5 @@
 #pragma once
+#include "CongestionCtrl.h"
 #include "Endpoint.h"
 #include <array>
 #include <cstdint>
@@ -57,6 +58,12 @@ class TrafficGen {
     uint64_t completed_txns = 0;
     uint64_t bytes_done = 0;
     uint64_t blocked = 0;
+    uint64_t offered = 0;
+    uint64_t lat_sum = 0;
+    uint64_t lat_n = 0;
+    bool open_loop = false;
+    double inject_prob = 1.0;
+    uint64_t inject_seed = 1;
     bool dbid_mode = false;
     std::vector<Transaction> txns;
     std::unordered_map<uint32_t, size_t> by_id;
@@ -95,6 +102,7 @@ class TrafficGen {
         };
         std::vector<WriteBurst> write_q;
         uint32_t awaiting_grant = 0;
+        uint64_t rng = 0;
         std::vector<HaTarget> targets[2];
         struct PlannedTxn {
             TrafficOp op = TrafficOp::Read;
@@ -123,6 +131,7 @@ class TrafficGen {
         c.quota_port[0] = static_cast<uint32_t>(even_tgts.size()) * txns_per_pair;
         c.quota_port[1] = static_cast<uint32_t>(odd_tgts.size()) * txns_per_pair;
         c.quota = c.quota_port[0] + c.quota_port[1];
+        c.rng = inject_seed + c.rank * 0x9e3779b97f4a7c15ull;
         cores.push_back(c);
     }
 
@@ -222,6 +231,7 @@ class TrafficGen {
 
     bool all_done() const {
         if (cores.empty()) return false;
+        if (open_loop) return false;
         if (collective()) {
             if (collective_phase < collective_phases) return false;
             for (const auto& c : cores)
@@ -275,7 +285,11 @@ class TrafficGen {
         ++g.txns_done;
         if (g.inflight) --g.inflight;
         g.last_done = cycle;
-        if (t.accepted) g.latencies.push_back(cycle - t.accepted);
+        if (t.accepted) {
+            g.latencies.push_back(cycle - t.accepted);
+            lat_sum += cycle - t.accepted;
+            ++lat_n;
+        }
     }
 
     void collect_grants(Core& core) {
@@ -304,8 +318,15 @@ class TrafficGen {
                     break;
                 }
                 const bool cross = burst.tgt_die != burst.port->die_id;
-                if (cross && (!g_cross_dat_tokens || g_src_dat_out >= g_bottom_dat_cap_each ||
-                              !bottom_dat_can_inject(burst.tgt_die))) {
+                if (cross && g_bottom_dat_cap_each &&
+                    (!g_cross_dat_tokens ||
+                     (g_src_account && g_src_dat_out >= g_bottom_dat_cap_each) ||
+                     !bottom_dat_can_inject(burst.tgt_die))) {
+                    ++blocked;
+                    break;
+                }
+                if (g_congestion &&
+                    !g_congestion->admit_raw(burst.port->die_id, burst.port->raw_port, false)) {
                     ++blocked;
                     break;
                 }
@@ -323,7 +344,7 @@ class TrafficGen {
                     break;
                 }
                 if (cross && g_cross_dat_tokens) --g_cross_dat_tokens;
-                if (cross) ++g_src_dat_out;
+                if (cross && g_src_account) ++g_src_dat_out;
                 --burst.beats_left;
             }
             if (burst.beats_left) keep.push_back(burst);
@@ -331,8 +352,24 @@ class TrafficGen {
         core.write_q.swap(keep);
     }
 
+    static bool bernoulli(Core& core, double prob) {
+        core.rng = core.rng * 6364136223846793005ull + 1;
+        const double u = static_cast<double>(core.rng >> 11) * (1.0 / 9007199254740992.0);
+        return u < prob;
+    }
+
     void issue(Core& core, uint64_t cycle) {
-        while (core.inflight < max_outstanding && core.issued < core.quota) {
+        uint32_t issued_now = 0;
+        if (open_loop) {
+            if (!bernoulli(core, inject_prob)) return;
+            ++offered;
+            if (core.inflight >= max_outstanding) {
+                ++blocked;
+                return;
+            }
+        }
+        while (core.inflight < max_outstanding && (open_loop || core.issued < core.quota)) {
+            if (open_loop && issued_now) break;
             if (collective() &&
                 (collective_phase >= collective_phases ||
                  core.phase_cursor >= core.plans[collective_phase].size()))
@@ -341,7 +378,8 @@ class TrafficGen {
             bool any_credit_miss = false;
             for (int k = 0; k < 2; ++k) {
                 int i = static_cast<int>((core.port_rr + static_cast<uint32_t>(k)) & 1);
-                if (!core.ports[i] || (!collective() && core.issued_port[i] >= core.quota_port[i]) ||
+                if (!core.ports[i] ||
+                    (!open_loop && !collective() && core.issued_port[i] >= core.quota_port[i]) ||
                     core.targets[i].empty())
                     continue;
                 if (!core.ports[i]->chi_exist_credit(chi_interface::Req_CHANNEL)) {
@@ -392,6 +430,11 @@ class TrafficGen {
             req.flit_addr = collective() ? address : 0x100000ull + uint64_t(t.id) * 64;
             req.flit_opcode = (txn_op == TrafficOp::Write) ? kWriteOp : kReadOp;
             req.flit_paid = beats_per_txn;
+            if (g_congestion &&
+                !g_congestion->admit_raw(port->die_id, port->raw_port, false)) {
+                ++blocked;
+                break;
+            }
             if (!port->try_send_req(req)) {
                 ++blocked;
                 break;
@@ -401,6 +444,7 @@ class TrafficGen {
             ++core.issued;
             ++core.issued_port[pick];
             if (collective()) ++core.phase_cursor;
+            ++issued_now;
             ++core.inflight;
             auto& g = groups[core.group];
             ++g.inflight;

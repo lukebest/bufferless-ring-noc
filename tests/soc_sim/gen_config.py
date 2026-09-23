@@ -99,6 +99,27 @@ def channel_section(name, **kwargs):
     return "\n".join(rows) + "\n"
 
 
+def stamp_itag(out: Path, policy: str, max_tags: int, age_boost: int, window: int, thr_min: int):
+    if policy == "fixed":
+        return
+    code = {"age": 1, "deficit": 2}[policy]
+    block = (
+        f"itagPolicy = {code}\nitagMaxTags = {max_tags}\n"
+        f"itagAgeBoost = {age_boost}\nitagWindow = {window}\nitagThrMin = {thr_min}\n"
+    )
+    for path in out.rglob("port_*.toml"):
+        text = path.read_text()
+        path.write_text(text.replace("[common]\n", "[common]\n" + block, 1))
+
+
+def stamp_etag(out: Path, enabled: bool, slots: int, level: str):
+    if not enabled:
+        return
+    extra = f"\netagFcEn true\netagMaxReserveSlots {slots}\netagFcWindow 64\netagFcLevel {level}\n"
+    for path in out.rglob("Network_parameter_common.csv"):
+        path.write_text(path.read_text().rstrip() + extra)
+
+
 def write_port_tomls(cfg: Path, flow_on: bool, itag_threshold: int = 100):
     write(cfg / "port_aic.toml", toml_base(
         insertAfterRemoval=True, itagThreshold=64, shareBufferEn=True, singleSplitEn=False, doubleSplitEn=True,
@@ -511,6 +532,14 @@ def main():
     parser.add_argument("--fc-level", type=str)
     parser.add_argument("--etag-reserve-cycle", type=int, default=10)
     parser.add_argument("--itag-threshold", type=int, default=100)
+    parser.add_argument("--itag-policy", choices=("fixed", "age", "deficit"), default="fixed")
+    parser.add_argument("--itag-max-tags", type=int, default=1)
+    parser.add_argument("--itag-age-boost", type=int, default=4)
+    parser.add_argument("--itag-window", type=int, default=64)
+    parser.add_argument("--itag-thr-min", type=int, default=1)
+    parser.add_argument("--etag-fc", action="store_true")
+    parser.add_argument("--etag-max-slots", type=int, default=1)
+    parser.add_argument("--etag-fc-level", default="1 2 4 8")
     parser.add_argument("--bottom-reserved-slots",
                         choices=("off", "rbrg", "dio", "both"), default="off")
     parser.add_argument("--bottom-reserved-slot-num", type=int, choices=(1, 2), default=1)
@@ -544,6 +573,9 @@ def main():
     bot = generate_bottom(out, flow_req, flow_dat_bottom, fc,
                           args.etag_reserve_cycle, args.itag_threshold,
                           args.bottom_reserved_slots, args.bottom_reserved_slot_num)
+    stamp_itag(out, args.itag_policy, args.itag_max_tags, args.itag_age_boost,
+               args.itag_window, args.itag_thr_min)
+    stamp_etag(out, args.etag_fc, args.etag_max_slots, args.etag_fc_level)
     if top_3dio:
         validate(top, bot, out)
     else:

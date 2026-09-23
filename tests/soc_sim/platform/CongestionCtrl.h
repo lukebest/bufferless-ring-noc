@@ -40,6 +40,7 @@ class CongestionCtrl {
         double adaptive_cap = 1.0;
         double ewma = 0.0;
         double acc = 0;
+        uint32_t tick_budget = 0;
         bool throttle = false;
     };
     struct Domain {
@@ -101,7 +102,43 @@ class CongestionCtrl {
             }
             flush_ready(noc);
         }
-        write_tokens();
+        // Rates stay on the harness. Overwriting NI tokens stalls DAT in the
+        // input buffer because the ring clamps the bucket after inject.
+    }
+
+    // Full rate admits every send. A fractional rate grants a burst of 8
+    // (the old token refill) once per accumulated unit, and nothing between.
+    void begin_tick() {
+        if (!enabled) return;
+        for (auto& dom : domains) {
+            for (auto& mem : dom.members) {
+                if (mem.nis.empty() || mem.rate >= 1.0) {
+                    mem.tick_budget = 0xffffffffu;
+                    continue;
+                }
+                mem.acc += std::max(0.0, mem.rate);
+                mem.tick_budget = 0;
+                if (mem.acc >= 1.0) {
+                    mem.acc -= 1.0;
+                    mem.tick_budget = 8;
+                }
+            }
+        }
+    }
+
+    bool admit_raw(uint32_t die, uint32_t raw, bool ha) {
+        if (!enabled) return true;
+        const uint32_t member = ha ? (raw >= 0x200 ? raw - 0x200 : raw) : raw / 2;
+        for (auto& dom : domains) {
+            if (dom.die != die) continue;
+            if (member >= dom.members.size()) return true;
+            auto& mem = dom.members[member];
+            if (mem.nis.empty() || mem.rate >= 1.0) return true;
+            if (!mem.tick_budget) return false;
+            --mem.tick_budget;
+            return true;
+        }
+        return true;
     }
 
     void dump(const std::string& path) const {
@@ -281,33 +318,8 @@ class CongestionCtrl {
         }
     }
 
-    void write_tokens() {
-        for (auto& dom : domains) {
-            for (auto& mem : dom.members) {
-                double tok = 8.0;
-                if (law == "srcfc") {
-                    tok = 8.0 * (112.0 / 128.0);
-                } else if (law == "drr") {
-                    tok = mem.throttle ? 0.0 : 8.0;
-                } else if (mem.rate <= 0.0) {
-                    tok = 0.0;
-                } else if (mem.rate < 1.0) {
-                    mem.acc += mem.rate;
-                    if (mem.acc >= 1.0) {
-                        tok = 8.0;
-                        mem.acc -= 1.0;
-                    } else {
-                        tok = 0.0;
-                    }
-                }
-                for (auto* ni : mem.nis) {
-                    if (!ni || ni->m_tokenBucketFc.empty()) continue;
-                    ni->m_tokenBucketFc[0] = tok;
-                    ni->m_flowCtrlSteady = false;
-                }
-            }
-        }
-    }
 };
+
+inline CongestionCtrl* g_congestion = nullptr;
 
 } // namespace soc_sim

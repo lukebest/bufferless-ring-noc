@@ -2,6 +2,7 @@
 #include "Afifo.h"
 #include "CHIPort.h"
 #include "ChiModule.h"
+#include "CongestionCtrl.h"
 #include "TDaw.h++"
 #include <cstdint>
 #include <deque>
@@ -26,6 +27,9 @@ inline uint32_t g_bottom_req_cap_each = 48;
 // Write DAT leaves the source before it is visible to the bottom-ring cap.
 // Count it at injection so the cap can stop a top-ring backlog.
 inline uint32_t g_src_dat_out = 0;
+// Source-side DAT accounting changes write timing versus the historical
+// cap-only baseline. Keep it opt-in so the default off run stays tick-identical.
+inline bool g_src_account = false;
 
 inline int bottom_dat_idx(uint32_t die_id) {
     if (die_id < 12) return -1;
@@ -33,6 +37,7 @@ inline int bottom_dat_idx(uint32_t die_id) {
     return idx < 2 ? idx : -1;
 }
 inline bool bottom_dat_can_inject(uint32_t die_id) {
+    if (!g_bottom_dat_cap_each) return true;
     int idx = bottom_dat_idx(die_id);
     if (idx < 0) return g_bottom_dat_inflight < g_bottom_dat_cap;
     return g_bottom_dat_in[idx] < g_bottom_dat_cap_each;
@@ -122,6 +127,7 @@ class Endpoint : public chi_public_modules::ChiModule {
     uint32_t rr_cursor = 0;
     uint32_t grants_by_src[kMaxSrc] = {};
     int64_t wdrr_deficit[kMaxSrc] = {};
+    uint32_t wdrr_weight[kMaxSrc] = {};
     uint32_t wdrr_quantum = 8;
     uint64_t dbid_grants_issued = 0;
     uint64_t dbid_wait_sum = 0;
@@ -270,9 +276,12 @@ class Endpoint : public chi_public_modules::ChiModule {
             for (const auto& pending : dbid_pending)
                 if (pending.src_core < kMaxSrc) active[pending.src_core] = true;
             for (uint32_t src = 0; src < kMaxSrc; ++src)
-                if (active[src])
+                if (active[src]) {
+                    const uint32_t w = wdrr_weight[src] ? wdrr_weight[src] : 1;
                     wdrr_deficit[src] = std::min<int64_t>(
-                        wdrr_deficit[src] + wdrr_quantum, int64_t(wdrr_quantum) * 32);
+                        wdrr_deficit[src] + int64_t(wdrr_quantum) * w,
+                        int64_t(wdrr_quantum) * 32 * w);
+                }
             size_t best = 0;
             for (size_t i = 1; i < dbid_pending.size(); ++i) {
                 const auto sa = dbid_pending[i].src_core;
@@ -550,7 +559,11 @@ class Endpoint : public chi_public_modules::ChiModule {
             if (!stalled && reply.dat_beats) {
                 const bool gate_bottom = role == EndpointRole::Ha &&
                     (!g_cross_dat_tokens || !bottom_dat_can_inject(die_id));
-                if (gate_bottom || !chi_exist_credit(chi_interface::Dat_CHANNEL)) {
+                const bool rate_hold =
+                    !gate_bottom && chi_exist_credit(chi_interface::Dat_CHANNEL) &&
+                    g_congestion && role == EndpointRole::Ha &&
+                    !g_congestion->admit_raw(die_id, raw_port, true);
+                if (rate_hold || gate_bottom || !chi_exist_credit(chi_interface::Dat_CHANNEL)) {
                     stalled = true;
                 } else {
                     chi_interface::CHIDatInfo dat{};

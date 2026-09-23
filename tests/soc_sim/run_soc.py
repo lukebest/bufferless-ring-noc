@@ -30,9 +30,21 @@ def sha(path: Path) -> str:
 def verify_originals():
     manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
     hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
-    bad = [item["path"] for item in manifest["files"] if hashes[item["path"]] != item["sha256"]]
+    patch_path = REPO / "provenance/esl-2026-09-22-tagext.json"
+    patched = {}
+    if patch_path.exists():
+        patch = json.loads(patch_path.read_text())
+        patched = {item["path"]: item["sha256"] for item in patch["files"]}
+    bad = []
+    for item in manifest["files"]:
+        got = hashes[item["path"]]
+        if item["path"] in patched:
+            if got != patched[item["path"]]:
+                bad.append(item["path"] + " tagext")
+        elif got != item["sha256"]:
+            bad.append(item["path"])
     if bad:
-        raise RuntimeError("Original source differs from ZIP baseline: " + ", ".join(bad))
+        raise RuntimeError("Original source differs from the locked baseline: " + ", ".join(bad))
     return hashes
 
 
@@ -155,7 +167,8 @@ def soc_cc_jobs(dbid_read_depth=2):
 
 def generate_config(output: Path, flow: str, top_3dio: str = "on", fc=None, op=None,
                     etag_reserve_cycle=10, itag_threshold=100,
-                    bottom_reserved_slots="off", bottom_reserved_slot_num=1):
+                    bottom_reserved_slots="off", bottom_reserved_slot_num=1,
+                    ctrl=None):
     command = [sys.executable, str(HERE / "gen_config.py"),
                "--output", str(output), "--flow-control", flow,
                "--top-3dio", top_3dio]
@@ -168,7 +181,16 @@ def generate_config(output: Path, flow: str, top_3dio: str = "on", fc=None, op=N
         "--itag-threshold", str(itag_threshold),
         "--bottom-reserved-slots", bottom_reserved_slots,
         "--bottom-reserved-slot-num", str(bottom_reserved_slot_num),
+        "--itag-policy", str((ctrl or {}).get("itag_policy", "fixed")),
+        "--itag-max-tags", str((ctrl or {}).get("itag_max_tags", 1)),
+        "--itag-age-boost", str((ctrl or {}).get("itag_age_boost", 4)),
+        "--itag-window", str((ctrl or {}).get("itag_window", 64)),
+        "--itag-thr-min", str((ctrl or {}).get("itag_thr_min", 1)),
+        "--etag-max-slots", str((ctrl or {}).get("etag_max_slots", 1)),
+        "--etag-fc-level", str((ctrl or {}).get("etag_fc_level", "1 2 4 8")),
     ]
+    if (ctrl or {}).get("etag_fc"):
+        command.append("--etag-fc")
     for key, flag in (("rate", "--fc-rate"), ("credit", "--fc-credit"),
                       ("window", "--fc-window"), ("timeout", "--fc-timeout"),
                       ("spread", "--fc-spread"), ("level", "--fc-level")):
@@ -304,7 +326,22 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                "--dbid-policy", getattr(args, "dbid_policy", "fcfs"),
                "--deficit-side", getattr(args, "deficit_side", "auto"),
                "--bottom-dat-cap", str(getattr(args, "bottom_dat_cap", 96)),
-               "--cc-sample-stride", str(getattr(args, "cc_sample_stride", 25))]
+               "--cc-sample-stride", str(getattr(args, "cc_sample_stride", 25)),
+               "--inject-prob", str(getattr(args, "inject_prob", 1.0)),
+               "--inject-seed", str(getattr(args, "inject_seed", 1)),
+               "--itag-policy", getattr(args, "itag_policy", "fixed"),
+               "--itag-max-tags", str(getattr(args, "itag_max_tags", 1)),
+               "--itag-window", str(getattr(args, "itag_window", 64)),
+               "--itag-thr-min", str(getattr(args, "itag_thr_min", 1)),
+               "--itag-age-boost", str(getattr(args, "itag_age_boost", 4)),
+               "--etag-max-slots", str(getattr(args, "etag_max_slots", 1)),
+               "--etag-fc-level", getattr(args, "etag_fc_level", "1 2 4 8")]
+    if getattr(args, "open_loop", False):
+        command.append("--open-loop")
+    if getattr(args, "src_account", False):
+        command.append("--src-account")
+    if getattr(args, "etag_fc", False):
+        command.append("--etag-fc")
     code = bounded(
         command, stage_dir, stage_dir / "console.log", timeout=timeout, env=env,
         progress_path=stage_dir / "out" / "heartbeat.txt",
@@ -344,6 +381,14 @@ def main():
                         help="6-top + 1-bottom staged DBID/deficit/tag sweep")
     parser.add_argument("--batch-collective-pareto", action="store_true",
                         help="6-top uniform/collective congestion-control Pareto sweep")
+    parser.add_argument("--batch-load-curve", action="store_true",
+                        help="open-loop goodput versus injection probability")
+    parser.add_argument("--batch-collapse-calib", action="store_true",
+                        help="push the eight traffic patterns into the collapse region")
+    parser.add_argument("--batch-collapse-pareto", action="store_true",
+                        help="compare schemes on collapse-region traffic")
+    parser.add_argument("--batch-tagext-regression", action="store_true",
+                        help="assert default uniform off matches the pre-tagext tick baseline")
     parser.add_argument("--batch-workers", type=int, default=6)
     parser.add_argument("--dbid-read-depth", type=int, default=2)
     parser.add_argument("--deficit-side", choices=("auto", "aic", "ha"), default="auto")
@@ -351,7 +396,8 @@ def main():
     parser.add_argument(
         "--cc-scheme",
         choices=("none", "srcfc", "deficit", "dbid", "aimd", "hat", "ecn",
-                 "adaptive_dbid", "age_dbid", "wdrr_dbid", "ecn_adaptive", "aimd_age"),
+                 "adaptive_dbid", "age_dbid", "wdrr_dbid", "ecn_adaptive", "aimd_age",
+                 "tagwin", "tagwdrr"),
         default="none")
     parser.add_argument("--deficit-law", choices=("drr", "prop", "fixed"), default="drr")
     parser.add_argument("--deficit-window", type=int, default=16)
@@ -387,6 +433,18 @@ def main():
     parser.add_argument("--bottom-dat-cap", type=int, default=96)
     parser.add_argument("--etag-reserve-cycle", type=int, default=10)
     parser.add_argument("--itag-threshold", type=int, default=100)
+    parser.add_argument("--open-loop", action="store_true")
+    parser.add_argument("--src-account", action="store_true")
+    parser.add_argument("--inject-prob", type=float, default=1.0)
+    parser.add_argument("--inject-seed", type=int, default=1)
+    parser.add_argument("--itag-policy", choices=("fixed", "age", "deficit"), default="fixed")
+    parser.add_argument("--itag-max-tags", type=int, default=1)
+    parser.add_argument("--itag-window", type=int, default=64)
+    parser.add_argument("--itag-thr-min", type=int, default=1)
+    parser.add_argument("--itag-age-boost", type=int, default=4)
+    parser.add_argument("--etag-fc", action="store_true")
+    parser.add_argument("--etag-max-slots", type=int, default=1)
+    parser.add_argument("--etag-fc-level", default="1 2 4 8")
     parser.add_argument("--bottom-reserved-slots",
                         choices=("off", "rbrg", "dio", "both"), default="off")
     parser.add_argument("--bottom-reserved-slot-num", type=int, choices=(1, 2), default=1)
@@ -459,7 +517,9 @@ def main():
         return 0
     now = datetime.datetime.now(datetime.timezone.utc)
     run_dir = (args.output or OUT_ROOT / now.strftime("%Y%m%dT%H%M%S%fZ")).resolve()
-    run_dir.mkdir(parents=True, exist_ok=False)
+    resume = run_dir.exists() and (
+        args.batch_load_curve or args.batch_collapse_calib or args.batch_collapse_pareto)
+    run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout, "T": args.timeout}
     original_hashes = verify_originals()
@@ -513,7 +573,8 @@ def main():
             "original_hashes": original_hashes,
             "build": str(build_dir),
             "results": results,
-            "originals_unchanged": True,
+            "originals_unchanged": not (REPO / "provenance/esl-2026-09-22-tagext.json").exists(),
+            "src_patch": "tagext-2026-09-22" if (REPO / "provenance/esl-2026-09-22-tagext.json").exists() else "",
             "return_path": extra.get("return_path", "COC L1.5 on the same top die" if args.target == "coc"
                                      else "HA chi_send DAT/RSP through bottom NoC"),
         }
@@ -533,6 +594,12 @@ def main():
         except Exception as exc:
             print("HTML report skipped: " + str(exc), flush=True)
             return 1
+
+    if (args.batch_load_curve or args.batch_collapse_calib or args.batch_collapse_pareto
+            or args.batch_tagext_regression):
+        from collapse_batch import run_mode
+        return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
+                        write_payload, emit_report)
 
     if args.batch_collective_pareto:
         srcfc = {"rate": 112, "credit": 2, "spread": 3, "window": 16, "timeout": 64}
@@ -1043,7 +1110,8 @@ def main():
         "rate": args.fc_rate, "credit": args.fc_credit, "window": args.fc_window,
         "timeout": args.fc_timeout, "spread": args.fc_spread, "level": args.fc_level,
     }
-    generate_config(config, args.flow_control, args.top_3dio, single_fc, args.op)
+    generate_config(config, args.flow_control, args.top_3dio, single_fc, args.op,
+                    ctrl=vars(args))
     shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
     results = []
     for stage in args.stages:

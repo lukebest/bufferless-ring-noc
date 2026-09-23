@@ -6,6 +6,7 @@
 #include "TNetwork.h"
 #include "TNetworkInterface.h"
 #include "TNetworkInterfaceBase.h"
+#include "TReserveState.h"
 #include "TRing.h"
 #include "TSchedulerBridge.h"
 #include "TSpdLogger.h"
@@ -491,10 +492,12 @@ void Soc::collect_dat_nis(DieBox& die, uint32_t encoded,
 }
 
 void Soc::bind_control() {
+    g_congestion = &congestion;
     const bool dbid_control =
         cc_scheme == "dbid" || cc_scheme == "adaptive_dbid" ||
         cc_scheme == "age_dbid" || cc_scheme == "wdrr_dbid" ||
-        cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age";
+        cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age" ||
+        cc_scheme == "tagwdrr";
     const bool adaptive_rate =
         cc_scheme == "aimd" || cc_scheme == "hat" || cc_scheme == "ecn" ||
         cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age";
@@ -549,12 +552,14 @@ void Soc::bind_control() {
                 cc_scheme == "adaptive_dbid" || cc_scheme == "ecn_adaptive";
             if (cc_scheme == "age_dbid" || cc_scheme == "aimd_age")
                 ep->dbid_policy = "age";
-            else if (cc_scheme == "wdrr_dbid")
+            else if (cc_scheme == "wdrr_dbid" || cc_scheme == "tagwdrr")
                 ep->dbid_policy = "wdrr";
             else
                 ep->dbid_policy = dbid_policy;
         }
     }
+    if (cc_scheme == "tagwin")
+        tag_cap_cur = bottom_dat_cap_each ? bottom_dat_cap_each : 384;
     if (!congestion.enabled) return;
     std::string side = deficit_side;
     if (srcfc_write) side = "aic";
@@ -645,6 +650,9 @@ void Soc::program_traffic() {
     traffic.bytes_per_txn = bytes_per_txn;
     traffic.beat_bytes = beat_bytes;
     traffic.beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, beat_bytes));
+    traffic.open_loop = open_loop;
+    traffic.inject_prob = inject_prob;
+    traffic.inject_seed = inject_seed;
     if (target_name == "coc") {
         for (auto& die : dies) {
             if (die->type != soc_platform::DIE_TYPE::AI_TOP_DIE || !die->ring) continue;
@@ -742,6 +750,10 @@ void Soc::sample_occupancy() {
             s.highway_occ += b->get_chi_port(0)->ready_count(chi_interface::Req_CHANNEL);
     }
     s.accepted = traffic.accepted;
+    s.offered = traffic.offered;
+    s.bytes_done = traffic.bytes_done;
+    s.lat_sum = traffic.lat_sum;
+    s.lat_n = traffic.lat_n;
     s.rsp = traffic.completed_rsp;
     s.dat = traffic.completed_dat;
     s.snp = traffic.completed_snp;
@@ -752,12 +764,16 @@ void Soc::sample_occupancy() {
 }
 
 void Soc::step() {
+    congestion.begin_tick();
     g_cross_dat_tokens = 0;
     for (const auto& link : mux.links)
         if (link.stats.name.compare(0, 5, "3dio_") == 0) ++g_cross_dat_tokens;
     if (!g_cross_dat_tokens) g_cross_dat_tokens = 1;
     // Per-bottom cap: 48 completed 1-top B. 576 (48/top) livelocked 12-top C at 98%.
+    g_src_account = src_account;
     g_bottom_dat_cap_each = bottom_dat_cap_each;
+    if (cc_scheme == "tagwin" && tag_cap_cur)
+        g_bottom_dat_cap_each = tag_cap_cur;
     g_bottom_dat_cap = g_bottom_dat_cap_each * 2;
     g_bottom_req_cap_each = 48;
     g_soc_time += 0.2;
@@ -804,6 +820,7 @@ void Soc::step() {
         for (auto* b : die->ring->m_schedulerBridgeList) b->xfer();
     }
     mux.tick();
+    apply_tag_controls();
     chi_interface::CHIPort::commit_all();
     chi_interface::CHIPort::validate_all();
     if (ticks == 1 || ticks % sample_every == 0) {
@@ -814,7 +831,7 @@ void Soc::step() {
         std::max<uint64_t>(1000, static_cast<uint64_t>(sample_every) * 10);
     if (ticks == 1 || ticks % heartbeat_stride == 0) {
         const uint32_t phase = traffic.collective() ? traffic.collective_phase : 0;
-        if (traffic.accepted != heartbeat_accepted ||
+        if (traffic.open_loop || traffic.accepted != heartbeat_accepted ||
             traffic.completed_txns != heartbeat_done || phase != heartbeat_phase) {
             std::ofstream heartbeat(
                 (std::filesystem::path(output_dir) / "out" / "heartbeat.txt").string());
@@ -846,12 +863,88 @@ void Soc::run() {
     if (!run_traffic) return;
     for (uint64_t i = 0; i < max_cycles; ++i) {
         step();
-        if (traffic.all_done()) {
+        if (!traffic.open_loop && traffic.all_done()) {
             sample_occupancy();
             sample_groups();
             break;
         }
     }
+}
+
+void Soc::apply_tag_controls() {
+    if (cc_scheme != "tagwin" && cc_scheme != "tagwdrr") return;
+    const uint32_t window = std::max<uint32_t>(1, deficit_window);
+    if (ticks % window) return;
+    std::unordered_map<void*, uint64_t> now_itag;
+    std::unordered_map<uint32_t, uint64_t> core_delta;
+    std::unordered_map<void*, uint64_t> etag_once;
+    for (auto& die : dies) {
+        if (!die->ring) continue;
+        for (auto& ep : die->endpoints) {
+            if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
+            const uint32_t core = die->die_id * 10 + ep->raw_port / 2;
+            collect_dat_nis(*die, ep->encoded_port, [&](totem_v2_chi_ring::TNetworkInterfaceBase* ni) {
+                if (!ni || !ni->m_pBelongCS || !ni->m_pBelongCS->m_pCsHighWay) return;
+                auto* hw = ni->m_pBelongCS->m_pCsHighWay;
+                const uint64_t cur = hw->m_itagIssuedCnt;
+                const uint64_t prev = itag_seen.count(hw) ? itag_seen[hw] : 0;
+                if (cur >= prev)
+                    core_delta[core] = std::max(core_delta[core], cur - prev);
+                now_itag[hw] = cur;
+                if (ni->m_pOutputReserve)
+                    etag_once[ni->m_pOutputReserve] = ni->m_pOutputReserve->m_etagIssuedCnt;
+            });
+        }
+    }
+    uint64_t etag = 0;
+    for (const auto& item : etag_once) etag += item.second;
+    itag_seen.swap(now_itag);
+    if (cc_scheme == "tagwdrr") {
+        for (auto& die : dies) {
+            for (auto& ep : die->endpoints) {
+                if (ep->role != EndpointRole::Ha) continue;
+                for (uint32_t src = 0; src < Endpoint::kMaxSrc; ++src) {
+                    const uint64_t d = core_delta.count(src) ? core_delta[src] : 0;
+                    ep->wdrr_weight[src] = static_cast<uint32_t>(std::min<uint64_t>(16, 1 + d));
+                }
+            }
+        }
+    }
+    if (cc_scheme == "tagwin") {
+        if (!tag_cap_cur) tag_cap_cur = bottom_dat_cap_each ? bottom_dat_cap_each : 384;
+        const uint32_t cap_max = bottom_dat_cap_each ? bottom_dat_cap_each : 384;
+        const double delta = static_cast<double>(etag >= tag_etag_prev ? etag - tag_etag_prev : 0);
+        tag_etag_prev = etag;
+        const double signal = delta / static_cast<double>(window);
+        if (signal > std::max(1.0, cc_target * 32.0))
+            tag_cap_cur = std::max(tag_cap_min, static_cast<uint32_t>(tag_cap_cur * cc_beta));
+        else if (tag_cap_cur < cap_max)
+            tag_cap_cur = std::min(cap_max, tag_cap_cur + std::max<uint32_t>(1, static_cast<uint32_t>(cc_additive * cap_max)));
+    }
+}
+
+void Soc::compute_steady() {
+    steady_offered_rate = 0;
+    steady_goodput = 0;
+    steady_avg_latency = 0;
+    if (samples.size() < 2 || !ticks) return;
+    const uint64_t lo = ticks / 5;
+    const uint64_t hi = ticks * 9 / 10;
+    const OccupancySample* left = nullptr;
+    const OccupancySample* right = nullptr;
+    for (const auto& s : samples) {
+        if (!left && s.cycle >= lo) left = &s;
+        if (s.cycle <= hi) right = &s;
+    }
+    if (!left || !right || right->cycle <= left->cycle) return;
+    const double dt = static_cast<double>(right->cycle - left->cycle) * 0.2;
+    if (dt <= 0) return;
+    steady_offered_rate = static_cast<double>(right->offered - left->offered) * bytes_per_txn / dt;
+    const uint64_t bytes = right->bytes_done >= left->bytes_done ? right->bytes_done - left->bytes_done : 0;
+    steady_goodput = static_cast<double>(bytes) / dt;
+    if (right->lat_n > left->lat_n)
+        steady_avg_latency = static_cast<double>(right->lat_sum - left->lat_sum) * 0.2 /
+                             static_cast<double>(right->lat_n - left->lat_n);
 }
 
 void Soc::dump_cc_stats() {
@@ -913,6 +1006,7 @@ void Soc::dump_artifacts() {
             if (ep->role == EndpointRole::Ha) ha_rx_total += ep->rx_req;
             if (ep->role == EndpointRole::Aic) aic_snp_total += ep->rx_snp;
         }
+    compute_steady();
     std::ofstream summary(output_dir + "/summary.json");
     summary << "{\n";
     summary << "  \"mode\": \"" << mode << "\",\n";
@@ -942,6 +1036,17 @@ void Soc::dump_artifacts() {
     summary << "  \"deficit_side\": \"" << deficit_side << "\",\n";
     summary << "  \"cc_sample_stride\": " << cc_sample_stride << ",\n";
     summary << "  \"bottom_dat_cap\": " << bottom_dat_cap_each << ",\n";
+    summary << "  \"open_loop\": " << (open_loop ? "true" : "false") << ",\n";
+    summary << "  \"inject_prob\": " << inject_prob << ",\n";
+    summary << "  \"offered\": " << traffic.offered << ",\n";
+    summary << "  \"offered_bytes\": " << (traffic.offered * bytes_per_txn) << ",\n";
+    summary << "  \"accepted_bytes\": " << (traffic.accepted * bytes_per_txn) << ",\n";
+    summary << "  \"completed_bytes\": " << traffic.bytes_done << ",\n";
+    summary << "  \"offered_rate\": " << steady_offered_rate << ",\n";
+    summary << "  \"goodput\": " << steady_goodput << ",\n";
+    summary << "  \"avg_latency\": " << steady_avg_latency << ",\n";
+    summary << "  \"itag_policy\": \"" << itag_policy << "\",\n";
+    summary << "  \"etag_fc\": " << (etag_fc ? "true" : "false") << ",\n";
     summary << "  \"target\": \"" << target_name << "\",\n";
     summary << "  \"l15_latency\": " << l15_latency << ",\n";
     summary << "  \"return_path\": \"" << (target_name == "coc"
@@ -1029,10 +1134,11 @@ void Soc::dump_artifacts() {
     summary << "}\n";
 
     std::ofstream cycles(text_dir + "/cycles.csv");
-    cycles << "cycle,accepted,rsp,dat,snp,blocked,highway_occ,ni_inject_fail,live\n";
+    cycles << "cycle,accepted,rsp,dat,snp,blocked,highway_occ,ni_inject_fail,live,offered,bytes,lat_sum,lat_n\n";
     for (auto& s : samples) {
         cycles << s.cycle << ',' << s.accepted << ',' << s.rsp << ',' << s.dat << ',' << s.snp
                << ',' << s.blocked << ',' << s.highway_occ << ',' << s.ni_inject_fail << ',' << s.live
+               << ',' << s.offered << ',' << s.bytes_done << ',' << s.lat_sum << ',' << s.lat_n
                << '\n';
     }
 

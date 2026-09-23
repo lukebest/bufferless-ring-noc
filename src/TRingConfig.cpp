@@ -255,6 +255,16 @@ void TRingConfig::readConfigFile(std::string cfgFileName, bool fileMustExist) {
             }
         } else if (key == "etagReserveCycle") {
             m_etagReserveCycle = stringTool.to<uint32_t>(inputs.at(1));
+        } else if (key == "etagFcEn") {
+            m_etagFcEn = inputs.size() > 1 && inputs.at(1) == "true";
+        } else if (key == "etagMaxReserveSlots") {
+            m_etagMaxReserveSlots = std::max<uint32_t>(1, stringTool.to<uint32_t>(inputs.at(1)));
+        } else if (key == "etagFcWindow") {
+            m_etagFcWindow = std::max<uint32_t>(1, stringTool.to<uint32_t>(inputs.at(1)));
+        } else if (key == "etagFcLevel") {
+            m_etagFcLevel.clear();
+            for (uint32_t i = 1; i < inputs.size(); ++i)
+                m_etagFcLevel.push_back(stringTool.to<uint32_t>(inputs.at(i)));
         } else if (key == "UturnConnect") {
             for (uint32_t i = 1; i < inputs.size(); i = i + 2) {
                 assert(inputs.at(i) == "CS");
@@ -476,6 +486,10 @@ void TRingConfig::reset() {
 
     // flow ctrl begin
     m_flowCtrl_en = false;
+    m_etagFcEn = false;
+    m_etagMaxReserveSlots = 1;
+    m_etagFcWindow = 64;
+    m_etagFcLevel.clear();
     m_flowCtrlLevel.clear();
     m_flowCtrlWindow = 64;
     m_flowCtrlTimeOutLine = 128;

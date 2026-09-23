@@ -1,0 +1,74 @@
+{
+  "uniform_read": {
+    "bytes_per_txn": 512,
+    "outstanding": 512,
+    "collapsed": true,
+    "peak_goodput": 0.0,
+    "chosen_goodput": 0.0,
+    "knee_offered": 1197.49,
+    "note": ""
+  },
+  "uniform_write": {
+    "bytes_per_txn": 512,
+    "outstanding": 512,
+    "collapsed": true,
+    "peak_goodput": 0.0,
+    "chosen_goodput": 0.0,
+    "knee_offered": 597.266,
+    "note": ""
+  },
+  "broadcast": {
+    "bytes_per_txn": 8192,
+    "outstanding": 4096,
+    "collapsed": false,
+    "peak_goodput": 117.76,
+    "chosen_goodput": 113.179,
+    "knee_offered": 1197.49,
+    "note": "\u672a\u8fdb\u5165\u5d29\u584c\u533a"
+  },
+  "gather": {
+    "bytes_per_txn": 8192,
+    "outstanding": 512,
+    "collapsed": true,
+    "peak_goodput": 201.6,
+    "chosen_goodput": 0.0,
+    "knee_offered": 1197.49,
+    "note": ""
+  },
+  "reduce": {
+    "bytes_per_txn": 8192,
+    "outstanding": 512,
+    "collapsed": true,
+    "peak_goodput": 201.6,
+    "chosen_goodput": 0.0,
+    "knee_offered": 1197.49,
+    "note": ""
+  },
+  "allgather": {
+    "bytes_per_txn": 512,
+    "outstanding": 512,
+    "collapsed": true,
+    "peak_goodput": 0.0,
+    "chosen_goodput": 0.0,
+    "knee_offered": 1197.49,
+    "note": ""
+  },
+  "allreduce": {
+    "bytes_per_txn": 8192,
+    "outstanding": 512,
+    "collapsed": true,
+    "peak_goodput": 159.624,
+    "chosen_goodput": 0.0,
+    "knee_offered": 1197.49,
+    "note": ""
+  },
+  "alltoall": {
+    "bytes_per_txn": 512,
+    "outstanding": 512,
+    "collapsed": true,
+    "peak_goodput": 0.0,
+    "chosen_goodput": 0.0,
+    "knee_offered": 1197.49,
+    "note": ""
+  }
+}

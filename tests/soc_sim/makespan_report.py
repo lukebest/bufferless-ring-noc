@@ -2762,6 +2762,186 @@ def emit_collective_pareto_report(labeled, out: Path, hash_ok, hashes, manifest)
     return 0
 
 
+def _rank_spread(data):
+    rows = data.get("rank_summary") or []
+    lasts, p99 = [], []
+    for row in rows:
+        try:
+            lasts.append(float(row.get("last_done_ns") or 0))
+            p99.append(float(row.get("lat_p99") or 0))
+        except (TypeError, ValueError):
+            continue
+    if not lasts:
+        return None, None, None
+    lasts.sort()
+    p99.sort()
+    return lasts[-1] - lasts[0], p99[len(p99) // 2], p99[-1]
+
+
+def emit_load_curve_report(labeled, out: Path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
+    points = []
+    for key, data in labeled:
+        stage = data.get("stage_sum") or {}
+        if not stage.get("open_loop") and "goodput" not in stage:
+            continue
+        points.append({
+            "label": key or data.get("label"),
+            "op": data.get("op") or stage.get("op"),
+            "cap": stage.get("bottom_dat_cap"),
+            "outstanding": (stage.get("traffic") or {}).get("outstanding"),
+            "prob": stage.get("inject_prob"),
+            "offered": float(stage.get("offered_rate") or 0),
+            "goodput": float(stage.get("goodput") or 0),
+            "accepted": float(stage.get("accepted_bytes") or 0) / max(float(stage.get("g_soc_time") or 1), 1e-9),
+            "latency": float(stage.get("avg_latency") or 0),
+        })
+    html = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>注入率-goodput</title>",
+            "<style>body{font-family:sans-serif;margin:24px} table{border-collapse:collapse} td,th{border:1px solid #ccc;padding:4px 8px}</style></head><body>",
+            "<h1>当前硬件的 goodput–注入率</h1>",
+            "<p>开环 Bernoulli 注入。goodput 与 offered rate 取仿真 20%–90% 时间窗。"
+            "knee 是该曲线 goodput 最大的点；崩塌区是 knee 之后 goodput 比峰值低至少 5% 的 offered 区间。</p>"]
+    knees = []
+    for op in ("read", "write"):
+        fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+        subset = [p for p in points if p["op"] == op]
+        groups = {}
+        for p in subset:
+            groups.setdefault((p["cap"], p["outstanding"]), []).append(p)
+        for (cap, outstanding), rows in sorted(groups.items(), key=lambda item: (item[0][0] or 0, item[0][1] or 0)):
+            rows.sort(key=lambda item: item["offered"])
+            label = f"cap={cap} os={outstanding}"
+            axes[0].plot([r["offered"] for r in rows], [r["goodput"] for r in rows], marker="o", label=label)
+            axes[1].plot([r["offered"] for r in rows], [r["latency"] for r in rows], marker="o", label=label)
+            if rows:
+                knee = max(rows, key=lambda item: item["goodput"])
+                after = [r for r in rows if r["offered"] > knee["offered"] and r["goodput"] <= knee["goodput"] * 0.95]
+                knees.append({
+                    "op": op, "cap": cap, "outstanding": outstanding,
+                    "knee_offered": knee["offered"], "knee_goodput": knee["goodput"],
+                    "collapse_from": after[0]["offered"] if after else None,
+                })
+        from matplotlib.ticker import LogFormatterMathtext, LogLocator
+        for ax in axes:
+            ax.set_xscale("log")
+            ax.xaxis.set_major_locator(LogLocator(base=10))
+            ax.xaxis.set_major_formatter(LogFormatterMathtext(base=10))
+            ax.set_xlabel("offered (B/ns)")
+        axes[0].set_ylabel("goodput (B/ns)")
+        axes[0].set_title(op + " goodput")
+        axes[0].legend(fontsize=7)
+        axes[1].set_ylabel("avg latency (ns)")
+        axes[1].set_title(op + " latency")
+        axes[1].legend(fontsize=7)
+        fig.tight_layout()
+        name = f"load_curve_{op}.png"
+        fig.savefig(figs / name, dpi=140)
+        plt.close(fig)
+        html.append(f"<h2>{op}</h2><img src='report_figs/{name}' alt='{op}'>")
+    html.append("<h2>knee 与崩塌区</h2><table><tr><th>op</th><th>cap</th><th>outstanding</th>"
+                "<th>knee offered</th><th>knee goodput</th><th>崩塌起点 offered</th></tr>")
+    for row in knees:
+        html.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.4g}</td><td>{:.4g}</td><td>{}</td></tr>".format(
+            row["op"], row["cap"], row["outstanding"], row["knee_offered"], row["knee_goodput"],
+            "" if row["collapse_from"] is None else f"{row['collapse_from']:.4g}"))
+    html.append("</table></body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    (out.parent / "knees.json").write_text(json.dumps(knees, indent=2) + "\n")
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
+def emit_collapse_report(labeled, out: Path, hash_ok):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for key, data in labeled:
+        stage = data.get("stage_sum") or {}
+        traffic = stage.get("traffic") or {}
+        valid, done, expected, failure = collective_status(data)
+        spread, p99_med, p99_max = _rank_spread(data)
+        meta = data.get("meta") or {}
+        rows.append({
+            "label": key or data.get("label"),
+            "pattern": meta.get("traffic_pattern") or stage.get("traffic_pattern") or "",
+            "baseline": meta.get("collapse_baseline") or "",
+            "scheme": meta.get("collapse_scheme") or data.get("cc_scheme") or "",
+            "valid": valid,
+            "makespan": float(stage.get("g_soc_time") or 0) if valid else None,
+            "goodput": float(stage.get("goodput") or 0),
+            "spread": spread,
+            "p99_med": p99_med,
+            "p99_max": p99_max,
+            "done": done,
+            "expected": expected,
+            "failure": failure,
+        })
+    patterns = []
+    for row in rows:
+        if row["pattern"] not in patterns:
+            patterns.append(row["pattern"])
+    html = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>崩塌区方案比较</title>",
+            "<style>body{font-family:sans-serif;margin:24px} table{border-collapse:collapse} td,th{border:1px solid #ccc;padding:4px 8px} .bad{background:#f8d7da}</style></head><body>",
+            "<h1>崩塌区方案比较</h1>",
+            "<p>每条流量使用校准后的 bytes/outstanding。hw_only 关闭 bottom DAT cap；"
+            "off_cap 保留静态 cap。未完成的点不进入 makespan 比较。</p>"]
+    settings_path = Path(__file__).resolve().parent / "collapse_settings.json"
+    if settings_path.exists():
+        settings = json.loads(settings_path.read_text())
+        html.append("<h2>校准结果</h2><table><tr><th>流量</th><th>bytes/txn</th><th>outstanding</th>"
+                    "<th>进入崩塌区</th><th>说明</th></tr>")
+        for name, item in settings.items():
+            html.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                name, item.get("bytes_per_txn"), item.get("outstanding"),
+                "是" if item.get("collapsed") else "否", item.get("note") or ""))
+        html.append("</table>")
+    html.append("<p>来源校验：基线 {}；src 补丁 tagext-2026-09-22（默认参数不改变 i-tag/e-tag 行为）。</p>".format(
+        "一致" if hash_ok else "已变化"))
+    for pattern in patterns:
+        subset = [r for r in rows if r["pattern"] == pattern and r["valid"] and r["makespan"]]
+        if not subset:
+            continue
+        fig, ax = plt.subplots(figsize=(10, 4.4))
+        labels = [f"{r['baseline']}:{r['scheme']}" for r in subset]
+        ax.bar(range(len(subset)), [r["makespan"] for r in subset])
+        ax.set_xticks(range(len(subset)))
+        ax.set_xticklabels(labels, rotation=70, ha="right", fontsize=7)
+        ax.set_ylabel("makespan (ns)")
+        ax.set_title(pattern)
+        fig.tight_layout()
+        name = f"collapse_{pattern}.png"
+        fig.savefig(figs / name, dpi=140)
+        plt.close(fig)
+        html.append(f"<h2>{pattern}</h2><img src='report_figs/{name}' alt='{pattern}'>")
+    html.append("<h2>全部运行状态</h2><table><tr><th>标签</th><th>基线</th><th>方案</th><th>有效</th>"
+                "<th>makespan</th><th>rank spread</th><th>p99 中位</th><th>p99 最大</th><th>goodput</th><th>状态</th></tr>")
+    for row in rows:
+        html.append(
+            "<tr class='{}'><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{:.4g}</td><td>{}</td></tr>".format(
+                "" if row["valid"] else "bad", row["label"], row["baseline"], row["scheme"],
+                "是" if row["valid"] else "否",
+                "" if row["makespan"] is None else f"{row['makespan']:.1f}",
+                "" if row["spread"] is None else f"{row['spread']:.1f}",
+                "" if row["p99_med"] is None else f"{row['p99_med']:.1f}",
+                "" if row["p99_max"] is None else f"{row['p99_max']:.1f}",
+                row["goodput"], row["failure"] or "完成"))
+    html.append("</table></body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", nargs="?", type=Path)
@@ -2785,6 +2965,10 @@ def main():
                         help="6-top + 1-bottom staged parameter-sweep report")
     parser.add_argument("--collective-pareto", action="store_true",
                         help="uniform/collective congestion-control Pareto report")
+    parser.add_argument("--load-curve", action="store_true",
+                        help="open-loop offered-load goodput curves")
+    parser.add_argument("--collapse-pareto", action="store_true",
+                        help="collapse-region scheme comparison")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
@@ -2809,6 +2993,25 @@ def main():
     if not labeled:
         parser.error("need a run_dir or labeled --read-off/--read-req/... or --run")
 
+    if args.load_curve:
+        if args.output:
+            out = args.output
+        elif args.run_dir:
+            out = args.run_dir.resolve() / "report.html"
+        else:
+            out = Path("report.html")
+        return emit_load_curve_report(labeled, out)
+    if args.collapse_pareto:
+        if args.output:
+            out = args.output
+        elif args.run_dir:
+            out = args.run_dir.resolve() / "report.html"
+        else:
+            out = Path("report.html")
+        manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
+        hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
+        hash_ok = all(hashes[item["path"]] == item["sha256"] for item in manifest["files"])
+        return emit_collapse_report(labeled, out, hash_ok)
     if args.grid or args.cc or args.soc or args.sweep or args.collective_pareto:
         if args.output:
             out = args.output

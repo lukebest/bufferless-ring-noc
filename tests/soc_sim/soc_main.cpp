@@ -43,6 +43,18 @@ int main(int argc, char** argv) {
     uint32_t top_dies = 12;
     uint32_t bottom_dat_cap = 96;
     uint32_t l15_latency = 8;
+    bool open_loop = false;
+    bool src_account = false;
+    double inject_prob = 1.0;
+    uint64_t inject_seed = 1;
+    std::string itag_policy = "fixed";
+    uint32_t itag_max_tags = 1;
+    uint32_t itag_window = 64;
+    uint32_t itag_thr_min = 1;
+    uint32_t itag_age_boost = 4;
+    bool etag_fc = false;
+    uint32_t etag_max_slots = 1;
+    std::string etag_fc_level = "1 2 4 8";
     for (int i = 1; i < argc; ++i) {
         auto take = [&](const char* key) {
             if (std::strcmp(argv[i], key) || i + 1 >= argc) return false;
@@ -83,6 +95,18 @@ int main(int argc, char** argv) {
         else if (take("--cc-sample-stride")) cc_sample_stride = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--target")) target = argv[i];
         else if (take("--l15-latency")) l15_latency = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (!std::strcmp(argv[i], "--open-loop")) open_loop = true;
+        else if (!std::strcmp(argv[i], "--src-account")) src_account = true;
+        else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
+        else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
+        else if (take("--itag-policy")) itag_policy = argv[i];
+        else if (take("--itag-max-tags")) itag_max_tags = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--itag-window")) itag_window = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--itag-thr-min")) itag_thr_min = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--itag-age-boost")) itag_age_boost = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (!std::strcmp(argv[i], "--etag-fc")) etag_fc = true;
+        else if (take("--etag-max-slots")) etag_max_slots = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--etag-fc-level")) etag_fc_level = argv[i];
         else if (take("--injections")) { /* kept for older wrappers */ }
         else {
             std::cerr << "unknown argument " << argv[i] << "\n";
@@ -103,7 +127,8 @@ int main(int argc, char** argv) {
     }
     const std::vector<std::string> cc_schemes = {
         "none", "srcfc", "deficit", "dbid", "aimd", "hat", "ecn",
-        "adaptive_dbid", "age_dbid", "wdrr_dbid", "ecn_adaptive", "aimd_age"};
+        "adaptive_dbid", "age_dbid", "wdrr_dbid", "ecn_adaptive", "aimd_age",
+        "tagwin", "tagwdrr"};
     if (std::find(cc_schemes.begin(), cc_schemes.end(), cc_scheme) == cc_schemes.end()) {
         std::cerr << "--cc-scheme is not supported\n";
         return 2;
@@ -155,8 +180,12 @@ int main(int argc, char** argv) {
         std::cerr << "invalid DBID adaptive depth range\n";
         return 2;
     }
-    if (!bottom_dat_cap) {
-        std::cerr << "--bottom-dat-cap must be >= 1\n";
+    if (itag_policy != "fixed" && itag_policy != "age" && itag_policy != "deficit") {
+        std::cerr << "--itag-policy must be fixed|age|deficit\n";
+        return 2;
+    }
+    if (!(inject_prob >= 0.0 && inject_prob <= 1.0)) {
+        std::cerr << "--inject-prob must be in [0,1]\n";
         return 2;
     }
     if (!sample_every) sample_every = 1;
@@ -195,6 +224,18 @@ int main(int argc, char** argv) {
     soc.cc_sample_stride = cc_sample_stride;
     soc.target_name = target;
     soc.l15_latency = l15_latency;
+    soc.open_loop = open_loop;
+    soc.src_account = src_account;
+    soc.inject_prob = inject_prob;
+    soc.inject_seed = inject_seed;
+    soc.itag_policy = itag_policy;
+    soc.itag_max_tags = itag_max_tags;
+    soc.itag_window = itag_window;
+    soc.itag_thr_min = itag_thr_min;
+    soc.itag_age_boost = itag_age_boost;
+    soc.etag_fc = etag_fc;
+    soc.etag_max_slots = etag_max_slots;
+    soc.etag_fc_level = etag_fc_level;
     soc.configure(config, output, mode);
     std::ofstream events((text_dir / "events.csv").string());
     events << "event,cycle,id,src_die,dst_die,offer,accepted,rsp_lat,dat_lat,snp_lat,phase,peer\n";

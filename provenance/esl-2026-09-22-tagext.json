@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "tagext-2026-09-22",
+  "baseline": "esl-2026-09-15.json",
+  "gates": [
+    "itagPolicy",
+    "itagMaxTags",
+    "itagAgeBoost",
+    "itagWindow",
+    "itagThrMin",
+    "etagFcEn",
+    "etagMaxReserveSlots",
+    "etagFcWindow",
+    "etagFcLevel"
+  ],
+  "note": "Default values reproduce the baseline i-tag/e-tag behavior. Counters m_itagIssuedCnt and m_etagIssuedCnt do not affect arbitration.",
+  "files": [
+    {
+      "path": "include/TCsHighWay.h",
+      "sha256": "27927b37134e60bfdf1e73e0437f3aedbd7a10c4e660d06a96a6c0153dbc325d",
+      "baseline_sha256": "798a886fe8694f279327a211abad2f871fa07fb4b525ab116b4462ba17ce0b10"
+    },
+    {
+      "path": "include/TNetworkInterfaceBase.h",
+      "sha256": "21356c36f4be034d3946eff5b140080d7dd652701a6f80ee5c76e79cd0e8382e",
+      "baseline_sha256": "e792e814efc766d87613fb85d9488aea01a702b441216812869e4ff876ca510e"
+    },
+    {
+      "path": "include/TPortConfig.h",
+      "sha256": "205c5695451a49eaae7443bf4c3ba142c332ad4df595d1bc3c089a95b3d78ff1",
+      "baseline_sha256": "bff4273cfae197422dfd3c036881e9f7d8ac337e9d70d7cb765fb9718d1859c0"
+    },
+    {
+      "path": "include/TReserveState.h",
+      "sha256": "fb1b2240dd1a2569fc938cad562ab7f7bd745c4e94e13c623015e9ecfa4089aa",
+      "baseline_sha256": "59771caea01fab2a390288067e0d79acfdd70c6fcb4c714b5d201a8fe2bd53dc"
+    },
+    {
+      "path": "include/TRingConfig.h",
+      "sha256": "9c8b6f61d8e2876df0c20fcab17419a85b04655a53779cb6b5c883c45e13fcf0",
+      "baseline_sha256": "9d7c3e84dcdfbd449c1febcc724ff81b5e42b811fb65afeb798d7552c636bf89"
+    },
+    {
+      "path": "src/TCsHighWay.cpp",
+      "sha256": "58e34515d81240da52fe3c8d1b8dc3a8cd6ba0351f73f9aa4d24c9205d58a31c",
+      "baseline_sha256": "e282b3482e666f5e865aa034e336c20cdcdaed44fd63747b8189fa1a1f213433"
+    },
+    {
+      "path": "src/TNetworkInterfaceBase.cpp",
+      "sha256": "89d265b0b16e4913acb615c0c1e94d6788060f125f0bcba242b035ea7fe84d82",
+      "baseline_sha256": "71b7020acc722214178a9afbfa98c8188dbf79b2aa1cd57dee32368ecf586b9e"
+    },
+    {
+      "path": "src/TPortConfig.cpp",
+      "sha256": "35b1a9503006f0bdf9f491dda8f0feaeef566bd04deaebac819a383f82783049",
+      "baseline_sha256": "c95fb3099762c648ffd37a71ebf6f005329186af8bfb433d977d55856d461cfd"
+    },
+    {
+      "path": "src/TReserveState.cpp",
+      "sha256": "e7459d5de857566ff05af477426352d3249e5bca6503d595f3e35e2a1b8b1ec9",
+      "baseline_sha256": "945308830a47e279f8f4e5a820690512097aa78aa70398597741f475644328e4"
+    },
+    {
+      "path": "src/TRingConfig.cpp",
+      "sha256": "b2462d0e525242ad54cf57f4abfc498c29eb88b81525eedaa385e860a9c6fd90",
+      "baseline_sha256": "8dedab0997d13480654909a709f0f44bc1aeb05b8fb8c53e19e8000d53dd4e31"
+    }
+  ]
+}
