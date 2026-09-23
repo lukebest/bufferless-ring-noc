@@ -1,10 +1,12 @@
 #pragma once
-// Reconstructed DAW / TSocCfg for the 12-top + 2-bottom address map.
-// Encoding is chip[17:14] | die[13:10] | port[9:0]. Originals stay hashed.
+// Die address window for the DV200 harness.
+// Port encoding follows topology.md: 0x7010e = die 7, port 0x10e (die << 16 | port).
+// Die ids follow topology.md 1.1: bottoms 0 and 7, tops 1-6 on bottom 0, tops 8-13 on bottom 7.
 #include "chi_common.h"
 #include "TUnit.hpp"
 #include "TWrrArbitor.h++"
 #include <array>
+#include <cstdint>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -18,18 +20,74 @@ struct TMultiPathWrrCounter {
 
 inline constexpr uint32_t kSocTopDieCount = 12;
 inline constexpr uint32_t kSocBottomDieCount = 2;
-inline constexpr uint32_t kSocDieCount = kSocTopDieCount + kSocBottomDieCount;
-inline constexpr uint32_t kTop3dioPerDie = 5;
-inline constexpr uint32_t kTopsPerBottom = 6;
+inline constexpr uint32_t kDieIdLimit = 14;
+inline constexpr uint32_t kTop3dioPerDie = 8;
+inline constexpr uint32_t kBottom3dioCount = 48;
+inline constexpr uint32_t kHaCount = 96;
+inline constexpr uint32_t kHaPerPartition = 6;
 
-inline uint32_t soc_bottom_for_top(uint32_t top_die) { return kSocTopDieCount + (top_die / kTopsPerBottom); }
-inline uint32_t soc_local_top_on_bottom(uint32_t top_die) { return top_die % kTopsPerBottom; }
+inline constexpr uint32_t kTopDieIds[kSocTopDieCount] = {
+    1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13};
+inline constexpr uint32_t kBottomDieIds[kSocBottomDieCount] = {0, 7};
+
+inline bool is_top_die_id(uint32_t id) {
+    return (id >= 1 && id <= 6) || (id >= 8 && id <= 13);
+}
+inline bool is_bottom_die_id(uint32_t id) { return id == 0 || id == 7; }
+
+inline uint32_t soc_bottom_for_top(uint32_t top_die) {
+    if (top_die >= 1 && top_die <= 6) return 0;
+    if (top_die >= 8 && top_die <= 13) return 7;
+    return 0xffffffffu;
+}
+inline uint32_t soc_local_top_on_bottom(uint32_t top_die) {
+    if (top_die >= 1 && top_die <= 6) return top_die - 1;
+    if (top_die >= 8 && top_die <= 13) return top_die - 8;
+    return 0xffffffffu;
+}
+inline uint32_t soc_top_for_local(uint32_t bottom, uint32_t local) {
+    if (local >= 6) return 0xffffffffu;
+    if (bottom == 0) return 1 + local;
+    if (bottom == 7) return 8 + local;
+    return 0xffffffffu;
+}
+
+// topology.md 4.4. Only partitions 0 and 1 are in the document.
+// (topDie, bottom 3DIO idx, dual-ring port). The ring port is not applied:
+// the reverted model selects the ring with dualRingRR.
+struct Ha3dioRoute {
+    uint32_t top;
+    uint32_t dio_idx;
+    uint32_t ring_port;
+};
+
+inline constexpr Ha3dioRoute kHa3dioPart0[] = {
+    {1, 0, 1}, {2, 8, 1}, {3, 16, 1}, {4, 27, 0}, {5, 35, 0}, {6, 43, 0},
+    {8, 0, 1}, {9, 8, 1}, {10, 16, 1}, {11, 27, 0}, {12, 35, 0}, {13, 43, 0},
+};
+inline constexpr Ha3dioRoute kHa3dioPart1[] = {
+    {1, 7, 1}, {2, 15, 1}, {3, 23, 1}, {4, 28, 0}, {5, 36, 0}, {6, 44, 0},
+    {8, 7, 1}, {9, 15, 1}, {10, 23, 1}, {11, 28, 0}, {12, 36, 0}, {13, 44, 0},
+};
+
+inline const Ha3dioRoute* ha_3dio_route(uint32_t partition, uint32_t top) {
+    const Ha3dioRoute* table = nullptr;
+    uint32_t n = 0;
+    if (partition == 0) {
+        table = kHa3dioPart0;
+        n = sizeof(kHa3dioPart0) / sizeof(kHa3dioPart0[0]);
+    } else if (partition == 1) {
+        table = kHa3dioPart1;
+        n = sizeof(kHa3dioPart1) / sizeof(kHa3dioPart1[0]);
+    }
+    for (uint32_t i = 0; table && i < n; ++i)
+        if (table[i].top == top) return &table[i];
+    return nullptr;
+}
 
 class TDaw {
-public:
-    static constexpr uint32_t kPortBits = 10;
-    static constexpr uint32_t kDieBits = 4;
-    static constexpr uint32_t kChipShift = kPortBits + kDieBits;
+ public:
+    static constexpr uint32_t kPortBits = 16;
 
     uint32_t m_portIdMask = (1u << kPortBits) - 1;
     uint32_t m_chipId = 0;
@@ -57,10 +115,9 @@ public:
         if (shared_types) {
             m_pDieTypeArray = shared_types;
         } else {
-            dieTypes.assign(kSocDieCount, soc_platform::DIE_TYPE::UT_DIE);
-            for (uint32_t i = 0; i < kSocTopDieCount; ++i) dieTypes[i] = soc_platform::DIE_TYPE::AI_TOP_DIE;
-            for (uint32_t i = 0; i < kSocBottomDieCount; ++i)
-                dieTypes[kSocTopDieCount + i] = soc_platform::DIE_TYPE::AI_BOTTOM_DIE;
+            dieTypes.assign(kDieIdLimit, soc_platform::DIE_TYPE::UT_DIE);
+            for (uint32_t id : kTopDieIds) dieTypes[id] = soc_platform::DIE_TYPE::AI_TOP_DIE;
+            for (uint32_t id : kBottomDieIds) dieTypes[id] = soc_platform::DIE_TYPE::AI_BOTTOM_DIE;
             m_pDieTypeArray = &dieTypes;
         }
         m_sllcPortList.assign(32, {});
@@ -68,14 +125,14 @@ public:
         m_d2uSllcNumPerDie = 10;
     }
 
-    uint32_t getChipId(uint32_t port) const { return port >> kChipShift; }
-    uint32_t getDieId(uint32_t port) const { return (port >> kPortBits) & ((1u << kDieBits) - 1); }
+    uint32_t getChipId(uint32_t) const { return 0; }
+    uint32_t getDieId(uint32_t port) const { return port >> kPortBits; }
     uint32_t getPortId(uint32_t port) const { return port & m_portIdMask; }
     uint32_t catChipDiePortId(uint32_t port) const {
-        return (m_chipId << kChipShift) | (m_dieId << kPortBits) | (port & m_portIdMask);
+        return (m_dieId << kPortBits) | (port & m_portIdMask);
     }
-    uint32_t encode(uint32_t chip, uint32_t die, uint32_t port) const {
-        return (chip << kChipShift) | (die << kPortBits) | (port & m_portIdMask);
+    uint32_t encode(uint32_t, uint32_t die, uint32_t port) const {
+        return (die << kPortBits) | (port & m_portIdMask);
     }
 
     bool isChannelDetourEn(uint32_t channel) const {
@@ -84,11 +141,13 @@ public:
     }
     bool isSllcPort(uint32_t port) const {
         uint32_t raw = getPortId(port);
-        return raw < 0x40;
+        if (raw > 0x29) return false;
+        if (port > m_portIdMask) return is_bottom_die_id(getDieId(port));
+        return m_dieType == soc_platform::DIE_TYPE::AI_BOTTOM_DIE;
     }
     bool isHaPort(uint32_t port) const {
         uint32_t raw = getPortId(port);
-        return raw >= 0x200 && raw < 0x280;
+        return raw >= 0x200 && raw < 0x260;
     }
     bool isTopDiePort(uint32_t port) const {
         uint32_t die = getDieId(port);
@@ -97,62 +156,26 @@ public:
     }
     bool is3DioPort(uint32_t port) const {
         uint32_t raw = getPortId(port);
-        return raw >= 0x100 && raw < 0x180;
+        return (raw >= 0x50 && raw <= 0x57) || (raw >= 0x100 && raw < 0x130);
     }
 
-    static uint32_t ha_pair(uint32_t ha_raw) { return ((ha_raw - 0x200) / 6) % 16; }
-    static uint32_t dio_pair(uint32_t dio_raw) {
-        uint32_t want = dio_raw - 0x100;
-        if (want >= 30) return 0xffffffffu;
-        bool seen[8][4] = {};
-        uint32_t pair = 0, slot = 0;
-        for (uint32_t j = 0; j <= want; ++j) {
-            uint32_t top = j / 5, local = j % 5;
-            pair = (top + local * 3) % 8;
-            slot = (top + local) % 4;
-            if (seen[pair][slot]) {
-                bool found = false;
-                for (uint32_t s = 0; s < 4 && !found; ++s)
-                    for (uint32_t p = 0; p < 8 && !found; ++p)
-                        if (!seen[p][s]) { pair = p; slot = s; found = true; }
-            }
-            seen[pair][slot] = true;
+    uint32_t getPaPort(uint32_t src, uint32_t tgt, uint32_t, uint32_t flit_srcid, bool,
+                       TMultiPathWrrCounter& wrr) const {
+        const bool from_top = m_dieType == soc_platform::DIE_TYPE::AI_TOP_DIE;
+        uint32_t top = from_top ? m_dieId : getDieId(tgt);
+        uint32_t ha_raw = getPortId(from_top ? tgt : (src ? src : flit_srcid));
+        uint32_t part = (ha_raw >= 0x200 && ha_raw < 0x260) ? (ha_raw - 0x200) / kHaPerPartition : 0;
+        uint32_t idx = 0;
+        if (const Ha3dioRoute* route = ha_3dio_route(part, top)) {
+            idx = route->dio_idx;
+        } else {
+            // Partitions 2-15 are not in topology.md. Round-robin the 8 links of this top.
+            uint32_t local = soc_local_top_on_bottom(top);
+            if (local == 0xffffffffu) local = 0;
+            idx = local * kTop3dioPerDie + ((wrr.m_3dioCnt++) % kTop3dioPerDie);
         }
-        return pair;
-    }
-
-    uint32_t getPaPort(uint32_t src, uint32_t tgt, uint32_t, uint32_t flit_srcid, bool, TMultiPathWrrCounter& wrr) const {
-        uint32_t tgt_die = getDieId(tgt);
-        if (m_dieType == soc_platform::DIE_TYPE::AI_TOP_DIE) {
-            uint32_t idx = (wrr.m_3dioCnt++) % kTop3dioPerDie;
-            return catChipDiePortId(0x100 + idx);
-        }
-        if (tgt_die < m_pDieTypeArray->size() &&
-            m_pDieTypeArray->at(tgt_die) == soc_platform::DIE_TYPE::AI_TOP_DIE) {
-            uint32_t home = soc_bottom_for_top(tgt_die);
-            if (home != m_dieId) {
-                uint32_t d2d = (wrr.m_d2dSllcCnt++) % 32;
-                return catChipDiePortId(d2d);
-            }
-            uint32_t local = soc_local_top_on_bottom(tgt_die);
-            uint32_t base = 0x100 + local * kTop3dioPerDie;
-            uint32_t src_raw = getPortId(src ? src : flit_srcid);
-            if (isHaPort(src_raw)) {
-                uint32_t hp = ha_pair(src_raw);
-                uint32_t want = hp / 2;  // disjoint pair index 0..7
-                for (uint32_t k = 0; k < kTop3dioPerDie; ++k) {
-                    uint32_t raw = base + k;
-                    if (dio_pair(raw) == want) return catChipDiePortId(raw);
-                }
-            }
-            uint32_t idx = (wrr.m_3dioCnt++) % kTop3dioPerDie;
-            return catChipDiePortId(base + idx);
-        }
-        if (tgt_die != m_dieId) {
-            uint32_t d2d = (wrr.m_d2dSllcCnt++) % 32;
-            return catChipDiePortId(d2d);
-        }
-        return catChipDiePortId(getPortId(tgt));
+        if (from_top) return catChipDiePortId(0x50 + (idx % kTop3dioPerDie));
+        return catChipDiePortId(0x100 + (idx % kBottom3dioCount));
     }
 
     uint32_t getSllcPortIdx(uint32_t port) const { return getPortId(port) % 32; }
@@ -162,8 +185,7 @@ public:
     bool isSameVgroup(uint32_t a, uint32_t b) const {
         auto group = [](uint32_t raw) {
             static const uint8_t map[16] = {0, 1, 0, 1, 2, 3, 2, 3, 4, 5, 4, 5, 6, 7, 6, 7};
-            uint32_t v = raw % 16;
-            return map[v];
+            return map[raw % 16];
         };
         return group(getPortId(a)) == group(getPortId(b));
     }
@@ -175,14 +197,16 @@ public:
     std::unordered_set<uint32_t> get3DioPortIdsByTopDie(uint32_t top_die) const {
         std::unordered_set<uint32_t> out;
         uint32_t local = soc_local_top_on_bottom(top_die);
-        for (uint32_t i = 0; i < kTop3dioPerDie; ++i) out.insert(0x100 + local * kTop3dioPerDie + i);
+        if (local == 0xffffffffu) return out;
+        for (uint32_t i = 0; i < kTop3dioPerDie; ++i)
+            out.insert(0x100 + local * kTop3dioPerDie + i);
         return out;
     }
 };
 
 class TSocCfg {
     TDaw daw_;
-public:
+ public:
     double* m_pSocTime = &g_soc_time;
     double m_nocClkPeriod = 0.4;
     double m_nocFrequency = 2.5;
@@ -209,6 +233,7 @@ public:
         m_nocClkPeriod = period;
         m_nocFrequency = freq;
         m_pSocTime = &g_soc_time;
+        m_portIdBits = TDaw::kPortBits;
         daw_.configure(chip, die, type, shared_types);
     }
 

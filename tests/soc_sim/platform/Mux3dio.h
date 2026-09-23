@@ -17,15 +17,16 @@ struct MuxLinkStats {
 
 class Mux3dio {
  public:
-    // Hardware mux3dio.cfg: rx/tx bounce 5, pipe 20; CDC AFIFO depth 15 / latency 6.
-    // The 20-stage pipe is a shift register (occupancy 20), not extra delay on a
-    // 5-deep FIFO. That artifact capped each link at ~0.19 flit/tick.
+    // noc_setup mux3dio.cfg: rx/tx buffer 5, pipe 20, p_frequency 2.5.
+    // Afifo.cfg: latency 6, depth 15 on each side of the link.
+    // topology.md 4.1: link width is "typically 32B", so a 64B beat takes 2 cycles.
     uint32_t rx_tx_buffer = 5;
     uint32_t pipe_delay = 20;
     uint32_t afifo_latency = 6;
     uint32_t afifo_depth = 15;
-    uint32_t resource_pool_size = 2048;
-    uint32_t interleave_size = 512;
+    uint32_t resource_pool_size = 2048; // parsed, not modeled (semantics not in the docs)
+    uint32_t interleave_size = 512;     // parsed, not modeled
+    uint32_t bytes_per_cycle = 32;
     uint64_t now = 0;
 
     struct Link {
@@ -35,12 +36,19 @@ class Mux3dio {
         Afifo<chi_interface::CHIRspInfo> rsp_ab, rsp_ba;
         Afifo<chi_interface::CHISnpInfo> snp_ab, snp_ba;
         Afifo<chi_interface::CHIDatInfo> dat_ab, dat_ba;
+        uint64_t busy_ab[4] = {};
+        uint64_t busy_ba[4] = {};
         MuxLinkStats stats;
     };
     std::vector<Link> links;
 
-    uint32_t occupancy() const { return pipe_delay + afifo_depth + 2 * rx_tx_buffer; }
-    uint32_t hop_delay() const { return pipe_delay + afifo_latency; }
+    // tx buffer + pipe + one AFIFO. The far-side AFIFO is the latency term;
+    // its storage is the destination 3DIO ingress (rx buffer 5).
+    uint32_t occupancy() const { return rx_tx_buffer + pipe_delay + afifo_depth; }
+    uint32_t hop_delay() const { return pipe_delay + 2 * afifo_latency; }
+    uint32_t beat_cycles() const {
+        return std::max<uint32_t>(1, (kBeatBytes + bytes_per_cycle - 1) / bytes_per_cycle);
+    }
 
     void add_pair(Endpoint* a, Endpoint* b, std::string name) {
         Link link;
@@ -70,23 +78,24 @@ class Mux3dio {
  private:
     void pump_from(Endpoint* src, Link& link, bool ab) {
         if (!src) return;
-        auto take_one = [&](auto& q, auto& fifo) {
+        auto take_one = [&](uint32_t ch, auto& q, auto& fifo, uint64_t& busy) {
             fifo.depth = occupancy();
-            if (q.empty() || fifo.size() >= occupancy()) return;
+            if (q.empty() || fifo.size() >= occupancy() || now < busy) return;
             if (!fifo.try_push(q.front(), now + hop_delay())) return;
             q.pop_front();
+            busy = now + beat_cycles();
             ++link.stats.enqueued;
         };
         if (ab) {
-            take_one(src->ingress_req, link.req_ab);
-            take_one(src->ingress_rsp, link.rsp_ab);
-            take_one(src->ingress_snp, link.snp_ab);
-            take_one(src->ingress_dat, link.dat_ab);
+            take_one(0, src->ingress_req, link.req_ab, link.busy_ab[0]);
+            take_one(1, src->ingress_rsp, link.rsp_ab, link.busy_ab[1]);
+            take_one(2, src->ingress_snp, link.snp_ab, link.busy_ab[2]);
+            take_one(3, src->ingress_dat, link.dat_ab, link.busy_ab[3]);
         } else {
-            take_one(src->ingress_req, link.req_ba);
-            take_one(src->ingress_rsp, link.rsp_ba);
-            take_one(src->ingress_snp, link.snp_ba);
-            take_one(src->ingress_dat, link.dat_ba);
+            take_one(0, src->ingress_req, link.req_ba, link.busy_ba[0]);
+            take_one(1, src->ingress_rsp, link.rsp_ba, link.busy_ba[1]);
+            take_one(2, src->ingress_snp, link.snp_ba, link.busy_ba[2]);
+            take_one(3, src->ingress_dat, link.dat_ba, link.busy_ba[3]);
         }
     }
 
@@ -95,11 +104,8 @@ class Mux3dio {
         if (!fifo.ready(now)) return;
         auto flit = fifo.pop();
         Endpoint::reset_route(flit);
-        if (send(dst, flit)) {
-            ++stats.delivered;
-        } else {
-            fifo.push_front(flit, now);
-        }
+        if (send(dst, flit)) ++stats.delivered;
+        else fifo.push_front(flit, now);
     }
     void deliver(Link& link) {
         pop_one(link.req_ab, link.b, [](Endpoint* e, auto f) { return e->try_send_req(f); }, link.stats);

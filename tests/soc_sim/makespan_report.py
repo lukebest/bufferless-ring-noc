@@ -67,8 +67,6 @@ def load_run(run: Path):
     if stage and (run / stage / "summary.json").exists():
         stage_sum = load_json(run / stage / "summary.json")
     flow = meta.get("flow_control") or stage_sum.get("flow_control") or "off"
-    if flow == "on":
-        flow = "req"
     heartbeat = {}
     for stage_name in (stage, "C", "T", "B", "A"):
         if not stage_name:
@@ -3012,7 +3010,11 @@ def main():
         hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
         hash_ok = all(hashes[item["path"]] == item["sha256"] for item in manifest["files"])
         return emit_collapse_report(labeled, out, hash_ok)
-    if args.grid or args.cc or args.soc or args.sweep or args.collective_pareto:
+    if args.grid or args.cc or args.soc or args.sweep or args.collective_pareto or args.collapse_pareto:
+        print("congestion-control comparison reports were removed; "
+              "use the default makespan report or --load-curve", flush=True)
+        return 2
+    if False and (args.grid or args.cc or args.soc or args.sweep or args.collective_pareto):
         if args.output:
             out = args.output
         elif args.run_dir:
@@ -3065,8 +3067,9 @@ def main():
     for key, data in labeled:
         by_op.setdefault(data["op"], {})[data["flow"]] = data
 
-    flows_order = ("off", "req", "req_dat")
-    flow_label = {"off": "FC off", "req": "FC on (Req)", "req_dat": "FC on (Req+Dat)"}
+    flows_order = ("off", "on", "req", "req_dat")
+    flow_label = {"off": "FC off", "on": "FC on (top Req)", "req": "FC on (Req)",
+                  "req_dat": "FC on (Req+Dat)"}
     colors = plt.cm.tab10.colors
 
     fig, ax = plt.subplots(figsize=(7.6, 4.2))
@@ -3098,9 +3101,8 @@ def main():
         xs, ys = [0.0], [0]
         for data in flows.values():
             for r in data["progress"]:
-                if int(r["group"]) <= 9:
-                    xs.append(float(r["time_ns"]))
-                    ys.append(int(r["bytes_done"]))
+                xs.append(float(r["time_ns"]))
+                ys.append(int(r["bytes_done"]))
         xmax[op] = max(xs)
         ymax[op] = max(ys)
 
@@ -3117,8 +3119,6 @@ def main():
             for r in data["progress"]:
                 groups.setdefault(int(r["group"]), []).append(r)
             for g, series in sorted(groups.items()):
-                if g > 9:
-                    continue
                 xs = [float(r["time_ns"]) for r in series]
                 ys = [int(r["bytes_done"]) for r in series]
                 ax.plot(xs, ys, "-", color=colors[g % len(colors)], label=f"C{g}", lw=1.4)
@@ -3133,7 +3133,7 @@ def main():
             add_fig(f"{op} {flow_label[flow]} completion", fig, f"{op}_{flow}_completion.png")
 
             fig, ax = plt.subplots(figsize=(9.2, 4.2))
-            cores = sorted(int(r["group"]) for r in data["summary"] if int(r["group"]) <= 9)
+            cores = sorted(int(r["group"]) for r in data["summary"])
             ys = [core_finish(data, g) for g in cores]
             ax.bar([f"C{g}" for g in cores], ys, color="#277da1")
             ax.set_ylabel("last txn done (ns)")
@@ -3167,46 +3167,36 @@ def main():
     target = labeled[0][1]["target"]
 
     html = [
-        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Top die COC L1.5 makespan</title>",
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>DV200 NoC makespan</title>",
         "<style>body{font-family:sans-serif;max-width:1100px;margin:24px auto;color:#133}",
         "table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #9aa;padding:6px}",
         "th{background:#edf2f4}.bad{background:#f8d7da}.ok{background:#d8f3dc}",
         "img{max-width:100%;border:1px solid #ccc;margin:8px 0}",
         "code{background:#f4f1ea;padding:1px 4px}</style></head><body>",
-        "<h1>Top die COC L1.5 makespan vs source-side flow control</h1>",
-        "<p>Single top die, 10 AI cores. Every AIC-issued read or write hits a COC L1.5 buffer "
-        "on the same HRing (no 3DIO, no bottom die). Makespan is "
-        "<b>max(last_done) − min(first_issue)</b> across the 10 cores. "
-        "Outstanding = {}. Bytes/txn = {} ({} beats at 64 B). "
-        "AIC/COC <code>freqDivision=1</code> so a port can inject 1 flit/cycle; "
-        "token refill is 72/128 = 0.5625 flit/cycle when FC is on. "
-        "On-ring success counts flits; on-ring/off-ring fail counts cycle×direction events. "
+        "<h1>DV200 NoC makespan</h1>",
+        "<p>Traffic is uniform AIC to the 96 HAs on the home bottom die. Makespan is "
+        "<b>max(last_done) − min(first_issue)</b> across every core that ran. "
+        "Outstanding = {} (0 means hardware_setup read 512 / write 256). "
+        "Bytes/txn = {} ({} beats at 64 B). "
         "Original src/ hashes {}.</p>".format(
             os_n, bpt, max(1, int(bpt) // 64), "match" if hash_ok else "CHANGED"),
-        "<h2>1. Top die hardware setup</h2>",
-        "<p>Reconstructed from <code>noc_setup.md</code> / <code>flowcontrol_setup.md</code>. "
-        "Two HRings, no VRing, no ConnectPoint — ring 0 and ring 1 are unreachable from each other. "
-        "Each HRing expands into 6 physical networks (req×1, rsp×2, snp×1, dat×2), 21 CS, FullRing. "
-        "AI core <code>c</code> = port <code>2c</code> (ring 0) + <code>2c+1</code> (ring 1) on the same CS index. "
-        "Even AIC ports can reach the 8 even COC ports; odd ports reach the 8 odd COC ports.</p>",
-        "<table><tr><th>item</th><th>value</th></tr>",
-        "<tr><td>rings</td><td>2 HRing × 21 CS, Topology FullRing</td></tr>",
-        "<tr><td>channels</td><td>req 1 / rsp 2 / snp 1 / dat 2</td></tr>",
-        "<tr><td>nodes per ring</td><td>10 AIC UP, 8 COC UP, CS9 RBIST / CS10 MN / CS20 DISP empty</td></tr>",
-        "<tr><td>clock</td><td>NoC 2.5 GHz (0.4 ns), AIC 1.5 GHz, L2B 2.2 GHz, flit 64 B</td></tr>",
-        "<tr><td>AIC buffers</td><td>share req13/rsp9/snp13/dat11, out 9/9/9/14, outLatency 1</td></tr>",
-        "<tr><td>COC buffers</td><td>share req/rsp/snp 14, dat 22, out 8; l1/l2 swap and ejectCbusy off</td></tr>",
-        "<tr><td>Dat extras</td><td>reservedChangeRingSlot, leaf tags CC 0/2/4/6/8 CW 1/3/5/7/9, dyn_leaf_tag_en</td></tr>",
-        "<tr><td>source FC</td><td>rate 72, credit 4, levels 8..56, window 64, timeout 128, spread 8; Static_CS = all CS</td></tr>",
-        "<tr><td>read path</td><td>AIC REQ → COC; COC returns 8×64 B DAT</td></tr>",
-        "<tr><td>write path</td><td>AIC REQ + 8 DAT → COC; COC returns 1 RSP</td></tr>",
+        "<h2>1. Documented setup used by the model</h2>",
+        "<table><tr><th>item</th><th>value</th><th>source</th></tr>",
+        "<tr><td>dies</td><td>tops 1-6 on bottom 0, tops 8-13 on bottom 7</td><td>topology.md 1.1</td></tr>",
+        "<tr><td>3DIO</td><td>8 ports 0x50-0x57 per top, 48 ports 0x100-0x12f per bottom, 1:1 links</td><td>topology.md 2.3, 3.3, 4.2</td></tr>",
+        "<tr><td>clocks</td><td>top NoC 2.5 GHz, bottom NoC and HA 1.8 GHz, AIC 1.5 GHz, mux 2.5 GHz</td><td>noc_setup.md 9, mux3dio p_frequency</td></tr>",
+        "<tr><td>HA</td><td>RX 10/13/10/13, TX 17/16/16/20, ring latency 9/2/7/2 cycles, 512 trackers, 134 GB/s</td><td>hardware_setup.md 2.6-2.8, 2.2</td></tr>",
+        "<tr><td>HBM latency</td><td>0 ns</td><td>not in the documents</td></tr>",
+        "<tr><td>AIC</td><td>read outstanding 512, write 256, 512 B request, 600 GB/s per port</td><td>hardware_setup.md 1.3</td></tr>",
+        "<tr><td>mux</td><td>rx/tx 5, pipe 20, AFIFO 6/15 each side, 32 B per 2.5 GHz cycle</td><td>noc_setup.md mux3dio, Afifo.cfg, topology.md 4.1</td></tr>",
+        "<tr><td>source FC</td><td>top Req only, 72/4/0x55555 0/8..56/64/128/8</td><td>flowcontrol_setup.md 6.1</td></tr>",
+        "<tr><td>write handshake</td><td>REQ then DAT, no DBIDResp</td><td>not described in the documents</td></tr>",
         "</table>",
         "<h3>Topology</h3>",
         "<img src='report_figs/topology.png' alt='top die topology'>",
         "<h2>2. Makespan</h2>",
-        "<p>All 10 AI cores done. Target = {}.</p>".format(html_escape(target)),
-        "<table><tr><th>op</th><th>FC off (ns)</th><th>FC on Req (ns)</th><th>FC on Req+Dat (ns)</th>"
-        "<th>Req vs off %</th><th>Req+Dat vs off %</th></tr>",
+        "<p>Target = {}. FC on enables only the documented top-die Req flow control.</p>".format(html_escape(target)),
+        "<table><tr><th>op</th><th>FC off (ns)</th><th>FC on (ns)</th><th>on vs off %</th></tr>",
     ]
 
     for op in ("read", "write"):
@@ -3218,13 +3208,12 @@ def main():
             if a in (None, 0) or b is None:
                 return ""
             return "{:.1f}".format(100.0 * (b - a) / a)
-        html.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+        on_key = "on" if "on" in flows else ("req" if "req" in flows else None)
+        html.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
             op,
-            "" if vals["off"] is None else "{:.1f}".format(vals["off"]),
-            "" if vals["req"] is None else "{:.1f}".format(vals["req"]),
-            "" if vals["req_dat"] is None else "{:.1f}".format(vals["req_dat"]),
-            delta(vals.get("off"), vals.get("req")),
-            delta(vals.get("off"), vals.get("req_dat"))))
+            "" if vals.get("off") is None else "{:.1f}".format(vals["off"]),
+            "" if on_key is None or vals.get(on_key) is None else "{:.1f}".format(vals[on_key]),
+            delta(vals.get("off"), vals.get(on_key) if on_key else None)))
     html.append("</table>")
 
     html.append("<h2>Findings</h2><ul>")
@@ -3285,7 +3274,7 @@ def main():
         html.append("</tr>")
         groups = set()
         for data in flows.values():
-            groups.update(int(r["group"]) for r in data["summary"] if int(r["group"]) <= 9)
+            groups.update(int(r["group"]) for r in data["summary"])
         for g in sorted(groups):
             html.append(f"<tr><td>C{g}</td>")
             for flow in flows_order:
@@ -3331,16 +3320,18 @@ def main():
         html.append("<p>COC ports (all 16): inject_succ {inject_succ}, inject_fail {inject_fail}, "
                     "fc_blocked {fc_blocked}, eject_succ {eject_succ}, eject_fail {eject_fail}.</p>".format(**coc))
 
-    html.append("<h2>6. Configuration notes</h2><ul>")
-    html.append("<li>Hardware <code>flowCtrl_Static_CS</code> is <code>0x55555</code> (even CS). "
-                "This reconstruction enables every CS so all 10 cores see the same FC constraint.</li>")
-    html.append("<li>AIC/COC bridge <code>freqDivision</code> is 1 (hardware AIC clock is slower). "
-                "With freqDivision=2 the inject cap is 0.5 flit/cycle and rate 72 never binds.</li>")
-    html.append("<li>Top-die 3DIO ConnectDev is omitted so each CS has a single UP NI.</li>")
-    html.append("<li>Dat <code>reservedChangeRingSlot</code> / leaf tags are off for this single-die run. "
-                "Hardware places reserved COC slots on AIC CS 0/2/4/6/8; with them on, write DAT pinned "
-                "in NI share buffers with an empty valid highway.</li>")
+    html.append("<h2>6. Parameter sources and inferences</h2>")
+    assumptions = (labeled[0][1].get("assumptions") or {}).get("assumptions") or []
+    conflicts = (labeled[0][1].get("assumptions") or {}).get("conflicts") or []
+    html.append("<p>Values below are copied from assumptions.json written by gen_config.py.</p><ul>")
+    for line in assumptions:
+        html.append("<li>{}</li>".format(html_escape(line)))
     html.append("</ul>")
+    if conflicts:
+        html.append("<p>Document conflicts, with the value the model uses:</p><ul>")
+        for line in conflicts:
+            html.append("<li>{}</li>".format(html_escape(line)))
+        html.append("</ul>")
 
     html.append("<h2>7. Provenance</h2><table><tr><th>Original file</th><th>SHA-256</th></tr>")
     for item in manifest["files"]:

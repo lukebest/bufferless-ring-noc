@@ -1,5 +1,4 @@
 #pragma once
-#include "CongestionCtrl.h"
 #include "Endpoint.h"
 #include <array>
 #include <cstdint>
@@ -46,11 +45,12 @@ struct GroupSnap {
 class TrafficGen {
  public:
     TrafficOp op = TrafficOp::Read;
-    uint32_t max_outstanding = 512;
+    // 0 selects the hardware_setup outstanding for the op: read 512, write 256.
+    uint32_t max_outstanding = 0;
     uint32_t txns_per_pair = 4;
     uint32_t bytes_per_txn = 512;
-    uint32_t beat_bytes = 64;
-    uint32_t beats_per_txn = 1;
+    uint32_t beat_bytes = kBeatBytes;
+    uint32_t beats_per_txn = 8;
     uint64_t accepted = 0;
     uint64_t completed_rsp = 0;
     uint64_t completed_dat = 0;
@@ -64,11 +64,11 @@ class TrafficGen {
     bool open_loop = false;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
-    bool dbid_mode = false;
+    uint64_t expected_uniform = 0;
     std::vector<Transaction> txns;
     std::unordered_map<uint32_t, size_t> by_id;
     std::ofstream* events = nullptr;
-    std::array<GroupSnap, 128> groups{};
+    std::array<GroupSnap, 160> groups{};
     std::string traffic_pattern = "uniform";
     uint32_t collective_root = 0;
     uint32_t collective_phase = 0;
@@ -101,7 +101,6 @@ class TrafficGen {
             uint32_t beats_left = 0;
         };
         std::vector<WriteBurst> write_q;
-        uint32_t awaiting_grant = 0;
         uint64_t rng = 0;
         std::vector<HaTarget> targets[2];
         struct PlannedTxn {
@@ -115,6 +114,12 @@ class TrafficGen {
     };
     std::vector<Core> cores;
     uint32_t next_id = 1;
+
+    uint32_t outstanding_limit() const {
+        if (max_outstanding) return max_outstanding;
+        // hardware_setup 1.3: Rd 128 x 4 ports, Wr 64 x 4 ports.
+        return op == TrafficOp::Write ? 256u : 512u;
+    }
 
     void add_core(uint32_t group, Endpoint* even, Endpoint* odd,
                   const std::vector<HaTarget>& even_tgts, const std::vector<HaTarget>& odd_tgts,
@@ -145,7 +150,8 @@ class TrafficGen {
         if (root >= ranks) throw std::runtime_error("collective root is outside rank count");
         if (pattern == "broadcast") collective_phases = 2;
         else if (pattern == "gather" || pattern == "reduce" || pattern == "allgather" ||
-                 pattern == "alltoall") collective_phases = 2;
+                 pattern == "alltoall")
+            collective_phases = 2;
         else if (pattern == "allreduce") collective_phases = 4;
         else throw std::runtime_error("unknown collective " + pattern);
         for (auto& core : cores) {
@@ -163,8 +169,7 @@ class TrafficGen {
         };
         const uint64_t stride = std::max<uint32_t>(64, bytes_per_txn);
         const uint64_t base = 0x30000000ull;
-        auto add = [&](uint32_t rank, uint32_t phase, TrafficOp operation,
-                       uint64_t cell, uint32_t peer) {
+        auto add = [&](uint32_t rank, uint32_t phase, TrafficOp operation, uint64_t cell, uint32_t peer) {
             auto& core = cores.at(rank);
             core.plans.at(phase).push_back(
                 {operation, target_for(core, cell), base + cell * stride, peer});
@@ -177,21 +182,15 @@ class TrafficGen {
             for (uint32_t rank = 0; rank < ranks; ++rank)
                 if (rank != root) add(rank, 1, TrafficOp::Read, 0, root);
         } else if (pattern == "gather" || pattern == "reduce") {
-            for (uint32_t rank = 0; rank < ranks; ++rank)
-                add(rank, 0, TrafficOp::Write, rank, rank);
-            for (uint32_t src = 0; src < ranks; ++src)
-                add(root, 1, TrafficOp::Read, src, src);
+            for (uint32_t rank = 0; rank < ranks; ++rank) add(rank, 0, TrafficOp::Write, rank, rank);
+            for (uint32_t src = 0; src < ranks; ++src) add(root, 1, TrafficOp::Read, src, src);
         } else if (pattern == "allgather") {
+            for (uint32_t rank = 0; rank < ranks; ++rank) add(rank, 0, TrafficOp::Write, rank, rank);
             for (uint32_t rank = 0; rank < ranks; ++rank)
-                add(rank, 0, TrafficOp::Write, rank, rank);
-            for (uint32_t rank = 0; rank < ranks; ++rank)
-                for (uint32_t src = 0; src < ranks; ++src)
-                    add(rank, 1, TrafficOp::Read, src, src);
+                for (uint32_t src = 0; src < ranks; ++src) add(rank, 1, TrafficOp::Read, src, src);
         } else if (pattern == "allreduce") {
-            for (uint32_t rank = 0; rank < ranks; ++rank)
-                add(rank, 0, TrafficOp::Write, rank, rank);
-            for (uint32_t src = 0; src < ranks; ++src)
-                add(root, 1, TrafficOp::Read, src, src);
+            for (uint32_t rank = 0; rank < ranks; ++rank) add(rank, 0, TrafficOp::Write, rank, rank);
+            for (uint32_t src = 0; src < ranks; ++src) add(root, 1, TrafficOp::Read, src, src);
             add(root, 2, TrafficOp::Write, ranks, root);
             for (uint32_t rank = 0; rank < ranks; ++rank)
                 if (rank != root) add(rank, 3, TrafficOp::Read, ranks, root);
@@ -211,22 +210,6 @@ class TrafficGen {
         else if (pattern == "alltoall") expected = 2ull * ranks * ranks;
         if (expected_txns != expected)
             throw std::runtime_error("collective planner transaction-count mismatch");
-        for (const auto& core : cores) {
-            uint64_t planned = 0;
-            for (const auto& phase : core.plans) {
-                std::unordered_set<std::string> unique;
-                for (const auto& txn : phase) {
-                    const std::string key =
-                        std::to_string(static_cast<int>(txn.op)) + ":" +
-                        std::to_string(txn.address);
-                    if (!unique.insert(key).second)
-                        throw std::runtime_error("duplicate collective transaction in rank phase");
-                    ++planned;
-                }
-            }
-            if (planned != core.quota)
-                throw std::runtime_error("collective planner rank quota mismatch");
-        }
     }
 
     bool all_done() const {
@@ -235,17 +218,15 @@ class TrafficGen {
         if (collective()) {
             if (collective_phase < collective_phases) return false;
             for (const auto& c : cores)
-                if (c.inflight || !c.write_q.empty() || c.awaiting_grant) return false;
+                if (c.inflight || !c.write_q.empty()) return false;
             return completed_txns == expected_txns;
         }
         for (const auto& c : cores)
-            if (c.issued < c.quota || c.inflight || !c.write_q.empty() || c.awaiting_grant)
-                return false;
+            if (c.issued < c.quota || c.inflight || !c.write_q.empty()) return false;
         return true;
     }
 
     void tick(uint64_t cycle) {
-        for (auto& core : cores) collect_grants(core);
         for (auto& core : cores) flush_write_data(core);
         for (auto& core : cores) issue(core, cycle);
         for (auto& core : cores) complete(core, cycle);
@@ -259,8 +240,8 @@ class TrafficGen {
     void advance_collective_phase() {
         if (collective_phase >= collective_phases) return;
         for (const auto& core : cores) {
-            if (core.phase_cursor < core.plans[collective_phase].size() ||
-                core.inflight || !core.write_q.empty() || core.awaiting_grant)
+            if (core.phase_cursor < core.plans[collective_phase].size() || core.inflight ||
+                !core.write_q.empty())
                 return;
         }
         ++collective_phase;
@@ -271,8 +252,8 @@ class TrafficGen {
                       uint64_t dat_lat) {
         if (!events) return;
         *events << ev << ',' << cycle << ',' << t.id << ',' << t.src_die << ',' << t.dst_die << ','
-                << t.offer << ',' << t.accepted << ',' << rsp_lat << ',' << dat_lat
-                << ",0," << t.phase << ',' << t.peer << '\n';
+                << t.offer << ',' << t.accepted << ',' << rsp_lat << ',' << dat_lat << ",0,"
+                << t.phase << ',' << t.peer << '\n';
     }
 
     void mark_done(Transaction& t, uint64_t cycle) {
@@ -292,45 +273,13 @@ class TrafficGen {
         }
     }
 
-    void collect_grants(Core& core) {
-        if (!dbid_mode) return;
-        for (Endpoint* port : core.ports) {
-            if (!port) continue;
-            while (!port->dbid_grants.empty()) {
-                auto g = port->dbid_grants.front();
-                port->dbid_grants.pop_front();
-                auto it = by_id.find(g.txn_id);
-                if (it == by_id.end()) continue;
-                const auto& t = txns[it->second];
-                core.write_q.push_back({port, t.dst_port, t.dst_die, g.txn_id, beats_per_txn});
-                if (core.awaiting_grant) --core.awaiting_grant;
-            }
-        }
-    }
-
     void flush_write_data(Core& core) {
         std::vector<Core::WriteBurst> keep;
         keep.reserve(core.write_q.size());
         for (auto burst : core.write_q) {
             while (burst.beats_left) {
-                if (!burst.port) {
-                    ++blocked;
-                    break;
-                }
-                const bool cross = burst.tgt_die != burst.port->die_id;
-                if (cross && g_bottom_dat_cap_each &&
-                    (!g_cross_dat_tokens ||
-                     (g_src_account && g_src_dat_out >= g_bottom_dat_cap_each) ||
-                     !bottom_dat_can_inject(burst.tgt_die))) {
-                    ++blocked;
-                    break;
-                }
-                if (g_congestion &&
-                    !g_congestion->admit_raw(burst.port->die_id, burst.port->raw_port, false)) {
-                    ++blocked;
-                    break;
-                }
-                if (!burst.port->chi_exist_credit(chi_interface::Dat_CHANNEL)) {
+                if (!burst.port || !burst.port->take_wr(beat_bytes) ||
+                    !burst.port->chi_exist_credit(chi_interface::Dat_CHANNEL)) {
                     ++blocked;
                     break;
                 }
@@ -340,11 +289,10 @@ class TrafficGen {
                 dat.flit_txnid = burst.txn_id;
                 dat.flit_opcode = kWriteOp;
                 if (!burst.port->try_send_dat(dat)) {
+                    burst.port->wr_bw += beat_bytes;
                     ++blocked;
                     break;
                 }
-                if (cross && g_cross_dat_tokens) --g_cross_dat_tokens;
-                if (cross && g_src_account) ++g_src_dat_out;
                 --burst.beats_left;
             }
             if (burst.beats_left) keep.push_back(burst);
@@ -360,15 +308,16 @@ class TrafficGen {
 
     void issue(Core& core, uint64_t cycle) {
         uint32_t issued_now = 0;
+        const uint32_t limit = outstanding_limit();
         if (open_loop) {
             if (!bernoulli(core, inject_prob)) return;
             ++offered;
-            if (core.inflight >= max_outstanding) {
+            if (core.inflight >= limit) {
                 ++blocked;
                 return;
             }
         }
-        while (core.inflight < max_outstanding && (open_loop || core.issued < core.quota)) {
+        while (core.inflight < limit && (open_loop || core.issued < core.quota)) {
             if (open_loop && issued_now) break;
             if (collective() &&
                 (collective_phase >= collective_phases ||
@@ -430,11 +379,6 @@ class TrafficGen {
             req.flit_addr = collective() ? address : 0x100000ull + uint64_t(t.id) * 64;
             req.flit_opcode = (txn_op == TrafficOp::Write) ? kWriteOp : kReadOp;
             req.flit_paid = beats_per_txn;
-            if (g_congestion &&
-                !g_congestion->admit_raw(port->die_id, port->raw_port, false)) {
-                ++blocked;
-                break;
-            }
             if (!port->try_send_req(req)) {
                 ++blocked;
                 break;
@@ -452,23 +396,17 @@ class TrafficGen {
             by_id[t.id] = txns.size();
             txns.push_back(t);
             record_event("accepted", cycle, t, 0, 0);
-            if (txn_op == TrafficOp::Write) {
-                if (dbid_mode) {
-                    ++core.awaiting_grant;
-                } else {
-                    core.write_q.push_back({port, tgt.encoded, tgt.die, t.id, beats_per_txn});
-                    flush_write_data(core);
-                }
-            }
+            if (txn_op == TrafficOp::Write)
+                core.write_q.push_back({port, tgt.encoded, tgt.die, t.id, beats_per_txn});
         }
     }
 
     void complete(Core& core, uint64_t cycle) {
         for (Endpoint* port : core.ports) {
             if (!port) continue;
-            while (!port->completed_txns.empty()) {
-                uint32_t id = port->completed_txns.front();
-                port->completed_txns.pop_front();
+            while (!port->completed_rsp_.empty()) {
+                uint32_t id = port->completed_rsp_.front();
+                port->completed_rsp_.pop_front();
                 auto it = by_id.find(id);
                 if (it == by_id.end()) continue;
                 auto& t = txns[it->second];
@@ -482,9 +420,10 @@ class TrafficGen {
                     record_event("rsp", cycle, t, cycle - t.accepted, 0);
                 }
             }
-            while (!port->completed_dat.empty()) {
-                uint32_t id = port->completed_dat.front();
-                port->completed_dat.pop_front();
+            while (!port->completed_dat_.empty()) {
+                if (!port->take_rd(beat_bytes)) break;
+                uint32_t id = port->completed_dat_.front();
+                port->completed_dat_.pop_front();
                 auto it = by_id.find(id);
                 if (it == by_id.end()) continue;
                 auto& t = txns[it->second];
@@ -498,8 +437,8 @@ class TrafficGen {
                                  cycle - t.accepted);
                 }
             }
-            while (!port->completed_snp.empty()) {
-                port->completed_snp.pop_front();
+            while (!port->completed_snp_.empty()) {
+                port->completed_snp_.pop_front();
                 ++completed_snp;
             }
         }

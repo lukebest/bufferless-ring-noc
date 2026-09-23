@@ -73,31 +73,28 @@ void Soc::configure(const std::string& cfg_root, const std::string& out_dir, con
     config_root = cfg_root;
     output_dir = out_dir;
     mode = run_mode;
-    die_types.assign(chi_interface::kSocDieCount, soc_platform::DIE_TYPE::UT_DIE);
-    for (uint32_t i = 0; i < chi_interface::kSocTopDieCount; ++i)
-        die_types[i] = soc_platform::DIE_TYPE::AI_TOP_DIE;
-    for (uint32_t i = 0; i < chi_interface::kSocBottomDieCount; ++i)
-        die_types[chi_interface::kSocTopDieCount + i] = soc_platform::DIE_TYPE::AI_BOTTOM_DIE;
+    die_types.assign(chi_interface::kDieIdLimit, soc_platform::DIE_TYPE::UT_DIE);
+    for (uint32_t id : chi_interface::kTopDieIds)
+        die_types[id] = soc_platform::DIE_TYPE::AI_TOP_DIE;
+    for (uint32_t id : chi_interface::kBottomDieIds)
+        die_types[id] = soc_platform::DIE_TYPE::AI_BOTTOM_DIE;
 
     die_ids.clear();
-    if (target_name == "coc" || mode == "T") {
+    if (mode == "A") {
         die_ids = {0};
-        connect_devices = true;
-        run_traffic = true;
-    } else if (mode == "A") {
-        die_ids = {12};
         connect_devices = false;
         run_traffic = false;
     } else if (mode == "B") {
-        die_ids = {0, 12};
+        die_ids = {1, 0};
         connect_devices = true;
         run_traffic = true;
     } else {
         const uint32_t ntop = std::min(top_die_count, chi_interface::kSocTopDieCount);
         std::set<uint32_t> bots;
         for (uint32_t i = 0; i < ntop; ++i) {
-            die_ids.push_back(i);
-            bots.insert(chi_interface::soc_bottom_for_top(i));
+            uint32_t top = chi_interface::kTopDieIds[i];
+            die_ids.push_back(top);
+            bots.insert(chi_interface::soc_bottom_for_top(top));
         }
         for (uint32_t b : bots) die_ids.push_back(b);
         connect_devices = true;
@@ -113,7 +110,7 @@ void Soc::construct() {
         box->type = die_types[die_id];
         const bool top = box->type == soc_platform::DIE_TYPE::AI_TOP_DIE;
         const std::string cfg = config_root + (top ? "/parameter_AI_top/" : "/parameter_AI_bottom/");
-        const double period = top ? 0.4 : (1.0 / 1.8);
+        const double period = top ? kTopNocPeriodNs : kBottomNocPeriodNs;
         const double freq = top ? 2.5 : 1.8;
         box->cfg.bind(0, die_id, box->type, cfg, period, freq, &die_types);
         const std::string many = cfg + "ring_cfg/manyring.csv";
@@ -406,10 +403,10 @@ void Soc::explicit_init(DieBox& die) {
                     if (ni) ni->m_injectFailByFc = false;
         for (uint32_t ch = 0; ch < 4; ++ch) {
             auto channel = static_cast<chi_interface::EChannelType>(ch);
-            uint32_t cap = 512;
+            uint32_t cap = 1;
             if (!bridge->NIs.empty() && !bridge->NIs[0].empty() && ch < bridge->NIs[0].size() &&
                 !bridge->NIs[0][ch].empty() && bridge->NIs[0][ch][0])
-                cap = std::max<uint32_t>(512, bridge->NIs[0][ch][0]->getCreditNum());
+                cap = std::max<uint32_t>(1, bridge->NIs[0][ch][0]->getCreditNum());
             for (uint32_t sub = 0; sub < bridge->get_chi_port(0)->sub_count(channel); ++sub)
                 bridge->get_chi_port(0)->configure_receive_capacity(channel, cap, sub);
         }
@@ -437,12 +434,8 @@ void Soc::connect() {
             auto ep = std::make_unique<Endpoint>(
                 (top ? "T" : "B") + std::to_string(die->die_id) + "_p" + std::to_string(raw),
                 role, die->die_id, raw, encoded, kSubs);
-            ep->freq_div = freq;
-            ep->service_delay = l15_latency;
-            ep->ha_service_delay = l15_latency;
-            ep->responder = (target_name == "coc" && role == EndpointRole::Coc);
             ep->beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, beat_bytes));
-            ep->configure_all_capacity(1024);
+            ep->configure_rx();
             if (!die->ring->connectDevice(ep->port(), encoded, freq, ctype, cross)) {
                 abort_note = "connectDevice failed die=" + std::to_string(die->die_id);
                 return;
@@ -452,7 +445,6 @@ void Soc::connect() {
         }
         explicit_init(*die);
     }
-    bind_control();
 }
 
 void Soc::collect_dat_nis(DieBox& die, uint32_t encoded,
@@ -491,105 +483,6 @@ void Soc::collect_dat_nis(DieBox& die, uint32_t encoded,
     }
 }
 
-void Soc::bind_control() {
-    g_congestion = &congestion;
-    const bool dbid_control =
-        cc_scheme == "dbid" || cc_scheme == "adaptive_dbid" ||
-        cc_scheme == "age_dbid" || cc_scheme == "wdrr_dbid" ||
-        cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age" ||
-        cc_scheme == "tagwdrr";
-    const bool adaptive_rate =
-        cc_scheme == "aimd" || cc_scheme == "hat" || cc_scheme == "ecn" ||
-        cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age";
-    traffic.dbid_mode = dbid_control;
-    const bool srcfc_write = (cc_scheme == "srcfc" && op_name == "write");
-    congestion.enabled = (cc_scheme == "deficit" || srcfc_write || adaptive_rate);
-    if (srcfc_write) congestion.law = "srcfc";
-    else if (cc_scheme == "deficit") congestion.law = deficit_law;
-    else if (cc_scheme == "ecn_adaptive") congestion.law = "ecn";
-    else if (cc_scheme == "aimd_age") congestion.law = "aimd";
-    else congestion.law = cc_scheme;
-    congestion.window = std::max<uint32_t>(1, deficit_window);
-    congestion.bits = std::max<uint32_t>(1, deficit_bits);
-    congestion.delay = deficit_delay;
-    congestion.min_rate = deficit_min_rate;
-    congestion.target = cc_target;
-    congestion.alpha = cc_alpha;
-    congestion.beta = cc_beta;
-    congestion.additive = cc_additive;
-    congestion.sample_stride = std::max<uint32_t>(1, cc_sample_stride);
-    congestion.domains.clear();
-    port_to_core.clear();
-    port_to_cs.clear();
-    for (auto& die : dies) {
-        if (!die->ring) continue;
-        for (auto& ep : die->endpoints) {
-            try {
-                uint32_t cs = die->ring->getCsIdFromPortId(ep->encoded_port);
-                port_to_cs[ep->encoded_port] = cs;
-                ep->my_cs = cs;
-            } catch (...) {
-            }
-            if (ep->role == EndpointRole::Aic && ep->raw_port < 20)
-                port_to_core[ep->encoded_port] = ep->die_id * 10 + ep->raw_port / 2;
-        }
-    }
-    for (auto& die : dies) {
-        for (auto& ep : die->endpoints) {
-            ep->port_to_core = &port_to_core;
-            ep->port_to_cs = &port_to_cs;
-            ep->dbid_mode = dbid_control;
-            ep->dbid_depth = std::max<uint32_t>(1, dbid_depth);
-            ep->dbid_read_depth = std::max<uint32_t>(1, dbid_read_depth);
-            ep->dbid_min_depth = std::max<uint32_t>(1, dbid_min_depth);
-            ep->dbid_max_depth = std::max(ep->dbid_min_depth, dbid_max_depth);
-            ep->dynamic_dbid_depth =
-                std::clamp(ep->dbid_depth, ep->dbid_min_depth, ep->dbid_max_depth);
-            ep->dynamic_dbid_read_depth =
-                std::clamp(ep->dbid_read_depth, ep->dbid_min_depth, ep->dbid_max_depth);
-            ep->dbid_adjust_window = std::max<uint32_t>(1, deficit_window);
-            ep->adaptive_dbid =
-                cc_scheme == "adaptive_dbid" || cc_scheme == "ecn_adaptive";
-            if (cc_scheme == "age_dbid" || cc_scheme == "aimd_age")
-                ep->dbid_policy = "age";
-            else if (cc_scheme == "wdrr_dbid" || cc_scheme == "tagwdrr")
-                ep->dbid_policy = "wdrr";
-            else
-                ep->dbid_policy = dbid_policy;
-        }
-    }
-    if (cc_scheme == "tagwin")
-        tag_cap_cur = bottom_dat_cap_each ? bottom_dat_cap_each : 384;
-    if (!congestion.enabled) return;
-    std::string side = deficit_side;
-    if (srcfc_write) side = "aic";
-    else if (side == "auto") side = (op_name == "read") ? "ha" : "aic";
-    std::vector<std::string> sides{side};
-    if (traffic_pattern != "uniform" && adaptive_rate) sides = {"aic", "ha"};
-    for (const auto& selected_side : sides) {
-        for (auto& die : dies) {
-            if (!die->ring) continue;
-            if (selected_side == "aic" && die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
-            if (selected_side == "ha" && die->type != soc_platform::DIE_TYPE::AI_BOTTOM_DIE) continue;
-            for (auto& ep : die->endpoints) {
-                uint32_t member = 0;
-                if (selected_side == "aic") {
-                    if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
-                    member = ep->raw_port / 2;
-                } else {
-                    if (ep->role != EndpointRole::Ha || ep->raw_port < 0x200 ||
-                        ep->raw_port >= 0x260)
-                        continue;
-                    member = ep->raw_port - 0x200;
-                }
-                collect_dat_nis(*die, ep->encoded_port, [&](TNetworkInterfaceBase* ni) {
-                    congestion.add_ni(die->die_id, member, ni);
-                });
-            }
-        }
-    }
-}
-
 void Soc::load_mux_cfg() {
     const std::string path = config_root + "/mux3dio.cfg";
     std::ifstream in(path);
@@ -613,22 +506,16 @@ void Soc::load_mux_cfg() {
 
 void Soc::wire_mux() {
     if (!connect_devices) return;
-    for (uint32_t top = 0; top < chi_interface::kSocTopDieCount; ++top) {
-        if (!find_die(top)) continue;
+    for (uint32_t top : die_ids) {
+        if (!chi_interface::is_top_die_id(top) || !find_die(top)) continue;
         uint32_t bot = chi_interface::soc_bottom_for_top(top);
         uint32_t local = chi_interface::soc_local_top_on_bottom(top);
         if (!find_die(bot)) continue;
         for (uint32_t i = 0; i < chi_interface::kTop3dioPerDie; ++i) {
-            auto* a = find_ep(top, 0x100 + i);
+            auto* a = find_ep(top, 0x50 + i);
             auto* b = find_ep(bot, 0x100 + local * chi_interface::kTop3dioPerDie + i);
-            if (a && b) mux.add_pair(a, b, "3dio_t" + std::to_string(top) + "_i" + std::to_string(i));
-        }
-    }
-    if (find_die(12) && find_die(13)) {
-        for (uint32_t i = 0; i < 32; ++i) {
-            auto* a = find_ep(12, i);
-            auto* b = find_ep(13, i);
-            if (a && b) mux.add_pair(a, b, "d2d_" + std::to_string(i));
+            if (a && b)
+                mux.add_pair(a, b, "3dio_t" + std::to_string(top) + "_i" + std::to_string(i));
         }
     }
 }
@@ -653,50 +540,14 @@ void Soc::program_traffic() {
     traffic.open_loop = open_loop;
     traffic.inject_prob = inject_prob;
     traffic.inject_seed = inject_seed;
-    if (target_name == "coc") {
-        for (auto& die : dies) {
-            if (die->type != soc_platform::DIE_TYPE::AI_TOP_DIE || !die->ring) continue;
-            std::vector<Endpoint*> cocs;
-            for (uint32_t p = 0x40; p <= 0x4f; ++p) {
-                if (auto* ep = find_ep(die->die_id, p)) cocs.push_back(ep);
-            }
-            for (uint32_t c = 0; c < 10; ++c) {
-                auto* even = find_ep(die->die_id, 2 * c);
-                auto* odd = find_ep(die->die_id, 2 * c + 1);
-                if (!even || !odd) continue;
-                std::vector<TrafficGen::HaTarget> even_tgts, odd_tgts;
-                for (auto* coc : cocs) {
-                    const bool even_ok =
-                        route_ok(*die, chi_interface::Req_CHANNEL, even->encoded_port, coc->encoded_port) &&
-                        route_ok(*die, chi_interface::Dat_CHANNEL, even->encoded_port, coc->encoded_port) &&
-                        route_ok(*die, chi_interface::Dat_CHANNEL, coc->encoded_port, even->encoded_port) &&
-                        route_ok(*die, chi_interface::Rsp_CHANNEL, coc->encoded_port, even->encoded_port);
-                    const bool odd_ok =
-                        route_ok(*die, chi_interface::Req_CHANNEL, odd->encoded_port, coc->encoded_port) &&
-                        route_ok(*die, chi_interface::Dat_CHANNEL, odd->encoded_port, coc->encoded_port) &&
-                        route_ok(*die, chi_interface::Dat_CHANNEL, coc->encoded_port, odd->encoded_port) &&
-                        route_ok(*die, chi_interface::Rsp_CHANNEL, coc->encoded_port, odd->encoded_port);
-                    if (even_ok) even_tgts.push_back({coc->encoded_port, die->die_id, coc->raw_port});
-                    if (odd_ok) odd_tgts.push_back({coc->encoded_port, die->die_id, coc->raw_port});
-                }
-                if (even_tgts.size() != 8 || odd_tgts.size() != 8) {
-                    abort_note = "core " + std::to_string(c) + " reachable COC even=" +
-                                 std::to_string(even_tgts.size()) + " odd=" + std::to_string(odd_tgts.size());
-                    return;
-                }
-                traffic.add_core(c, even, odd, even_tgts, odd_tgts, c, c);
-            }
-        }
-        dump_top_routes();
-        return;
-    }
+    uint32_t group = 0;
     for (auto& die : dies) {
         if (die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
         uint32_t bot = chi_interface::soc_bottom_for_top(die->die_id);
         auto* bottom = find_die(bot);
         if (!bottom) continue;
         std::vector<TrafficGen::HaTarget> targets;
-        for (uint32_t i = 0; i < 96; ++i) {
+        for (uint32_t i = 0; i < chi_interface::kHaCount; ++i) {
             uint32_t ha_raw = 0x200 + i;
             targets.push_back({bottom->cfg.catDiePortId(ha_raw), bot, ha_raw});
         }
@@ -705,17 +556,18 @@ void Soc::program_traffic() {
             auto* odd = find_ep(die->die_id, 2 * c + 1);
             if (!even || !odd) continue;
             uint32_t start = (c * 96 / 10 + die->die_id) % 96;
-            traffic.add_core(die->die_id, even, odd, targets, targets, start, start);
-            // Shared 96-HA pair quota: both ports may inject, but stop at
-            // 96*txns_per_pair (384) total. Independent per-port quotas of 384
-            // would issue 768 and miss the 46080 baseline.
+            traffic.add_core(group, even, odd, targets, targets, start, start);
+            // Both ports may inject. The core stops at 96*txns_per_pair total.
             auto& core = traffic.cores.back();
             const uint32_t per = static_cast<uint32_t>(targets.size()) * txns_per_pair;
             core.quota = per;
             core.quota_port[0] = per;
             core.quota_port[1] = per;
+            ++group;
         }
     }
+    traffic.expected_uniform =
+        static_cast<uint64_t>(traffic.cores.size()) * chi_interface::kHaCount * txns_per_pair;
     if (traffic_pattern != "uniform")
         traffic.build_collective(traffic_pattern, collective_root);
 }
@@ -763,50 +615,34 @@ void Soc::sample_occupancy() {
     samples.push_back(s);
 }
 
+bool Soc::clock_edge(double& acc, double period) {
+    acc += kSimStepNs;
+    if (acc + 1e-9 < period) return false;
+    acc -= period;
+    if (acc >= period) acc = std::fmod(acc, period);
+    return true;
+}
+
 void Soc::step() {
-    congestion.begin_tick();
-    g_cross_dat_tokens = 0;
-    for (const auto& link : mux.links)
-        if (link.stats.name.compare(0, 5, "3dio_") == 0) ++g_cross_dat_tokens;
-    if (!g_cross_dat_tokens) g_cross_dat_tokens = 1;
-    // Per-bottom cap: 48 completed 1-top B. 576 (48/top) livelocked 12-top C at 98%.
-    g_src_account = src_account;
-    g_bottom_dat_cap_each = bottom_dat_cap_each;
-    if (cc_scheme == "tagwin" && tag_cap_cur)
-        g_bottom_dat_cap_each = tag_cap_cur;
-    g_bottom_dat_cap = g_bottom_dat_cap_each * 2;
-    g_bottom_req_cap_each = 48;
-    g_soc_time += 0.2;
+    g_soc_time += kSimStepNs;
     ++ticks;
-    for (auto& die : dies)
-        for (auto& ep : die->endpoints) ep->work();
-    traffic.tick(ticks);
-    chi_interface::CHIPort::commit_all();
-    if (congestion.enabled) {
-        const double dat_cap = static_cast<double>(std::max<uint32_t>(1, bottom_dat_cap_each));
-        double bottom_pressure = 0.0;
-        for (uint32_t value : g_bottom_dat_in)
-            bottom_pressure = std::max(bottom_pressure, value / dat_cap);
-        const double mux_cap = static_cast<double>(std::max<size_t>(
-            1, mux.links.size() * std::max<uint32_t>(1, mux.rx_tx_buffer + mux.afifo_depth)));
-        congestion.mux_pressure = std::clamp(mux.occupancy() / mux_cap, 0.0, 1.0);
-        uint64_t pending = 0;
-        uint64_t responders = 0;
-        for (const auto& die : dies) {
-            for (const auto& ep : die->endpoints) {
-                if (ep->role != EndpointRole::Ha) continue;
-                ++responders;
-                pending += ep->dbid_pending.size() + ep->replies.size() +
-                           ep->write_beats_left.size();
-            }
+    const bool aic_edge = clock_edge(aic_acc_, kAicPeriodNs);
+    const bool ha_edge = clock_edge(ha_acc_, kHaPeriodNs);
+    const bool mux_edge = clock_edge(mux_acc_, kMuxPeriodNs);
+    for (auto& die : dies) {
+        for (auto& ep : die->endpoints) {
+            ep->refill_bw();
+            if (ep->role == EndpointRole::Aic || ep->role == EndpointRole::Coc)
+                ep->clock_due = aic_edge;
+            else if (ep->role == EndpointRole::Dio)
+                ep->clock_due = mux_edge;
+            else
+                ep->clock_due = ha_edge;
+            ep->work();
         }
-        const double pending_cap = static_cast<double>(
-            std::max<uint64_t>(1, responders * std::max<uint32_t>(1, dbid_max_depth)));
-        congestion.destination_pressure =
-            std::clamp(static_cast<double>(pending) / pending_cap, 0.0, 1.0);
-        congestion.global_pressure = std::max(bottom_pressure, congestion.mux_pressure);
-        congestion.apply(ticks);
     }
+    if (aic_edge) traffic.tick(ticks);
+    chi_interface::CHIPort::commit_all();
     for (auto& die : dies) {
         if (!die->ring) continue;
         for (auto* ring : die->ring->m_ringList) ring->work();
@@ -819,8 +655,7 @@ void Soc::step() {
         for (auto* b : die->ring->m_manyBridgeList) b->xfer();
         for (auto* b : die->ring->m_schedulerBridgeList) b->xfer();
     }
-    mux.tick();
-    apply_tag_controls();
+    if (mux_edge) mux.tick();
     chi_interface::CHIPort::commit_all();
     chi_interface::CHIPort::validate_all();
     if (ticks == 1 || ticks % sample_every == 0) {
@@ -850,7 +685,7 @@ void Soc::sample_groups() {
         if (!snap.first_issue && !snap.bytes_done && !snap.inflight) continue;
         GroupProgressSample s;
         s.tick = ticks;
-        s.time_ns = static_cast<double>(ticks) * 0.2;
+        s.time_ns = g_soc_time;
         s.group = g;
         s.bytes_done = snap.bytes_done;
         s.txns_done = snap.txns_done;
@@ -868,58 +703,6 @@ void Soc::run() {
             sample_groups();
             break;
         }
-    }
-}
-
-void Soc::apply_tag_controls() {
-    if (cc_scheme != "tagwin" && cc_scheme != "tagwdrr") return;
-    const uint32_t window = std::max<uint32_t>(1, deficit_window);
-    if (ticks % window) return;
-    std::unordered_map<void*, uint64_t> now_itag;
-    std::unordered_map<uint32_t, uint64_t> core_delta;
-    std::unordered_map<void*, uint64_t> etag_once;
-    for (auto& die : dies) {
-        if (!die->ring) continue;
-        for (auto& ep : die->endpoints) {
-            if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
-            const uint32_t core = die->die_id * 10 + ep->raw_port / 2;
-            collect_dat_nis(*die, ep->encoded_port, [&](totem_v2_chi_ring::TNetworkInterfaceBase* ni) {
-                if (!ni || !ni->m_pBelongCS || !ni->m_pBelongCS->m_pCsHighWay) return;
-                auto* hw = ni->m_pBelongCS->m_pCsHighWay;
-                const uint64_t cur = hw->m_itagIssuedCnt;
-                const uint64_t prev = itag_seen.count(hw) ? itag_seen[hw] : 0;
-                if (cur >= prev)
-                    core_delta[core] = std::max(core_delta[core], cur - prev);
-                now_itag[hw] = cur;
-                if (ni->m_pOutputReserve)
-                    etag_once[ni->m_pOutputReserve] = ni->m_pOutputReserve->m_etagIssuedCnt;
-            });
-        }
-    }
-    uint64_t etag = 0;
-    for (const auto& item : etag_once) etag += item.second;
-    itag_seen.swap(now_itag);
-    if (cc_scheme == "tagwdrr") {
-        for (auto& die : dies) {
-            for (auto& ep : die->endpoints) {
-                if (ep->role != EndpointRole::Ha) continue;
-                for (uint32_t src = 0; src < Endpoint::kMaxSrc; ++src) {
-                    const uint64_t d = core_delta.count(src) ? core_delta[src] : 0;
-                    ep->wdrr_weight[src] = static_cast<uint32_t>(std::min<uint64_t>(16, 1 + d));
-                }
-            }
-        }
-    }
-    if (cc_scheme == "tagwin") {
-        if (!tag_cap_cur) tag_cap_cur = bottom_dat_cap_each ? bottom_dat_cap_each : 384;
-        const uint32_t cap_max = bottom_dat_cap_each ? bottom_dat_cap_each : 384;
-        const double delta = static_cast<double>(etag >= tag_etag_prev ? etag - tag_etag_prev : 0);
-        tag_etag_prev = etag;
-        const double signal = delta / static_cast<double>(window);
-        if (signal > std::max(1.0, cc_target * 32.0))
-            tag_cap_cur = std::max(tag_cap_min, static_cast<uint32_t>(tag_cap_cur * cc_beta));
-        else if (tag_cap_cur < cap_max)
-            tag_cap_cur = std::min(cap_max, tag_cap_cur + std::max<uint32_t>(1, static_cast<uint32_t>(cc_additive * cap_max)));
     }
 }
 
@@ -947,50 +730,6 @@ void Soc::compute_steady() {
                              static_cast<double>(right->lat_n - left->lat_n);
 }
 
-void Soc::dump_cc_stats() {
-    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
-    std::filesystem::create_directories(text_dir);
-    congestion.dump(text_dir + "/cc_stats.csv");
-}
-
-void Soc::dump_dbid_stats() {
-    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
-    std::filesystem::create_directories(text_dir);
-    std::ofstream out(text_dir + "/dbid_stats.csv");
-    out << "role,die,raw,src_core,grants,wait_sum,max_wait,queue_depth_sum,schedule_ticks,"
-           "pending,outstanding,grants_issued,dynamic_write_depth,dynamic_read_depth,adjustments\n";
-    for (auto& die : dies) {
-        for (auto& ep : die->endpoints) {
-            const bool coc = ep->role == EndpointRole::Coc && ep->responder;
-            const bool ha = ep->role == EndpointRole::Ha;
-            if (!coc && !ha) continue;
-            if (!ep->dbid_mode && !ep->dbid_grants_issued) continue;
-            const char* role = ha ? "ha" : "coc";
-            bool any = false;
-            for (uint32_t src = 0; src < Endpoint::kMaxSrc; ++src) {
-                if (!ep->grants_by_src[src]) continue;
-                any = true;
-                out << role << ',' << die->die_id << ',' << ep->raw_port << ',' << src << ','
-                    << ep->grants_by_src[src] << ',' << ep->dbid_wait_sum << ','
-                    << ep->dbid_max_wait << ',' << ep->dbid_queue_depth_sum << ','
-                    << ep->dbid_schedule_ticks << ','
-                    << ep->dbid_pending.size() << ',' << ep->outstanding_grants << ','
-                    << ep->dbid_grants_issued << ',' << ep->dynamic_dbid_depth << ','
-                    << ep->dynamic_dbid_read_depth << ',' << ep->dbid_adjustments << '\n';
-            }
-            if (!any && ep->dbid_grants_issued) {
-                out << role << ',' << die->die_id << ',' << ep->raw_port << ",-1,0,"
-                    << ep->dbid_wait_sum << ',' << ep->dbid_max_wait << ','
-                    << ep->dbid_queue_depth_sum << ','
-                    << ep->dbid_schedule_ticks << ',' << ep->dbid_pending.size() << ','
-                    << ep->outstanding_grants << ',' << ep->dbid_grants_issued << ','
-                    << ep->dynamic_dbid_depth << ',' << ep->dynamic_dbid_read_depth << ','
-                    << ep->dbid_adjustments << '\n';
-            }
-        }
-    }
-}
-
 void Soc::dump_artifacts() {
     const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
     std::filesystem::create_directories(text_dir);
@@ -998,8 +737,6 @@ void Soc::dump_artifacts() {
     dump_top_routes();
     dump_ring_counts();
     dump_die_ring_summary();
-    dump_cc_stats();
-    dump_dbid_stats();
     uint64_t ha_rx_total = 0, aic_snp_total = 0;
     for (auto& die : dies)
         for (auto& ep : die->endpoints) {
@@ -1018,24 +755,6 @@ void Soc::dump_artifacts() {
     summary << "  \"traffic_pattern\": \"" << traffic_pattern << "\",\n";
     summary << "  \"collective_root\": " << collective_root << ",\n";
     summary << "  \"flow_control\": \"" << flow_control << "\",\n";
-    summary << "  \"cc_scheme\": \"" << cc_scheme << "\",\n";
-    summary << "  \"deficit_law\": \"" << deficit_law << "\",\n";
-    summary << "  \"deficit_window\": " << deficit_window << ",\n";
-    summary << "  \"deficit_bits\": " << deficit_bits << ",\n";
-    summary << "  \"deficit_delay\": " << deficit_delay << ",\n";
-    summary << "  \"deficit_min_rate\": " << deficit_min_rate << ",\n";
-    summary << "  \"cc_target\": " << cc_target << ",\n";
-    summary << "  \"cc_alpha\": " << cc_alpha << ",\n";
-    summary << "  \"cc_beta\": " << cc_beta << ",\n";
-    summary << "  \"cc_additive\": " << cc_additive << ",\n";
-    summary << "  \"dbid_depth\": " << dbid_depth << ",\n";
-    summary << "  \"dbid_read_depth\": " << dbid_read_depth << ",\n";
-    summary << "  \"dbid_min_depth\": " << dbid_min_depth << ",\n";
-    summary << "  \"dbid_max_depth\": " << dbid_max_depth << ",\n";
-    summary << "  \"dbid_policy\": \"" << dbid_policy << "\",\n";
-    summary << "  \"deficit_side\": \"" << deficit_side << "\",\n";
-    summary << "  \"cc_sample_stride\": " << cc_sample_stride << ",\n";
-    summary << "  \"bottom_dat_cap\": " << bottom_dat_cap_each << ",\n";
     summary << "  \"open_loop\": " << (open_loop ? "true" : "false") << ",\n";
     summary << "  \"inject_prob\": " << inject_prob << ",\n";
     summary << "  \"offered\": " << traffic.offered << ",\n";
@@ -1045,13 +764,12 @@ void Soc::dump_artifacts() {
     summary << "  \"offered_rate\": " << steady_offered_rate << ",\n";
     summary << "  \"goodput\": " << steady_goodput << ",\n";
     summary << "  \"avg_latency\": " << steady_avg_latency << ",\n";
-    summary << "  \"itag_policy\": \"" << itag_policy << "\",\n";
-    summary << "  \"etag_fc\": " << (etag_fc ? "true" : "false") << ",\n";
-    summary << "  \"target\": \"" << target_name << "\",\n";
-    summary << "  \"l15_latency\": " << l15_latency << ",\n";
-    summary << "  \"return_path\": \"" << (target_name == "coc"
-            ? "AIC unicast to COC L1.5 on the same top die"
-            : "HA chi_send DAT/RSP through bottom NoC to 3DIO") << "\",\n";
+    summary << "  \"target\": \"ha\",\n";
+    summary << "  \"return_path\": \"HA chi_send DAT/RSP through bottom NoC to 3DIO\",\n";
+    summary << "  \"ha_trackers\": " << kHaTrackers << ",\n";
+    summary << "  \"ha_bandwidth_B_per_ns\": " << kHaBandwidthBPerNs << ",\n";
+    summary << "  \"aic_bandwidth_B_per_ns\": " << kAicBandwidthBPerNs << ",\n";
+    summary << "  \"hbm_latency_ns\": 0,\n";
     summary << "  \"traffic\": {\"accepted\": " << traffic.accepted
             << ", \"done\": " << traffic.completed_txns
             << ", \"bytes\": " << traffic.bytes_done
@@ -1065,14 +783,13 @@ void Soc::dump_artifacts() {
             << ", \"txns_per_pair\": " << txns_per_pair
             << ", \"bytes_per_txn\": " << bytes_per_txn
             << ", \"beats_per_txn\": " << traffic.beats_per_txn
-            << ", \"outstanding\": " << max_outstanding
+            << ", \"outstanding\": " << traffic.outstanding_limit()
             << ", \"expected_txns\": "
-            << (traffic.collective() ? traffic.expected_txns
-                                     : uint64_t(top_die_count) * 10 * 96 * txns_per_pair)
+            << (traffic.collective() ? traffic.expected_txns : traffic.expected_uniform)
             << ", \"expected_bytes\": "
             << (traffic.collective()
                     ? traffic.expected_bytes
-                    : uint64_t(top_die_count) * 10 * 96 * txns_per_pair * bytes_per_txn)
+                    : traffic.expected_uniform * bytes_per_txn)
             << ", \"phases\": " << (traffic.collective() ? traffic.collective_phases : 1)
             << ", \"phase_reached\": "
             << (traffic.collective() ? traffic.collective_phase : 1) << "},\n";
@@ -1115,8 +832,13 @@ void Soc::dump_artifacts() {
         summary << "\n";
     }
     summary << "  ],\n";
-    summary << "  \"clocks\": {\"top_period\": 0.4, \"bottom_period\": " << (1.0 / 1.8)
-            << ", \"top_ghz\": 2.5, \"bottom_ghz\": 1.8},\n";
+    summary << "  \"clocks\": {\"top_period\": " << kTopNocPeriodNs
+            << ", \"bottom_period\": " << kBottomNocPeriodNs
+            << ", \"aic_period\": " << kAicPeriodNs
+            << ", \"ha_period\": " << kHaPeriodNs
+            << ", \"mux_period\": " << kMuxPeriodNs
+            << ", \"step\": " << kSimStepNs
+            << ", \"top_ghz\": 2.5, \"bottom_ghz\": 1.8, \"aic_ghz\": 1.5, \"ha_ghz\": 1.8},\n";
     summary << "  \"sub_channel_cnt\": {\"req\": 1, \"rsp\": 2, \"snp\": 1, \"dat\": 2},\n";
     summary << "  \"setup_readback\": {\n";
     if (!dies.empty() && dies[0]->ring) {
@@ -1229,13 +951,10 @@ void Soc::dump_artifacts() {
     uint64_t ha_rx = 0, ha_rev = 0, aic_snp = 0;
     for (auto& die : dies)
         for (auto& ep : die->endpoints) {
-            if (ep->role == EndpointRole::Ha) { ha_rx += ep->rx_req; ha_rev += ep->write_beats_left.size() + ep->replies.size(); }
+            if (ep->role == EndpointRole::Ha) { ha_rx += ep->rx_req; ha_rev += ep->tracked(); }
             if (ep->role == EndpointRole::Aic) aic_snp += ep->rx_snp;
         }
-    extra << "ha_rx " << ha_rx << " ha_write_open " << ha_rev << " aic_rx_snp " << aic_snp
-          << " bottom_dat_inflight " << g_bottom_dat_inflight
-          << " bot0 " << g_bottom_dat_in[0] << " bot1 " << g_bottom_dat_in[1]
-          << " req0 " << g_bottom_req_in[0] << " req1 " << g_bottom_req_in[1] << "\n";
+    extra << "ha_rx " << ha_rx << " ha_tracked " << ha_rev << " aic_rx_snp " << aic_snp << "\n";
 
     std::ofstream occ(text_dir + "/ring_occ.csv");
     occ << "die,ring,channel,cs,highway,eject_fail\n";
