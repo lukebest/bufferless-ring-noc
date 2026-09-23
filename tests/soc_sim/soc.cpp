@@ -34,7 +34,9 @@ using totem_v2_chi_ring::UP_DIRECTION;
 static const std::vector<uint32_t> kSubs{1, 2, 1, 2};
 
 static EndpointRole role_from_type(chi_interface::ENocDeviceType type, bool top, uint32_t raw) {
-    if (top && raw >= 0x100 && raw < 0x180) return EndpointRole::Dio;
+    // The reverted model treats every top-die port below 0x80 as COC.
+    // topology.md puts the 8 3DIO ports at 0x50-0x57.
+    if (top && raw >= 0x50 && raw <= 0x57) return EndpointRole::Dio;
     switch (type) {
         case chi_interface::AIC: return EndpointRole::Aic;
         case chi_interface::COC: return EndpointRole::Coc;
@@ -48,7 +50,7 @@ static EndpointRole role_from_type(chi_interface::ENocDeviceType type, bool top,
 }
 
 static chi_interface::ENocDeviceType connect_type(bool top, uint32_t raw, chi_interface::ENocDeviceType by_port) {
-    if (top && raw >= 0x100 && raw < 0x180) return chi_interface::T_3DIO;
+    if (top && raw >= 0x50 && raw <= 0x57) return chi_interface::T_3DIO;
     if (by_port != chi_interface::DEVICE_TYPE_NUM) return by_port;
     if (top && raw < 0x40) return chi_interface::AIC;
     if (top && raw < 0x80) return chi_interface::COC;

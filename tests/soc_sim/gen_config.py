@@ -41,9 +41,9 @@ ASSUMPTIONS = [
     "Inference, remaining HA: port 0x200+i hangs 1x2 UP on V-ring pair 12+2*(i%8) at the lowest free CS >= 5.",
     "Inference, remaining 3DIO: one port on each unused H-ring pair at the highest common CS, then the rest round-robin onto V-ring pairs at the lowest free UP CS that is not 0 or the last CS.",
     "Inference, remaining D2U 0x23-0x29: 1x2 on the lowest free CS 16 or 18 of an adjacent V pair. DOWN is used only on a CS that already has UP.",
-    "Inference, ConnectPoint: the four noc_setup.md samples are placed first. Then every V ring is linked to H rings 8, 9, 10 and 11, because noc_setup.md 5.5 and generateVringDetourRouter require those links. Remaining UP slots add one connect point per other H/V pair, then a second (cc and cw). Two connect points on every pair do not fit.",
+    "Inference, ConnectPoint: the four noc_setup.md samples are placed first. Then every V ring is linked to H rings 8, 9, 10 and 11, because noc_setup.md 5.5 and generateVringDetourRouter require those links. Every other H/V pair gets one connect point before any pair gets a second. 2-hop 3DIO to HA uses one mapped H ring, so a missing pair leaves m_isCanArrived false and TBridge asserts.",
     "Inference, link latency: ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 (mid of 2-4) and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8 (mids of 1-7 and 3-13) and no weight 50. Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One unspecified H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency.",
-    "3DIO split is off (topology.md section 8). AIC/COC/HA split keys are omitted so the model default (singleSplit) applies. Measured with 512-outstanding, 1 txn per HA, 5000-20000 ticks: 1-top read and write accept 260 REQ and complete 0; 12-top read accepts 3120 and completes 0, with and without top Req flow control. Every accepted REQ stays in an AIC share buffer (depth 13) and highway occupancy stays 0. The model drains a share buffer only when doubleSplitEn is set. That override is not in the documents, so it is not applied.",
+    "3DIO split stays off (topology.md section 8): both singleSplitEn and doubleSplitEn are false, so share goes straight to the input head. AIC, COC, HA and SLLC set singleSplitEn false and doubleSplitEn true. With the model default (singleSplit, share buffer on) every accepted REQ stayed in the share buffer and highway occupancy stayed 0; the share buffer is forwarded only when doubleSplitEn is set.",
     "SLLC maxSplitNum is 2 because the documented l1SwapDirection is 2 and TPortConfig asserts that pair. insertAfterRemoval is set wherever l1SwapEn is true, for the same assert.",
     "HA partition 0 and 1 use topology.md 4.4. Partitions 2-15 round-robin the 8 links of the destination top. 3DioPortIdx is not applied: the reverted model has no per-flit ring pin and uses dualRingRR.",
     "Bottom-to-bottom D2D is not wired. topology.md does not list those links.",
@@ -112,9 +112,10 @@ def wrr(ring_ids):
 
 
 def write_port_tomls(cfg: Path):
-    # noc_setup.md 6.1. Split keys omitted: model default is singleSplit.
+    # Share buffer is forwarded only when doubleSplitEn is set and singleSplitEn is off.
     write(cfg / "port_aic.toml", toml_base(
         insertAfterRemoval=True, itagThreshold=64, shareBufferEn=True,
+        singleSplitEn=False, doubleSplitEn=True,
         inLatency=0, outLatency=1, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
     ) + channel_section("req", shareBufferDepth=13, maxSplitNum=2, outputBufferDepth=9) +
         channel_section("rsp", shareBufferDepth=9, maxSplitNum=2, outputBufferDepth=9) +
@@ -123,6 +124,7 @@ def write_port_tomls(cfg: Path):
 
     write(cfg / "port_coc.toml", toml_base(
         insertAfterRemoval=True, shareBufferEn=True, broadcastSplitEn=True,
+        singleSplitEn=False, doubleSplitEn=True,
         inLatency=1, outLatency=1, outputBufferDepth=8, ejectCbusyEn=False,
         l1SwapEn=False, l2SwapEn=False,
     ) + channel_section("req", shareBufferDepth=14, maxSplitNum=1) +
@@ -133,6 +135,7 @@ def write_port_tomls(cfg: Path):
     ha_wrr = wrr([12, 14, 16, 18, 20, 22, 24, 26])
     ha_common = toml_base(
         insertAfterRemoval=True, shareBufferEn=True, shareBufferDepth=14,
+        singleSplitEn=False, doubleSplitEn=True,
         inLatency=2, dualRingRRFlag=True, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         ha_special_routing=False,
     )
@@ -152,6 +155,7 @@ def write_port_tomls(cfg: Path):
     # asserts for l1SwapDirection 2 / l1SwapEn.
     sllc_common = toml_base(
         insertAfterRemoval=True, shareBufferEn=True, maxSplitNum=2,
+        singleSplitEn=False, doubleSplitEn=True,
         l1SwapEn=True, l1SwapDirection=2, l1SwapEnterByIngress=False, l1SwapExitByIngress=False,
         l1SwapEnterByOutBuffer=True, l1SwapOutBufferThLow=9, l1SwapOutBufferThHigh=11,
         l2SwapEn=True, l2SwapInOutTh=64, l2SwapDuration=42, ejectCbusyEn=False,
@@ -517,16 +521,35 @@ def generate_bottom(out: Path):
     if missing_detour:
         raise RuntimeError("no slot for detour ConnectPoint " + str(missing_detour[:8]))
 
-    # Fill connect points on whatever UP slots the devices left.
+    # One ConnectPoint on every H/V pair. 2-hop 3DIO↔HA routing uses one
+    # specific H ring, so a missing pair makes TBridge assert m_isCanArrived.
+    # A second point is placed only after every pair has the first.
+    missing_pair = []
     for h in range(12):
         for v in range(12, 28):
-            while pairs.get((h, v), 0) < 2:
-                hcs = occ.free(h, "UP")
-                vcs = occ.free(v, "UP")
-                if hcs is None or vcs is None:
-                    break
-                src_cfg, dst_cfg = (cc, cw) if pairs.get((h, v), 0) % 2 == 0 else (cw, cc)
-                add_cp(h, hcs, v, vcs, src_cfg, dst_cfg, "ConnectPoint-inferred")
+            if pairs.get((h, v), 0):
+                continue
+            hcs = occ.free(h, "UP")
+            vcs = occ.free(v, "UP")
+            if hcs is None or vcs is None:
+                missing_pair.append((h, v, hcs, vcs))
+                continue
+            src_cfg, dst_cfg = (cc, cw) if (h + v) % 2 == 0 else (cw, cc)
+            add_cp(h, hcs, v, vcs, src_cfg, dst_cfg, "ConnectPoint-inferred")
+    if missing_pair:
+        raise RuntimeError("no slot for H/V ConnectPoint " + str(missing_pair[:8]))
+    for h in range(12):
+        for v in range(12, 28):
+            if pairs.get((h, v), 0) >= 2:
+                continue
+            hcs = occ.free(h, "UP")
+            vcs = occ.free(v, "UP")
+            if hcs is None:
+                break
+            if vcs is None:
+                continue
+            src_cfg, dst_cfg = (cw, cc) if pairs.get((h, v), 0) % 2 == 0 else (cc, cw)
+            add_cp(h, hcs, v, vcs, src_cfg, dst_cfg, "ConnectPoint-second")
 
     # A DOWN port on a CS with no UP crashes tryLocalToWay.
     down_only = []
