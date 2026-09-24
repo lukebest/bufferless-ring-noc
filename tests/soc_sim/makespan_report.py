@@ -2940,6 +2940,175 @@ def emit_collapse_report(labeled, out: Path, hash_ok):
     return 0
 
 
+AREA_DENOM = 100000.0
+PARETO_SCENES = ("uniform_read", "uniform_write", "hotspot_read", "hotspot_write")
+
+
+def pareto4_components(meta, summary):
+    """Weighted state bits. The unmodified NoC is 1.0. Formulas are listed in the report."""
+    scheme = meta.get("scheme") or summary.get("cc_scheme") or "off"
+    if scheme in ("none", "off"):
+        scheme = "off"
+    aic = 120  # 12 top dies x 10 cores
+    ha = 96
+    depth = max(1, int(summary.get("dbid_depth") or meta.get("dbid_depth") or 8))
+    read_depth = max(1, int(summary.get("dbid_read_depth") or meta.get("dbid_read_depth") or 2))
+    dbid_depth = max(depth, read_depth)
+    bits = max(1, int(summary.get("deficit_bits") or 6))
+    delay = max(0, int(summary.get("deficit_delay") or 3))
+    rows = []
+
+    def add(name, value):
+        rows.append((name, float(value)))
+
+    def add_rate(kind):
+        add(f"{kind} 每成员采样与速率状态", aic * (2 * 64 + 2 * 32 + 4 * 64 + 1))
+        add(f"{kind} EWMA/乘加/比较", aic * 5 * 64)
+
+    def add_dbid(policy):
+        add("HA pending 队列项", ha * dbid_depth * 160)
+        add("授权数与游标", ha * (2 * 32 + 4 * 64))
+        if policy == "age":
+            add("Age 比较", ha * dbid_depth * 64)
+        elif policy == "wdrr":
+            add("128 源 WDRR deficit", ha * 128 * (64 + 1))
+            add("WDRR 仲裁", ha * 128 * 16)
+
+    if scheme == "srcfc":
+        add("每核令牌与额度", aic * (24 + 16 + 6))
+    elif scheme == "deficit":
+        add("赤字/速率寄存器", aic * (64 + 32 + bits + 64 + 64 + 1))
+        add("延迟快照", aic * bits * max(1, delay))
+    elif scheme == "dbid":
+        add_dbid("fcfs")
+    elif scheme in ("aimd_t20", "aimd"):
+        add_rate("AIMD")
+    elif scheme in ("hat_t50", "hat"):
+        add_rate("HAT")
+    elif scheme in ("ecn_t25", "ecn"):
+        add_rate("ECN")
+    elif scheme == "adbid_m32":
+        add_dbid("fcfs")
+        add("动态深度寄存器", ha * 4 * 6 + ha * 6 * 64)
+    elif scheme == "age_d8":
+        add_dbid("age")
+    elif scheme == "wdrr_d4":
+        add_dbid("wdrr")
+    elif scheme == "ecn_adbid":
+        add_rate("ECN")
+        add_dbid("fcfs")
+        add("动态深度寄存器", ha * 4 * 6 + ha * 6 * 64)
+    elif scheme == "aimd_age":
+        add_rate("AIMD")
+        add_dbid("age")
+    elif scheme == "tagwin":
+        add_rate("tagwin/AIMD")
+        add("e-tag 计数采样", aic * 64)
+    elif scheme == "tagwdrr":
+        add_dbid("wdrr")
+        add("i-tag 计数采样", aic * 64)
+    elif scheme == "itag_age":
+        add("每 CS i-tag 计数，最多 itagMaxTags", 2 * 21 * 2 * 16)
+        add("age 比较器", 2 * 21 * 8)
+    elif scheme == "itag_deficit":
+        add("每 CS 滑窗 succ/fail", 2 * 21 * 2 * 64)
+        add("阈值比较器", 2 * 21 * 16)
+    elif scheme == "etag_fc":
+        add("每 NI e-tag 滑窗与级别比较", (120 + 96) * (64 + 16))
+        add("额外 reserve 槽", (120 + 96) * 8)
+    return rows
+
+
+def emit_pareto4_report(labeled, out: Path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for key, data in labeled:
+        meta = data.get("meta") or {}
+        summary = data.get("stage_sum") or {}
+        traffic = summary.get("traffic") or {}
+        scenario = meta.get("scenario") or ""
+        scheme = meta.get("scheme") or summary.get("cc_scheme") or "off"
+        if not scenario and key:
+            for name in PARETO_SCENES:
+                if str(key).startswith(name):
+                    scenario = name
+                    scheme = str(key)[len(name) + 1:]
+                    break
+        parts = pareto4_components(meta, summary)
+        area = 1.0 + sum(v for _, v in parts) / AREA_DENOM
+        done = traffic.get("done")
+        expected = traffic.get("expected_txns")
+        valid = (not summary.get("abort_note") and done is not None and expected is not None
+                 and int(done) == int(expected) and int(done) > 0)
+        rows.append({
+            "scenario": scenario, "scheme": scheme, "label": key,
+            "area": area, "parts": parts,
+            "makespan": global_makespan(data.get("summary") or []) if valid else None,
+            "done": done, "expected": expected,
+            "abort": summary.get("abort_note") or "",
+            "valid": valid,
+        })
+
+    def front(items):
+        keep = []
+        for row in items:
+            dominated = any(
+                other["area"] <= row["area"] and other["makespan"] <= row["makespan"]
+                and (other["area"] < row["area"] or other["makespan"] < row["makespan"])
+                for other in items if other is not row)
+            if not dominated:
+                keep.append(row)
+        return sorted(keep, key=lambda r: r["area"])
+
+    html = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>四场景 Pareto</title>",
+            "<style>body{font-family:sans-serif;max-width:1100px;margin:24px auto}"
+            "table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px}"
+            "img{max-width:100%}</style></head><body>",
+            "<h1>四场景 makespan 与面积</h1>",
+            "<p>热点：每个请求以 0.5 的概率打到 HA 分区 0（0x200–0x205），其余在 96 个 HA 上均匀。"
+            "tagwin 用 e-tag 压力对源端注入率做 AIMD，不再使用已删除的 bottom DAT 上限。"
+            "srcfc / deficit / AIMD / HAT / ECN 使用实验流控参数 112/2/3/16/64，并打开 Dat 通道，"
+            "与文档里的 --flow-control on 不是同一套配置。面积 1.0 是不加这些状态的 NoC。</p>",
+            "<p><a href='../noc_load_curve_hw/report.html'>goodput–注入率曲线</a></p>"]
+    for scene in PARETO_SCENES:
+        items = [r for r in rows if r["scenario"] == scene and r["valid"] and r["makespan"]]
+        fig, ax = plt.subplots(figsize=(8, 5))
+        if items:
+            ax.scatter([r["area"] for r in items], [r["makespan"] for r in items])
+            for r in items:
+                ax.annotate(r["scheme"], (r["area"], r["makespan"]), fontsize=7)
+            edge = front(items)
+            if len(edge) >= 2:
+                ax.plot([r["area"] for r in edge], [r["makespan"] for r in edge], "-")
+        ax.set_xlabel("面积代理（无额外状态 = 1）")
+        ax.set_ylabel("makespan (ns)")
+        ax.set_title(scene)
+        fig.tight_layout()
+        name = f"pareto_{scene}.png"
+        fig.savefig(figs / name)
+        plt.close(fig)
+        html.append(f"<h2>{scene}</h2><img src='report_figs/{name}'>")
+        html.append("<table><tr><th>方案</th><th>面积</th><th>makespan ns</th><th>完成</th><th>有效</th><th>面积分项</th></tr>")
+        for r in sorted([x for x in rows if x["scenario"] == scene], key=lambda z: z["area"]):
+            ms = "" if r["makespan"] is None else f"{r['makespan']:.1f}"
+            parts = "; ".join(f"{n}={v:.0f}" for n, v in r["parts"]) or "无"
+            html.append(
+                f"<tr><td>{html_escape(str(r['scheme']))}</td><td>{r['area']:.4f}</td><td>{ms}</td>"
+                f"<td>{r['done']}/{r['expected']}</td><td>{'是' if r['valid'] else '否'}</td>"
+                f"<td>{html_escape(parts)}</td></tr>")
+        html.append("</table>")
+    html.append("</body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", nargs="?", type=Path)
@@ -2965,6 +3134,8 @@ def main():
                         help="uniform/collective congestion-control Pareto report")
     parser.add_argument("--load-curve", action="store_true",
                         help="open-loop offered-load goodput curves")
+    parser.add_argument("--pareto4", action="store_true",
+                        help="four-scenario makespan/area Pareto")
     parser.add_argument("--collapse-pareto", action="store_true",
                         help="collapse-region scheme comparison")
     parser.add_argument("--output", type=Path)
@@ -2991,6 +3162,14 @@ def main():
     if not labeled:
         parser.error("need a run_dir or labeled --read-off/--read-req/... or --run")
 
+    if args.pareto4:
+        if args.output:
+            out = args.output
+        elif args.run_dir:
+            out = args.run_dir.resolve() / "report.html"
+        else:
+            out = Path("report.html")
+        return emit_pareto4_report(labeled, out)
     if args.load_curve:
         if args.output:
             out = args.output

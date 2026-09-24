@@ -26,6 +26,7 @@ class TReserveState {
     vector<bool> m_inputSlotsReserved;  //whether an input port successfully gets a free slot
     vector<uint64_t> m_tagTime;
     uint32_t m_tagNum;         //number of inputs have reserved
+    uint64_t m_etagIssuedCnt = 0;
     uint32_t m_preGrantInput;  //record the previous input port who has reserved this port for this slot
     bool m_isHalfRing;
     TCrossStation *m_top = nullptr;

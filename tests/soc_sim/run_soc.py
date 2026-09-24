@@ -169,11 +169,21 @@ def build(sanitize: bool, jobs: int):
     return executable, build_dir, record
 
 
-def generate_config(output: Path, flow: str):
+def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
+                    itag_max_tags=1, itag_age_boost=4, itag_window=64,
+                    etag_fc=False, etag_max_slots=1):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
-               "--output", str(output), "--flow-control", flow]
+               "--output", str(output), "--flow-control", flow,
+               "--fc-profile", profile,
+               "--itag-policy", itag_policy,
+               "--itag-max-tags", str(itag_max_tags),
+               "--itag-age-boost", str(itag_age_boost),
+               "--itag-window", str(itag_window),
+               "--etag-max-slots", str(etag_max_slots)]
+    if etag_fc:
+        command.append("--etag-fc")
     if subprocess.call(command):
         raise RuntimeError("gen_config.py failed")
     mux = {
@@ -205,7 +215,25 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
     if args.open_loop:
         command.append("--open-loop")
     command += ["--inject-prob", str(args.inject_prob),
-                "--inject-seed", str(args.inject_seed)]
+                "--inject-seed", str(args.inject_seed),
+                "--hotspot-frac", str(getattr(args, "hotspot_frac", 0)),
+                "--hotspot-partition", str(getattr(args, "hotspot_partition", 0)),
+                "--cc-scheme", getattr(args, "cc_scheme", "none"),
+                "--deficit-law", getattr(args, "deficit_law", "drr"),
+                "--deficit-side", getattr(args, "deficit_side", "auto"),
+                "--deficit-window", str(getattr(args, "deficit_window", 64)),
+                "--deficit-bits", str(getattr(args, "deficit_bits", 6)),
+                "--deficit-delay", str(getattr(args, "deficit_delay", 3)),
+                "--deficit-min-rate", str(getattr(args, "deficit_min_rate", 0.25)),
+                "--cc-target", str(getattr(args, "cc_target", 0.20)),
+                "--cc-alpha", str(getattr(args, "cc_alpha", 0.25)),
+                "--cc-beta", str(getattr(args, "cc_beta", 0.75)),
+                "--cc-additive", str(getattr(args, "cc_additive", 0.05)),
+                "--dbid-depth", str(getattr(args, "dbid_depth", 8)),
+                "--dbid-read-depth", str(getattr(args, "dbid_read_depth", 2)),
+                "--dbid-min-depth", str(getattr(args, "dbid_min_depth", 1)),
+                "--dbid-max-depth", str(getattr(args, "dbid_max_depth", 32)),
+                "--dbid-policy", getattr(args, "dbid_policy", "fcfs")]
     log = stage_dir / "soc_sim.log"
     progress = stage_dir / "out" / "heartbeat.txt"
     code = bounded(command, REPO, log, timeout=timeout, env=env,
@@ -243,8 +271,27 @@ def main():
     parser.add_argument("--cycles", type=int, default=200000)
     parser.add_argument("--timeout", type=int, default=7200)
     parser.add_argument("--build-only", action="store_true")
+    parser.add_argument("--hotspot-frac", type=float, default=0.0)
+    parser.add_argument("--hotspot-partition", type=int, default=0)
+    parser.add_argument("--cc-scheme", default="none")
+    parser.add_argument("--deficit-law", default="drr")
+    parser.add_argument("--deficit-side", default="auto")
+    parser.add_argument("--deficit-window", type=int, default=64)
+    parser.add_argument("--deficit-bits", type=int, default=6)
+    parser.add_argument("--deficit-delay", type=int, default=3)
+    parser.add_argument("--deficit-min-rate", type=float, default=0.25)
+    parser.add_argument("--cc-target", type=float, default=0.20)
+    parser.add_argument("--cc-alpha", type=float, default=0.25)
+    parser.add_argument("--cc-beta", type=float, default=0.75)
+    parser.add_argument("--cc-additive", type=float, default=0.05)
+    parser.add_argument("--dbid-depth", type=int, default=8)
+    parser.add_argument("--dbid-read-depth", type=int, default=2)
+    parser.add_argument("--dbid-min-depth", type=int, default=1)
+    parser.add_argument("--dbid-max-depth", type=int, default=32)
+    parser.add_argument("--dbid-policy", default="fcfs")
     parser.add_argument("--batch-load-curve", action="store_true")
     parser.add_argument("--batch-collapse-calib", action="store_true")
+    parser.add_argument("--batch-pareto4", action="store_true")
     parser.add_argument("--batch-workers", type=int, default=6)
     args = parser.parse_args()
     if args.jobs < 1 or args.jobs > 16:
@@ -257,7 +304,7 @@ def main():
         return 0
     now = datetime.datetime.now(datetime.timezone.utc)
     run_dir = (args.output or OUT_ROOT / now.strftime("%Y%m%dT%H%M%S%fZ")).resolve()
-    resume = run_dir.exists() and (args.batch_load_curve or args.batch_collapse_calib)
+    resume = run_dir.exists() and (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -296,7 +343,7 @@ def main():
             cmd.extend(extra_args)
         return subprocess.call(cmd)
 
-    if args.batch_load_curve or args.batch_collapse_calib:
+    if args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4:
         from collapse_batch import run_mode
         return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
                         write_payload, emit_report)

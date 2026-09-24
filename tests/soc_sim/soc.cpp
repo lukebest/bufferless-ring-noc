@@ -570,8 +570,132 @@ void Soc::program_traffic() {
     }
     traffic.expected_uniform =
         static_cast<uint64_t>(traffic.cores.size()) * chi_interface::kHaCount * txns_per_pair;
+    traffic.hotspot_frac = hotspot_frac;
+    traffic.hotspot_partition = hotspot_partition;
+    traffic.congestion = &congestion;
     if (traffic_pattern != "uniform")
         traffic.build_collective(traffic_pattern, collective_root);
+    bind_control();
+}
+
+void Soc::bind_control() {
+    g_congestion = &congestion;
+    const bool dbid_control =
+        cc_scheme == "dbid" || cc_scheme == "adaptive_dbid" || cc_scheme == "age_dbid" ||
+        cc_scheme == "wdrr_dbid" || cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age" ||
+        cc_scheme == "tagwdrr";
+    const bool adaptive_rate =
+        cc_scheme == "aimd" || cc_scheme == "hat" || cc_scheme == "ecn" ||
+        cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age" || cc_scheme == "tagwin";
+    traffic.dbid_mode = dbid_control;
+    const bool srcfc_write = (cc_scheme == "srcfc" && op_name == "write");
+    congestion.enabled = (cc_scheme == "deficit" || srcfc_write || adaptive_rate);
+    if (srcfc_write) congestion.law = "srcfc";
+    else if (cc_scheme == "deficit") congestion.law = deficit_law;
+    else if (cc_scheme == "ecn_adaptive") congestion.law = "ecn";
+    else if (cc_scheme == "aimd_age") congestion.law = "aimd";
+    else congestion.law = cc_scheme;
+    congestion.window = std::max<uint32_t>(1, deficit_window);
+    congestion.bits = std::max<uint32_t>(1, deficit_bits);
+    congestion.delay = deficit_delay;
+    congestion.min_rate = deficit_min_rate;
+    congestion.target = cc_target;
+    congestion.alpha = cc_alpha;
+    congestion.beta = cc_beta;
+    congestion.additive = cc_additive;
+    congestion.sample_stride = std::max<uint32_t>(1, cc_sample_stride);
+    congestion.domains.clear();
+    port_to_core.clear();
+    for (const auto& core : traffic.cores) {
+        for (Endpoint* port : core.ports) {
+            if (port) port_to_core[port->encoded_port] = core.rank;
+        }
+    }
+    for (auto& die : dies) {
+        for (auto& ep : die->endpoints) {
+            ep->port_to_core = &port_to_core;
+            ep->dbid_mode = dbid_control;
+            ep->dbid_depth = std::max<uint32_t>(1, dbid_depth);
+            ep->dbid_read_depth = std::max<uint32_t>(1, dbid_read_depth);
+            ep->dbid_min_depth = std::max<uint32_t>(1, dbid_min_depth);
+            ep->dbid_max_depth = std::max(ep->dbid_min_depth, dbid_max_depth);
+            ep->dynamic_dbid_depth = std::clamp(ep->dbid_depth, ep->dbid_min_depth, ep->dbid_max_depth);
+            ep->dynamic_dbid_read_depth =
+                std::clamp(ep->dbid_read_depth, ep->dbid_min_depth, ep->dbid_max_depth);
+            ep->dbid_adjust_window = std::max<uint32_t>(1, deficit_window);
+            ep->adaptive_dbid = cc_scheme == "adaptive_dbid" || cc_scheme == "ecn_adaptive";
+            if (cc_scheme == "age_dbid" || cc_scheme == "aimd_age") ep->dbid_policy = "age";
+            else if (cc_scheme == "wdrr_dbid" || cc_scheme == "tagwdrr") ep->dbid_policy = "wdrr";
+            else ep->dbid_policy = dbid_policy;
+        }
+    }
+    if (!congestion.enabled) return;
+    std::string side = deficit_side;
+    if (srcfc_write || cc_scheme == "tagwin") side = "aic";
+    else if (side == "auto") side = (op_name == "read") ? "ha" : "aic";
+    for (auto& die : dies) {
+        if (!die->ring) continue;
+        if (side == "aic" && die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
+        if (side == "ha" && die->type != soc_platform::DIE_TYPE::AI_BOTTOM_DIE) continue;
+        for (auto& ep : die->endpoints) {
+            uint32_t member = 0;
+            if (side == "aic") {
+                if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
+                auto it = port_to_core.find(ep->encoded_port);
+                member = it == port_to_core.end() ? ep->raw_port / 2 : it->second;
+            } else {
+                if (ep->role != EndpointRole::Ha || ep->raw_port < 0x200 || ep->raw_port >= 0x260)
+                    continue;
+                member = ep->raw_port - 0x200;
+            }
+            collect_dat_nis(*die, ep->encoded_port, [&](totem_v2_chi_ring::TNetworkInterfaceBase* ni) {
+                congestion.add_ni(die->die_id, member, ni);
+            });
+        }
+    }
+}
+
+void Soc::apply_tag_controls() {
+    if (cc_scheme != "tagwin" && cc_scheme != "tagwdrr") return;
+    const uint32_t window = std::max<uint32_t>(1, deficit_window);
+    if (ticks % window) return;
+    std::unordered_map<uint32_t, uint64_t> core_delta;
+    std::unordered_map<void*, uint64_t> etag_once;
+    std::unordered_map<void*, uint64_t> now_itag;
+    for (auto& die : dies) {
+        if (!die->ring) continue;
+        for (auto& ep : die->endpoints) {
+            if (ep->role != EndpointRole::Aic || ep->raw_port >= 20) continue;
+            auto cit = port_to_core.find(ep->encoded_port);
+            const uint32_t core = cit == port_to_core.end() ? 0 : cit->second;
+            collect_dat_nis(*die, ep->encoded_port, [&](totem_v2_chi_ring::TNetworkInterfaceBase* ni) {
+                if (!ni || !ni->m_pBelongCS || !ni->m_pBelongCS->m_pCsHighWay) return;
+                auto* hw = ni->m_pBelongCS->m_pCsHighWay;
+                const uint64_t cur = hw->m_itagIssuedCnt;
+                const uint64_t prev = itag_seen_.count(hw) ? itag_seen_[hw] : 0;
+                if (cur >= prev) core_delta[core] = std::max(core_delta[core], cur - prev);
+                now_itag[hw] = cur;
+                if (ni->m_pOutputReserve)
+                    etag_once[ni->m_pOutputReserve] = ni->m_pOutputReserve->m_etagIssuedCnt;
+            });
+        }
+    }
+    uint64_t etag = 0;
+    for (const auto& item : etag_once) etag += item.second;
+    itag_seen_.swap(now_itag);
+    const double delta = static_cast<double>(etag >= tag_etag_prev_ ? etag - tag_etag_prev_ : 0);
+    tag_etag_prev_ = etag;
+    congestion.etag_pressure = std::clamp(delta / static_cast<double>(window) / 8.0, 0.0, 1.0);
+    if (cc_scheme == "tagwdrr") {
+        for (auto& die : dies)
+            for (auto& ep : die->endpoints) {
+                if (ep->role != EndpointRole::Ha) continue;
+                for (uint32_t src = 0; src < Endpoint::kMaxSrc; ++src) {
+                    const uint64_t d = core_delta.count(src) ? core_delta[src] : 0;
+                    ep->wdrr_weight[src] = static_cast<uint32_t>(std::min<uint64_t>(16, 1 + d));
+                }
+            }
+    }
 }
 
 void Soc::sample_occupancy() {
@@ -643,7 +767,29 @@ void Soc::step() {
             ep->work();
         }
     }
-    if (aic_edge) traffic.tick(ticks);
+    uint32_t ha_tracked_max = 0;
+    uint32_t ha_n = 0;
+    for (auto& die : dies)
+        for (auto& ep : die->endpoints)
+            if (ep->role == EndpointRole::Ha) {
+                ha_tracked_max = std::max(ha_tracked_max, ep->tracked());
+                ++ha_n;
+            }
+    congestion.destination_pressure = ha_n ? std::clamp(ha_tracked_max / double(kHaTrackers), 0.0, 1.0) : 0;
+    uint64_t mux_used = 0;
+    for (const auto& link : mux.links) {
+        mux_used += link.req_ab.size() + link.req_ba.size();
+        mux_used += link.dat_ab.size() + link.dat_ba.size();
+    }
+    const double mux_cap = std::max<double>(1, mux.links.size() * mux.occupancy() * 2);
+    congestion.mux_pressure = std::clamp(mux_used / mux_cap, 0.0, 1.0);
+    congestion.global_pressure = std::max(congestion.destination_pressure, congestion.mux_pressure);
+    if (aic_edge) {
+        congestion.begin_tick();
+        traffic.tick(ticks);
+    }
+    congestion.apply(ticks);
+    apply_tag_controls();
     chi_interface::CHIPort::commit_all();
     for (auto& die : dies) {
         if (!die->ring) continue;
@@ -708,6 +854,27 @@ void Soc::run() {
     }
 }
 
+void Soc::dump_cc_stats() {
+    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
+    std::filesystem::create_directories(text_dir);
+    congestion.dump(text_dir + "/cc_stats.csv");
+}
+
+void Soc::dump_dbid_stats() {
+    const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
+    std::filesystem::create_directories(text_dir);
+    std::ofstream out(text_dir + "/dbid_stats.csv");
+    out << "die,raw,grants,wait_sum,max_wait,queue_depth_sum,schedule_ticks,pending,issued,adjustments\n";
+    for (auto& die : dies)
+        for (auto& ep : die->endpoints) {
+            if (!ep->dbid_mode && !ep->dbid_grants_issued) continue;
+            out << ep->die_id << ',' << ep->raw_port << ',' << ep->dbid_grants_issued << ','
+                << ep->dbid_wait_sum << ',' << ep->dbid_max_wait << ',' << ep->dbid_queue_depth_sum
+                << ',' << ep->dbid_schedule_ticks << ',' << ep->dbid_pending.size() << ','
+                << ep->outstanding_grants << ',' << ep->dbid_adjustments << '\n';
+        }
+}
+
 void Soc::compute_steady() {
     steady_offered_rate = 0;
     steady_goodput = 0;
@@ -739,6 +906,8 @@ void Soc::dump_artifacts() {
     dump_top_routes();
     dump_ring_counts();
     dump_die_ring_summary();
+    dump_cc_stats();
+    dump_dbid_stats();
     uint64_t ha_rx_total = 0, aic_snp_total = 0;
     for (auto& die : dies)
         for (auto& ep : die->endpoints) {
@@ -757,6 +926,24 @@ void Soc::dump_artifacts() {
     summary << "  \"traffic_pattern\": \"" << traffic_pattern << "\",\n";
     summary << "  \"collective_root\": " << collective_root << ",\n";
     summary << "  \"flow_control\": \"" << flow_control << "\",\n";
+    summary << "  \"cc_scheme\": \"" << cc_scheme << "\",\n";
+    summary << "  \"deficit_law\": \"" << deficit_law << "\",\n";
+    summary << "  \"deficit_window\": " << deficit_window << ",\n";
+    summary << "  \"deficit_bits\": " << deficit_bits << ",\n";
+    summary << "  \"deficit_delay\": " << deficit_delay << ",\n";
+    summary << "  \"deficit_min_rate\": " << deficit_min_rate << ",\n";
+    summary << "  \"deficit_side\": \"" << deficit_side << "\",\n";
+    summary << "  \"cc_target\": " << cc_target << ",\n";
+    summary << "  \"cc_alpha\": " << cc_alpha << ",\n";
+    summary << "  \"cc_beta\": " << cc_beta << ",\n";
+    summary << "  \"cc_additive\": " << cc_additive << ",\n";
+    summary << "  \"dbid_depth\": " << dbid_depth << ",\n";
+    summary << "  \"dbid_read_depth\": " << dbid_read_depth << ",\n";
+    summary << "  \"dbid_min_depth\": " << dbid_min_depth << ",\n";
+    summary << "  \"dbid_max_depth\": " << dbid_max_depth << ",\n";
+    summary << "  \"dbid_policy\": \"" << dbid_policy << "\",\n";
+    summary << "  \"hotspot_frac\": " << hotspot_frac << ",\n";
+    summary << "  \"hotspot_partition\": " << hotspot_partition << ",\n";
     summary << "  \"open_loop\": " << (open_loop ? "true" : "false") << ",\n";
     summary << "  \"inject_prob\": " << inject_prob << ",\n";
     summary << "  \"offered\": " << traffic.offered << ",\n";

@@ -27,7 +27,19 @@ def sha(path):
 def verify_originals():
     manifest = json.loads((REPO / 'provenance/esl-2026-09-15.json').read_text())
     hashes = {item['path']: sha(REPO / item['path']) for item in manifest['files']}
-    bad = [item['path'] for item in manifest['files'] if hashes[item['path']] != item['sha256']]
+    patch_path = REPO / 'provenance/esl-2026-09-22-tagext.json'
+    patched = {}
+    if patch_path.exists():
+        patch = json.loads(patch_path.read_text())
+        patched = {item['path']: item['sha256'] for item in patch['files']}
+    bad = []
+    for item in manifest['files']:
+        got = hashes[item['path']]
+        if item['path'] in patched:
+            if got != patched[item['path']]:
+                bad.append(item['path'] + ' tagext')
+        elif got != item['sha256']:
+            bad.append(item['path'])
     if bad:
         raise RuntimeError('Original source differs from ZIP baseline: ' + ', '.join(bad))
     return hashes

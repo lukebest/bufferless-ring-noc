@@ -3,6 +3,7 @@
 #include "CHIPort.h"
 #include "ChiModule.h"
 #include "TDaw.h++"
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <string>
@@ -57,6 +58,43 @@ class Endpoint : public chi_public_modules::ChiModule {
     std::deque<chi_interface::CHIRspInfo> ingress_rsp;
     std::deque<chi_interface::CHISnpInfo> ingress_snp;
     std::deque<chi_interface::CHIDatInfo> ingress_dat;
+    // Experimental DBID layer. Off unless a DBID-family scheme is selected.
+    bool dbid_mode = false;
+    uint32_t dbid_depth = 8;
+    uint32_t dbid_read_depth = 2;
+    uint32_t dbid_min_depth = 1;
+    uint32_t dbid_max_depth = 32;
+    uint32_t dbid_adjust_window = 64;
+    uint32_t dynamic_dbid_depth = 8;
+    uint32_t dynamic_dbid_read_depth = 2;
+    bool adaptive_dbid = false;
+    std::string dbid_policy = "fcfs";
+    static constexpr uint32_t kMaxSrc = 160;
+    static constexpr uint32_t kDbidOp = 2;
+    uint32_t my_cs = 0;
+    const std::unordered_map<uint32_t, uint32_t>* port_to_core = nullptr;
+    struct PendingWrite {
+        chi_interface::CHIReqInfo req{};
+        uint32_t src_core = 0;
+        uint32_t hop_dist = 0;
+        uint64_t arrive_tick = 0;
+    };
+    std::deque<PendingWrite> dbid_pending;
+    std::deque<uint32_t> dbid_grants;
+    uint32_t outstanding_grants = 0;
+    uint32_t rr_cursor = 0;
+    uint32_t grants_by_src[kMaxSrc] = {};
+    int64_t wdrr_deficit[kMaxSrc] = {};
+    uint32_t wdrr_weight[kMaxSrc] = {};
+    uint32_t wdrr_quantum = 8;
+    uint64_t dbid_grants_issued = 0;
+    uint64_t dbid_wait_sum = 0;
+    uint64_t dbid_max_wait = 0;
+    uint64_t dbid_queue_depth_sum = 0;
+    uint64_t dbid_schedule_ticks = 0;
+    uint64_t dbid_adjustments = 0;
+    uint64_t dbid_last_adjust_grants = 0;
+    uint64_t dbid_last_adjust_wait = 0;
 
     Endpoint(std::string name, EndpointRole r, uint32_t die, uint32_t raw, uint32_t encoded,
              const std::vector<uint32_t>& subs)
@@ -171,12 +209,14 @@ class Endpoint : public chi_public_modules::ChiModule {
     void work_phase() override {
         if (!clock_due) return;
         drain_noc();
+        schedule_dbid();
         service_replies();
         grant_credits();
     }
 
     uint32_t tracked() const {
-        return static_cast<uint32_t>(held_.size() + replies_.size() + write_beats_left_.size());
+        return static_cast<uint32_t>(held_.size() + replies_.size() + write_beats_left_.size() +
+                                     dbid_pending.size());
     }
 
  private:
@@ -253,6 +293,134 @@ class Endpoint : public chi_public_modules::ChiModule {
         else enqueue_write_comp(req);
     }
 
+    int pick_dbid_index() {
+        if (dbid_pending.empty()) return -1;
+        if (dbid_policy == "rr") {
+            for (uint32_t n = 0; n < kMaxSrc; ++n) {
+                uint32_t src = (rr_cursor + n) % kMaxSrc;
+                for (size_t i = 0; i < dbid_pending.size(); ++i)
+                    if (dbid_pending[i].src_core == src) return static_cast<int>(i);
+            }
+            return 0;
+        }
+        if (dbid_policy == "age" || dbid_policy == "far") {
+            size_t best = 0;
+            uint64_t now = static_cast<uint64_t>(g_soc_time);
+            auto score = [&](const PendingWrite& p) {
+                uint64_t age = now >= p.arrive_tick ? now - p.arrive_tick : 0;
+                return dbid_policy == "far" ? p.hop_dist : age;
+            };
+            for (size_t i = 1; i < dbid_pending.size(); ++i)
+                if (score(dbid_pending[i]) > score(dbid_pending[best])) best = i;
+            return static_cast<int>(best);
+        }
+        if (dbid_policy == "wdrr") {
+            bool active[kMaxSrc] = {};
+            for (const auto& pending : dbid_pending)
+                if (pending.src_core < kMaxSrc) active[pending.src_core] = true;
+            for (uint32_t src = 0; src < kMaxSrc; ++src)
+                if (active[src]) {
+                    const uint32_t w = wdrr_weight[src] ? wdrr_weight[src] : 1;
+                    wdrr_deficit[src] = std::min<int64_t>(
+                        wdrr_deficit[src] + int64_t(wdrr_quantum) * w,
+                        int64_t(wdrr_quantum) * 32 * w);
+                }
+            size_t best = 0;
+            for (size_t i = 1; i < dbid_pending.size(); ++i) {
+                int64_t da = dbid_pending[i].src_core < kMaxSrc
+                                 ? wdrr_deficit[dbid_pending[i].src_core] : 0;
+                int64_t db = dbid_pending[best].src_core < kMaxSrc
+                                 ? wdrr_deficit[dbid_pending[best].src_core] : 0;
+                if (da > db) best = i;
+            }
+            return static_cast<int>(best);
+        }
+        if (dbid_policy == "maxdef") {
+            size_t best = 0;
+            for (size_t i = 1; i < dbid_pending.size(); ++i) {
+                uint32_t ga = dbid_pending[i].src_core < kMaxSrc
+                                  ? grants_by_src[dbid_pending[i].src_core] : 0;
+                uint32_t gb = dbid_pending[best].src_core < kMaxSrc
+                                  ? grants_by_src[dbid_pending[best].src_core] : 0;
+                if (ga < gb) best = i;
+            }
+            return static_cast<int>(best);
+        }
+        return 0;
+    }
+
+    void schedule_dbid() {
+        if (!dbid_mode || role != EndpointRole::Ha) return;
+        ++dbid_schedule_ticks;
+        dbid_queue_depth_sum += dbid_pending.size();
+        if (adaptive_dbid && dbid_schedule_ticks % std::max<uint32_t>(1, dbid_adjust_window) == 0) {
+            const bool read_phase =
+                !dbid_pending.empty() && dbid_pending.front().req.flit_opcode != kWriteOp;
+            uint32_t& depth = read_phase ? dynamic_dbid_read_depth : dynamic_dbid_depth;
+            uint64_t grant_delta = dbid_grants_issued - dbid_last_adjust_grants;
+            uint64_t wait_delta = dbid_wait_sum - dbid_last_adjust_wait;
+            double avg_wait = grant_delta ? static_cast<double>(wait_delta) / grant_delta : 0.0;
+            if (dbid_pending.size() > std::max<size_t>(2, size_t(depth) * 2) ||
+                avg_wait > 8.0 * kHaPeriodNs) {
+                depth = std::max(dbid_min_depth, depth * 3 / 4);
+            } else if (!dbid_pending.empty() && grant_delta >= depth) {
+                depth = std::min(dbid_max_depth, depth + 1);
+            }
+            dbid_last_adjust_grants = dbid_grants_issued;
+            dbid_last_adjust_wait = dbid_wait_sum;
+            ++dbid_adjustments;
+        }
+        const bool write_pending =
+            !dbid_pending.empty() && dbid_pending.front().req.flit_opcode == kWriteOp;
+        const uint32_t depth = adaptive_dbid
+                                   ? (write_pending ? dynamic_dbid_depth : dynamic_dbid_read_depth)
+                                   : (write_pending ? dbid_depth : dbid_read_depth);
+        while (outstanding_grants < depth && !dbid_pending.empty()) {
+            int idx = pick_dbid_index();
+            if (idx < 0) break;
+            PendingWrite pw = dbid_pending[static_cast<size_t>(idx)];
+            dbid_pending.erase(dbid_pending.begin() + idx);
+            if (pw.req.flit_opcode == kWriteOp) {
+                if (!chi_exist_credit(chi_interface::Rsp_CHANNEL)) {
+                    dbid_pending.insert(dbid_pending.begin() + idx, pw);
+                    break;
+                }
+                chi_interface::CHIRspInfo rsp{};
+                rsp.flit_srcid = encoded_port;
+                rsp.flit_tgtid = pw.req.flit_srcid;
+                rsp.flit_txnid = pw.req.flit_txnid;
+                rsp.flit_addr = pw.req.flit_addr;
+                rsp.flit_opcode = kDbidOp;
+                reset_route(rsp);
+                chi_send_rsp(rsp);
+                ++tx_rsp;
+                ++outstanding_grants;
+                accept_write_req(pw.req);
+            } else {
+                ++outstanding_grants;
+                uint32_t beats = pw.req.flit_paid ? pw.req.flit_paid : beats_per_txn;
+                if (!beats) beats = 1;
+                PendingReply reply;
+                reply.ready_ns = g_soc_time;
+                reply.dat_beats = beats;
+                reply.req = pw.req;
+                replies_.push_back(reply);
+            }
+            ++dbid_grants_issued;
+            if (pw.src_core < kMaxSrc) ++grants_by_src[pw.src_core];
+            if (dbid_policy == "wdrr" && pw.src_core < kMaxSrc)
+                wdrr_deficit[pw.src_core] -= static_cast<int64_t>(
+                    std::max<uint32_t>(1, pw.req.flit_paid));
+            uint64_t now = static_cast<uint64_t>(g_soc_time);
+            if (now >= pw.arrive_tick) {
+                uint64_t wait = now - pw.arrive_tick;
+                dbid_wait_sum += wait;
+                dbid_max_wait = std::max(dbid_max_wait, wait);
+            }
+            if (dbid_policy == "rr") rr_cursor = (pw.src_core + 1) % kMaxSrc;
+        }
+    }
+
     void enqueue_write_comp(const chi_interface::CHIReqInfo& req) {
         PendingReply reply;
         reply.ready_ns = g_soc_time + ha_delay_ns(chi_interface::Rsp_CHANNEL);
@@ -268,6 +436,18 @@ class Endpoint : public chi_public_modules::ChiModule {
             held_.pop_front();
             if (held.ready_ns > g_soc_time) {
                 keep.push_back(held);
+                continue;
+            }
+            if (dbid_mode) {
+                PendingWrite pw;
+                pw.req = held.req;
+                pw.arrive_tick = static_cast<uint64_t>(g_soc_time);
+                if (port_to_core) {
+                    auto it = port_to_core->find(held.req.flit_srcid);
+                    if (it != port_to_core->end()) pw.src_core = it->second;
+                }
+                pw.hop_dist = pw.src_core;
+                dbid_pending.push_back(pw);
                 continue;
             }
             if (held.req.flit_opcode == kWriteOp) {
@@ -311,8 +491,10 @@ class Endpoint : public chi_public_modules::ChiModule {
                     ingress_rsp.size() < rx_depth_[1]) &&
                    chi_get_flit(chi_interface::Rsp_CHANNEL, &rsp, 0, sub)) {
                 ++rx_rsp;
-                if (role == EndpointRole::Aic || role == EndpointRole::Coc)
-                    completed_rsp_.push_back(rsp.flit_txnid);
+                if (role == EndpointRole::Aic || role == EndpointRole::Coc) {
+                    if (rsp.flit_opcode == kDbidOp) dbid_grants.push_back(rsp.flit_txnid);
+                    else completed_rsp_.push_back(rsp.flit_txnid);
+                }
                 else if (role == EndpointRole::Dio || role == EndpointRole::Sllc)
                     ingress_rsp.push_back(rsp);
             }
@@ -402,6 +584,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                 }
             }
             if (reply.send_rsp || reply.dat_beats) keep.push_back(reply);
+            else if (dbid_mode && outstanding_grants) --outstanding_grants;
         }
         replies_.swap(keep);
     }

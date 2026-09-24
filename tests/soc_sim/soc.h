@@ -1,4 +1,5 @@
 #pragma once
+#include "CongestionCtrl.h"
 #include "Endpoint.h"
 #include "Mux3dio.h"
 #include "TDaw.h++"
@@ -79,6 +80,27 @@ class Soc {
     bool open_loop = false;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
+    double hotspot_frac = 0;
+    uint32_t hotspot_partition = 0;
+    std::string cc_scheme = "none";
+    std::string deficit_law = "drr";
+    std::string deficit_side = "auto";
+    std::string dbid_policy = "fcfs";
+    uint32_t deficit_window = 64;
+    uint32_t deficit_bits = 6;
+    uint32_t deficit_delay = 3;
+    double deficit_min_rate = 0.25;
+    double cc_target = 0.20;
+    double cc_alpha = 0.25;
+    double cc_beta = 0.75;
+    double cc_additive = 0.05;
+    uint32_t cc_sample_stride = 25;
+    uint32_t dbid_depth = 8;
+    uint32_t dbid_read_depth = 2;
+    uint32_t dbid_min_depth = 1;
+    uint32_t dbid_max_depth = 32;
+    CongestionCtrl congestion;
+    std::unordered_map<uint32_t, uint32_t> port_to_core;
     double steady_offered_rate = 0;
     double steady_goodput = 0;
     double steady_avg_latency = 0;
@@ -123,7 +145,13 @@ class Soc {
                          const std::function<void(totem_v2_chi_ring::TNetworkInterfaceBase*)>& fn);
     void sample_occupancy();
     void sample_groups();
+    void bind_control();
+    void apply_tag_controls();
+    void dump_cc_stats();
+    void dump_dbid_stats();
     void explicit_init(DieBox& die);
+    std::unordered_map<void*, uint64_t> itag_seen_;
+    uint64_t tag_etag_prev_ = 0;
     bool route_ok(DieBox& die, uint32_t channel, uint32_t src_enc, uint32_t dst_enc) const;
     static bool clock_edge(double& acc, double period);
 };

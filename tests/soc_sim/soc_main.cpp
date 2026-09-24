@@ -26,6 +26,24 @@ int main(int argc, char** argv) {
     bool open_loop = false;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
+    double hotspot_frac = 0;
+    uint32_t hotspot_partition = 0;
+    std::string cc_scheme = "none";
+    std::string deficit_law = "drr";
+    std::string deficit_side = "auto";
+    std::string dbid_policy = "fcfs";
+    uint32_t deficit_window = 64;
+    uint32_t deficit_bits = 6;
+    uint32_t deficit_delay = 3;
+    double deficit_min_rate = 0.25;
+    double cc_target = 0.20;
+    double cc_alpha = 0.25;
+    double cc_beta = 0.75;
+    double cc_additive = 0.05;
+    uint32_t dbid_depth = 8;
+    uint32_t dbid_read_depth = 2;
+    uint32_t dbid_min_depth = 1;
+    uint32_t dbid_max_depth = 32;
     for (int i = 1; i < argc; ++i) {
         auto take = [&](const char* key) {
             if (std::strcmp(argv[i], key) || i + 1 >= argc) return false;
@@ -49,6 +67,32 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--open-loop")) open_loop = true;
         else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
         else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
+        else if (take("--hotspot-frac")) hotspot_frac = std::strtod(argv[i], nullptr);
+        else if (take("--hotspot-partition"))
+            hotspot_partition = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--cc-scheme")) cc_scheme = argv[i];
+        else if (take("--deficit-law")) deficit_law = argv[i];
+        else if (take("--deficit-side")) deficit_side = argv[i];
+        else if (take("--deficit-window"))
+            deficit_window = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--deficit-bits"))
+            deficit_bits = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--deficit-delay"))
+            deficit_delay = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--deficit-min-rate")) deficit_min_rate = std::strtod(argv[i], nullptr);
+        else if (take("--cc-target")) cc_target = std::strtod(argv[i], nullptr);
+        else if (take("--cc-alpha")) cc_alpha = std::strtod(argv[i], nullptr);
+        else if (take("--cc-beta")) cc_beta = std::strtod(argv[i], nullptr);
+        else if (take("--cc-additive")) cc_additive = std::strtod(argv[i], nullptr);
+        else if (take("--dbid-depth"))
+            dbid_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dbid-read-depth"))
+            dbid_read_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dbid-min-depth"))
+            dbid_min_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dbid-max-depth"))
+            dbid_max_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dbid-policy")) dbid_policy = argv[i];
         else {
             std::cerr << "unknown argument " << argv[i] << "\n";
             return 2;
@@ -108,6 +152,24 @@ int main(int argc, char** argv) {
     soc.open_loop = open_loop;
     soc.inject_prob = inject_prob;
     soc.inject_seed = inject_seed;
+    soc.hotspot_frac = hotspot_frac;
+    soc.hotspot_partition = hotspot_partition;
+    soc.cc_scheme = cc_scheme;
+    soc.deficit_law = deficit_law;
+    soc.deficit_side = deficit_side;
+    soc.deficit_window = deficit_window;
+    soc.deficit_bits = deficit_bits;
+    soc.deficit_delay = deficit_delay;
+    soc.deficit_min_rate = deficit_min_rate;
+    soc.cc_target = cc_target;
+    soc.cc_alpha = cc_alpha;
+    soc.cc_beta = cc_beta;
+    soc.cc_additive = cc_additive;
+    soc.dbid_depth = dbid_depth;
+    soc.dbid_read_depth = dbid_read_depth;
+    soc.dbid_min_depth = dbid_min_depth;
+    soc.dbid_max_depth = dbid_max_depth;
+    soc.dbid_policy = dbid_policy;
     soc.configure(config, output, mode);
     std::ofstream events((text_dir / "events.csv").string());
     events << "event,cycle,id,src_die,dst_die,offer,accepted,rsp_lat,dat_lat,snp_lat,phase,peer\n";

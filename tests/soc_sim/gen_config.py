@@ -111,12 +111,26 @@ def wrr(ring_ids):
     )
 
 
-def write_port_tomls(cfg: Path):
+def itag_kwargs(policy, max_tags, age_boost, window):
+    code = {"fixed": 0, "age": 1, "deficit": 2}.get(policy, 0)
+    if not code:
+        return {}
+    return {
+        "itagPolicy": code,
+        "itagMaxTags": max_tags,
+        "itagAgeBoost": age_boost,
+        "itagWindow": window,
+    }
+
+
+def write_port_tomls(cfg: Path, itag=None):
+    itag = itag or {}
     # Share buffer is forwarded only when doubleSplitEn is set and singleSplitEn is off.
     write(cfg / "port_aic.toml", toml_base(
         insertAfterRemoval=True, itagThreshold=64, shareBufferEn=True,
         singleSplitEn=False, doubleSplitEn=True,
         inLatency=0, outLatency=1, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
+        **itag,
     ) + channel_section("req", shareBufferDepth=13, maxSplitNum=2, outputBufferDepth=9) +
         channel_section("rsp", shareBufferDepth=9, maxSplitNum=2, outputBufferDepth=9) +
         channel_section("snp", shareBufferDepth=13, maxSplitNum=2, outputBufferDepth=9) +
@@ -127,6 +141,7 @@ def write_port_tomls(cfg: Path):
         singleSplitEn=False, doubleSplitEn=True,
         inLatency=1, outLatency=1, outputBufferDepth=8, ejectCbusyEn=False,
         l1SwapEn=False, l2SwapEn=False,
+        **itag,
     ) + channel_section("req", shareBufferDepth=14, maxSplitNum=1) +
         channel_section("rsp", shareBufferDepth=14, maxSplitNum=2) +
         channel_section("snp", shareBufferDepth=14, maxSplitNum=1) +
@@ -138,6 +153,7 @@ def write_port_tomls(cfg: Path):
         singleSplitEn=False, doubleSplitEn=True,
         inLatency=2, dualRingRRFlag=True, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         ha_special_routing=False,
+        **itag,
     )
     ha_ch = (channel_section("req", maxSplitNum=2, outputBufferDepth=10, outLatency=1) +
              channel_section("rsp", maxSplitNum=2, outputBufferDepth=6, outLatency=2) +
@@ -159,6 +175,7 @@ def write_port_tomls(cfg: Path):
         l1SwapEn=True, l1SwapDirection=2, l1SwapEnterByIngress=False, l1SwapExitByIngress=False,
         l1SwapEnterByOutBuffer=True, l1SwapOutBufferThLow=9, l1SwapOutBufferThHigh=11,
         l2SwapEn=True, l2SwapInOutTh=64, l2SwapDuration=42, ejectCbusyEn=False,
+        **itag,
     )
     d2d_wrr = wrr(list(range(12, 28)))
     write(cfg / "port_sllc_d2d.toml", sllc_common + d2d_wrr +
@@ -178,6 +195,7 @@ def write_port_tomls(cfg: Path):
         singleSplitEn=False, doubleSplitEn=False, splitBufferDepth=0,
         inLatency=2, outLatency=2, dualRingRRFlag=True,
         ejectCbusyEn=False, bufCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
+        **itag,
     ) + dio_wrr +
         channel_section("req", shareBufferDepth=18, maxSplitNum=2, outputBufferDepth=9) +
         channel_section("rsp", shareBufferDepth=14, maxSplitNum=2, outputBufferDepth=9) +
@@ -200,16 +218,28 @@ def write_port_tomls(cfg: Path):
           channel_section("dat", l1SwapDirection=1, maxSplitNum=1))
 
 
-def flow_req_overlay(enabled: bool):
+EXP_FC = {
+    "rate": 112,
+    "credit": 2,
+    "window": 16,
+    "timeout": 64,
+    "spread": 3,
+    "level": "8 16 24 32 40 48 56",
+    "static_cs": "0x1fffff 0",
+}
+
+
+def flow_req_overlay(enabled: bool, table=None):
+    table = table or FC
     return [
         "flowCtrl_En true" if enabled else "flowCtrl_En false",
-        f"flowCtrl_Static_Rate {FC['rate']}",
-        f"flowCtrl_Credit {FC['credit']}",
-        f"flowCtrl_Static_CS {FC['static_cs']}",
-        f"flowCtrlLevel {FC['level']}",
-        f"flowCtrlWindow {FC['window']}",
-        f"flowCtrlTimeoutLine {FC['timeout']}",
-        f"flowCtrlSpreadCnt {FC['spread']}",
+        f"flowCtrl_Static_Rate {table['rate']}",
+        f"flowCtrl_Credit {table['credit']}",
+        f"flowCtrl_Static_CS {table['static_cs']}",
+        f"flowCtrlLevel {table['level']}",
+        f"flowCtrlWindow {table['window']}",
+        f"flowCtrlTimeoutLine {table['timeout']}",
+        f"flowCtrlSpreadCnt {table['spread']}",
     ]
 
 
@@ -263,9 +293,10 @@ class Occupancy:
         return (ring, cs, "UP") in self.used
 
 
-def generate_top(out: Path, flow_req: bool):
+def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None):
     cfg = out / "parameter_AI_top" / "ring_cfg"
-    write_port_tomls(cfg)
+    write_port_tomls(cfg, itag)
+    fc_table = fc_table or FC
     aic = str(cfg / "port_aic.toml")
     coc = str(cfg / "port_coc.toml")
     dio = str(cfg / "port_3dio.toml")
@@ -315,9 +346,9 @@ def generate_top(out: Path, flow_req: bool):
         write(cfg / f"Network_parameter{ring}.csv",
               "\n".join([f"CS_NUM {TOP_CS}", f"Node_list  {node_list(TOP_CS)}", "Topology FullRing"] +
                         link_lines(TOP_CS, lats, weights)))
-        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req)))
+        write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req, fc_table)))
         # noc_setup.md 3.2 Dat leaf tags. Not a flow-control enable.
-        write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join([
+        dat_lines = [
             "reservedChangeRingSlot true",
             "sta_leaf_tag_cc_cs 0 2 4 6 8",
             "sta_leaf_tag_cw_cs 1 3 5 7 9",
@@ -325,14 +356,23 @@ def generate_top(out: Path, flow_req: bool):
             "dyn_leaf_tag_monitor_window 100",
             "dyn_leaf_tag_th 80 90 95",
             "dyn_leaf_tag_num 1 2 3",
-        ]))
+        ]
+        if dat_fc:
+            dat_lines += flow_req_overlay(True, fc_table)
+        if etag:
+            dat_lines += [
+                "etagFcEn true",
+                f"etagMaxReserveSlots {etag['slots']}",
+                "etagFcLevel " + " ".join(str(v) for v in etag["levels"]),
+            ]
+        write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat_lines))
     return {"aic": sorted(aic_map), "coc": sorted(coc_map), "3dio": dio_ports,
             "flowCtrl_En_req": flow_req}
 
 
-def generate_bottom(out: Path):
+def generate_bottom(out: Path, itag=None, etag=None):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
-    write_port_tomls(cfg)
+    write_port_tomls(cfg, itag)
     ha = str(cfg / "port_ha.toml")
     ha_sp = str(cfg / "port_ha_special_routing.toml")
     d2d = str(cfg / "port_sllc_d2d.toml")
@@ -590,9 +630,14 @@ def generate_bottom(out: Path):
             lats = [4] * n
             weights = [8] * n
             lats = even_sum(lats, 1, 7, set())
-        write(cfg / f"Network_parameter{ring}.csv",
-              "\n".join([f"CS_NUM {n}", f"Node_list  {node_list(n)}", "Topology FullRing"] +
-                        link_lines(n, lats, weights)))
+        ring_lines = [f"CS_NUM {n}", f"Node_list  {node_list(n)}", "Topology FullRing"] + link_lines(n, lats, weights)
+        if etag:
+            ring_lines += [
+                "etagFcEn true",
+                f"etagMaxReserveSlots {etag['slots']}",
+                "etagFcLevel " + " ".join(str(v) for v in etag["levels"]),
+            ]
+        write(cfg / f"Network_parameter{ring}.csv", "\n".join(ring_lines))
 
     covered = sum(1 for v in pairs.values() if v)
     return {
@@ -612,17 +657,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=REPO / "artifacts/soc_sim/config")
     parser.add_argument("--flow-control", choices=("off", "on"), default="off")
+    parser.add_argument("--fc-profile", choices=("hardware", "experiment_srcfc"), default="hardware")
+    parser.add_argument("--itag-policy", choices=("fixed", "age", "deficit"), default="fixed")
+    parser.add_argument("--itag-max-tags", type=int, default=1)
+    parser.add_argument("--itag-age-boost", type=int, default=4)
+    parser.add_argument("--itag-window", type=int, default=64)
+    parser.add_argument("--etag-fc", action="store_true")
+    parser.add_argument("--etag-max-slots", type=int, default=1)
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    flow_req = args.flow_control == "on"
-    top = generate_top(out, flow_req)
-    bot = generate_bottom(out)
+    experiment = args.fc_profile == "experiment_srcfc"
+    flow_req = args.flow_control == "on" or experiment
+    fc_table = EXP_FC if experiment else FC
+    itag = itag_kwargs(args.itag_policy, args.itag_max_tags, args.itag_age_boost, args.itag_window)
+    etag = {"slots": args.etag_max_slots, "levels": [1, 2, 4, 8]} if args.etag_fc else None
+    top = generate_top(out, flow_req, fc_table, experiment, itag, etag)
+    bot = generate_bottom(out, itag, etag)
     record = {
         "source_documents": ["topology.md", "noc_setup.md", "flowcontrol_setup.md", "hardware_setup.md"],
         "assumptions": ASSUMPTIONS,
         "flow_control": args.flow_control,
-        "flowCtrl": FC,
+        "fc_profile": args.fc_profile,
+        "itag_policy": args.itag_policy,
+        "etag_fc": args.etag_fc,
+        "flowCtrl": fc_table,
         "flow_control_scope": {
             "top_req_rings": [0, 1] if flow_req else [],
             "top_dat_rings": [],

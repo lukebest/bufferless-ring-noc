@@ -65,6 +65,7 @@ bool TReserveState::tryToTag(uint32_t inputId, uint64_t cTime) {
         m_tagNum++;
         m_inputsTag.at(inputId) = true;
         m_tagTime.at(inputId) = cTime;
+        ++m_etagIssuedCnt;
         return true;
     }
 }

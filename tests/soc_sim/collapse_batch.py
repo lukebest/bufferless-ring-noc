@@ -36,15 +36,58 @@ def _base(label, **extra):
 
 
 def load_jobs():
+    # Hardware outstanding (0). Ten log-spaced inject probabilities.
     jobs = []
     for op in ("read", "write"):
-        for outstanding in (0, 64, 512, 4096):
-            for prob in PROBS:
-                jobs.append(_base(
-                    f"{op}_o{outstanding}_p{prob:.6g}",
-                    op=op, outstanding=outstanding,
-                    open_loop=True, inject_prob=prob,
-                    traffic_pattern="uniform"))
+        for prob in PROBS:
+            jobs.append(_base(
+                f"{op}_p{prob:.6g}",
+                op=op, outstanding=0,
+                open_loop=True, inject_prob=prob,
+                traffic_pattern="uniform"))
+    return jobs
+
+
+SCHEMES = [
+    ("off", {}),
+    ("srcfc", {"cc_scheme": "srcfc", "fc_profile": "experiment_srcfc"}),
+    ("deficit", {"cc_scheme": "deficit", "deficit_law": "fixed", "deficit_window": 64,
+                 "fc_profile": "experiment_srcfc"}),
+    ("dbid", {"cc_scheme": "dbid", "dbid_depth": 8, "dbid_read_depth": 1, "dbid_policy": "fcfs"}),
+    ("aimd_t20", {"cc_scheme": "aimd", "cc_target": 0.20, "fc_profile": "experiment_srcfc"}),
+    ("hat_t50", {"cc_scheme": "hat", "cc_target": 0.50, "fc_profile": "experiment_srcfc"}),
+    ("ecn_t25", {"cc_scheme": "ecn", "cc_target": 0.25, "fc_profile": "experiment_srcfc"}),
+    ("adbid_m32", {"cc_scheme": "adaptive_dbid", "dbid_depth": 8, "dbid_read_depth": 2,
+                   "dbid_min_depth": 1, "dbid_max_depth": 32}),
+    ("age_d8", {"cc_scheme": "age_dbid", "dbid_depth": 8, "dbid_read_depth": 2, "dbid_policy": "age"}),
+    ("wdrr_d4", {"cc_scheme": "wdrr_dbid", "dbid_depth": 4, "dbid_read_depth": 1, "dbid_policy": "wdrr"}),
+    ("ecn_adbid", {"cc_scheme": "ecn_adaptive", "cc_target": 0.20, "dbid_max_depth": 16,
+                   "dbid_depth": 8, "dbid_read_depth": 2, "fc_profile": "experiment_srcfc"}),
+    ("aimd_age", {"cc_scheme": "aimd_age", "cc_target": 0.15, "dbid_depth": 8,
+                  "dbid_read_depth": 1, "dbid_policy": "age", "fc_profile": "experiment_srcfc"}),
+    ("tagwin", {"cc_scheme": "tagwin"}),
+    ("tagwdrr", {"cc_scheme": "tagwdrr", "dbid_depth": 4, "dbid_read_depth": 1, "dbid_policy": "wdrr"}),
+    ("itag_age", {"itag_policy": "age", "itag_max_tags": 2, "itag_age_boost": 4}),
+    ("itag_deficit", {"itag_policy": "deficit", "itag_window": 64}),
+    ("etag_fc", {"etag_fc": True, "etag_max_slots": 2, "fc_profile": "experiment_srcfc"}),
+]
+
+
+def pareto4_jobs():
+    jobs = []
+    for pattern, op, hot in (
+        ("uniform_read", "read", 0.0),
+        ("uniform_write", "write", 0.0),
+        ("hotspot_read", "read", 0.5),
+        ("hotspot_write", "write", 0.5),
+    ):
+        for name, extra in SCHEMES:
+            item = _base(f"{pattern}_{name}", op=op, traffic_pattern="uniform",
+                         hotspot_frac=hot, hotspot_partition=0, txns_per_pair=4)
+            item.update(extra)
+            item["scenario"] = pattern
+            item["scheme"] = name
+            jobs.append(item)
     return jobs
 
 
@@ -72,14 +115,27 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
             shutil.rmtree(child)
         child.mkdir(parents=True, exist_ok=False)
         config = child / "config"
-        generate_config(config, item["flow_control"])
+        generate_config(
+            config, item["flow_control"],
+            profile=item.get("fc_profile", "hardware"),
+            itag_policy=item.get("itag_policy", "fixed"),
+            itag_max_tags=item.get("itag_max_tags", 1),
+            itag_age_boost=item.get("itag_age_boost", 4),
+            itag_window=item.get("itag_window", 64),
+            etag_fc=bool(item.get("etag_fc")),
+            etag_max_slots=item.get("etag_max_slots", 1))
         shutil.copy2(config / "assumptions.json", child / "assumptions.json")
         local = type(args)()
         # argparse namespace copy
         import copy
         local = copy.copy(args)
         for key in ("op", "flow_control", "traffic_pattern", "open_loop", "inject_prob",
-                    "bytes_per_txn", "outstanding", "txns_per_pair"):
+                    "bytes_per_txn", "outstanding", "txns_per_pair", "hotspot_frac",
+                    "hotspot_partition", "cc_scheme", "deficit_law", "deficit_window",
+                    "deficit_bits", "deficit_delay", "deficit_min_rate", "deficit_side",
+                    "cc_target", "cc_alpha", "cc_beta", "cc_additive",
+                    "dbid_depth", "dbid_read_depth", "dbid_min_depth", "dbid_max_depth",
+                    "dbid_policy"):
             if key in item:
                 setattr(local, key, item[key])
         result = run_stage(exe, "C", config, child, args.cycles, env, timeouts["C"], local)
@@ -147,9 +203,15 @@ def _write_settings(run_dir: Path, labeled):
 def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, write_payload, emit_report):
     args.top_dies = 12
     args.stages = ["C"]
-    if args.batch_load_curve:
-        if args.cycles < 200000:
-            args.cycles = 200000
+    if args.batch_pareto4:
+        args.cycles = max(args.cycles, 600000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = pareto4_jobs()
+        mode_flag = "--pareto4"
+    elif args.batch_load_curve:
+        if args.cycles < 100000:
+            args.cycles = 100000
         args.sample_every = 200
         jobs = load_jobs()
         mode_flag = "--load-curve"

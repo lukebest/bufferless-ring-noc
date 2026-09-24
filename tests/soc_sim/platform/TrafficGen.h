@@ -1,4 +1,5 @@
 #pragma once
+#include "CongestionCtrl.h"
 #include "Endpoint.h"
 #include <array>
 #include <cstdint>
@@ -64,6 +65,10 @@ class TrafficGen {
     bool open_loop = false;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
+    bool dbid_mode = false;
+    double hotspot_frac = 0;
+    uint32_t hotspot_partition = 0;
+    CongestionCtrl* congestion = nullptr;
     uint64_t expected_uniform = 0;
     std::vector<Transaction> txns;
     std::unordered_map<uint32_t, size_t> by_id;
@@ -93,12 +98,14 @@ class TrafficGen {
         uint32_t issued_port[2] = {0, 0};
         uint32_t quota_port[2] = {0, 0};
         uint32_t quota = 0;
+        uint32_t awaiting_grant = 0;
         struct WriteBurst {
             Endpoint* port = nullptr;
             uint32_t tgt_enc = 0;
             uint32_t tgt_die = 0;
             uint32_t txn_id = 0;
             uint32_t beats_left = 0;
+            bool granted = true;
         };
         std::vector<WriteBurst> write_q;
         uint64_t rng = 0;
@@ -222,11 +229,12 @@ class TrafficGen {
             return completed_txns == expected_txns;
         }
         for (const auto& c : cores)
-            if (c.issued < c.quota || c.inflight || !c.write_q.empty()) return false;
+            if (c.issued < c.quota || c.inflight || !c.write_q.empty() || c.awaiting_grant) return false;
         return true;
     }
 
     void tick(uint64_t cycle) {
+        if (dbid_mode) harvest_dbid();
         for (auto& core : cores) flush_write_data(core);
         for (auto& core : cores) issue(core, cycle);
         for (auto& core : cores) complete(core, cycle);
@@ -273,12 +281,37 @@ class TrafficGen {
         }
     }
 
+    void harvest_dbid() {
+        for (auto& core : cores) {
+            for (int i = 0; i < 2; ++i) {
+                auto* port = core.ports[i];
+                if (!port) continue;
+                while (!port->dbid_grants.empty()) {
+                    uint32_t txn = port->dbid_grants.front();
+                    port->dbid_grants.pop_front();
+                    for (auto& burst : core.write_q) {
+                        if (burst.txn_id == txn && burst.beats_left && !burst.granted) {
+                            burst.granted = true;
+                            if (core.awaiting_grant) --core.awaiting_grant;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    bool admit(Endpoint* port) {
+        if (!congestion || !port) return true;
+        return congestion->admit_raw(port->die_id, port->raw_port, port->role == EndpointRole::Ha);
+    }
+
     void flush_write_data(Core& core) {
         std::vector<Core::WriteBurst> keep;
         keep.reserve(core.write_q.size());
         for (auto burst : core.write_q) {
-            while (burst.beats_left) {
-                if (!burst.port || !burst.port->take_wr(beat_bytes) ||
+            while (burst.beats_left && (!dbid_mode || burst.granted)) {
+                if (!admit(burst.port) || !burst.port || !burst.port->take_wr(beat_bytes) ||
                     !burst.port->chi_exist_credit(chi_interface::Dat_CHANNEL)) {
                     ++blocked;
                     break;
@@ -356,7 +389,19 @@ class TrafficGen {
                 peer = planned.peer;
             } else {
                 const auto n = static_cast<uint32_t>(core.targets[pick].size());
-                tgt = core.targets[pick][core.cursor[pick] % n];
+                const uint32_t hot_lo = 0x200 + hotspot_partition * 6;
+                uint32_t hot[6];
+                uint32_t hot_n = 0;
+                if (hotspot_frac > 0 && bernoulli(core, hotspot_frac)) {
+                    for (uint32_t i = 0; i < n && hot_n < 6; ++i) {
+                        const uint32_t raw = core.targets[pick][i].raw;
+                        if (raw >= hot_lo && raw < hot_lo + 6) hot[hot_n++] = i;
+                    }
+                }
+                if (hot_n)
+                    tgt = core.targets[pick][hot[core.cursor[pick] % hot_n]];
+                else
+                    tgt = core.targets[pick][core.cursor[pick] % n];
                 core.cursor[pick] = (core.cursor[pick] + 1) % n;
             }
             Transaction t;
@@ -379,7 +424,7 @@ class TrafficGen {
             req.flit_addr = collective() ? address : 0x100000ull + uint64_t(t.id) * 64;
             req.flit_opcode = (txn_op == TrafficOp::Write) ? kWriteOp : kReadOp;
             req.flit_paid = beats_per_txn;
-            if (!port->try_send_req(req)) {
+            if (!admit(port) || !port->try_send_req(req)) {
                 ++blocked;
                 break;
             }
@@ -396,8 +441,11 @@ class TrafficGen {
             by_id[t.id] = txns.size();
             txns.push_back(t);
             record_event("accepted", cycle, t, 0, 0);
-            if (txn_op == TrafficOp::Write)
-                core.write_q.push_back({port, tgt.encoded, tgt.die, t.id, beats_per_txn});
+            if (txn_op == TrafficOp::Write) {
+                core.write_q.push_back(
+                    {port, tgt.encoded, tgt.die, t.id, beats_per_txn, !dbid_mode});
+                if (dbid_mode) ++core.awaiting_grant;
+            }
         }
     }
 
