@@ -1,0 +1,37 @@
+[common]
+insertAfterRemoval = true
+shareBufferEn = false
+singleSplitEn = false
+doubleSplitEn = false
+inputheadBypass = false
+shareBufferDepth = 0
+splitBufferDepth = 0
+inLatency = 0
+crdReadyTime = 0
+outputBufferDepth = 15
+outLatency = 4
+l1SwapEn = true
+l1SwapOutBufferThHigh = 8
+l1SwapOutBufferThLow = 6
+l2SwapEn = true
+l2SwapInOutTh = 64
+l2SwapDuration = 42
+ejectCbusyEn = true
+ejectCbusyWindowSize = 64
+bufCbusyEn = false
+bufCbusyThd1 = 0.5
+bufCbusyThd2 = 0.8
+bufCbusyThd3 = 0.9
+
+[req]
+maxSplitNum = 2
+
+[rsp]
+maxSplitNum = 2
+
+[snp]
+maxSplitNum = 2
+
+[dat]
+maxSplitNum = 1
+l1SwapDirection = 1
