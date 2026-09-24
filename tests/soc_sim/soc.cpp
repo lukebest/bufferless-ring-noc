@@ -14,15 +14,20 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <condition_variable>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <set>
 #include <sstream>
+#include <thread>
 
 namespace soc_sim {
 using totem_v2_chi_ring::TMultiRing;
@@ -751,14 +756,98 @@ bool Soc::clock_edge(double& acc, double period) {
     return true;
 }
 
+namespace {
+// One worker owns a fixed slice of dies. Cross-die writes in these phases are
+// limited to CHI staged lanes, which commit_all publishes serially in registry
+// order. g_soc_time is read-only here. Congestion, traffic, and the mux stay
+// on the calling thread.
+struct DiePool {
+    std::mutex mu;
+    std::condition_variable go, done;
+    std::function<void(uint32_t)> fn;
+    std::exception_ptr error;
+    std::vector<std::thread> threads;
+    uint32_t nthreads = 0;
+    uint32_t nitems = 0;
+    uint32_t finished = 0;
+    uint32_t epoch = 0;
+    bool stop = false;
+
+    void ensure(uint32_t n) {
+        if (n <= 1 || nthreads == n) return;
+        if (!threads.empty()) return;
+        nthreads = n;
+        threads.reserve(n);
+        for (uint32_t id = 0; id < n; ++id)
+            threads.emplace_back([this, id] { worker(id); });
+    }
+    void worker(uint32_t id) {
+        uint32_t seen = 0;
+        while (true) {
+            std::unique_lock<std::mutex> lock(mu);
+            go.wait(lock, [&] { return stop || epoch != seen; });
+            if (stop) return;
+            seen = epoch;
+            auto local = fn;
+            const uint32_t items = nitems;
+            const uint32_t stride = nthreads;
+            lock.unlock();
+            try {
+                for (uint32_t i = id; i < items; i += stride) local(i);
+            } catch (...) {
+                std::lock_guard<std::mutex> guard(mu);
+                if (!error) error = std::current_exception();
+            }
+            std::lock_guard<std::mutex> guard(mu);
+            if (++finished == stride) done.notify_one();
+        }
+    }
+    void run(uint32_t items, const std::function<void(uint32_t)>& body) {
+        std::unique_lock<std::mutex> lock(mu);
+        fn = body;
+        nitems = items;
+        finished = 0;
+        error = nullptr;
+        ++epoch;
+        go.notify_all();
+        done.wait(lock, [&] { return finished == nthreads; });
+        fn = nullptr;
+        if (error) std::rethrow_exception(error);
+    }
+    ~DiePool() {
+        {
+            std::lock_guard<std::mutex> lock(mu);
+            stop = true;
+        }
+        go.notify_all();
+        for (auto& t : threads)
+            if (t.joinable()) t.join();
+    }
+};
+
+DiePool& die_pool() {
+    static DiePool pool;
+    return pool;
+}
+} // namespace
+
 void Soc::step() {
     g_soc_time += kSimStepNs;
     ++ticks;
     const bool aic_edge = clock_edge(aic_acc_, kAicPeriodNs);
     const bool ha_edge = clock_edge(ha_acc_, kHaPeriodNs);
     const bool mux_edge = clock_edge(mux_acc_, kMuxPeriodNs);
-    for (auto& die : dies) {
-        for (auto& ep : die->endpoints) {
+    const uint32_t workers = die_threads <= 1 ? 1 : std::min<uint32_t>(die_threads, dies.size());
+    auto run_dies = [&](const std::function<void(uint32_t)>& body) {
+        if (workers <= 1) {
+            for (uint32_t i = 0; i < dies.size(); ++i) body(i);
+            return;
+        }
+        die_pool().ensure(workers);
+        die_pool().run(static_cast<uint32_t>(dies.size()), body);
+    };
+    run_dies([&](uint32_t i) {
+        for (auto& ep : dies[i]->endpoints) {
             ep->refill_bw();
             if (ep->role == EndpointRole::Aic || ep->role == EndpointRole::Coc)
                 ep->clock_due = aic_edge;
@@ -768,7 +857,7 @@ void Soc::step() {
                 ep->clock_due = ha_edge;
             ep->work();
         }
-    }
+    });
     uint32_t ha_tracked_max = 0;
     uint32_t ha_n = 0;
     for (auto& die : dies)
@@ -793,21 +882,22 @@ void Soc::step() {
     congestion.apply(ticks);
     apply_tag_controls();
     chi_interface::CHIPort::commit_all();
-    for (auto& die : dies) {
-        if (!die->ring) continue;
-        for (auto* ring : die->ring->m_ringList) ring->work();
-        for (auto* b : die->ring->m_manyBridgeList) b->work();
-        for (auto* b : die->ring->m_schedulerBridgeList) b->work();
-    }
-    for (auto& die : dies) {
-        if (!die->ring) continue;
-        for (auto* ring : die->ring->m_ringList) ring->xfer();
-        for (auto* b : die->ring->m_manyBridgeList) b->xfer();
-        for (auto* b : die->ring->m_schedulerBridgeList) b->xfer();
-    }
+    run_dies([&](uint32_t i) {
+        if (!dies[i]->ring) return;
+        for (auto* ring : dies[i]->ring->m_ringList) ring->work();
+        for (auto* b : dies[i]->ring->m_manyBridgeList) b->work();
+        for (auto* b : dies[i]->ring->m_schedulerBridgeList) b->work();
+    });
+    run_dies([&](uint32_t i) {
+        if (!dies[i]->ring) return;
+        for (auto* ring : dies[i]->ring->m_ringList) ring->xfer();
+        for (auto* b : dies[i]->ring->m_manyBridgeList) b->xfer();
+        for (auto* b : dies[i]->ring->m_schedulerBridgeList) b->xfer();
+    });
     if (mux_edge) mux.tick();
     chi_interface::CHIPort::commit_all();
-    chi_interface::CHIPort::validate_all();
+    if (strict_validate || ticks % kValidateStride == 0)
+        chi_interface::CHIPort::validate_all();
     if (ticks == 1 || ticks % sample_every == 0) {
         sample_occupancy();
         sample_groups();
@@ -854,6 +944,8 @@ void Soc::run() {
             break;
         }
     }
+    if (!strict_validate && ticks % kValidateStride != 0)
+        chi_interface::CHIPort::validate_all();
 }
 
 void Soc::dump_cc_stats() {

@@ -4,28 +4,28 @@ overview: 在保证输出逐位一致（summary.json / events.csv / 各 CSV 完�
 todos:
   - id: ref
     content: 用当前 -O1 构建生成一组短周期参考输出（read/write，uniform/hotspot，tagwin/etag_fc），并写一个逐文件比对脚本
-    status: pending
+    status: completed
   - id: flags
     content: run_soc.py 编译选项改为 -O2/-O3（带 -march=native 时加 -ffp-contract=off，可选 -flto），加 --opt 开关，逐位比对并测量拍/秒
-    status: pending
+    status: completed
   - id: workers
     content: 测单进程 RSS，按内存和 16 核上调 --batch-workers
-    status: pending
+    status: completed
   - id: profile
     content: 用 perf record 跑短用例，拿到真实热点分布
-    status: pending
+    status: completed
   - id: validate
     content: CHIPort::validate_all 改为每 N 拍加最后一拍校验，加 --strict-validate 开关
-    status: pending
+    status: completed
   - id: commit
     content: CHIPort::commit_all 改为 dirty-lane 列表并保持原提交顺序，逐位比对
-    status: pending
+    status: completed
   - id: hotpath
     content: 按 profile 结果优化热点（.at()、variant 临时对象、Endpoint::work 扫描等），每项都逐位比对
-    status: pending
+    status: completed
   - id: mt
     content: （可选）审计跨 die 共享的可写状态后，按 die 并行 work/xfer 阶段，并用 barrier 同步
-    status: pending
+    status: completed
 isProject: false
 ---
 

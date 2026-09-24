@@ -9,9 +9,11 @@
 #include <deque>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -22,12 +24,28 @@ class CHIPort {
   explicit CHIPort(const std::vector<uint32_t>& sub_counts = {1, 1, 1, 1}) {
     if (sub_counts.size() != 4) throw std::invalid_argument("CHIPort needs four channels");
     for (uint32_t ch = 0; ch < 4; ++ch) lanes_[ch].resize(sub_counts[ch]);
-    registry().push_back(this);
+    auto& ports = registry();
+    reg_index_ = static_cast<uint32_t>(ports.size());
+    ports.push_back(this);
   }
   ~CHIPort() {
     if (opposite_) opposite_->opposite_ = nullptr;
-    auto& r = registry();
-    r.erase(std::remove(r.begin(), r.end(), this), r.end());
+    {
+      std::lock_guard<std::mutex> lock(dirty_mu());
+      for (auto* slot : dirty_slots()) {
+        auto& lanes = slot->lanes;
+        lanes.erase(std::remove_if(lanes.begin(), lanes.end(),
+                                    [&](const DirtyRef& ref) { return ref.port == this; }),
+                    lanes.end());
+      }
+      auto& ports = registry();
+      auto it = std::find(ports.begin(), ports.end(), this);
+      if (it != ports.end()) {
+        it = ports.erase(it);
+        for (; it != ports.end(); ++it)
+          (*it)->reg_index_ = static_cast<uint32_t>(it - ports.begin());
+      }
+    }
   }
   CHIPort(const CHIPort&) = delete;
   CHIPort& operator=(const CHIPort&) = delete;
@@ -67,6 +85,15 @@ class CHIPort {
       throw std::logic_error("credit grant exceeds configured receiver capacity");
     l.staged_credit = true;
     ++l.granted_total;
+    note_dirty(l, static_cast<uint32_t>(ch), sub);
+  }
+  template <class T>
+  static constexpr uint32_t flit_index() {
+    if constexpr (std::is_same_v<T, CHIReqInfo>) return 0;
+    else if constexpr (std::is_same_v<T, CHIRspInfo>) return 1;
+    else if constexpr (std::is_same_v<T, CHISnpInfo>) return 2;
+    else if constexpr (std::is_same_v<T, CHIDatInfo>) return 3;
+    else return 99;
   }
   template <class T>
   bool send_flit(EChannelType ch, const T& value, uint32_t sub = 0) {
@@ -74,12 +101,13 @@ class CHIPort {
     auto& l = lane(ch, sub);
     if (value.flit_srcid == UINT32_MAX || value.flit_tgtid == UINT32_MAX || value.flit_txnid == UINT32_MAX)
       throw std::runtime_error("CHI flit requires src/tgt/txn");
-    if (static_cast<uint32_t>(ch) != Flit(value).index())
+    if (static_cast<uint32_t>(ch) != flit_index<T>())
       throw std::invalid_argument("CHI flit type does not match channel");
     if (!exist_credit(ch, sub)) throw std::logic_error("send without credit or duplicate send in cycle");
     l.staged_data = Flit(value);
     --l.tx_credit;
     ++l.sent_total;
+    note_dirty(l, static_cast<uint32_t>(ch), sub);
     return true;
   }
   template <class T>
@@ -96,29 +124,41 @@ class CHIPort {
     return true;
   }
   static void commit_all() {
-    for (auto* port : registry()) {
-      for (uint32_t ch = 0; ch < 4; ++ch) {
-        for (uint32_t sub = 0; sub < port->lanes_[ch].size(); ++sub) {
-          auto& l = port->lanes_[ch][sub];
-          if (!l.staged_data && !l.staged_credit) continue;
-          port->require_connection();
-          auto& peer = port->opposite_->lanes_[ch][sub];
-          if (l.staged_data) {
-            if (peer.ready.size() >= peer.receive_capacity)
-              throw std::logic_error("transport receive buffer overflow");
-            peer.ready.push_back(std::move(*l.staged_data));
-            l.staged_data.reset();
-            ++peer.received_total;
-            if (peer.received_total > peer.granted_total)
-              throw std::logic_error("data exceeds granted receive credits");
-          }
-          if (l.staged_credit) {
-            if (peer.tx_credit == std::numeric_limits<uint32_t>::max())
-              throw std::overflow_error("CHI credit counter");
-            ++peer.tx_credit;
-            l.staged_credit = false;
-          }
-        }
+    // Send order is not registry order. Sort so publication matches the old
+    // full scan: registry sequence, then channel, then subchannel.
+    std::vector<DirtyRef> pending;
+    {
+      std::lock_guard<std::mutex> lock(dirty_mu());
+      for (auto* slot : dirty_slots()) {
+        pending.insert(pending.end(), slot->lanes.begin(), slot->lanes.end());
+        slot->lanes.clear();
+      }
+    }
+    std::sort(pending.begin(), pending.end(), [](const DirtyRef& a, const DirtyRef& b) {
+      if (a.port->reg_index_ != b.port->reg_index_) return a.port->reg_index_ < b.port->reg_index_;
+      if (a.ch != b.ch) return a.ch < b.ch;
+      return a.sub < b.sub;
+    });
+    for (const auto& ref : pending) {
+      auto& l = ref.port->lanes_[ref.ch][ref.sub];
+      l.dirty = false;
+      if (!l.staged_data && !l.staged_credit) continue;
+      ref.port->require_connection();
+      auto& peer = ref.port->opposite_->lanes_[ref.ch][ref.sub];
+      if (l.staged_data) {
+        if (peer.ready.size() >= peer.receive_capacity)
+          throw std::logic_error("transport receive buffer overflow");
+        peer.ready.push_back(std::move(*l.staged_data));
+        l.staged_data.reset();
+        ++peer.received_total;
+        if (peer.received_total > peer.granted_total)
+          throw std::logic_error("data exceeds granted receive credits");
+      }
+      if (l.staged_credit) {
+        if (peer.tx_credit == std::numeric_limits<uint32_t>::max())
+          throw std::overflow_error("CHI credit counter");
+        ++peer.tx_credit;
+        l.staged_credit = false;
       }
     }
   }
@@ -167,18 +207,54 @@ class CHIPort {
     uint32_t receive_capacity = 1;
     uint32_t tx_credit = 0;
     bool staged_credit = false;
+    bool dirty = false;
     std::optional<Flit> staged_data;
     std::deque<Flit> ready;
     uint64_t granted_total = 0, sent_total = 0, received_total = 0, consumed_total = 0;
   };
+  struct DirtyRef {
+    CHIPort* port;
+    uint32_t ch;
+    uint32_t sub;
+  };
+  struct DirtySlot {
+    std::vector<DirtyRef> lanes;
+    DirtySlot() {
+      std::lock_guard<std::mutex> lock(dirty_mu());
+      dirty_slots().push_back(this);
+    }
+    ~DirtySlot() {
+      std::lock_guard<std::mutex> lock(dirty_mu());
+      auto& slots = dirty_slots();
+      slots.erase(std::remove(slots.begin(), slots.end(), this), slots.end());
+    }
+  };
   std::array<std::vector<Lane>, 4> lanes_;
   CHIPort* opposite_ = nullptr;
+  uint32_t reg_index_ = 0;
   static std::vector<CHIPort*>& registry() {
     static std::vector<CHIPort*> ports;
     return ports;
   }
-  Lane& lane(EChannelType ch, uint32_t sub) { return lanes_.at(static_cast<uint32_t>(ch)).at(sub); }
-  const Lane& lane(EChannelType ch, uint32_t sub) const { return lanes_.at(static_cast<uint32_t>(ch)).at(sub); }
+  static std::mutex& dirty_mu() {
+    static std::mutex mu;
+    return mu;
+  }
+  static std::vector<DirtySlot*>& dirty_slots() {
+    static std::vector<DirtySlot*> slots;
+    return slots;
+  }
+  static DirtySlot& tls_dirty() {
+    thread_local DirtySlot slot;
+    return slot;
+  }
+  void note_dirty(Lane& l, uint32_t ch, uint32_t sub) {
+    if (l.dirty) return;
+    l.dirty = true;
+    tls_dirty().lanes.push_back({this, ch, sub});
+  }
+  Lane& lane(EChannelType ch, uint32_t sub) { return lanes_[static_cast<uint32_t>(ch)][sub]; }
+  const Lane& lane(EChannelType ch, uint32_t sub) const { return lanes_[static_cast<uint32_t>(ch)][sub]; }
   void require_connection() const {
     if (!opposite_) throw std::logic_error("unconnected CHI port");
   }

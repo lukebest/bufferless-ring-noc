@@ -44,6 +44,8 @@ int main(int argc, char** argv) {
     uint32_t dbid_read_depth = 2;
     uint32_t dbid_min_depth = 1;
     uint32_t dbid_max_depth = 32;
+    bool strict_validate = false;
+    uint32_t die_threads = 1;
     for (int i = 1; i < argc; ++i) {
         auto take = [&](const char* key) {
             if (std::strcmp(argv[i], key) || i + 1 >= argc) return false;
@@ -93,6 +95,9 @@ int main(int argc, char** argv) {
         else if (take("--dbid-max-depth"))
             dbid_max_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dbid-policy")) dbid_policy = argv[i];
+        else if (!std::strcmp(argv[i], "--strict-validate")) strict_validate = true;
+        else if (take("--die-threads"))
+            die_threads = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else {
             std::cerr << "unknown argument " << argv[i] << "\n";
             return 2;
@@ -170,6 +175,8 @@ int main(int argc, char** argv) {
     soc.dbid_min_depth = dbid_min_depth;
     soc.dbid_max_depth = dbid_max_depth;
     soc.dbid_policy = dbid_policy;
+    soc.strict_validate = strict_validate;
+    soc.die_threads = die_threads ? die_threads : 1;
     soc.configure(config, output, mode);
     std::ofstream events((text_dir / "events.csv").string());
     events << "event,cycle,id,src_die,dst_die,offer,accepted,rsp_lat,dat_lat,snp_lat,phase,peer\n";
