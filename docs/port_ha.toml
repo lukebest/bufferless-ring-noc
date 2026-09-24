@@ -1,0 +1,35 @@
+[common]
+insertAfterRemoval = true
+itagThreshold = 64
+shareBufferEn = true
+singleSplitEn = false
+doubleSplitEn = false
+shareBufferDepth = 14
+splitBufferDepth = 0
+inLatency = 2
+dualRingRRFlag = true
+
+[req]
+maxSplitNum = 2
+outputBufferDepth = 10
+outLatency = 1
+
+[rsp]
+maxSplitNum = 2
+outputBufferDepth = 6
+outLatency = 2
+
+[snp]
+maxSplitNum = 2
+outputBufferDepth = 10
+outLatency = 1
+
+[dat]
+maxSplitNum = 1
+outputBufferDepth = 12
+outLatency = 2
+
+[[common.wrrD2uWeight]]
+ringIds = [12,14,16,18,20,22,24,26]
+portIds = []
+weights = [1,1,1,1,1,1,1,1,1,1]
