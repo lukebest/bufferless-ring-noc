@@ -1,0 +1,493 @@
+sub_channel_cnt req 1 rsp 2 snp 1 dat 2
+ring_cnt 28
+Hring_cnt 12
+
+routingStrategy1Hop 2 # 0: 1st part shortest; 1: 2nd part shortest; 2: total path shortest; 3: HRing shortest, 4: VRing shortest; default 1
+routingStrategy2Hop 0 # 0: 1+3 part shortest; 1: total path shortest; default 0
+
+#bridgeDebug false   # false is default
+#bridgeDatCnt  true  # false is default,
+swapMainRing 0 1 12 13
+
+aic3dioAllTgtEn 1
+
+# D2D_SLLC on same vRing belongs to same group
+portIdGroup  0   0x00 0x01
+portIdGroup  1   0x02 0x03
+portIdGroup  2   0x04 0x05
+portIdGroup  3   0x06 0x07
+portIdGroup  4   0x08 0x09
+portIdGroup  5   0x0a 0x0b
+portIdGroup  6   0x0c 0x0d
+portIdGroup  7   0x0e 0x0f
+portIdGroup  8   0x10 0x11
+portIdGroup  9   0x12 0x13
+portIdGroup  10  0x14 0x15
+portIdGroup  11  0x16 0x17
+portIdGroup  12  0x18 0x19
+portIdGroup  13  0x1a 0x1b
+portIdGroup  14  0x1c 0x1d
+portIdGroup  15  0x1e 0x1f
+
+
+ConnectPoint  0   0    UP    12  16  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  0   23   UP    12  19  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  0   22   UP    14  14  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  0   2    UP    14  17  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  0   3    UP    16  14  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  0   20   UP    16  17  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  0   19   UP    18  14  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  0   5    UP    18  17  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  0   7    UP    21  18  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  0   18   UP    21  15  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  0   16   UP    23  18  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  0   8    UP    23  15  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  0   10   UP    25  18  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  0   15   UP    25  15  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  0   13   UP    27  20  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  0   11   UP    27  17  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  1   0    UP    13  16  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  1   23   UP    13  19  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  1   22   UP    15  14  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  1   2    UP    15  17  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  1   3    UP    17  14  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  1   20   UP    17  17  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  1   19   UP    19  14  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  1   5    UP    19  17  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  1   7    UP    20  18  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  1   18   UP    20  15  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  1   16   UP    22  18  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  1   8    UP    22  15  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  1   10   UP    24  18  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  1   15   UP    24  15  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  1   13   UP    26  20  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  1   11   UP    26  17  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  2   1    UP    13  14  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  2   23   UP    13  21  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  2   21   UP    15  12  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  2   2    UP    15  19  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  2   4    UP    17  12  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  2   20   UP    17  19  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  2   18   UP    19  12  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  2   5    UP    19  19  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  2   6    UP    20  20  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  2   17   UP    20  13  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  2   16   UP    22  20  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  2   8    UP    22  13  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  2   9    UP    24  20  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  2   14   UP    24  13  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  2   13   UP    26  22  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  2   11   UP    26  15  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  3   1    UP    12  14  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  3   23   UP    12  21  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  3   21   UP    14  12  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  3   2    UP    14  19  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  3   4    UP    16  12  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  3   20   UP    16  19  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  3   18   UP    18  12  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  3   5    UP    18  19  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  3   6    UP    21  20  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  3   17   UP    21  13  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  3   16   UP    23  20  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  3   8    UP    23  13  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  3   9    UP    25  20  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  3   14   UP    25  13  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  3   13   UP    27  22  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  3   11   UP    27  15  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  4   0    UP    12  10  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  4   23   UP    12  26  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  4   22   UP    14  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  4   2    UP    14  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  4   3    UP    16  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  4   20   UP    16  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  4   19   UP    18  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  4   5    UP    18  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  4   7    UP    21  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  4   18   UP    21  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  4   16   UP    23  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  4   8    UP    23  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  4   10   UP    25  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  4   15   UP    25  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  4   13   UP    27  26  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  4   11   UP    27  10  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  5   0    UP    13  10  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  5   23   UP    13  26  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  5   22   UP    15  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  5   2    UP    15  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  5   3    UP    17  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  5   20   UP    17  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  5   19   UP    19  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  5   5    UP    19  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  5   7    UP    20  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  5   18   UP    20  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  5   16   UP    22  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  5   8    UP    22  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  5   10   UP    24  23  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  5   15   UP    24  9   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  5   13   UP    26  26  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  5   11   UP    26  10  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  6   1    UP    13  8   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  6   23   UP    13  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  6   21   UP    15  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  6   2    UP    15  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  6   4    UP    17  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  6   20   UP    17  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  6   18   UP    19  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  6   5    UP    19  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  6   6    UP    20  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  6   17   UP    20  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  6   16   UP    22  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  6   8    UP    22  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  6   9    UP    24  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  6   14   UP    24  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  6   13   UP    26  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  6   11   UP    26  8   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  7   1    UP    12  8   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  7   23   UP    12  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  7   21   UP    14  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  7   2    UP    14  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  7   4    UP    16  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  7   20   UP    16  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  7   18   UP    18  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  7   5    UP    18  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  7   6    UP    21  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  7   17   UP    21  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  7   16   UP    23  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  7   8    UP    23  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  7   9    UP    25  25  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  7   14   UP    25  7   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  7   13   UP    27  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  7   11   UP    27  8   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  8   0    UP    12  3   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  8   22   UP    12  32  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  8   21   UP    14  3   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  8   2    UP    14  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  8   3    UP    16  3   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  8   19   UP    16  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  8   18   UP    18  3   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  8   5    UP    18  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  8   6    UP    21  29  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  8   17   UP    21  4   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  8   15   UP    23  29  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  8   7    UP    23  4   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  8   9    UP    25  29  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  8   14   UP    25  4   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  8   12   UP    27  33  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  8   10   UP    27  4   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  9   0    UP    13  3   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  9   22   UP    13  32  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  9   21   UP    15  3   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  9   2    UP    15  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  9   3    UP    17  3   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  9   19   UP    17  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  9   18   UP    19  3   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  9   5    UP    19  28  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  9   6    UP    20  29  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  9   17   UP    20  4   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  9   15   UP    22  29  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  9   7    UP    22  4   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  9   9    UP    24  29  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  9   14   UP    24  4   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  9   12   UP    26  33  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  9   10   UP    26  4   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  10  1    UP    13  1   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  10  24   UP    13  34  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  10  22   UP    15  1   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  10  2    UP    15  30  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  10  4    UP    17  1   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  10  21   UP    17  30  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  10  19   UP    19  1   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  10  5    UP    19  30  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  10  7    UP    20  31  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  10  18   UP    20  2   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  10  17   UP    22  31  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  10  9    UP    22  2   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  10  10   UP    24  31  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  10  15   UP    24  2   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  10  14   UP    26  35  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  10  12   UP    26  2   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+ConnectPoint  11  1    UP    12  1   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  11  24   UP    12  34  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  11  22   UP    14  1   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  11  2    UP    14  30  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  11  4    UP    16  1   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  11  21   UP    16  30  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  11  19   UP    18  1   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  11  5    UP    18  30  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  11  7    UP    21  31  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  11  18   UP    21  2   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  11  17   UP    23  31  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  11  9    UP    23  2   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  11  10   UP    25  31  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  11  15   UP    25  2   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+ConnectPoint  11  14   UP    27  35  UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cc.toml
+ConnectPoint  11  12   UP    27  2   UP     ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml ./parameter_AI_bottom/ring_cfg/port_ChangeRing_cw.toml
+
+
+ConnectDev 3DIO 0x100         0   24  UP     0   24  UP     0   24  UP     0   24  UP     1   24  UP     1   24  UP     1   24  UP     1   24  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x102         0   1   UP     0   1   UP     0   1   UP     0   1   UP     1   1   UP     1   1   UP     1   1   UP     1   1   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x104         0   21  UP     0   21  UP     0   21  UP     0   21  UP     1   21  UP     1   21  UP     1   21  UP     1   21  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x106         0   4   UP     0   4   UP     0   4   UP     0   4   UP     1   4   UP     1   4   UP     1   4   UP     1   4   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x108         2   19  UP     2   19  UP     2   19  UP     2   19  UP     3   19  UP     3   19  UP     3   19  UP     3   19  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x10a         2   3   UP     2   3   UP     2   3   UP     2   3   UP     3   3   UP     3   3   UP     3   3   UP     3   3   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x10c         2   22  UP     2   22  UP     2   22  UP     2   22  UP     3   22  UP     3   22  UP     3   22  UP     3   22  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x10e         2   0   UP     2   0   UP     2   0   UP     2   0   UP     3   0   UP     3   0   UP     3   0   UP     3   0   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x101         12  15  UP     12  15  UP     12  15  UP     12  15  UP     13  15  UP     13  15  UP     13  15  UP     13  15  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x103         14  13  UP     14  13  UP     14  13  UP     14  13  UP     15  13  UP     15  13  UP     15  13  UP     15  13  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x105         16  13  UP     16  13  UP     16  13  UP     16  13  UP     17  13  UP     17  13  UP     17  13  UP     17  13  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x107         18  13  UP     18  13  UP     18  13  UP     18  13  UP     19  13  UP     19  13  UP     19  13  UP     19  13  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x109         18  18  UP     18  18  UP     18  18  UP     18  18  UP     19  18  UP     19  18  UP     19  18  UP     19  18  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x10b         16  18  UP     16  18  UP     16  18  UP     16  18  UP     17  18  UP     17  18  UP     17  18  UP     17  18  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x10d         14  18  UP     14  18  UP     14  18  UP     14  18  UP     15  18  UP     15  18  UP     15  18  UP     15  18  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x10f         12  20  UP     12  20  UP     12  20  UP     12  20  UP     13  20  UP     13  20  UP     13  20  UP     13  20  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+
+ConnectDev 3DIO 0x110         4   24  UP     4   24  UP     4   24  UP     4   24  UP     5   24  UP     5   24  UP     5   24  UP     5   24  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x112         4   1   UP     4   1   UP     4   1   UP     4   1   UP     5   1   UP     5   1   UP     5   1   UP     5   1   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x114         4   21  UP     4   21  UP     4   21  UP     4   21  UP     5   21  UP     5   21  UP     5   21  UP     5   21  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x116         4   4   UP     4   4   UP     4   4   UP     4   4   UP     5   4   UP     5   4   UP     5   4   UP     5   4   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x118         6   19  UP     6   19  UP     6   19  UP     6   19  UP     7   19  UP     7   19  UP     7   19  UP     7   19  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x11a         6   3   UP     6   3   UP     6   3   UP     6   3   UP     7   3   UP     7   3   UP     7   3   UP     7   3   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x11c         6   22  UP     6   22  UP     6   22  UP     6   22  UP     7   22  UP     7   22  UP     7   22  UP     7   22  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x11e         6   0   UP     6   0   UP     6   0   UP     6   0   UP     7   0   UP     7   0   UP     7   0   UP     7   0   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x111         12  9   UP     12  9   UP     12  9   UP     12  9   UP     13  9   UP     13  9   UP     13  9   UP     13  9   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x113         14  8   UP     14  8   UP     14  8   UP     14  8   UP     15  8   UP     15  8   UP     15  8   UP     15  8   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x115         16  8   UP     16  8   UP     16  8   UP     16  8   UP     17  8   UP     17  8   UP     17  8   UP     17  8   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x117         18  8   UP     18  8   UP     18  8   UP     18  8   UP     19  8   UP     19  8   UP     19  8   UP     19  8   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x119         18  24  UP     18  24  UP     18  24  UP     18  24  UP     19  24  UP     19  24  UP     19  24  UP     19  24  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x11b         16  24  UP     16  24  UP     16  24  UP     16  24  UP     17  24  UP     17  24  UP     17  24  UP     17  24  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x11d         14  24  UP     14  24  UP     14  24  UP     14  24  UP     15  24  UP     15  24  UP     15  24  UP     15  24  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x11f         12  27  UP     12  27  UP     12  27  UP     12  27  UP     13  27  UP     13  27  UP     13  27  UP     13  27  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+
+ConnectDev 3DIO 0x120         8   23  UP     8   23  UP     8   23  UP     8   23  UP     9   23  UP     9   23  UP     9   23  UP     9   23  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x122         8   1   UP     8   1   UP     8   1   UP     8   1   UP     9   1   UP     9   1   UP     9   1   UP     9   1   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x124         8   20  UP     8   20  UP     8   20  UP     8   20  UP     9   20  UP     9   20  UP     9   20  UP     9   20  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x126         8   4   UP     8   4   UP     8   4   UP     8   4   UP     9   4   UP     9   4   UP     9   4   UP     9   4   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x128         10  20  UP     10  20  UP     10  20  UP     10  20  UP     11  20  UP     11  20  UP     11  20  UP     11  20  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x12a         10  3   UP     10  3   UP     10  3   UP     10  3   UP     11  3   UP     11  3   UP     11  3   UP     11  3   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x12c         10  23  UP     10  23  UP     10  23  UP     10  23  UP     11  23  UP     11  23  UP     11  23  UP     11  23  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x12e         10  0   UP     10  0   UP     10  0   UP     10  0   UP     11  0   UP     11  0   UP     11  0   UP     11  0   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x121         12  2   UP     12  2   UP     12  2   UP     12  2   UP     13  2   UP     13  2   UP     13  2   UP     13  2   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x123         14  2   UP     14  2   UP     14  2   UP     14  2   UP     15  2   UP     15  2   UP     15  2   UP     15  2   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x125         16  2   UP     16  2   UP     16  2   UP     16  2   UP     17  2   UP     17  2   UP     17  2   UP     17  2   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x127         18  2   UP     18  2   UP     18  2   UP     18  2   UP     19  2   UP     19  2   UP     19  2   UP     19  2   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x129         18  29  UP     18  29  UP     18  29  UP     18  29  UP     19  29  UP     19  29  UP     19  29  UP     19  29  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x12b         16  29  UP     16  29  UP     16  29  UP     16  29  UP     17  29  UP     17  29  UP     17  29  UP     17  29  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x12d         14  29  UP     14  29  UP     14  29  UP     14  29  UP     15  29  UP     15  29  UP     15  29  UP     15  29  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x12f         12  33  UP     12  33  UP     12  33  UP     12  33  UP     13  33  UP     13  33  UP     13  33  UP     13  33  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+
+ConnectDev 3DIO 0x130         2   12  UP     2   12  UP     2   12  UP     2   12  UP     3   12  UP     3   12  UP     3   12  UP     3   12  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x132         2   10  UP     2   10  UP     2   10  UP     2   10  UP     3   10  UP     3   10  UP     3   10  UP     3   10  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x134         2   15  UP     2   15  UP     2   15  UP     2   15  UP     3   15  UP     3   15  UP     3   15  UP     3   15  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x136         2   7   UP     2   7   UP     2   7   UP     2   7   UP     3   7   UP     3   7   UP     3   7   UP     3   7   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x138         0   17  UP     0   17  UP     0   17  UP     0   17  UP     1   17  UP     1   17  UP     1   17  UP     1   17  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x13a         0   9   UP     0   9   UP     0   9   UP     0   9   UP     1   9   UP     1   9   UP     1   9   UP     1   9   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x13c         0   14  UP     0   14  UP     0   14  UP     0   14  UP     1   14  UP     1   14  UP     1   14  UP     1   14  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x13e         0   12  UP     0   12  UP     0   12  UP     0   12  UP     1   12  UP     1   12  UP     1   12  UP     1   12  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x131         26  16  UP     26  16  UP     26  16  UP     26  16  UP     27  16  UP     27  16  UP     27  16  UP     27  16  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x133         24  14  UP     24  14  UP     24  14  UP     24  14  UP     25  14  UP     25  14  UP     25  14  UP     25  14  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x135         22  14  UP     22  14  UP     22  14  UP     22  14  UP     23  14  UP     23  14  UP     23  14  UP     23  14  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x137         20  14  UP     20  14  UP     20  14  UP     20  14  UP     21  14  UP     21  14  UP     21  14  UP     21  14  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x139         20  19  UP     20  19  UP     20  19  UP     20  19  UP     21  19  UP     21  19  UP     21  19  UP     21  19  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x13b         22  19  UP     22  19  UP     22  19  UP     22  19  UP     23  19  UP     23  19  UP     23  19  UP     23  19  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x13d         24  19  UP     24  19  UP     24  19  UP     24  19  UP     25  19  UP     25  19  UP     25  19  UP     25  19  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x13f         26  21  UP     26  21  UP     26  21  UP     26  21  UP     27  21  UP     27  21  UP     27  21  UP     27  21  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+
+ConnectDev 3DIO 0x140         6   12  UP     6   12  UP     6   12  UP     6   12  UP     7   12  UP     7   12  UP     7   12  UP     7   12  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x142         6   10  UP     6   10  UP     6   10  UP     6   10  UP     7   10  UP     7   10  UP     7   10  UP     7   10  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x144         6   15  UP     6   15  UP     6   15  UP     6   15  UP     7   15  UP     7   15  UP     7   15  UP     7   15  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x146         6   7   UP     6   7   UP     6   7   UP     6   7   UP     7   7   UP     7   7   UP     7   7   UP     7   7   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x148         4   17  UP     4   17  UP     4   17  UP     4   17  UP     5   17  UP     5   17  UP     5   17  UP     5   17  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x14a         4   9   UP     4   9   UP     4   9   UP     4   9   UP     5   9   UP     5   9   UP     5   9   UP     5   9   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x14c         4   14  UP     4   14  UP     4   14  UP     4   14  UP     5   14  UP     5   14  UP     5   14  UP     5   14  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x14e         4   12  UP     4   12  UP     4   12  UP     4   12  UP     5   12  UP     5   12  UP     5   12  UP     5   12  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x141         26  9   UP     26  9   UP     26  9   UP     26  9   UP     27  9   UP     27  9   UP     27  9   UP     27  9   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x143         24  8   UP     24  8   UP     24  8   UP     24  8   UP     25  8   UP     25  8   UP     25  8   UP     25  8   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x145         22  8   UP     22  8   UP     22  8   UP     22  8   UP     23  8   UP     23  8   UP     23  8   UP     23  8   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x147         20  8   UP     20  8   UP     20  8   UP     20  8   UP     21  8   UP     21  8   UP     21  8   UP     21  8   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x149         20  24  UP     20  24  UP     20  24  UP     20  24  UP     21  24  UP     21  24  UP     21  24  UP     21  24  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x14b         22  24  UP     22  24  UP     22  24  UP     22  24  UP     23  24  UP     23  24  UP     23  24  UP     23  24  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x14d         24  24  UP     24  24  UP     24  24  UP     24  24  UP     25  24  UP     25  24  UP     25  24  UP     25  24  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x14f         26  27  UP     26  27  UP     26  27  UP     26  27  UP     27  27  UP     27  27  UP     27  27  UP     27  27  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+
+ConnectDev 3DIO 0x150         10  13  UP     10  13  UP     10  13  UP     10  13  UP     11  13  UP     11  13  UP     11  13  UP     11  13  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x152         10  11  UP     10  11  UP     10  11  UP     10  11  UP     11  11  UP     11  11  UP     11  11  UP     11  11  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x154         10  16  UP     10  16  UP     10  16  UP     10  16  UP     11  16  UP     11  16  UP     11  16  UP     11  16  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x156         10  8   UP     10  8   UP     10  8   UP     10  8   UP     11  8   UP     11  8   UP     11  8   UP     11  8   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x158         8   16  UP     8   16  UP     8   16  UP     8   16  UP     9   16  UP     9   16  UP     9   16  UP     9   16  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x15a         8   8   UP     8   8   UP     8   8   UP     8   8   UP     9   8   UP     9   8   UP     9   8   UP     9   8   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x15c         8   13  UP     8   13  UP     8   13  UP     8   13  UP     9   13  UP     9   13  UP     9   13  UP     9   13  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x15e         8   11  UP     8   11  UP     8   11  UP     8   11  UP     9   11  UP     9   11  UP     9   11  UP     9   11  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x151         26  3   UP     26  3   UP     26  3   UP     26  3   UP     27  3   UP     27  3   UP     27  3   UP     27  3   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x153         24  3   UP     24  3   UP     24  3   UP     24  3   UP     25  3   UP     25  3   UP     25  3   UP     25  3   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x155         22  3   UP     22  3   UP     22  3   UP     22  3   UP     23  3   UP     23  3   UP     23  3   UP     23  3   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x157         20  3   UP     20  3   UP     20  3   UP     20  3   UP     21  3   UP     21  3   UP     21  3   UP     21  3   UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x159         20  30  UP     20  30  UP     20  30  UP     20  30  UP     21  30  UP     21  30  UP     21  30  UP     21  30  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x15b         22  30  UP     22  30  UP     22  30  UP     22  30  UP     23  30  UP     23  30  UP     23  30  UP     23  30  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x15d         24  30  UP     24  30  UP     24  30  UP     24  30  UP     25  30  UP     25  30  UP     25  30  UP     25  30  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+ConnectDev 3DIO 0x15f         26  34  UP     26  34  UP     26  34  UP     26  34  UP     27  34  UP     27  34  UP     27  34  UP     27  34  UP     ./parameter_AI_bottom/ring_cfg/port_3dio.toml
+
+
+ConnectDev HA 0x200     12  5   UP     12  5   UP     12  5   UP     12  5   UP     13  5   UP     13  5   UP     13  5   UP     13  5   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x201     12  6   UP     12  6   UP     12  6   UP     12  6   UP     13  6   UP     13  6   UP     13  6   UP     13  6   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x202     12  7   UP     12  7   UP     12  7   UP     12  7   UP     13  7   UP     13  7   UP     13  7   UP     13  7   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x203     12  12  UP     12  12  UP     12  12  UP     12  12  UP     13  12  UP     13  12  UP     13  12  UP     13  12  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x204     12  13  UP     12  13  UP     12  13  UP     12  13  UP     13  13  UP     13  13  UP     13  13  UP     13  13  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x205     12  17  UP     12  17  UP     12  17  UP     12  17  UP     13  17  UP     13  17  UP     13  17  UP     13  17  UP     ./parameter_AI_bottom/ring_cfg/port_ha_special_routing.toml
+ConnectDev HA 0x206     12  35  UP     12  35  UP     12  35  UP     12  35  UP     13  35  UP     13  35  UP     13  35  UP     13  35  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x207     12  31  UP     12  31  UP     12  31  UP     12  31  UP     13  31  UP     13  31  UP     13  31  UP     13  31  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x208     12  30  UP     12  30  UP     12  30  UP     12  30  UP     13  30  UP     13  30  UP     13  30  UP     13  30  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x209     12  25  UP     12  25  UP     12  25  UP     12  25  UP     13  25  UP     13  25  UP     13  25  UP     13  25  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x20a     12  24  UP     12  24  UP     12  24  UP     12  24  UP     13  24  UP     13  24  UP     13  24  UP     13  24  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x20b     12  23  UP     12  23  UP     12  23  UP     12  23  UP     13  23  UP     13  23  UP     13  23  UP     13  23  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+
+ConnectDev HA 0x20c     14  4   UP     14  4   UP     14  4   UP     14  4   UP     15  4   UP     15  4   UP     15  4   UP     15  4   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x20d     14  5   UP     14  5   UP     14  5   UP     14  5   UP     15  5   UP     15  5   UP     15  5   UP     15  5   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x20e     14  6   UP     14  6   UP     14  6   UP     14  6   UP     15  6   UP     15  6   UP     15  6   UP     15  6   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x20f     14  10  UP     14  10  UP     14  10  UP     14  10  UP     15  10  UP     15  10  UP     15  10  UP     15  10  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x210     14  11  UP     14  11  UP     14  11  UP     14  11  UP     15  11  UP     15  11  UP     15  11  UP     15  11  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x211     14  15  UP     14  15  UP     14  15  UP     14  15  UP     15  15  UP     15  15  UP     15  15  UP     15  15  UP     ./parameter_AI_bottom/ring_cfg/port_ha_special_routing.toml
+ConnectDev HA 0x212     14  31  UP     14  31  UP     14  31  UP     14  31  UP     15  31  UP     15  31  UP     15  31  UP     15  31  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x213     14  27  UP     14  27  UP     14  27  UP     14  27  UP     15  27  UP     15  27  UP     15  27  UP     15  27  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x214     14  26  UP     14  26  UP     14  26  UP     14  26  UP     15  26  UP     15  26  UP     15  26  UP     15  26  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x215     14  22  UP     14  22  UP     14  22  UP     14  22  UP     15  22  UP     15  22  UP     15  22  UP     15  22  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x216     14  21  UP     14  21  UP     14  21  UP     14  21  UP     15  21  UP     15  21  UP     15  21  UP     15  21  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x217     14  20  UP     14  20  UP     14  20  UP     14  20  UP     15  20  UP     15  20  UP     15  20  UP     15  20  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+
+ConnectDev HA 0x218     16  4   UP     16  4   UP     16  4   UP     16  4   UP     17  4   UP     17  4   UP     17  4   UP     17  4   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x219     16  5   UP     16  5   UP     16  5   UP     16  5   UP     17  5   UP     17  5   UP     17  5   UP     17  5   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x21a     16  6   UP     16  6   UP     16  6   UP     16  6   UP     17  6   UP     17  6   UP     17  6   UP     17  6   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x21b     16  10  UP     16  10  UP     16  10  UP     16  10  UP     17  10  UP     17  10  UP     17  10  UP     17  10  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x21c     16  11  UP     16  11  UP     16  11  UP     16  11  UP     17  11  UP     17  11  UP     17  11  UP     17  11  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x21d     16  15  UP     16  15  UP     16  15  UP     16  15  UP     17  15  UP     17  15  UP     17  15  UP     17  15  UP     ./parameter_AI_bottom/ring_cfg/port_ha_special_routing.toml
+ConnectDev HA 0x21e     16  31  UP     16  31  UP     16  31  UP     16  31  UP     17  31  UP     17  31  UP     17  31  UP     17  31  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x21f     16  27  UP     16  27  UP     16  27  UP     16  27  UP     17  27  UP     17  27  UP     17  27  UP     17  27  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x220     16  26  UP     16  26  UP     16  26  UP     16  26  UP     17  26  UP     17  26  UP     17  26  UP     17  26  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x221     16  22  UP     16  22  UP     16  22  UP     16  22  UP     17  22  UP     17  22  UP     17  22  UP     17  22  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x222     16  21  UP     16  21  UP     16  21  UP     16  21  UP     17  21  UP     17  21  UP     17  21  UP     17  21  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x223     16  20  UP     16  20  UP     16  20  UP     16  20  UP     17  20  UP     17  20  UP     17  20  UP     17  20  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+
+ConnectDev HA 0x224     18  4   UP     18  4   UP     18  4   UP     18  4   UP     19  4   UP     19  4   UP     19  4   UP     19  4   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x225     18  5   UP     18  5   UP     18  5   UP     18  5   UP     19  5   UP     19  5   UP     19  5   UP     19  5   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x226     18  6   UP     18  6   UP     18  6   UP     18  6   UP     19  6   UP     19  6   UP     19  6   UP     19  6   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x227     18  10  UP     18  10  UP     18  10  UP     18  10  UP     19  10  UP     19  10  UP     19  10  UP     19  10  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x228     18  11  UP     18  11  UP     18  11  UP     18  11  UP     19  11  UP     19  11  UP     19  11  UP     19  11  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x229     18  15  UP     18  15  UP     18  15  UP     18  15  UP     19  15  UP     19  15  UP     19  15  UP     19  15  UP     ./parameter_AI_bottom/ring_cfg/port_ha_special_routing.toml
+ConnectDev HA 0x22a     18  31  UP     18  31  UP     18  31  UP     18  31  UP     19  31  UP     19  31  UP     19  31  UP     19  31  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x22b     18  27  UP     18  27  UP     18  27  UP     18  27  UP     19  27  UP     19  27  UP     19  27  UP     19  27  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x22c     18  26  UP     18  26  UP     18  26  UP     18  26  UP     19  26  UP     19  26  UP     19  26  UP     19  26  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x22d     18  22  UP     18  22  UP     18  22  UP     18  22  UP     19  22  UP     19  22  UP     19  22  UP     19  22  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x22e     18  21  UP     18  21  UP     18  21  UP     18  21  UP     19  21  UP     19  21  UP     19  21  UP     19  21  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x22f     18  20  UP     18  20  UP     18  20  UP     18  20  UP     19  20  UP     19  20  UP     19  20  UP     19  20  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+
+ConnectDev HA 0x230     20  1   UP     20  1   UP     20  1   UP     20  1   UP     21  1   UP     21  1   UP     21  1   UP     21  1   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x231     20  5   UP     20  5   UP     20  5   UP     20  5   UP     21  5   UP     21  5   UP     21  5   UP     21  5   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x232     20  6   UP     20  6   UP     20  6   UP     20  6   UP     21  6   UP     21  6   UP     21  6   UP     21  6   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x233     20  10  UP     20  10  UP     20  10  UP     20  10  UP     21  10  UP     21  10  UP     21  10  UP     21  10  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x234     20  11  UP     20  11  UP     20  11  UP     20  11  UP     21  11  UP     21  11  UP     21  11  UP     21  11  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x235     20  12  UP     20  12  UP     20  12  UP     20  12  UP     21  12  UP     21  12  UP     21  12  UP     21  12  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x236     20  28  UP     20  28  UP     20  28  UP     20  28  UP     21  28  UP     21  28  UP     21  28  UP     21  28  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x237     20  27  UP     20  27  UP     20  27  UP     20  27  UP     21  27  UP     21  27  UP     21  27  UP     21  27  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x238     20  26  UP     20  26  UP     20  26  UP     20  26  UP     21  26  UP     21  26  UP     21  26  UP     21  26  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x239     20  22  UP     20  22  UP     20  22  UP     20  22  UP     21  22  UP     21  22  UP     21  22  UP     21  22  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x23a     20  21  UP     20  21  UP     20  21  UP     20  21  UP     21  21  UP     21  21  UP     21  21  UP     21  21  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x23b     20  17  UP     20  17  UP     20  17  UP     20  17  UP     21  17  UP     21  17  UP     21  17  UP     21  17  UP     ./parameter_AI_bottom/ring_cfg/port_ha_special_routing.toml
+
+ConnectDev HA 0x23c     22  1   UP     22  1   UP     22  1   UP     22  1   UP     23  1   UP     23  1   UP     23  1   UP     23  1   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x23d     22  5   UP     22  5   UP     22  5   UP     22  5   UP     23  5   UP     23  5   UP     23  5   UP     23  5   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x23e     22  6   UP     22  6   UP     22  6   UP     22  6   UP     23  6   UP     23  6   UP     23  6   UP     23  6   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x23f     22  10  UP     22  10  UP     22  10  UP     22  10  UP     23  10  UP     23  10  UP     23  10  UP     23  10  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x240     22  11  UP     22  11  UP     22  11  UP     22  11  UP     23  11  UP     23  11  UP     23  11  UP     23  11  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x241     22  12  UP     22  12  UP     22  12  UP     22  12  UP     23  12  UP     23  12  UP     23  12  UP     23  12  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x242     22  28  UP     22  28  UP     22  28  UP     22  28  UP     23  28  UP     23  28  UP     23  28  UP     23  28  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x243     22  27  UP     22  27  UP     22  27  UP     22  27  UP     23  27  UP     23  27  UP     23  27  UP     23  27  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x244     22  26  UP     22  26  UP     22  26  UP     22  26  UP     23  26  UP     23  26  UP     23  26  UP     23  26  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x245     22  22  UP     22  22  UP     22  22  UP     22  22  UP     23  22  UP     23  22  UP     23  22  UP     23  22  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x246     22  21  UP     22  21  UP     22  21  UP     22  21  UP     23  21  UP     23  21  UP     23  21  UP     23  21  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x247     22  17  UP     22  17  UP     22  17  UP     22  17  UP     23  17  UP     23  17  UP     23  17  UP     23  17  UP     ./parameter_AI_bottom/ring_cfg/port_ha_special_routing.toml
+
+ConnectDev HA 0x248     24  1   UP     24  1   UP     24  1   UP     24  1   UP     25  1   UP     25  1   UP     25  1   UP     25  1   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x249     24  5   UP     24  5   UP     24  5   UP     24  5   UP     25  5   UP     25  5   UP     25  5   UP     25  5   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x24a     24  6   UP     24  6   UP     24  6   UP     24  6   UP     25  6   UP     25  6   UP     25  6   UP     25  6   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x24b     24  10  UP     24  10  UP     24  10  UP     24  10  UP     25  10  UP     25  10  UP     25  10  UP     25  10  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x24c     24  11  UP     24  11  UP     24  11  UP     24  11  UP     25  11  UP     25  11  UP     25  11  UP     25  11  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x24d     24  12  UP     24  12  UP     24  12  UP     24  12  UP     25  12  UP     25  12  UP     25  12  UP     25  12  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x24e     24  28  UP     24  28  UP     24  28  UP     24  28  UP     25  28  UP     25  28  UP     25  28  UP     25  28  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x24f     24  27  UP     24  27  UP     24  27  UP     24  27  UP     25  27  UP     25  27  UP     25  27  UP     25  27  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x250     24  26  UP     24  26  UP     24  26  UP     24  26  UP     25  26  UP     25  26  UP     25  26  UP     25  26  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x251     24  22  UP     24  22  UP     24  22  UP     24  22  UP     25  22  UP     25  22  UP     25  22  UP     25  22  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x252     24  21  UP     24  21  UP     24  21  UP     24  21  UP     25  21  UP     25  21  UP     25  21  UP     25  21  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x253     24  17  UP     24  17  UP     24  17  UP     24  17  UP     25  17  UP     25  17  UP     25  17  UP     25  17  UP     ./parameter_AI_bottom/ring_cfg/port_ha_special_routing.toml
+
+ConnectDev HA 0x254     26  1   UP     26  1   UP     26  1   UP     26  1   UP     27  1   UP     27  1   UP     27  1   UP     27  1   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x255     26  5   UP     26  5   UP     26  5   UP     26  5   UP     27  5   UP     27  5   UP     27  5   UP     27  5   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x256     26  6   UP     26  6   UP     26  6   UP     26  6   UP     27  6   UP     27  6   UP     27  6   UP     27  6   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x257     26  11  UP     26  11  UP     26  11  UP     26  11  UP     27  11  UP     27  11  UP     27  11  UP     27  11  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x258     26  12  UP     26  12  UP     26  12  UP     26  12  UP     27  12  UP     27  12  UP     27  12  UP     27  12  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x259     26  13  UP     26  13  UP     26  13  UP     26  13  UP     27  13  UP     27  13  UP     27  13  UP     27  13  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x25a     26  31  UP     26  31  UP     26  31  UP     26  31  UP     27  31  UP     27  31  UP     27  31  UP     27  31  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x25b     26  30  UP     26  30  UP     26  30  UP     26  30  UP     27  30  UP     27  30  UP     27  30  UP     27  30  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x25c     26  29  UP     26  29  UP     26  29  UP     26  29  UP     27  29  UP     27  29  UP     27  29  UP     27  29  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x25d     26  24  UP     26  24  UP     26  24  UP     26  24  UP     27  24  UP     27  24  UP     27  24  UP     27  24  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x25e     26  23  UP     26  23  UP     26  23  UP     26  23  UP     27  23  UP     27  23  UP     27  23  UP     27  23  UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+ConnectDev HA 0x25f     26  19  UP     26  19  UP     26  19  UP     26  19  UP     27  19  UP     27  19  UP     27  19  UP     27  19  UP     ./parameter_AI_bottom/ring_cfg/port_ha_special_routing.toml
+
+
+ConnectDev STARS 0x280  12  4   UP     12  4   UP     12  4   UP     12  4   UP     13  4   UP     13  4   UP     13  4   UP     13  4   UP     ./parameter_AI_bottom/ring_cfg/port_ha.toml
+
+
+ConnectDev D2D_SLLC 0x00     12  0   UP     12  0   UP     12  0   UP     12  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x01     12  36  UP     12  36  UP     12  36  UP     12  36  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x02     13  0   UP     13  0   UP     13  0   UP     13  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x03     13  36  UP     13  36  UP     13  36  UP     13  36  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x04     14  0   UP     14  0   UP     14  0   UP     14  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x05     14  32  UP     14  32  UP     14  32  UP     14  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x06     15  0   UP     15  0   UP     15  0   UP     15  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x07     15  32  UP     15  32  UP     15  32  UP     15  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x08     16  0   UP     16  0   UP     16  0   UP     16  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x09     16  32  UP     16  32  UP     16  32  UP     16  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x0a     17  0   UP     17  0   UP     17  0   UP     17  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x0b     17  32  UP     17  32  UP     17  32  UP     17  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x0c     18  0   UP     18  0   UP     18  0   UP     18  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x0d     18  32  UP     18  32  UP     18  32  UP     18  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x0e     19  0   UP     19  0   UP     19  0   UP     19  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x0f     19  32  UP     19  32  UP     19  32  UP     19  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x10     20  0   UP     20  0   UP     20  0   UP     20  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x11     20  32  UP     20  32  UP     20  32  UP     20  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x12     21  0   UP     21  0   UP     21  0   UP     21  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x13     21  32  UP     21  32  UP     21  32  UP     21  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x14     22  0   UP     22  0   UP     22  0   UP     22  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x15     22  32  UP     22  32  UP     22  32  UP     22  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x16     23  0   UP     23  0   UP     23  0   UP     23  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x17     23  32  UP     23  32  UP     23  32  UP     23  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x18     24  0   UP     24  0   UP     24  0   UP     24  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x19     24  32  UP     24  32  UP     24  32  UP     24  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x1a     25  0   UP     25  0   UP     25  0   UP     25  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x1b     25  32  UP     25  32  UP     25  32  UP     25  32  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x1c     26  0   UP     26  0   UP     26  0   UP     26  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x1d     26  37  UP     26  37  UP     26  37  UP     26  37  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x1e     27  0   UP     27  0   UP     27  0   UP     27  0   UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+ConnectDev D2D_SLLC 0x1f     27  37  UP     27  37  UP     27  37  UP     27  37  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2d.toml
+
+
+ConnectDev D2U_SLLC 0x20     12  18  UP     12  18  UP     12  18  UP     12  18  UP     13  18  UP     13  18  UP     13  18  UP     13  18  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
+ConnectDev D2U_SLLC 0x21     13  18  DOWN   13  18  DOWN   13  18  DOWN   13  18  DOWN   14  16  UP     14  16  UP     14  16  UP     14  16  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
+ConnectDev D2U_SLLC 0x22     15  16  UP     15  16  UP     15  16  UP     15  16  UP     16  16  UP     16  16  UP     16  16  UP     16  16  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
+ConnectDev D2U_SLLC 0x23     17  16  UP     17  16  UP     17  16  UP     17  16  UP     18  16  DOWN   18  16  DOWN   18  16  DOWN   18  16  DOWN   ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
+ConnectDev D2U_SLLC 0x24     18  16  UP     18  16  UP     18  16  UP     18  16  UP     19  16  UP     19  16  UP     19  16  UP     19  16  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
+
+ConnectDev D2U_SLLC 0x25     20  16  UP     20  16  UP     20  16  UP     20  16  UP     21  16  UP     21  16  UP     21  16  UP     21  16  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
+ConnectDev D2U_SLLC 0x26     21  16  DOWN   21  16  DOWN   21  16  DOWN   21  16  DOWN   22  16  UP     22  16  UP     22  16  UP     22  16  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
+ConnectDev D2U_SLLC 0x27     23  16  UP     23  16  UP     23  16  UP     23  16  UP     24  16  UP     24  16  UP     24  16  UP     24  16  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
+ConnectDev D2U_SLLC 0x28     25  16  UP     25  16  UP     25  16  UP     25  16  UP     26  18  DOWN   26  18  DOWN   26  18  DOWN   26  18  DOWN   ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
+ConnectDev D2U_SLLC 0x29     26  18  UP     26  18  UP     26  18  UP     26  18  UP     27  18  UP     27  18  UP     27  18  UP     27  18  UP     ./parameter_AI_bottom/ring_cfg/port_sllc_d2u.toml
