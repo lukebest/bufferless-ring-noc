@@ -12,6 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+DOCS = REPO / "docs"
 
 H_CS = {0: 25, 1: 25, 2: 24, 3: 24, 4: 25, 5: 25, 6: 24, 7: 24, 8: 24, 9: 24, 10: 25, 11: 25}
 V_CS = {12: 37, 13: 37, **{r: 33 for r in range(14, 26)}, 26: 38, 27: 38}
@@ -31,22 +32,20 @@ FC = {
 
 ASSUMPTIONS = [
     "Die ids follow topology.md 1.1: bottoms 0 and 7; tops 1-6 on bottom 0; tops 8-13 on bottom 7. Domain list entries 14 and 15 have no die.",
-    "Port encoding is die<<16|port, from topology.md examples such as 0x7010e.",
-    "Each top die has 8 3DIO ports 0x50-0x57 (topology.md 2.3). Each bottom die has 48 ports 0x100-0x12f (topology.md 3.3). 0x130-0x15f is the extended range and is not attached.",
-    "Mux links follow 3Dio_link_connect: bottom io k connects to top (1+k/8) io k%8, and bottom 7 uses top (8+k/8).",
+    "Port encoding is die<<16|port, as in daw.cfg entries such as 0x7010e.",
+    "Bottom ConnectDev and ConnectPoint lines are copied from docs/bottom_manyring.csv: 96 HA (12 per V-ring pair), 96 3DIO ports 0x100-0x15f, 32 D2D, 10 D2U, STARS, 192 ConnectPoints (each H ring links 8 V rings with a cc and a cw point).",
+    "Bottom port TOMLs for HA, HA special routing, 3DIO and ChangeRing are copied from docs/port*.toml. HA and 3DIO are share-only; ChangeRing is head-only.",
+    "3DIO: 48 idx per bottom (daw.cfg 3Dio_daw_entry), each with two ports: 0x100+2*idx on an H-ring pair (port idx 0) and 0x101+2*idx on a V-ring pair (port idx 1). topology.md's '0x130-0x15f extended, no devices' is superseded by the real manyring.",
+    "Each idx is one Mux link to top (1+idx/8) port 0x50+idx%8 (bottom 7: top 8+idx/8), per 3Dio_link_connect. Both bottom ports share that link's 32 B/cycle. Top-to-bottom flits are delivered to the port chosen by the target HA partition.",
+    "HA partition to 3DIO uses all 16 rows of daw.cfg 3dio_port_by_HApartitionId, including 3DioPortIdx. Every HA-to-3DIO return path is then 0-hop or 1-hop V-to-H.",
+    "Traffic targets all 96 HAs. daw.cfg HA DAW entries skip 0x20b and 0x25a (94 per bottom); the manyring and partition map include them.",
+    "Network_parameter12-19 Special_Routing and Change_Ring_*_Slot lines are commented out in the source, and reservedChangeRingSlot is false on every bottom ring.",
     "noc_setup.md 7.2 says the top die has no 3DIO ConnectDev. connectDevice asserts if the port is missing, so 0x50-0x57 are hung 1x2 DOWN on AIC CS 0,2,4,6,8,11,13,15. Those CS already have an AIC UP port; a DOWN-only CS null-dereferences in TCsHighWay::tryLocalToWay.",
     "noc_setup.md lists 10 AIC x 2 ports. topology.md and hardware_setup.md say 24 AI cores per die but give no port table. The ConnectDev table is used.",
-    "Bottom CS counts follow noc_setup.md 4.2. topology.md 5.1's '25 CS' is the ring-0 example; D2D samples at CS 32/36/37 do not fit a 25-CS ring.",
-    "Documented placements are copied: 3DIO 0x100 on H0/H1 CS24 UP, 0x101 on V12/13 CS15 UP; HA 0x200 on V12/13 CS5, 0x201 on CS6, 0x25f on V26/27 CS19; STARS on V12/13 CS4; D2D even port at CS0 and odd port at the last CS of V ring 12+i/2; D2U 0x20/0x21/0x22 as written, including the DOWN port.",
-    "Inference, remaining HA: port 0x200+i hangs 1x2 UP on V-ring pair 12+2*(i%8) at the lowest free CS >= 5.",
-    "Inference, remaining 3DIO: one port on each unused H-ring pair at the highest common CS, then the rest round-robin onto V-ring pairs at the lowest free UP CS that is not 0 or the last CS.",
-    "Inference, remaining D2U 0x23-0x29: 1x2 on the lowest free CS 16 or 18 of an adjacent V pair. DOWN is used only on a CS that already has UP.",
-    "Inference, ConnectPoint: the four noc_setup.md samples are placed first. Then every V ring is linked to H rings 8, 9, 10 and 11, because noc_setup.md 5.5 and generateVringDetourRouter require those links. Every other H/V pair gets one connect point before any pair gets a second. 2-hop 3DIO to HA uses one mapped H ring, so a missing pair leaves m_isCanArrived false and TBridge asserts.",
-    "Inference, link latency: ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 (mid of 2-4) and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8 (mids of 1-7 and 3-13) and no weight 50. Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One unspecified H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency.",
-    "3DIO split stays off (topology.md section 8): both singleSplitEn and doubleSplitEn are false, so share goes straight to the input head. AIC, COC, HA and SLLC set singleSplitEn false and doubleSplitEn true. With the model default (singleSplit, share buffer on) every accepted REQ stayed in the share buffer and highway occupancy stayed 0; the share buffer is forwarded only when doubleSplitEn is set.",
-    "SLLC maxSplitNum is 2 because the documented l1SwapDirection is 2 and TPortConfig asserts that pair. insertAfterRemoval is set wherever l1SwapEn is true, for the same assert.",
-    "HA partition 0 and 1 use topology.md 4.4. Partitions 2-15 round-robin the 8 links of the destination top. 3DioPortIdx is not applied: the reverted model has no per-flit ring pin and uses dualRingRR.",
-    "Bottom-to-bottom D2D is not wired. topology.md does not list those links.",
+    "Top AIC/COC ports are share-only (singleSplitEn and doubleSplitEn false), matching the real bottom HA/3DIO files. SLLC ports use the same setting.",
+    "Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency.",
+    "SLLC maxSplitNum is 2 because the documented l1SwapDirection is 2 and TPortConfig asserts that pair.",
+    "Bottom-to-bottom D2D is not wired; daw.cfg sllc_link_connect is not modeled.",
     "HBM access latency is 0 because no document gives it. HA clock is 1.8 GHz (bottom TopologyAndIDMap), not the 2.2 GHz in hardware_setup.md 2.11.",
     "mux resource_pool_size and interleave_size are parsed and unused.",
 ]
@@ -128,7 +127,7 @@ def write_port_tomls(cfg: Path, itag=None):
     # Share buffer is forwarded only when doubleSplitEn is set and singleSplitEn is off.
     write(cfg / "port_aic.toml", toml_base(
         insertAfterRemoval=True, itagThreshold=64, shareBufferEn=True,
-        singleSplitEn=False, doubleSplitEn=True,
+        singleSplitEn=False, doubleSplitEn=False,
         inLatency=0, outLatency=1, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         **itag,
     ) + channel_section("req", shareBufferDepth=13, maxSplitNum=2, outputBufferDepth=9) +
@@ -138,7 +137,7 @@ def write_port_tomls(cfg: Path, itag=None):
 
     write(cfg / "port_coc.toml", toml_base(
         insertAfterRemoval=True, shareBufferEn=True, broadcastSplitEn=True,
-        singleSplitEn=False, doubleSplitEn=True,
+        singleSplitEn=False, doubleSplitEn=False,
         inLatency=1, outLatency=1, outputBufferDepth=8, ejectCbusyEn=False,
         l1SwapEn=False, l2SwapEn=False,
         **itag,
@@ -150,7 +149,7 @@ def write_port_tomls(cfg: Path, itag=None):
     ha_wrr = wrr([12, 14, 16, 18, 20, 22, 24, 26])
     ha_common = toml_base(
         insertAfterRemoval=True, shareBufferEn=True, shareBufferDepth=14,
-        singleSplitEn=False, doubleSplitEn=True,
+        singleSplitEn=False, doubleSplitEn=False,
         inLatency=2, dualRingRRFlag=True, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         ha_special_routing=False,
         **itag,
@@ -171,7 +170,7 @@ def write_port_tomls(cfg: Path, itag=None):
     # asserts for l1SwapDirection 2 / l1SwapEn.
     sllc_common = toml_base(
         insertAfterRemoval=True, shareBufferEn=True, maxSplitNum=2,
-        singleSplitEn=False, doubleSplitEn=True,
+        singleSplitEn=False, doubleSplitEn=False,
         l1SwapEn=True, l1SwapDirection=2, l1SwapEnterByIngress=False, l1SwapExitByIngress=False,
         l1SwapEnterByOutBuffer=True, l1SwapOutBufferThLow=9, l1SwapOutBufferThHigh=11,
         l2SwapEn=True, l2SwapInOutTh=64, l2SwapDuration=42, ejectCbusyEn=False,
@@ -370,237 +369,46 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
             "flowCtrl_En_req": flow_req}
 
 
+REAL_BOTTOM_TOMLS = ("port_ha.toml", "port_ha_special_routing.toml", "port_3dio.toml",
+                     "port_ChangeRing_cc.toml", "port_ChangeRing_cw.toml")
+
+
+def copy_real_bottom_tomls(cfg: Path, itag=None):
+    for name in REAL_BOTTOM_TOMLS:
+        text = (DOCS / name).read_text()
+        if itag and name != "port_ChangeRing_cc.toml" and name != "port_ChangeRing_cw.toml":
+            extra = "".join(f"{k} = {v}\n" for k, v in itag.items())
+            text = text.replace("[common]\n", "[common]\n" + extra, 1)
+        write(cfg / name, text)
+
+
+def write_real_bottom_manyring(cfg: Path):
+    src = (DOCS / "bottom_manyring.csv").read_text()
+    text = src.replace("./parameter_AI_bottom/ring_cfg/", str(cfg) + "/")
+    write(cfg / "manyring.csv", text)
+    counts = {"ha": [], "3dio": [], "d2d": [], "d2u": [], "stars": []}
+    cp_count = 0
+    for line in src.splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        if parts[0] == "ConnectPoint":
+            cp_count += 1
+        elif parts[0] == "ConnectDev":
+            key = {"HA": "ha", "3DIO": "3dio", "D2D_SLLC": "d2d", "D2U_SLLC": "d2u",
+                   "STARS": "stars"}.get(parts[1])
+            if key:
+                counts[key].append(int(parts[2], 16))
+    counts["connect_points"] = cp_count
+    counts["source"] = "docs/bottom_manyring.csv"
+    return counts
+
+
 def generate_bottom(out: Path, itag=None, etag=None):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
     write_port_tomls(cfg, itag)
-    ha = str(cfg / "port_ha.toml")
-    ha_sp = str(cfg / "port_ha_special_routing.toml")
-    d2d = str(cfg / "port_sllc_d2d.toml")
-    d2u = str(cfg / "port_sllc_d2u.toml")
-    dio = str(cfg / "port_3dio.toml")
-    cc = str(cfg / "port_ChangeRing_cc.toml")
-    cw = str(cfg / "port_ChangeRing_cw.toml")
-    occ = Occupancy()
-    lines = [
-        "sub_channel_cnt req 1 rsp 2 snp 1 dat 2",
-        "ring_cnt 28",
-        "Hring_cnt 12",
-        "routingStrategy1Hop 2",
-        "routingStrategy2Hop 0",
-        "swapMainRing 0 1 12 13",
-        "aic3dioAllTgtEn 1",
-    ]
-
-    # Documented connect points, reserved before devices.
-    documented_cp = [
-        (0, 0, 12, 16, cc, cw),
-        (0, 23, 12, 19, cw, cc),
-        (0, 22, 14, 14, cc, cw),
-        (0, 2, 14, 17, cw, cc),
-    ]
-    cp_count = 0
-    pairs = {}
-
-    def add_cp(h, hcs, v, vcs, src_cfg, dst_cfg, owner):
-        nonlocal cp_count
-        occ.take(h, hcs, "UP", owner)
-        occ.take(v, vcs, "UP", owner)
-        lines.append(
-            f"ConnectPoint  {h}   {hcs}    UP    {v}  {vcs}  UP   {src_cfg} {dst_cfg}")
-        pairs.setdefault((h, v), 0)
-        pairs[(h, v)] += 1
-        cp_count += 1
-
-    for h, hcs, v, vcs, src_cfg, dst_cfg in documented_cp:
-        add_cp(h, hcs, v, vcs, src_cfg, dst_cfg, "ConnectPoint-doc")
-
-    def place_1x2(dev, port, r0, c0, s0, r1, c1, s1, toml, owner):
-        occ.take(r0, c0, s0, owner)
-        occ.take(r1, c1, s1, owner)
-        lines.append(connect_1x2(dev, port, r0, c0, s0, r1, c1, s1, toml))
-
-    def place_1x1(dev, port, ring, cs, side, toml, owner):
-        occ.take(ring, cs, side, owner)
-        lines.append(connect_1x1(dev, port, ring, cs, side, toml))
-
-    # Documented devices first so inferred scans cannot take their slots.
-    place_1x2("STARS", 0x280, 12, 4, "UP", 13, 4, "UP", ha, "STARS")
-    ha_fixed = {
-        0x200: (12, 5, 13, 5),
-        0x201: (12, 6, 13, 6),
-        0x25f: (26, 19, 27, 19),
-    }
-    for port, (v0, c0, v1, c1) in ha_fixed.items():
-        toml = ha_sp if port in HA_SPECIAL else ha
-        place_1x2("HA", port, v0, c0, "UP", v1, c1, "UP", toml, f"HA {hex_port(port)}")
-
-    dio_fixed = {
-        0x100: (0, 24, "UP", 1, 24, "UP"),
-        0x101: (12, 15, "UP", 13, 15, "UP"),
-    }
-    for port, spec in dio_fixed.items():
-        place_1x2("3DIO", port, *spec, dio, f"3DIO {hex_port(port)}")
-
-    d2u_fixed = {
-        0x20: (12, 18, "UP", 13, 18, "UP"),
-        0x21: (13, 18, "DOWN", 14, 16, "UP"),
-        0x22: (15, 16, "UP", 16, 16, "UP"),
-    }
-    for port, spec in d2u_fixed.items():
-        place_1x2("D2U_SLLC", port, *spec, d2u, f"D2U {hex_port(port)}")
-
-    # D2D: even CS0, odd last CS. Matches 0x00/0x01/0x02/0x1f.
-    d2d_ports = []
-    for i in range(32):
-        ring = 12 + i // 2
-        cs = 0 if i % 2 == 0 else cs_num(ring) - 1
-        place_1x1("D2D_SLLC", i, ring, cs, "UP", d2d, f"D2D {hex_port(i)}")
-        d2d_ports.append(i)
-        if i % 2 == 0:
-            lines.append(f"portIdGroup {i // 2}  {hex_port(i)} {hex_port(i + 1)}")
-
-    d2u_ports = [0x20, 0x21, 0x22]
-
-    ha_ports = []
-    for i in range(96):
-        port = 0x200 + i
-        toml = ha_sp if port in HA_SPECIAL else ha
-        if port in ha_fixed:
-            ha_ports.append(port)
-            continue
-        pair = i % 8
-        v0, v1 = 12 + 2 * pair, 13 + 2 * pair
-        slot = None
-        for cs in range(5, min(cs_num(v0), cs_num(v1))):
-            if (v0, cs, "UP") not in occ.used and (v1, cs, "UP") not in occ.used:
-                slot = cs
-                break
-        if slot is None:
-            raise RuntimeError(f"no V slot for HA {hex_port(port)}")
-        place_1x2("HA", port, v0, slot, "UP", v1, slot, "UP", toml, f"HA {hex_port(port)}")
-        ha_ports.append(port)
-
-    def find_d2u_slot():
-        for pair in range(8):
-            rings = (12 + 2 * pair, 13 + 2 * pair)
-            for cs in (16, 18):
-                for side in ("UP", "DOWN"):
-                    if side == "DOWN" and not all(occ.has_up(r, cs) for r in rings):
-                        continue
-                    if all((r, cs, side) not in occ.used and cs < cs_num(r) for r in rings):
-                        return rings[0], cs, side, rings[1], cs, side
-        # Adjacent rings that are not a matched pair, still at CS 16/18.
-        for r0 in range(12, 27):
-            r1 = r0 + 1
-            for cs in (16, 18):
-                if cs >= cs_num(r0) or cs >= cs_num(r1):
-                    continue
-                if (r0, cs, "UP") not in occ.used and (r1, cs, "UP") not in occ.used:
-                    return r0, cs, "UP", r1, cs, "UP"
-        return None
-
-    for port in range(0x23, 0x2a):
-        slot = find_d2u_slot()
-        if not slot:
-            raise RuntimeError(f"no slot for D2U {hex_port(port)}")
-        place_1x2("D2U_SLLC", port, *slot, d2u, f"D2U {hex_port(port)}")
-        d2u_ports.append(port)
-
-    dio_ports = [0x100, 0x101]
-    h_pairs = [(0, 1), (2, 3), (4, 5), (6, 7), (8, 9), (10, 11)]
-    h_used = {(0, 1)}
-    pending_h = []
-    for i in range(48):
-        port = 0x100 + i
-        if port in (0x100, 0x101):
-            continue
-        placed = False
-        for pair in h_pairs:
-            if pair in h_used:
-                continue
-            cs = min(cs_num(pair[0]), cs_num(pair[1])) - 1
-            if (pair[0], cs, "UP") not in occ.used and (pair[1], cs, "UP") not in occ.used:
-                place_1x2("3DIO", port, pair[0], cs, "UP", pair[1], cs, "UP", dio,
-                          f"3DIO {hex_port(port)}")
-                h_used.add(pair)
-                dio_ports.append(port)
-                placed = True
-                break
-        if not placed:
-            pending_h.append(port)
-    for n, port in enumerate(pending_h):
-        placed = False
-        for hop in range(8):
-            pair = (n + hop) % 8
-            v0, v1 = 12 + 2 * pair, 13 + 2 * pair
-            for cs in range(1, min(cs_num(v0), cs_num(v1)) - 1):
-                if (v0, cs, "UP") not in occ.used and (v1, cs, "UP") not in occ.used:
-                    place_1x2("3DIO", port, v0, cs, "UP", v1, cs, "UP", dio,
-                              f"3DIO {hex_port(port)}")
-                    dio_ports.append(port)
-                    placed = True
-                    break
-            if placed:
-                break
-        if not placed:
-            raise RuntimeError(f"no slot for 3DIO {hex_port(port)}")
-
-    # noc_setup.md 5.5: V-ring detour asserts a link from every V ring to H 8/9/10/11.
-    missing_detour = []
-    for v in range(12, 28):
-        for h in (8, 9, 10, 11):
-            if pairs.get((h, v), 0):
-                continue
-            hcs = occ.free(h, "UP")
-            vcs = occ.free(v, "UP")
-            if hcs is None or vcs is None:
-                missing_detour.append((h, v))
-                continue
-            src_cfg, dst_cfg = (cc, cw) if (h + v) % 2 == 0 else (cw, cc)
-            add_cp(h, hcs, v, vcs, src_cfg, dst_cfg, "ConnectPoint-detour")
-    if missing_detour:
-        raise RuntimeError("no slot for detour ConnectPoint " + str(missing_detour[:8]))
-
-    # One ConnectPoint on every H/V pair. 2-hop 3DIO↔HA routing uses one
-    # specific H ring, so a missing pair makes TBridge assert m_isCanArrived.
-    # A second point is placed only after every pair has the first.
-    missing_pair = []
-    for h in range(12):
-        for v in range(12, 28):
-            if pairs.get((h, v), 0):
-                continue
-            hcs = occ.free(h, "UP")
-            vcs = occ.free(v, "UP")
-            if hcs is None or vcs is None:
-                missing_pair.append((h, v, hcs, vcs))
-                continue
-            src_cfg, dst_cfg = (cc, cw) if (h + v) % 2 == 0 else (cw, cc)
-            add_cp(h, hcs, v, vcs, src_cfg, dst_cfg, "ConnectPoint-inferred")
-    if missing_pair:
-        raise RuntimeError("no slot for H/V ConnectPoint " + str(missing_pair[:8]))
-    for h in range(12):
-        for v in range(12, 28):
-            if pairs.get((h, v), 0) >= 2:
-                continue
-            hcs = occ.free(h, "UP")
-            vcs = occ.free(v, "UP")
-            if hcs is None:
-                break
-            if vcs is None:
-                continue
-            src_cfg, dst_cfg = (cw, cc) if pairs.get((h, v), 0) % 2 == 0 else (cc, cw)
-            add_cp(h, hcs, v, vcs, src_cfg, dst_cfg, "ConnectPoint-second")
-
-    # A DOWN port on a CS with no UP crashes tryLocalToWay.
-    down_only = []
-    seen_cs = {(ring, cs) for ring, cs, _side in occ.used}
-    for ring, cs in seen_cs:
-        if (ring, cs, "DOWN") in occ.used and (ring, cs, "UP") not in occ.used:
-            down_only.append((ring, cs, occ.used[(ring, cs, "DOWN")]))
-    if down_only:
-        raise RuntimeError("DOWN-only CS: " + "; ".join(str(x) for x in down_only[:6]))
-
-    write(cfg / "manyring.csv", "\n".join(lines))
+    copy_real_bottom_tomls(cfg, itag)
+    stats = write_real_bottom_manyring(cfg)
     # noc_setup.md 4.2 common. No etagReserveCycle on the bottom die.
     write(cfg / "Network_parameter_common.csv",
           "reservedChangeRingSlot false\nreservedChangeRingSlotNum 2\nflowCtrl_En false\n")
@@ -639,18 +447,7 @@ def generate_bottom(out: Path, itag=None, etag=None):
             ]
         write(cfg / f"Network_parameter{ring}.csv", "\n".join(ring_lines))
 
-    covered = sum(1 for v in pairs.values() if v)
-    return {
-        "ha": ha_ports,
-        "3dio": dio_ports,
-        "d2d": d2d_ports,
-        "d2u": d2u_ports,
-        "stars": [0x280],
-        "connect_points": cp_count,
-        "hv_pairs_linked": covered,
-        "hv_pairs_total": 12 * 16,
-        "hv_pairs_with_two": sum(1 for v in pairs.values() if v >= 2),
-    }
+    return stats
 
 
 def main():
@@ -705,15 +502,14 @@ def main():
             "AIC count 10x2 ports vs Core_num 24",
             "3DIO count: topology 8 and 48, noc_setup text says 64 and 16 per top",
             "beat 64 (top) vs 128 (bottom); using 64",
-            "HA partition to 3DIO map only for partitions 0 and 1",
+            "topology.md says 48 bottom 3DIO ports; real manyring/daw have 48 idx x 2 ports",
         ],
         "sub_channel_cnt": {"req": 1, "rsp": 2, "snp": 1, "dat": 2},
     }
     write(out / "assumptions.json", json.dumps(record, indent=2))
     print("Config ready: " + str(out), flush=True)
-    print(f"connect points {bot['connect_points']} "
-          f"pairs {bot['hv_pairs_linked']}/{bot['hv_pairs_total']} "
-          f"two {bot['hv_pairs_with_two']}", flush=True)
+    print(f"bottom from {bot['source']}: connect points {bot['connect_points']} "
+          f"HA {len(bot['ha'])} 3DIO {len(bot['3dio'])}", flush=True)
     return 0
 
 

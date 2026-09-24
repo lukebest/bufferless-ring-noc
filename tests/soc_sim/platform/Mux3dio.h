@@ -32,6 +32,10 @@ class Mux3dio {
     struct Link {
         Endpoint* a = nullptr;
         Endpoint* b = nullptr;
+        // Bottom daw: one 3DIO idx has an H-ring port (b) and a V-ring port (b2) on one link.
+        Endpoint* b2 = nullptr;
+        uint32_t top_die = 0;
+        uint32_t rr_b = 0;
         Afifo<chi_interface::CHIReqInfo> req_ab, req_ba;
         Afifo<chi_interface::CHIRspInfo> rsp_ab, rsp_ba;
         Afifo<chi_interface::CHISnpInfo> snp_ab, snp_ba;
@@ -50,10 +54,13 @@ class Mux3dio {
         return std::max<uint32_t>(1, (kBeatBytes + bytes_per_cycle - 1) / bytes_per_cycle);
     }
 
-    void add_pair(Endpoint* a, Endpoint* b, std::string name) {
+    void add_pair(Endpoint* a, Endpoint* b, std::string name, Endpoint* b2 = nullptr,
+                  uint32_t top_die = 0) {
         Link link;
         link.a = a;
         link.b = b;
+        link.b2 = b2;
+        link.top_die = top_die;
         link.stats.name = std::move(name);
         auto set = [&](auto& fifo) {
             fifo.latency = hop_delay();
@@ -70,7 +77,16 @@ class Mux3dio {
         ++now;
         for (auto& link : links) {
             pump_from(link.a, link, true);
-            pump_from(link.b, link, false);
+            if (link.b2) {
+                // Both bottom ports share the link; alternate which one feeds it first.
+                Endpoint* first = (link.rr_b & 1u) ? link.b2 : link.b;
+                Endpoint* second = (link.rr_b & 1u) ? link.b : link.b2;
+                pump_from(first, link, false);
+                pump_from(second, link, false);
+                ++link.rr_b;
+            } else {
+                pump_from(link.b, link, false);
+            }
             deliver(link);
         }
     }
@@ -99,6 +115,13 @@ class Mux3dio {
         }
     }
 
+    static Endpoint* bottom_for(const Link& link, uint32_t tgt) {
+        if (!link.b2) return link.b;
+        uint32_t raw = tgt & 0xffffu;
+        uint32_t part = (raw >= 0x200 && raw < 0x260) ? (raw - 0x200) / chi_interface::kHaPerPartition : 0;
+        return chi_interface::ha_3dio_route(part, link.top_die).port_idx ? link.b2 : link.b;
+    }
+
     template <class T, class Send>
     void pop_one(Afifo<T>& fifo, Endpoint* dst, Send send, MuxLinkStats& stats) {
         if (!fifo.ready(now)) return;
@@ -107,11 +130,20 @@ class Mux3dio {
         if (send(dst, flit)) ++stats.delivered;
         else fifo.push_front(flit, now);
     }
+    template <class T, class Send>
+    void pop_down(Afifo<T>& fifo, const Link& link, Send send, MuxLinkStats& stats) {
+        if (!fifo.ready(now)) return;
+        auto flit = fifo.pop();
+        Endpoint* dst = bottom_for(link, flit.flit_tgtid);
+        Endpoint::reset_route(flit);
+        if (send(dst, flit)) ++stats.delivered;
+        else fifo.push_front(flit, now);
+    }
     void deliver(Link& link) {
-        pop_one(link.req_ab, link.b, [](Endpoint* e, auto f) { return e->try_send_req(f); }, link.stats);
-        pop_one(link.rsp_ab, link.b, [](Endpoint* e, auto f) { return e->try_send_rsp(f); }, link.stats);
-        pop_one(link.snp_ab, link.b, [](Endpoint* e, auto f) { return e->try_send_snp(f); }, link.stats);
-        pop_one(link.dat_ab, link.b, [](Endpoint* e, auto f) { return e->try_send_dat(f); }, link.stats);
+        pop_down(link.req_ab, link, [](Endpoint* e, auto f) { return e->try_send_req(f); }, link.stats);
+        pop_down(link.rsp_ab, link, [](Endpoint* e, auto f) { return e->try_send_rsp(f); }, link.stats);
+        pop_down(link.snp_ab, link, [](Endpoint* e, auto f) { return e->try_send_snp(f); }, link.stats);
+        pop_down(link.dat_ab, link, [](Endpoint* e, auto f) { return e->try_send_dat(f); }, link.stats);
         pop_one(link.req_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_req(f); }, link.stats);
         pop_one(link.rsp_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_rsp(f); }, link.stats);
         pop_one(link.snp_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_snp(f); }, link.stats);

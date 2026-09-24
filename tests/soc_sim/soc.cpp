@@ -514,10 +514,12 @@ void Soc::wire_mux() {
         uint32_t local = chi_interface::soc_local_top_on_bottom(top);
         if (!find_die(bot)) continue;
         for (uint32_t i = 0; i < chi_interface::kTop3dioPerDie; ++i) {
+            const uint32_t idx = local * chi_interface::kTop3dioPerDie + i;
             auto* a = find_ep(top, 0x50 + i);
-            auto* b = find_ep(bot, 0x100 + local * chi_interface::kTop3dioPerDie + i);
+            auto* b = find_ep(bot, chi_interface::bottom_3dio_port(idx, 0));
+            auto* b2 = find_ep(bot, chi_interface::bottom_3dio_port(idx, 1));
             if (a && b)
-                mux.add_pair(a, b, "3dio_t" + std::to_string(top) + "_i" + std::to_string(i));
+                mux.add_pair(a, b, "3dio_t" + std::to_string(top) + "_i" + std::to_string(i), b2, top);
         }
     }
 }
