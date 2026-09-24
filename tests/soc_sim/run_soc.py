@@ -87,7 +87,31 @@ def sanitizer_env(base=None):
     return env
 
 
-def build(sanitize: bool, jobs: int):
+def optimization_flags(opt: str, march_native: bool, lto: bool):
+    """Return the codegen flags for one soc_sim build.
+
+    o1 keeps the historical debug build. o2/o3 drop the frame-pointer constraint.
+    -ffp-contract=off is mandatory with -march=native: clang would otherwise fold
+    the clock accumulators into FMA and move clock edges by a cycle.
+    """
+    if opt == "o1":
+        flags = ["-O1", "-g", "-fno-omit-frame-pointer"]
+    elif opt == "o2":
+        flags = ["-O2", "-g", "-ffp-contract=off"]
+    elif opt == "o3":
+        flags = ["-O3", "-g", "-ffp-contract=off"]
+    else:
+        raise RuntimeError("unknown --opt " + opt)
+    if march_native:
+        if "-ffp-contract=off" not in flags:
+            flags.append("-ffp-contract=off")
+        flags.append("-march=native")
+    if lto:
+        flags.append("-flto")
+    return flags
+
+
+def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False, lto: bool = False):
     originals = verify_originals()
     lock = json.loads((WRAPPER / "dependencies.json").read_text())
     for name, entry in lock.items():
@@ -100,7 +124,7 @@ def build(sanitize: bool, jobs: int):
     version = subprocess.check_output([compiler, "--version"], text=True).strip()
     overlay, boost_profile = prepare()
     flags = [
-        "-std=c++17", "-O1", "-g", "-fno-omit-frame-pointer", "-ferror-limit=12",
+        "-std=c++17", *optimization_flags(opt, march_native, lto), "-ferror-limit=12",
         "-Wno-deprecated-declarations", "-Wno-reorder", "-DFMT_HEADER_ONLY=1",
         "-D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION",
         "-DOSCI", "-DRING_PERF", "-DRING_DEBUG", "-DCONNECT_KISDON_TILE=0",
@@ -234,6 +258,9 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                 "--dbid-min-depth", str(getattr(args, "dbid_min_depth", 1)),
                 "--dbid-max-depth", str(getattr(args, "dbid_max_depth", 32)),
                 "--dbid-policy", getattr(args, "dbid_policy", "fcfs")]
+    if getattr(args, "strict_validate", False):
+        command.append("--strict-validate")
+    command += ["--die-threads", str(getattr(args, "die_threads", 1))]
     log = stage_dir / "soc_sim.log"
     progress = stage_dir / "out" / "heartbeat.txt"
     code = bounded(command, REPO, log, timeout=timeout, env=env,
@@ -250,9 +277,21 @@ def main():
     parser.add_argument("--stages", nargs="+", choices=("A", "B", "C"), default=["A", "B", "C"])
     parser.add_argument("--output", type=Path)
     parser.add_argument("--jobs", type=int, default=8)
+    parser.add_argument("--opt", choices=("o1", "o2", "o3"), default="o3",
+                        help="o1 is the historical -O1 -fno-omit-frame-pointer build")
+    parser.add_argument("--march-native", action="store_true",
+                        help="add -march=native; -ffp-contract=off is forced on with it")
+    parser.add_argument("--lto", action="store_true", help="link-time optimization (-flto)")
     parser.add_argument("--sanitize", action="store_true")
     parser.add_argument("--no-sanitize", action="store_true")
     parser.add_argument("--flow-control", choices=("off", "on"), default="off")
+    parser.add_argument("--fc-profile", choices=("hardware", "experiment_srcfc"), default="hardware")
+    parser.add_argument("--itag-policy", choices=("fixed", "age", "deficit"), default="fixed")
+    parser.add_argument("--itag-max-tags", type=int, default=1)
+    parser.add_argument("--itag-age-boost", type=int, default=4)
+    parser.add_argument("--itag-window", type=int, default=64)
+    parser.add_argument("--etag-fc", action="store_true")
+    parser.add_argument("--etag-max-slots", type=int, default=1)
     parser.add_argument("--op", choices=("read", "write"), default="read")
     parser.add_argument("--traffic-pattern",
                         choices=("uniform", "broadcast", "gather", "reduce",
@@ -289,16 +328,22 @@ def main():
     parser.add_argument("--dbid-min-depth", type=int, default=1)
     parser.add_argument("--dbid-max-depth", type=int, default=32)
     parser.add_argument("--dbid-policy", default="fcfs")
+    parser.add_argument("--strict-validate", action="store_true",
+                        help="run CHIPort::validate_all on every cycle; default is every 4096 plus the last")
+    parser.add_argument("--die-threads", type=int, default=1,
+                        help="threads for per-die endpoint/ring phases; keep 1 when using --batch-workers")
     parser.add_argument("--batch-load-curve", action="store_true")
     parser.add_argument("--batch-collapse-calib", action="store_true")
     parser.add_argument("--batch-pareto4", action="store_true")
-    parser.add_argument("--batch-workers", type=int, default=6)
+    parser.add_argument("--batch-workers", type=int, default=10,
+                        help="parallel batch jobs; default 10 from a measured ~0.8 GiB RSS "
+                             "on this 12-core, 15 GiB machine (14 would swap)")
     args = parser.parse_args()
     if args.jobs < 1 or args.jobs > 16:
         parser.error("--jobs must be 1..16")
     if args.top_dies < 1 or args.top_dies > 12:
         parser.error("--top-dies must be 1..12")
-    exe, build_dir, record = build(args.sanitize, args.jobs)
+    exe, build_dir, record = build(args.sanitize, args.jobs, args.opt, args.march_native, args.lto)
     if args.build_only:
         print("Build ready: " + str(exe))
         return 0
@@ -349,14 +394,25 @@ def main():
                         write_payload, emit_report)
 
     config = run_dir / "config"
-    generate_config(config, args.flow_control)
+    generate_config(config, args.flow_control,
+                    profile=args.fc_profile,
+                    itag_policy=args.itag_policy,
+                    itag_max_tags=args.itag_max_tags,
+                    itag_age_boost=args.itag_age_boost,
+                    itag_window=args.itag_window,
+                    etag_fc=args.etag_fc,
+                    etag_max_slots=args.etag_max_slots)
     shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
     results = []
     for stage in args.stages:
         print("Running stage " + stage, flush=True)
+        started = time.monotonic()
         result = run_stage(exe, stage, config, run_dir, args.cycles, env, timeouts[stage], args)
+        elapsed = time.monotonic() - started
         results.append(result)
-        print(stage + ": rc=" + str(result["returncode"]), flush=True)
+        ticks = (result.get("summary") or {}).get("ticks") or 0
+        rate = (ticks / elapsed) if elapsed else 0.0
+        print(f"{stage}: rc={result['returncode']} {rate:.1f} cycles/s ({elapsed:.1f}s)", flush=True)
         if result["returncode"] not in (0,) and stage != "C":
             print("Stopping before later stages after " + stage, flush=True)
             break

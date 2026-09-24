@@ -76,6 +76,9 @@ class Soc {
     uint32_t bytes_per_txn = 512;
     uint32_t beat_bytes = kBeatBytes;
     uint32_t sample_every = 500;
+    bool strict_validate = false;
+    uint32_t die_threads = 1;
+    static constexpr uint64_t kValidateStride = 4096;
     uint32_t top_die_count = 12;
     bool open_loop = false;
     double inject_prob = 1.0;

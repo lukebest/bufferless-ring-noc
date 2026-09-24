@@ -628,18 +628,6 @@ void TCsHighWay::tryLocalToWay(uint32_t direction) {
             m_linkNi.at(inPort)->m_injectFailByFc = true;
             ESL_LOG_TRACEI(m_pBelongCS->m_pBelongRing->m_debugLogger, "Time : {:d} {:s} blocked by flow ctrl",
                     m_pBelongCS->m_currentTime, m_moduleName);
-            std::string csInfo = "";
-            csInfo += "Blocked Time : " + std::to_string(m_pBelongCS->m_currentTime) + " CSId : " + std::to_string(m_pBelongCS->m_csId) +
-                      " direction : " + std::to_string(direction) +
-                      " m_tokenBucketFc : " +std::to_string(m_linkNi.at(inPort)->m_tokenBucketFc.at(0)) + 
-                      " m_flowCtrl : " +std::to_string(m_linkNi.at(inPort)->m_flowCtrl.at(direction)) + 
-                      " m_flowCtrlCreditRate : " +std::to_string(m_linkNi.at(inPort)->m_flowCtrlCreditRate.at(direction)) + 
-                      " m_injectFailCntAllAvg : " + std::to_string(m_linkNi.at(inPort)->m_injectFailCntAllAvg.at(direction)) + 
-                      " m_injectFailCntNoFlowCtrlAvg : " + std::to_string(m_linkNi.at(inPort)->m_injectFailCntNoFlowCtrlAvg.at(direction)) + 
-                      " m_injectAttemptCntAvg : " + std::to_string(m_linkNi.at(inPort)->m_injectAttemptCntAvg.at(direction)) +                    
-                      " m_rcvFcValue : " + std::to_string(m_linkNi.at(inPort)->m_rcvFcValue.at(direction)) +
-                      " m_ownFcValue : " + std::to_string(m_linkNi.at(inPort)->m_ownFcValue.at(direction));
-            csInfo += "\n";
             continue;
         }
 
@@ -682,20 +670,6 @@ void TCsHighWay::tryLocalToWay(uint32_t direction) {
         m_inputFailCntList.at(DOWN_DIRECTION).at(direction)++;
         m_linkNi.at(DOWN_DIRECTION)->m_injectFailNoFlowCtrlFlag.at(direction) = !m_linkNi.at(inPort)->m_injectFailByFc;
         m_linkNi.at(DOWN_DIRECTION)->m_injectFailAllFlag.at(direction) = true;
-    }
-
-    if(m_linkNi.at(inPort)->m_injectFailNoFlowCtrlFlag.at(direction)){
-        std::string csInfo = "";
-        csInfo += "Not Blocked Time : " + std::to_string(m_pBelongCS->m_currentTime) + " CSId : " + std::to_string(m_pBelongCS->m_csId) +
-                  " direction : " + std::to_string(direction) +
-                  " m_tokenBucketFc : " +std::to_string(m_linkNi.at(inPort)->m_tokenBucketFc.at(0)) + 
-                  " m_flowCtrl : " +std::to_string(m_linkNi.at(inPort)->m_flowCtrl.at(direction)) + 
-                  " m_flowCtrlCreditRate : " +std::to_string(m_linkNi.at(inPort)->m_flowCtrlCreditRate.at(direction)) + 
-                  " m_injectFailCntAllAvg : " + std::to_string(m_linkNi.at(inPort)->m_injectFailCntAllAvg.at(direction)) + 
-                  " m_injectFailCntNoFlowCtrlAvg : " + std::to_string(m_linkNi.at(inPort)->m_injectFailCntNoFlowCtrlAvg.at(direction)) + 
-                  " m_rcvFcValue : " + std::to_string(m_linkNi.at(inPort)->m_rcvFcValue.at(direction)) +
-                  " m_ownFcValue : " + std::to_string(m_linkNi.at(inPort)->m_ownFcValue.at(direction));
-        csInfo += "\n";
     }
 }
 //=======================================================================================================================

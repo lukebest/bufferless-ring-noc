@@ -430,14 +430,12 @@ class Endpoint : public chi_public_modules::ChiModule {
     }
 
     void promote_held() {
+        // Requests are appended with a fixed HA delay, so ready_ns is
+        // nondecreasing. The first one that is still waiting implies the rest are too.
         std::deque<HeldReq> keep;
-        while (!held_.empty()) {
+        while (!held_.empty() && held_.front().ready_ns <= g_soc_time) {
             auto held = held_.front();
             held_.pop_front();
-            if (held.ready_ns > g_soc_time) {
-                keep.push_back(held);
-                continue;
-            }
             if (dbid_mode) {
                 PendingWrite pw;
                 pw.req = held.req;
@@ -466,7 +464,10 @@ class Endpoint : public chi_public_modules::ChiModule {
             reply.req = held.req;
             replies_.push_back(reply);
         }
-        held_.swap(keep);
+        if (!keep.empty()) {
+            keep.insert(keep.end(), held_.begin(), held_.end());
+            held_.swap(keep);
+        }
     }
 
     void drain_noc() {

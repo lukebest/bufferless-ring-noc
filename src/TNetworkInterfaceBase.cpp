@@ -250,11 +250,11 @@ void TNetworkInterfaceBase::pushShareBuffer(NetworkFlit* flit, HighwayDirection 
 }
 
 NetworkFlit* TNetworkInterfaceBase::peekShareBuffer(HighwayDirection direction) {
-    if (m_usedIdxOfShareBuffer.at(direction).empty()) {
+    if (m_usedIdxOfShareBuffer[direction].empty()) {
         return nullptr;
     }
-    uint32_t index = m_usedIdxOfShareBuffer.at(direction).at(0);
-    NetworkFlit* flit = m_shareBuffer.at(index);
+    uint32_t index = m_usedIdxOfShareBuffer[direction][0];
+    NetworkFlit* flit = m_shareBuffer[index];
     assert(flit != nullptr);
     return flit;
 }
@@ -574,7 +574,7 @@ uint32_t TNetworkInterfaceBase::getInputBufferMaxFlitNum() {
 bool TNetworkInterfaceBase::hasNoInputInLast(uint32_t timeTh) { return m_inputStallCycle >= timeTh; }
 
 bool TNetworkInterfaceBase::isIntoWay() {
-    if ((m_successIntowayNum.at(CC_DIRECTION) + m_successIntowayNum.at(CW_DIRECTION)) >= m_portConfig->m_maxSplitNum) {
+    if ((m_successIntowayNum[CC_DIRECTION] + m_successIntowayNum[CW_DIRECTION]) >= m_portConfig->m_maxSplitNum) {
         return false;
     }
     return true;
@@ -582,21 +582,21 @@ bool TNetworkInterfaceBase::isIntoWay() {
 
 bool TNetworkInterfaceBase::isInjectFailed(uint32_t hw_direction) {
     assert(hw_direction < HIGHWAY_DIRECTION_NUM);
-    return (m_successIntowayNum.at(hw_direction) == 0 && peekCandidate(hw_direction) != nullptr);
+    return (m_successIntowayNum[hw_direction] == 0 && peekCandidate(hw_direction) != nullptr);
 }
 
 void TNetworkInterfaceBase::updateInjectFailCnt() {
     for(uint32_t direction = 0; direction < HIGHWAY_DIRECTION_NUM; direction ++){
-    if(m_injectAttemptFlag.at(direction)){
-        m_injectAttemptCnt.at(direction)++;
+    if(m_injectAttemptFlag[direction]){
+        m_injectAttemptCnt[direction]++;
     }
-    if(m_injectFailNoFlowCtrlFlag.at(direction)){
-        m_injectFailCntNoFlowCtrl.at(direction)++;
+    if(m_injectFailNoFlowCtrlFlag[direction]){
+        m_injectFailCntNoFlowCtrl[direction]++;
     }
-    if(m_injectFailAllFlag.at(direction)){
-        m_injectFailCntAll.at(direction)++;
+    if(m_injectFailAllFlag[direction]){
+        m_injectFailCntAll[direction]++;
     }
-    m_injectSuccCnt.at(direction) += m_successIntowayNum.at(direction);
+    m_injectSuccCnt[direction] += m_successIntowayNum[direction];
     }
 }
 
@@ -769,7 +769,7 @@ void TNetworkInterfaceBase::updateSwapState() {
 //=======================================================================================================================
     NetworkFlowCtrl* TNetworkInterfaceBase::getFlowCtrl(uint32_t direction)
     {
-        return m_sendFlowCtrlList.at(direction);
+        return m_sendFlowCtrlList[direction];
     }
 //=======================================================================================================================
     void TNetworkInterfaceBase::pushFlowCtrlToOut(NetworkFlowCtrl* fc, uint32_t direction)
