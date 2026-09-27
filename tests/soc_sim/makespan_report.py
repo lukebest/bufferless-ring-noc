@@ -3023,6 +3023,8 @@ def emit_pareto4_report(labeled, out: Path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
 
     figs = out.parent / "report_figs"
     figs.mkdir(parents=True, exist_ok=True)
@@ -3073,7 +3075,8 @@ def emit_pareto4_report(labeled, out: Path):
             "<p>热点：每个请求以 0.5 的概率打到 HA 分区 0（0x200–0x205），其余在 96 个 HA 上均匀。"
             "tagwin 用 e-tag 压力对源端注入率做 AIMD，不再使用已删除的 bottom DAT 上限。"
             "srcfc / deficit / AIMD / HAT / ECN 使用实验流控参数 112/2/3/16/64，并打开 Dat 通道，"
-            "与文档里的 --flow-control on 不是同一套配置。面积 1.0 是不加这些状态的 NoC。</p>",
+            "与文档里的 --flow-control on 不是同一套配置。面积 1.0 是不加这些状态的 NoC。"
+            "面积代理大于 3.0 的方案已去掉：age_d8、wdrr_d4、ecn_adbid、aimd_age、tagwdrr。</p>",
             "<p><a href='../noc_load_curve_hw/report.html'>goodput–注入率曲线</a></p>"]
     for scene in PARETO_SCENES:
         items = [r for r in rows if r["scenario"] == scene and r["valid"] and r["makespan"]]
