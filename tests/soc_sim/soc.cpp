@@ -579,6 +579,7 @@ void Soc::program_traffic() {
         static_cast<uint64_t>(traffic.cores.size()) * chi_interface::kHaCount * txns_per_pair;
     traffic.hotspot_frac = hotspot_frac;
     traffic.hotspot_partition = hotspot_partition;
+    traffic.collective_chunks = collective_chunks;
     traffic.congestion = &congestion;
     if (traffic_pattern != "uniform")
         traffic.build_collective(traffic_pattern, collective_root);
@@ -1024,6 +1025,7 @@ void Soc::dump_artifacts() {
     summary << "  \"op\": \"" << op_name << "\",\n";
     summary << "  \"traffic_pattern\": \"" << traffic_pattern << "\",\n";
     summary << "  \"collective_root\": " << collective_root << ",\n";
+    summary << "  \"collective_chunks\": " << collective_chunks << ",\n";
     summary << "  \"flow_control\": \"" << flow_control << "\",\n";
     summary << "  \"cc_scheme\": \"" << cc_scheme << "\",\n";
     summary << "  \"deficit_law\": \"" << deficit_law << "\",\n";

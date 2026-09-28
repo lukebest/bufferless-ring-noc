@@ -76,6 +76,8 @@ class TrafficGen {
     std::array<GroupSnap, 160> groups{};
     std::string traffic_pattern = "uniform";
     uint32_t collective_root = 0;
+    // Repeat each collective cell this many 512 B chunks. 1 keeps the original plans.
+    uint32_t collective_chunks = 1;
     uint32_t collective_phase = 0;
     uint32_t collective_phases = 0;
     uint64_t expected_txns = 0;
@@ -176,13 +178,19 @@ class TrafficGen {
         };
         const uint64_t stride = std::max<uint32_t>(64, bytes_per_txn);
         const uint64_t base = 0x30000000ull;
+        const uint32_t chunks = std::max<uint32_t>(1, collective_chunks);
         auto add = [&](uint32_t rank, uint32_t phase, TrafficOp operation, uint64_t cell, uint32_t peer) {
             auto& core = cores.at(rank);
-            core.plans.at(phase).push_back(
-                {operation, target_for(core, cell), base + cell * stride, peer});
-            ++core.quota;
-            ++expected_txns;
-            expected_bytes += bytes_per_txn;
+            for (uint32_t chunk = 0; chunk < chunks; ++chunk) {
+                // Keep every chunk of a cell on that cell's HA. Spreading chunks
+                // across HAs stays at the closed-loop knee and never collapses.
+                const uint64_t id = cell * chunks + chunk;
+                core.plans.at(phase).push_back(
+                    {operation, target_for(core, cell), base + id * stride, peer});
+                ++core.quota;
+                ++expected_txns;
+                expected_bytes += bytes_per_txn;
+            }
         };
         if (pattern == "broadcast") {
             add(root, 0, TrafficOp::Write, 0, root);
@@ -215,6 +223,7 @@ class TrafficGen {
         else if (pattern == "allgather") expected = uint64_t(ranks) + uint64_t(ranks) * ranks;
         else if (pattern == "allreduce") expected = 3ull * ranks;
         else if (pattern == "alltoall") expected = 2ull * ranks * ranks;
+        expected *= chunks;
         if (expected_txns != expected)
             throw std::runtime_error("collective planner transaction-count mismatch");
     }

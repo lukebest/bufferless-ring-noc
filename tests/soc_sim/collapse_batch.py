@@ -159,13 +159,42 @@ def uarch_jobs(names):
     return jobs
 
 
-def collective_jobs():
+# Chunks of 512 B. Sized so the read phase is tens of MB, long enough to
+# sit in the read-collapse region instead of finishing in one latency.
+# allgather is already O(ranks^2), so it needs fewer repeats.
+# Same-HA repeats. Broadcast/gather/reduce/allreduce reads otherwise finish
+# before the ring fills. allgather is already many readers per HA.
+COLLAPSE_CHUNKS = {
+    "broadcast": 32,
+    "gather": 32,
+    "reduce": 32,
+    "allreduce": 32,
+    "allgather": 4,
+}
+
+
+def collective_jobs(chunks_by_pattern=None):
     jobs = []
     for pattern in COLLECTIVES:
+        chunks = 1 if not chunks_by_pattern else chunks_by_pattern.get(pattern, 1)
         for name, extra in active_schemes():
             item = _base(
                 f"{pattern}_{name}", op="read", traffic_pattern=pattern,
-                txns_per_pair=4, outstanding=0)
+                txns_per_pair=4, outstanding=0, collective_chunks=chunks)
+            item.update(extra)
+            item["scenario"] = pattern
+            item["scheme"] = name
+            jobs.append(item)
+    return jobs
+
+
+def collapse_collective_jobs():
+    jobs = []
+    for pattern, chunks in COLLAPSE_CHUNKS.items():
+        for name, extra in active_schemes():
+            item = _base(
+                f"{pattern}_{name}", op="read", traffic_pattern=pattern,
+                txns_per_pair=4, outstanding=0, collective_chunks=chunks)
             item.update(extra)
             item["scenario"] = pattern
             item["scheme"] = name
@@ -214,7 +243,8 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
         import copy
         local = copy.copy(args)
         for key in ("op", "flow_control", "traffic_pattern", "open_loop", "inject_prob",
-                    "bytes_per_txn", "outstanding", "txns_per_pair", "hotspot_frac",
+                    "bytes_per_txn", "outstanding", "txns_per_pair", "collective_chunks",
+                    "hotspot_frac",
                     "hotspot_partition", "cc_scheme", "deficit_law", "deficit_window",
                     "deficit_bits", "deficit_delay", "deficit_min_rate", "deficit_side",
                     "cc_target", "cc_alpha", "cc_beta", "cc_additive",
@@ -298,6 +328,12 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         args.sample_every = 2000
         args.top_dies = 12
         jobs = collective_jobs()
+        mode_flag = "--collective-list"
+    elif getattr(args, "batch_collective_collapse", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = collapse_collective_jobs()
         mode_flag = "--collective-list"
     elif getattr(args, "batch_uarch", False):
         args.cycles = max(args.cycles, 600000)

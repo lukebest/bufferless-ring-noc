@@ -69,6 +69,7 @@ class Soc {
     std::string op_name = "read";
     std::string traffic_pattern = "uniform";
     uint32_t collective_root = 0;
+    uint32_t collective_chunks = 1;
     std::string flow_control = "off";
     uint64_t max_cycles = 200;
     uint32_t max_outstanding = 0;

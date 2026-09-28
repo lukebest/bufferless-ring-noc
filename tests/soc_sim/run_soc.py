@@ -235,6 +235,7 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                "--op", args.op,
                "--traffic-pattern", args.traffic_pattern,
                "--collective-root", str(args.collective_root),
+               "--collective-chunks", str(getattr(args, "collective_chunks", 1)),
                "--txns-per-pair", str(args.txns_per_pair),
                "--bytes-per-txn", str(args.bytes_per_txn),
                "--sample-every", str(args.sample_every),
@@ -302,6 +303,8 @@ def main():
                                  "allgather", "allreduce", "alltoall"),
                         default="uniform")
     parser.add_argument("--collective-root", type=int, default=0)
+    parser.add_argument("--collective-chunks", type=int, default=1,
+                        help="repeat each collective cell this many chunks")
     parser.add_argument("--txns-per-pair", type=int, default=4)
     parser.add_argument("--bytes-per-txn", type=int, default=512)
     parser.add_argument("--sample-every", type=int, default=500)
@@ -340,6 +343,7 @@ def main():
     parser.add_argument("--batch-collapse-calib", action="store_true")
     parser.add_argument("--batch-pareto4", action="store_true")
     parser.add_argument("--batch-collective", action="store_true")
+    parser.add_argument("--batch-collective-collapse", action="store_true")
     parser.add_argument("--batch-uarch", action="store_true")
     parser.add_argument("--top3", type=Path, default=None)
     parser.add_argument("--batch-workers", type=int, default=10,
@@ -358,7 +362,7 @@ def main():
     run_dir = (args.output or OUT_ROOT / now.strftime("%Y%m%dT%H%M%S%fZ")).resolve()
     resume = run_dir.exists() and (
         args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
-        or args.batch_collective or args.batch_uarch)
+        or args.batch_collective or args.batch_collective_collapse or args.batch_uarch)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -400,7 +404,7 @@ def main():
     if args.batch_uarch and args.top3 is None:
         args.top3 = REPO / "out/noc_collective11/top3.json"
     if (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
-            or args.batch_collective or args.batch_uarch):
+            or args.batch_collective or args.batch_collective_collapse or args.batch_uarch):
         from collapse_batch import run_mode
         return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
                         write_payload, emit_report)

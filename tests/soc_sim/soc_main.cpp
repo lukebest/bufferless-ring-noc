@@ -16,6 +16,7 @@ int main(int argc, char** argv) {
     std::string op = "read";
     std::string traffic_pattern = "uniform";
     uint32_t collective_root = 0;
+    uint32_t collective_chunks = 1;
     std::string flow = "off";
     uint64_t cycles = 200;
     uint32_t outstanding = 0;
@@ -61,6 +62,8 @@ int main(int argc, char** argv) {
         else if (take("--traffic-pattern")) traffic_pattern = argv[i];
         else if (take("--collective-root"))
             collective_root = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--collective-chunks"))
+            collective_chunks = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--txns-per-pair")) txns_per_pair = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--bytes-per-txn")) bytes_per_txn = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--sample-every")) sample_every = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
@@ -153,6 +156,7 @@ int main(int argc, char** argv) {
     soc.op_name = op;
     soc.traffic_pattern = traffic_pattern;
     soc.collective_root = collective_root;
+    soc.collective_chunks = collective_chunks ? collective_chunks : 1;
     soc.flow_control = flow;
     soc.open_loop = open_loop;
     soc.inject_prob = inject_prob;
