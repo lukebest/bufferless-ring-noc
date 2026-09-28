@@ -57,15 +57,42 @@ SCHEMES = [
     ("aimd_t20", {"cc_scheme": "aimd", "cc_target": 0.20, "fc_profile": "experiment_srcfc"}),
     ("hat_t50", {"cc_scheme": "hat", "cc_target": 0.50, "fc_profile": "experiment_srcfc"}),
     ("ecn_t25", {"cc_scheme": "ecn", "cc_target": 0.25, "fc_profile": "experiment_srcfc"}),
-    ("adbid_m32", {"cc_scheme": "adaptive_dbid", "dbid_depth": 8, "dbid_read_depth": 2,
-                   "dbid_min_depth": 1, "dbid_max_depth": 32}),
     # Dropped: area proxy > 3.0 — age_d8 3.03, wdrr_d4 11.87, ecn_adbid 3.85,
-    # aimd_age 3.95, tagwdrr 11.95.
+    # aimd_age 3.95, tagwdrr 11.95. adbid_m32 is 2.93 and is also excluded.
     ("tagwin", {"cc_scheme": "tagwin"}),
     ("itag_age", {"itag_policy": "age", "itag_max_tags": 2, "itag_age_boost": 4}),
     ("itag_deficit", {"itag_policy": "deficit", "itag_window": 64}),
     ("etag_fc", {"etag_fc": True, "etag_max_slots": 2, "fc_profile": "experiment_srcfc"}),
 ]
+
+AREA_LIMIT = 2.7
+COLLECTIVES = ("broadcast", "gather", "reduce", "allgather", "allreduce", "alltoall")
+
+
+def scheme_area(name, extra):
+    from makespan_report import AREA_DENOM, pareto4_components
+    meta = {"scheme": name, **extra}
+    parts = pareto4_components(meta, dict(extra))
+    return 1.0 + sum(value for _, value in parts) / AREA_DENOM
+
+
+_ACTIVE = None
+
+
+def active_schemes(limit=AREA_LIMIT):
+    global _ACTIVE
+    if _ACTIVE is not None and limit == AREA_LIMIT:
+        return _ACTIVE
+    kept = []
+    for name, extra in SCHEMES:
+        area = scheme_area(name, extra)
+        if area < limit:
+            kept.append((name, extra))
+        else:
+            print(f"drop {name}: area {area:.4f} >= {limit}", flush=True)
+    if limit == AREA_LIMIT:
+        _ACTIVE = kept
+    return kept
 
 
 def pareto4_jobs():
@@ -76,9 +103,69 @@ def pareto4_jobs():
         ("hotspot_read", "read", 0.5),
         ("hotspot_write", "write", 0.5),
     ):
-        for name, extra in SCHEMES:
+        for name, extra in active_schemes():
             item = _base(f"{pattern}_{name}", op=op, traffic_pattern="uniform",
                          hotspot_frac=hot, hotspot_partition=0, txns_per_pair=4)
+            item.update(extra)
+            item["scenario"] = pattern
+            item["scheme"] = name
+            jobs.append(item)
+    return jobs
+
+
+UA = {
+    "srcfc": {"cc_scheme": "srcfc_ua", "fc_profile": "experiment_srcfc"},
+    "deficit": {"cc_scheme": "deficit_ua", "deficit_law": "fixed", "deficit_window": 64,
+                "fc_profile": "experiment_srcfc"},
+    "dbid": {"cc_scheme": "dbid_ua", "dbid_depth": 8, "dbid_read_depth": 1, "dbid_policy": "fcfs"},
+    "aimd_t20": {"cc_scheme": "aimd_ua", "cc_target": 0.20, "fc_profile": "experiment_srcfc"},
+    "hat_t50": {"cc_scheme": "hat_ua", "cc_target": 0.50, "fc_profile": "experiment_srcfc"},
+    "ecn_t25": {"cc_scheme": "ecn_ua", "cc_target": 0.25, "fc_profile": "experiment_srcfc"},
+    "tagwin": {"cc_scheme": "tagwin_ua"},
+    "itag_age": {"itag_policy": "age", "itag_max_tags": 2, "itag_age_boost": 4, "itag_uarch": True},
+    "itag_deficit": {"itag_policy": "deficit", "itag_window": 64, "itag_uarch": True},
+    "etag_fc": {"etag_fc": True, "etag_max_slots": 2, "fc_profile": "experiment_srcfc",
+                "etag_uarch": True},
+}
+
+RANK_SCENES = (
+    ("uniform_read", "uniform", "read", 0.0),
+    ("uniform_write", "uniform", "write", 0.0),
+    ("hotspot_read", "uniform", "read", 0.5),
+    ("hotspot_write", "uniform", "write", 0.5),
+    ("broadcast", "broadcast", "read", 0.0),
+    ("gather", "gather", "read", 0.0),
+    ("reduce", "reduce", "read", 0.0),
+    ("allgather", "allgather", "read", 0.0),
+    ("allreduce", "allreduce", "read", 0.0),
+    ("alltoall", "alltoall", "read", 0.0),
+)
+
+
+def uarch_jobs(names):
+    jobs = []
+    for pattern, traffic, op, hot in RANK_SCENES:
+        for name in names:
+            if name not in UA:
+                raise RuntimeError("no microarchitecture model for " + name)
+            item = _base(
+                f"{pattern}_{name}_ua", op=op, traffic_pattern=traffic,
+                hotspot_frac=hot, hotspot_partition=0, txns_per_pair=4, outstanding=0)
+            item.update(UA[name])
+            item["scenario"] = pattern
+            item["scheme"] = name + "_ua"
+            item["ideal"] = name
+            jobs.append(item)
+    return jobs
+
+
+def collective_jobs():
+    jobs = []
+    for pattern in COLLECTIVES:
+        for name, extra in active_schemes():
+            item = _base(
+                f"{pattern}_{name}", op="read", traffic_pattern=pattern,
+                txns_per_pair=4, outstanding=0)
             item.update(extra)
             item["scenario"] = pattern
             item["scheme"] = name
@@ -118,7 +205,9 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
             itag_age_boost=item.get("itag_age_boost", 4),
             itag_window=item.get("itag_window", 64),
             etag_fc=bool(item.get("etag_fc")),
-            etag_max_slots=item.get("etag_max_slots", 1))
+            etag_max_slots=item.get("etag_max_slots", 1),
+            itag_uarch=bool(item.get("itag_uarch")),
+            etag_uarch=bool(item.get("etag_uarch")))
         shutil.copy2(config / "assumptions.json", child / "assumptions.json")
         local = type(args)()
         # argparse namespace copy
@@ -204,6 +293,20 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         args.top_dies = 12
         jobs = pareto4_jobs()
         mode_flag = "--pareto4"
+    elif getattr(args, "batch_collective", False):
+        args.cycles = max(args.cycles, 600000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = collective_jobs()
+        mode_flag = "--collective-list"
+    elif getattr(args, "batch_uarch", False):
+        args.cycles = max(args.cycles, 600000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        top_path = Path(getattr(args, "top3"))
+        names = json.loads(top_path.read_text())["top3"]
+        jobs = uarch_jobs(names)
+        mode_flag = "--uarch-list"
     elif args.batch_load_curve:
         if args.cycles < 100000:
             args.cycles = 100000

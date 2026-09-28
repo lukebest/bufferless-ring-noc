@@ -12,6 +12,8 @@ namespace soc_sim {
 class CongestionCtrl {
  public:
     bool enabled = false;
+    // Cycle-level fixed-point path. Off reproduces the ideal double-rate model.
+    bool uarch = false;
     std::string law = "drr";
     uint32_t window = 16;
     uint32_t bits = 6;
@@ -43,10 +45,17 @@ class CongestionCtrl {
         double acc = 0;
         uint32_t tick_budget = 0;
         bool throttle = false;
+        uint16_t rate_q8 = 256;
+        uint16_t adaptive_q8 = 256;
+        uint16_t ewma_q8 = 0;
+        uint16_t acc_q8 = 0;
+        uint16_t tokens = 16;
+        int16_t deficit_q = 0;
     };
     struct Domain {
         uint32_t die = 0;
         std::vector<Member> members;
+        std::deque<uint32_t> mean_pipe;
     };
     std::vector<Domain> domains;
 
@@ -111,6 +120,10 @@ class CongestionCtrl {
     // (the old token refill) once per accumulated unit, and nothing between.
     void begin_tick() {
         if (!enabled) return;
+        if (uarch) {
+            begin_tick_uarch();
+            return;
+        }
         for (auto& dom : domains) {
             for (auto& mem : dom.members) {
                 if (mem.nis.empty() || mem.rate >= 1.0) {
@@ -135,6 +148,12 @@ class CongestionCtrl {
             if (member >= dom.members.size()) return true;
             auto& mem = dom.members[member];
             if (mem.nis.empty() || mem.rate >= 1.0) return true;
+            if (uarch) {
+                if (mem.rate_q8 >= 256) return true;
+                if (!mem.tokens) return false;
+                --mem.tokens;
+                return true;
+            }
             if (!mem.tick_budget) return false;
             --mem.tick_budget;
             return true;
@@ -219,7 +238,114 @@ class CongestionCtrl {
         pending_.push_back(std::move(p));
     }
 
+    static uint16_t q8(double x) {
+        if (x <= 0) return 0;
+        if (x >= 1) return 256;
+        return static_cast<uint16_t>(x * 256.0 + 0.5);
+    }
+
+    static uint32_t tree_latency(uint32_t n) {
+        uint32_t lat = 0;
+        while (lat < 16 && (1u << lat) < n) ++lat;
+        return lat;
+    }
+
+    void begin_tick_uarch() {
+        // Q0.8 accumulator, bucket depth 16, one admission token per full unit.
+        // Depth 16 is inferred; the ideal path grants a burst of 8.
+        for (auto& dom : domains) {
+            for (auto& mem : dom.members) {
+                if (mem.nis.empty() || mem.rate_q8 >= 256) {
+                    mem.tokens = 16;
+                    continue;
+                }
+                uint32_t acc = uint32_t(mem.acc_q8) + mem.rate_q8;
+                if (acc > 4096) acc = 4096;
+                while (acc >= 256 && mem.tokens < 16) {
+                    acc -= 256;
+                    ++mem.tokens;
+                }
+                mem.acc_q8 = static_cast<uint16_t>(acc);
+            }
+        }
+    }
+
+    void apply_law_uarch(Domain& dom, const std::vector<uint32_t>& pub, double& mean_out) {
+        if (dom.members.empty()) {
+            mean_out = 0;
+            return;
+        }
+        uint64_t sum = 0;
+        for (uint32_t v : pub) sum += v;
+        const uint32_t n = static_cast<uint32_t>(pub.size());
+        const uint32_t mean_now = n ? static_cast<uint32_t>(sum / n) : 0;
+        dom.mean_pipe.push_back(mean_now);
+        const uint32_t lat = tree_latency(n);
+        uint32_t mean = 0;
+        if (dom.mean_pipe.size() > lat) {
+            mean = dom.mean_pipe.front();
+            dom.mean_pipe.pop_front();
+        }
+        mean_out = mean;
+        const uint16_t min_q = q8(min_rate);
+        const uint16_t target_q = q8(target);
+        const uint16_t beta_q = q8(beta);
+        const uint16_t add_q = q8(additive);
+        for (size_t m = 0; m < dom.members.size(); ++m) {
+            uint32_t own = m < pub.size() ? pub[m] : 0;
+            auto& mem = dom.members[m];
+            mem.published = own;
+            uint16_t rate = 256;
+            if (law == "srcfc") {
+                rate = 224;  // 112/128
+            } else if (law == "drr") {
+                int32_t next = int32_t(mem.deficit_q) + int32_t(own) - int32_t(mean);
+                if (next > 32767) next = 32767;
+                if (next < -32768) next = -32768;
+                mem.deficit_q = static_cast<int16_t>(next);
+                rate = (mem.deficit_q > 0 && mean > 0) ? 0 : 256;
+            } else if (law == "aimd" || law == "hat" || law == "ecn" || law == "tagwin") {
+                const uint32_t attempts = mem.window_succ + mem.window_fail;
+                uint16_t sample = attempts ? static_cast<uint16_t>((uint32_t(mem.window_fail) * 256) / attempts) : 0;
+                // alpha = 1/4 is the configured default. Shift replaces the double EWMA.
+                mem.ewma_q8 = static_cast<uint16_t>(mem.ewma_q8 - (mem.ewma_q8 >> 2) + (sample >> 2));
+                const bool heavy = mean > 0 && own > mean;
+                bool cut = mem.ewma_q8 > target_q;
+                if (law == "hat") cut = cut && heavy;
+                if (cut) {
+                    uint16_t factor = beta_q;
+                    if (law == "ecn") {
+                        int f = 256 - int(mem.ewma_q8 >> 2);
+                        if (f < int(beta_q)) f = beta_q;
+                        if (f > 256) f = 256;
+                        factor = static_cast<uint16_t>(f);
+                    }
+                    uint32_t scaled = (uint32_t(mem.adaptive_q8) * factor) >> 8;
+                    if (scaled < min_q) scaled = min_q;
+                    mem.adaptive_q8 = static_cast<uint16_t>(scaled);
+                } else {
+                    uint32_t up = uint32_t(mem.adaptive_q8) + add_q;
+                    if (up > 256) up = 256;
+                    mem.adaptive_q8 = static_cast<uint16_t>(up);
+                }
+                rate = mem.adaptive_q8;
+            } else {
+                rate = (mean > 0 && own > mean) ? 224 : 256;
+            }
+            mem.rate_q8 = rate;
+            mem.rate = rate / 256.0;
+            mem.deficit = mem.deficit_q;
+            mem.adaptive_cap = mem.adaptive_q8 / 256.0;
+            mem.ewma = mem.ewma_q8 / 256.0;
+            mem.throttle = rate < 256;
+        }
+    }
+
     void apply_law_domain(Domain& dom, const std::vector<uint32_t>& pub, double& mean_out) {
+        if (uarch) {
+            apply_law_uarch(dom, pub, mean_out);
+            return;
+        }
         if (dom.members.empty()) {
             mean_out = 0;
             return;

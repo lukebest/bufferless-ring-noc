@@ -11,13 +11,15 @@
     "etagFcEn",
     "etagMaxReserveSlots",
     "etagFcWindow",
-    "etagFcLevel"
+    "etagFcLevel",
+    "itagUarch",
+    "etagUarch"
   ],
-  "note": "Default values reproduce the baseline i-tag/e-tag behavior. Counters m_itagIssuedCnt and m_etagIssuedCnt do not affect arbitration.",
+  "note": "Default values reproduce the baseline i-tag/e-tag behavior. Counters m_itagIssuedCnt and m_etagIssuedCnt do not affect arbitration. itagUarch and etagUarch default false and keep the ideal path.",
   "files": [
     {
       "path": "include/TCsHighWay.h",
-      "sha256": "27927b37134e60bfdf1e73e0437f3aedbd7a10c4e660d06a96a6c0153dbc325d",
+      "sha256": "7b7d4d41d9ea670a1e01e017ef3bfbafb59b48a3c7091a0ee330907b77f8f82f",
       "baseline_sha256": "798a886fe8694f279327a211abad2f871fa07fb4b525ab116b4462ba17ce0b10"
     },
     {
@@ -27,7 +29,7 @@
     },
     {
       "path": "include/TPortConfig.h",
-      "sha256": "205c5695451a49eaae7443bf4c3ba142c332ad4df595d1bc3c089a95b3d78ff1",
+      "sha256": "7ffd22e443148354dcca007c26b85d0b4671e122b8eef534d12bca107166c896",
       "baseline_sha256": "bff4273cfae197422dfd3c036881e9f7d8ac337e9d70d7cb765fb9718d1859c0"
     },
     {
@@ -37,22 +39,22 @@
     },
     {
       "path": "include/TRingConfig.h",
-      "sha256": "9c8b6f61d8e2876df0c20fcab17419a85b04655a53779cb6b5c883c45e13fcf0",
+      "sha256": "f95c80b5903e224cc4910565b1a879ca70ccdcf96fb13ede770c0adc0b5c7994",
       "baseline_sha256": "9d7c3e84dcdfbd449c1febcc724ff81b5e42b811fb65afeb798d7552c636bf89"
     },
     {
       "path": "src/TCsHighWay.cpp",
-      "sha256": "cbced8dd3c1c3559608e7dbb02fd47067d1175df8900acb9ea78ba89c6cb1e79",
+      "sha256": "ee1f2e8fc448700c97dac37b48d28b745a06b6503cedfa74819fbb4c835a21f7",
       "baseline_sha256": "e282b3482e666f5e865aa034e336c20cdcdaed44fd63747b8189fa1a1f213433"
     },
     {
       "path": "src/TNetworkInterfaceBase.cpp",
-      "sha256": "ebaac80f9805412e88bfb47e7c25b0f8dc4065eaa3c1c5c7b84a69f757f5d0fd",
+      "sha256": "7e1e27f2df2c6c8873146a1dfd134041dbb9f362230db96c71076cbbe73bf048",
       "baseline_sha256": "71b7020acc722214178a9afbfa98c8188dbf79b2aa1cd57dee32368ecf586b9e"
     },
     {
       "path": "src/TPortConfig.cpp",
-      "sha256": "35b1a9503006f0bdf9f491dda8f0feaeef566bd04deaebac819a383f82783049",
+      "sha256": "3efaf4338fdfeab317c1966bad0408cc45472f2f37a1b8330fac6579a308fe3f",
       "baseline_sha256": "c95fb3099762c648ffd37a71ebf6f005329186af8bfb433d977d55856d461cfd"
     },
     {
@@ -62,7 +64,7 @@
     },
     {
       "path": "src/TRingConfig.cpp",
-      "sha256": "b2462d0e525242ad54cf57f4abfc498c29eb88b81525eedaa385e860a9c6fd90",
+      "sha256": "44b92224e6d77f335beb46f9d76672e6506393eb6351e7cc682d38d8138aa88d",
       "baseline_sha256": "8dedab0997d13480654909a709f0f44bc1aeb05b8fb8c53e19e8000d53dd4e31"
     }
   ]

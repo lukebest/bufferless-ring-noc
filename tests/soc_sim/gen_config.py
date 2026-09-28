@@ -110,16 +110,21 @@ def wrr(ring_ids):
     )
 
 
-def itag_kwargs(policy, max_tags, age_boost, window):
+def itag_kwargs(policy, max_tags, age_boost, window, uarch=False):
     code = {"fixed": 0, "age": 1, "deficit": 2}.get(policy, 0)
-    if not code:
+    if not code and not uarch:
         return {}
-    return {
-        "itagPolicy": code,
-        "itagMaxTags": max_tags,
-        "itagAgeBoost": age_boost,
-        "itagWindow": window,
-    }
+    fields = {}
+    if code:
+        fields.update({
+            "itagPolicy": code,
+            "itagMaxTags": max_tags,
+            "itagAgeBoost": age_boost,
+            "itagWindow": window,
+        })
+    if uarch:
+        fields["itagUarch"] = True
+    return fields
 
 
 def write_port_tomls(cfg: Path, itag=None):
@@ -364,6 +369,8 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
                 f"etagMaxReserveSlots {etag['slots']}",
                 "etagFcLevel " + " ".join(str(v) for v in etag["levels"]),
             ]
+            if etag.get("uarch"):
+                dat_lines.append("etagUarch true")
         write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat_lines))
     return {"aic": sorted(aic_map), "coc": sorted(coc_map), "3dio": dio_ports,
             "flowCtrl_En_req": flow_req}
@@ -377,7 +384,11 @@ def copy_real_bottom_tomls(cfg: Path, itag=None):
     for name in REAL_BOTTOM_TOMLS:
         text = (DOCS / name).read_text()
         if itag and name != "port_ChangeRing_cc.toml" and name != "port_ChangeRing_cw.toml":
-            extra = "".join(f"{k} = {v}\n" for k, v in itag.items())
+            def cell(v):
+                if isinstance(v, bool):
+                    return "true" if v else "false"
+                return str(v)
+            extra = "".join(f"{k} = {cell(v)}\n" for k, v in itag.items())
             text = text.replace("[common]\n", "[common]\n" + extra, 1)
         write(cfg / name, text)
 
@@ -445,6 +456,8 @@ def generate_bottom(out: Path, itag=None, etag=None):
                 f"etagMaxReserveSlots {etag['slots']}",
                 "etagFcLevel " + " ".join(str(v) for v in etag["levels"]),
             ]
+            if etag.get("uarch"):
+                ring_lines.append("etagUarch true")
         write(cfg / f"Network_parameter{ring}.csv", "\n".join(ring_lines))
 
     return stats
@@ -461,14 +474,17 @@ def main():
     parser.add_argument("--itag-window", type=int, default=64)
     parser.add_argument("--etag-fc", action="store_true")
     parser.add_argument("--etag-max-slots", type=int, default=1)
+    parser.add_argument("--itag-uarch", action="store_true")
+    parser.add_argument("--etag-uarch", action="store_true")
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     experiment = args.fc_profile == "experiment_srcfc"
     flow_req = args.flow_control == "on" or experiment
     fc_table = EXP_FC if experiment else FC
-    itag = itag_kwargs(args.itag_policy, args.itag_max_tags, args.itag_age_boost, args.itag_window)
-    etag = {"slots": args.etag_max_slots, "levels": [1, 2, 4, 8]} if args.etag_fc else None
+    itag = itag_kwargs(args.itag_policy, args.itag_max_tags, args.itag_age_boost, args.itag_window,
+                       uarch=args.itag_uarch)
+    etag = {"slots": args.etag_max_slots, "levels": [1, 2, 4, 8], "uarch": args.etag_uarch} if args.etag_fc else None
     top = generate_top(out, flow_req, fc_table, experiment, itag, etag)
     bot = generate_bottom(out, itag, etag)
     record = {

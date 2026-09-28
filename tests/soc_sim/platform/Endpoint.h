@@ -60,6 +60,8 @@ class Endpoint : public chi_public_modules::ChiModule {
     std::deque<chi_interface::CHIDatInfo> ingress_dat;
     // Experimental DBID layer. Off unless a DBID-family scheme is selected.
     bool dbid_mode = false;
+    // Finite grant table and a 4-cycle HA grant pipe. Off keeps the ideal bypass.
+    bool dbid_uarch = false;
     uint32_t dbid_depth = 8;
     uint32_t dbid_read_depth = 2;
     uint32_t dbid_min_depth = 1;
@@ -80,6 +82,11 @@ class Endpoint : public chi_public_modules::ChiModule {
         uint64_t arrive_tick = 0;
     };
     std::deque<PendingWrite> dbid_pending;
+    struct GrantSlot {
+        double ready_ns = 0;
+        PendingWrite pw{};
+    };
+    std::deque<GrantSlot> grant_pipe_;
     std::deque<uint32_t> dbid_grants;
     uint32_t outstanding_grants = 0;
     uint32_t rr_cursor = 0;
@@ -216,7 +223,7 @@ class Endpoint : public chi_public_modules::ChiModule {
 
     uint32_t tracked() const {
         return static_cast<uint32_t>(held_.size() + replies_.size() + write_beats_left_.size() +
-                                     dbid_pending.size());
+                                     dbid_pending.size() + grant_pipe_.size());
     }
 
  private:
@@ -349,8 +356,38 @@ class Endpoint : public chi_public_modules::ChiModule {
         return 0;
     }
 
+    void drain_grant_pipe() {
+        if (!dbid_uarch) return;
+        while (!grant_pipe_.empty() && grant_pipe_.front().ready_ns <= g_soc_time) {
+            if (!chi_exist_credit(chi_interface::Rsp_CHANNEL)) break;
+            PendingWrite pw = grant_pipe_.front().pw;
+            grant_pipe_.pop_front();
+            chi_interface::CHIRspInfo rsp{};
+            rsp.flit_srcid = encoded_port;
+            rsp.flit_tgtid = pw.req.flit_srcid;
+            rsp.flit_txnid = pw.req.flit_txnid;
+            rsp.flit_addr = pw.req.flit_addr;
+            rsp.flit_opcode = kDbidOp;
+            reset_route(rsp);
+            chi_send_rsp(rsp);
+            ++tx_rsp;
+            if (pw.req.flit_opcode == kWriteOp) {
+                accept_write_req(pw.req);
+            } else {
+                uint32_t beats = pw.req.flit_paid ? pw.req.flit_paid : beats_per_txn;
+                if (!beats) beats = 1;
+                PendingReply reply;
+                reply.ready_ns = g_soc_time;
+                reply.dat_beats = beats;
+                reply.req = pw.req;
+                replies_.push_back(reply);
+            }
+        }
+    }
+
     void schedule_dbid() {
         if (!dbid_mode || role != EndpointRole::Ha) return;
+        drain_grant_pipe();
         ++dbid_schedule_ticks;
         dbid_queue_depth_sum += dbid_pending.size();
         if (adaptive_dbid && dbid_schedule_ticks % std::max<uint32_t>(1, dbid_adjust_window) == 0) {
@@ -380,6 +417,24 @@ class Endpoint : public chi_public_modules::ChiModule {
             if (idx < 0) break;
             PendingWrite pw = dbid_pending[static_cast<size_t>(idx)];
             dbid_pending.erase(dbid_pending.begin() + idx);
+            if (dbid_uarch) {
+                // 4 HA cycles. Inferred; hardware_setup does not give a DBID pipe depth.
+                GrantSlot slot;
+                slot.ready_ns = g_soc_time + 4.0 * kHaPeriodNs;
+                slot.pw = pw;
+                grant_pipe_.push_back(slot);
+                ++outstanding_grants;
+                ++dbid_grants_issued;
+                if (pw.src_core < kMaxSrc) ++grants_by_src[pw.src_core];
+                uint64_t now = static_cast<uint64_t>(g_soc_time);
+                if (now >= pw.arrive_tick) {
+                    uint64_t wait = now - pw.arrive_tick;
+                    dbid_wait_sum += wait;
+                    dbid_max_wait = std::max(dbid_max_wait, wait);
+                }
+                if (dbid_policy == "rr") rr_cursor = (pw.src_core + 1) % kMaxSrc;
+                continue;
+            }
             if (pw.req.flit_opcode == kWriteOp) {
                 if (!chi_exist_credit(chi_interface::Rsp_CHANNEL)) {
                     dbid_pending.insert(dbid_pending.begin() + idx, pw);
@@ -437,6 +492,11 @@ class Endpoint : public chi_public_modules::ChiModule {
             auto held = held_.front();
             held_.pop_front();
             if (dbid_mode) {
+                // Inferred table depth: one pending table of dbid_depth entries.
+                if (dbid_uarch && dbid_pending.size() >= dbid_depth) {
+                    keep.push_back(held);
+                    continue;
+                }
                 PendingWrite pw;
                 pw.req = held.req;
                 pw.arrive_tick = static_cast<uint64_t>(g_soc_time);

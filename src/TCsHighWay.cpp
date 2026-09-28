@@ -954,6 +954,49 @@ void TCsHighWay::storeFlit(uint32_t direction, NetworkFlit * flit) {
     m_highWayBuf.at(direction).push_back(flit);
 }
 //=======================================================================================================================
+bool TCsHighWay::wantItagUarch(NetworkFlit* localFlit, uint32_t inport) {
+    // Block window, 8-bit sat counters, integer threshold. Inferred widths.
+    auto* cfg = m_linkNi.at(inport)->getPortConfig();
+    const uint64_t now = m_pBelongCS->m_currentTime;
+    const uint32_t thr = cfg->m_tagTriggerThreshold;
+    const uint32_t max_tags = cfg->m_itagMaxTags ? cfg->m_itagMaxTags : 1;
+    if (m_itagLive >= max_tags) return false;
+    uint64_t wait = uint64_t(thr) * 2;
+    if (cfg->m_itagPolicy == 1) {
+        const uint32_t boost = cfg->m_itagAgeBoost ? cfg->m_itagAgeBoost : 1;
+        wait = uint64_t(thr) * boost;
+        uint64_t age = now >= localFlit->checked_time ? now - localFlit->checked_time : 0;
+        if (age > 65535) age = 65535;
+        if (age > m_itagSatPeak) m_itagSatPeak = static_cast<uint32_t>(age);
+        return age >= wait;
+    }
+    const uint32_t window = cfg->m_itagWindow ? cfg->m_itagWindow : 64;
+    if (m_itagStamp + window <= now) {
+        uint64_t succ = 0, fail = 0;
+        for (auto v : m_niInputCnt) succ += v;
+        for (const auto& row : m_inputFailCntList)
+            for (auto v : row) fail += v;
+        uint64_t ds = succ - m_itagBaseSucc;
+        uint64_t df = fail - m_itagBaseFail;
+        if (ds > 255) ds = 255;
+        if (df > 255) df = 255;
+        m_itagWinSucc = ds;
+        m_itagWinFail = df;
+        m_itagBaseSucc = succ;
+        m_itagBaseFail = fail;
+        m_itagStamp = now;
+        if (ds + df > m_itagSatPeak) m_itagSatPeak = static_cast<uint32_t>(ds + df);
+    }
+    const uint32_t tot = static_cast<uint32_t>(m_itagWinSucc + m_itagWinFail);
+    uint32_t thr_eff = tot ? (thr * 2 * static_cast<uint32_t>(m_itagWinSucc)) / tot : thr * 2;
+    const uint32_t lo = cfg->m_itagThrMin ? cfg->m_itagThrMin : 1;
+    const uint32_t hi = thr * 2;
+    if (thr_eff < lo) thr_eff = lo;
+    if (hi && thr_eff > hi) thr_eff = hi;
+    wait = thr_eff;
+    return localFlit->checked_time + wait <= now;
+}
+
 bool TCsHighWay::wantItag(NetworkFlit* localFlit, uint32_t inport) {
     if (!localFlit || localFlit->sent_tag || !m_linkNi.at(inport)) return false;
     auto* cfg = m_linkNi.at(inport)->getPortConfig();
@@ -962,6 +1005,8 @@ bool TCsHighWay::wantItag(NetworkFlit* localFlit, uint32_t inport) {
     const uint32_t thr = cfg->m_tagTriggerThreshold;
     if (cfg->m_itagPolicy == 0)
         return m_haveItag == false && localFlit->checked_time + uint64_t(thr) * 2 <= now;
+    if (cfg->m_itagUarch)
+        return wantItagUarch(localFlit, inport);
     const uint32_t max_tags = cfg->m_itagMaxTags ? cfg->m_itagMaxTags : 1;
     if (m_itagLive >= max_tags) return false;
     uint64_t wait = uint64_t(thr) * 2;

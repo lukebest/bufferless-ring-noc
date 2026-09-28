@@ -126,8 +126,10 @@ class TCsHighWay {
     uint64_t m_itagBaseSucc = 0;
     uint64_t m_itagBaseFail = 0;
     uint64_t m_itagStamp = 0;
+    uint32_t m_itagSatPeak = 0;
 
     bool wantItag(NetworkFlit* localFlit, uint32_t inport);
+    bool wantItagUarch(NetworkFlit* localFlit, uint32_t inport);
 
     std::vector<uint32_t> m_directToNi;
 

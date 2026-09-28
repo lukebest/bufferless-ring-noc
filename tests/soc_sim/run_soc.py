@@ -195,7 +195,7 @@ def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False
 
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
                     itag_max_tags=1, itag_age_boost=4, itag_window=64,
-                    etag_fc=False, etag_max_slots=1):
+                    etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
@@ -208,6 +208,10 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                "--etag-max-slots", str(etag_max_slots)]
     if etag_fc:
         command.append("--etag-fc")
+    if itag_uarch:
+        command.append("--itag-uarch")
+    if etag_uarch:
+        command.append("--etag-uarch")
     if subprocess.call(command):
         raise RuntimeError("gen_config.py failed")
     mux = {
@@ -335,6 +339,9 @@ def main():
     parser.add_argument("--batch-load-curve", action="store_true")
     parser.add_argument("--batch-collapse-calib", action="store_true")
     parser.add_argument("--batch-pareto4", action="store_true")
+    parser.add_argument("--batch-collective", action="store_true")
+    parser.add_argument("--batch-uarch", action="store_true")
+    parser.add_argument("--top3", type=Path, default=None)
     parser.add_argument("--batch-workers", type=int, default=10,
                         help="parallel batch jobs; default 10 from a measured ~0.8 GiB RSS "
                              "on this 12-core, 15 GiB machine (14 would swap)")
@@ -349,7 +356,9 @@ def main():
         return 0
     now = datetime.datetime.now(datetime.timezone.utc)
     run_dir = (args.output or OUT_ROOT / now.strftime("%Y%m%dT%H%M%S%fZ")).resolve()
-    resume = run_dir.exists() and (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4)
+    resume = run_dir.exists() and (
+        args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
+        or args.batch_collective or args.batch_uarch)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -388,7 +397,10 @@ def main():
             cmd.extend(extra_args)
         return subprocess.call(cmd)
 
-    if args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4:
+    if args.batch_uarch and args.top3 is None:
+        args.top3 = REPO / "out/noc_collective11/top3.json"
+    if (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
+            or args.batch_collective or args.batch_uarch):
         from collapse_batch import run_mode
         return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
                         write_payload, emit_report)

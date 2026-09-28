@@ -41,6 +41,7 @@ class TRingConfig {
     uint32_t m_oneCycleLatency;
     uint32_t m_etagReserveCycle;
     bool m_etagFcEn = false;
+    bool m_etagUarch = false;
     uint32_t m_etagMaxReserveSlots = 1;
     uint32_t m_etagFcWindow = 64;
     std::vector<uint32_t> m_etagFcLevel;

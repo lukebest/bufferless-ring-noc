@@ -587,21 +587,25 @@ void Soc::program_traffic() {
 
 void Soc::bind_control() {
     g_congestion = &congestion;
+    std::string base = cc_scheme;
+    const bool uarch = base.size() > 3 && base.compare(base.size() - 3, 3, "_ua") == 0;
+    if (uarch) base.resize(base.size() - 3);
     const bool dbid_control =
-        cc_scheme == "dbid" || cc_scheme == "adaptive_dbid" || cc_scheme == "age_dbid" ||
-        cc_scheme == "wdrr_dbid" || cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age" ||
-        cc_scheme == "tagwdrr";
+        base == "dbid" || base == "adaptive_dbid" || base == "age_dbid" ||
+        base == "wdrr_dbid" || base == "ecn_adaptive" || base == "aimd_age" ||
+        base == "tagwdrr";
     const bool adaptive_rate =
-        cc_scheme == "aimd" || cc_scheme == "hat" || cc_scheme == "ecn" ||
-        cc_scheme == "ecn_adaptive" || cc_scheme == "aimd_age" || cc_scheme == "tagwin";
+        base == "aimd" || base == "hat" || base == "ecn" ||
+        base == "ecn_adaptive" || base == "aimd_age" || base == "tagwin";
     traffic.dbid_mode = dbid_control;
-    const bool srcfc_write = (cc_scheme == "srcfc" && op_name == "write");
-    congestion.enabled = (cc_scheme == "deficit" || srcfc_write || adaptive_rate);
+    const bool srcfc_write = (base == "srcfc" && op_name == "write");
+    congestion.enabled = (base == "deficit" || srcfc_write || adaptive_rate);
+    congestion.uarch = uarch && congestion.enabled;
     if (srcfc_write) congestion.law = "srcfc";
-    else if (cc_scheme == "deficit") congestion.law = deficit_law;
-    else if (cc_scheme == "ecn_adaptive") congestion.law = "ecn";
-    else if (cc_scheme == "aimd_age") congestion.law = "aimd";
-    else congestion.law = cc_scheme;
+    else if (base == "deficit") congestion.law = deficit_law;
+    else if (base == "ecn_adaptive") congestion.law = "ecn";
+    else if (base == "aimd_age") congestion.law = "aimd";
+    else congestion.law = base;
     congestion.window = std::max<uint32_t>(1, deficit_window);
     congestion.bits = std::max<uint32_t>(1, deficit_bits);
     congestion.delay = deficit_delay;
@@ -630,15 +634,16 @@ void Soc::bind_control() {
             ep->dynamic_dbid_read_depth =
                 std::clamp(ep->dbid_read_depth, ep->dbid_min_depth, ep->dbid_max_depth);
             ep->dbid_adjust_window = std::max<uint32_t>(1, deficit_window);
-            ep->adaptive_dbid = cc_scheme == "adaptive_dbid" || cc_scheme == "ecn_adaptive";
-            if (cc_scheme == "age_dbid" || cc_scheme == "aimd_age") ep->dbid_policy = "age";
-            else if (cc_scheme == "wdrr_dbid" || cc_scheme == "tagwdrr") ep->dbid_policy = "wdrr";
+            ep->dbid_uarch = uarch && dbid_control;
+            ep->adaptive_dbid = base == "adaptive_dbid" || base == "ecn_adaptive";
+            if (base == "age_dbid" || base == "aimd_age") ep->dbid_policy = "age";
+            else if (base == "wdrr_dbid" || base == "tagwdrr") ep->dbid_policy = "wdrr";
             else ep->dbid_policy = dbid_policy;
         }
     }
     if (!congestion.enabled) return;
     std::string side = deficit_side;
-    if (srcfc_write || cc_scheme == "tagwin") side = "aic";
+    if (srcfc_write || base == "tagwin") side = "aic";
     else if (side == "auto") side = (op_name == "read") ? "ha" : "aic";
     for (auto& die : dies) {
         if (!die->ring) continue;

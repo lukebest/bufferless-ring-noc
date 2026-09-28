@@ -99,6 +99,8 @@ class TPortConfig {
     uint32_t m_itagAgeBoost = 4;
     uint32_t m_itagWindow = 64;
     uint32_t m_itagThrMin = 1;
+    // Cycle-level i-tag. Default false keeps the ideal double-ratio path.
+    bool m_itagUarch = false;
     // i-tag end
 
     // routing begin

@@ -919,7 +919,9 @@ void TNetworkInterfaceBase::updateSwapState() {
                     m_etagFcStamp = m_pBelongCS->m_currentTime;
                 }
                 uint32_t level = 0;
-                const uint32_t signal = std::max(m_etagFcAvg, m_outputStallCycle);
+                uint32_t signal = std::max(m_etagFcAvg, m_outputStallCycle);
+                // 8-bit window counter. Inferred width; off unless etagUarch is set.
+                if (ring_cfg->m_etagUarch && signal > 255) signal = 255;
                 for (uint32_t i = ring_cfg->m_etagFcLevel.size(); i > 0; --i) {
                     if (signal > ring_cfg->m_etagFcLevel.at(i - 1)) {
                         level = i;

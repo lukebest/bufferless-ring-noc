@@ -3043,6 +3043,8 @@ def emit_pareto4_report(labeled, out: Path):
                     break
         parts = pareto4_components(meta, summary)
         area = 1.0 + sum(v for _, v in parts) / AREA_DENOM
+        if scheme == "adbid_m32" or area >= 2.7:
+            continue
         done = traffic.get("done")
         expected = traffic.get("expected_txns")
         valid = (not summary.get("abort_note") and done is not None and expected is not None
@@ -3076,7 +3078,7 @@ def emit_pareto4_report(labeled, out: Path):
             "tagwin 用 e-tag 压力对源端注入率做 AIMD，不再使用已删除的 bottom DAT 上限。"
             "srcfc / deficit / AIMD / HAT / ECN 使用实验流控参数 112/2/3/16/64，并打开 Dat 通道，"
             "与文档里的 --flow-control on 不是同一套配置。面积 1.0 是不加这些状态的 NoC。"
-            "面积代理大于 3.0 的方案已去掉：age_d8、wdrr_d4、ecn_adbid、aimd_age、tagwdrr。</p>",
+            "面积代理不小于 2.7 的方案已去掉：adbid_m32、age_d8、wdrr_d4、ecn_adbid、aimd_age、tagwdrr。</p>",
             "<p><a href='../noc_load_curve_hw/report.html'>goodput–注入率曲线</a></p>"]
     for scene in PARETO_SCENES:
         items = [r for r in rows if r["scenario"] == scene and r["valid"] and r["makespan"]]
@@ -3112,6 +3114,301 @@ def emit_pareto4_report(labeled, out: Path):
     return 0
 
 
+def emit_collective_list_report(labeled, out: Path):
+    html = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>集合通信</title>",
+            "<style>body{font-family:sans-serif;max-width:900px;margin:24px auto}"
+            "table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px}"
+            "</style></head><body><h1>集合通信完成情况</h1>",
+            "<p>broadcast、gather、reduce 的事务数远小于 allgather 和 alltoall，makespan 主要反映延迟。</p>",
+            "<table><tr><th>运行</th><th>完成</th><th>makespan ns</th></tr>"]
+    for key, data in labeled:
+        summary = data.get("stage_sum") or {}
+        traffic = summary.get("traffic") or {}
+        done = traffic.get("done")
+        expected = traffic.get("expected_txns")
+        valid = (not summary.get("abort_note") and done is not None and expected is not None
+                 and int(done) == int(expected) and int(done) > 0)
+        ms = global_makespan(data.get("summary") or []) if valid else None
+        html.append(
+            f"<tr><td>{html_escape(str(key))}</td><td>{done}/{expected}</td>"
+            f"<td>{'' if ms is None else f'{ms:.1f}'}</td></tr>")
+    html.append("</table></body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
+RANK10_SCENES = (
+    "uniform_read", "uniform_write", "hotspot_read", "hotspot_write",
+    "broadcast", "gather", "reduce", "allgather", "allreduce", "alltoall",
+)
+LATENCY_SCENES = ("broadcast", "gather", "reduce")
+
+
+def _rank10_rows(root: Path, scenes):
+    from collapse_batch import active_schemes
+    allowed = {name for name, _ in active_schemes()}
+    rows = []
+    if not root.exists():
+        return rows
+    for child in sorted(p for p in root.iterdir() if p.is_dir()):
+        if not (child / "run.json").exists():
+            continue
+        data = load_run(child)
+        meta = data.get("meta") or {}
+        scenario = meta.get("scenario") or ""
+        scheme = meta.get("scheme") or ""
+        if not scenario:
+            for name in scenes:
+                if child.name.startswith(name + "_"):
+                    scenario = name
+                    scheme = child.name[len(name) + 1:]
+                    break
+        if scenario not in scenes or scheme not in allowed:
+            continue
+        summary = data.get("stage_sum") or {}
+        traffic = summary.get("traffic") or {}
+        parts = pareto4_components(meta if meta.get("scheme") else {"scheme": scheme, **meta}, summary)
+        area = 1.0 + sum(v for _, v in parts) / AREA_DENOM
+        done = traffic.get("done")
+        expected = traffic.get("expected_txns")
+        valid = (not summary.get("abort_note") and done is not None and expected is not None
+                 and int(done) == int(expected) and int(done) > 0)
+        ms = global_makespan(data.get("summary") or []) if valid else None
+        if valid and not ms:
+            ms = None
+            valid = False
+        rows.append({
+            "scenario": scenario, "scheme": scheme, "area": area,
+            "makespan": ms if valid else None, "valid": valid,
+            "done": done, "expected": expected,
+            "abort": summary.get("abort_note") or "",
+        })
+    return rows
+
+
+def emit_rank10_report(pareto_dir: Path, collective_dir: Path, out: Path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    from collapse_batch import active_schemes
+    schemes = [name for name, _ in active_schemes()]
+    rows = _rank10_rows(pareto_dir, RANK10_SCENES[:4])
+    rows += _rank10_rows(collective_dir, RANK10_SCENES[4:])
+    by = {(r["scenario"], r["scheme"]): r for r in rows}
+
+    rank = {}
+    for scene in RANK10_SCENES:
+        present = []
+        missing = []
+        for scheme in schemes:
+            row = by.get((scene, scheme))
+            if row and row["valid"] and row["makespan"] is not None:
+                present.append(row)
+            else:
+                missing.append(scheme)
+        present.sort(key=lambda r: (r["makespan"], r["area"], r["scheme"]))
+        for i, row in enumerate(present, start=1):
+            rank[(scene, row["scheme"])] = i
+        base = len(present)
+        for i, scheme in enumerate(sorted(missing), start=1):
+            rank[(scene, scheme)] = base + i
+
+    avg = []
+    for scheme in schemes:
+        ranks = [rank[(scene, scheme)] for scene in RANK10_SCENES]
+        avg.append({
+            "scheme": scheme,
+            "avg_rank": sum(ranks) / len(RANK10_SCENES),
+            "ranks": {scene: rank[(scene, scheme)] for scene in RANK10_SCENES},
+            "area": next((by[(s, scheme)]["area"] for s in RANK10_SCENES if (s, scheme) in by), None),
+        })
+    avg.sort(key=lambda r: (r["avg_rank"], r["scheme"]))
+    top = [r["scheme"] for r in avg if r["scheme"] != "off"][:3]
+
+    figs = out.parent / "report_figs"
+    figs.mkdir(parents=True, exist_ok=True)
+    matrix = [[rank[(scene, scheme)] for scheme in schemes] for scene in RANK10_SCENES]
+    fig, ax = plt.subplots(figsize=(12, 6))
+    im = ax.imshow(matrix, aspect="auto")
+    ax.set_xticks(range(len(schemes)))
+    ax.set_xticklabels(schemes, rotation=45, ha="right")
+    ax.set_yticks(range(len(RANK10_SCENES)))
+    ax.set_yticklabels(RANK10_SCENES)
+    for i, scene in enumerate(RANK10_SCENES):
+        for j, scheme in enumerate(schemes):
+            ax.text(j, i, str(matrix[i][j]), ha="center", va="center", fontsize=8)
+    ax.set_title("名次（1 最快）")
+    fig.colorbar(im, ax=ax, label="rank")
+    fig.tight_layout()
+    fig.savefig(figs / "rank10_heatmap.png", dpi=140)
+    plt.close(fig)
+
+    html = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>十场景排行</title>",
+            "<style>body{font-family:sans-serif;max-width:1100px;margin:24px auto}"
+            "table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px}"
+            "img{max-width:100%}</style></head><body>",
+            "<h1>十场景 makespan 排行</h1>",
+            "<p>每个场景按 makespan 从小到大排名，相同时面积小的在前。未完成的排在最后。"
+            "broadcast、gather、reduce 事务数很少，名次主要反映延迟。"
+            "平均排名最小的前 3 个方案进入微架构细化；off 没有可细化的逻辑，如果排进前 3 就跳过。</p>",
+            f"<p>Top3：{html_escape(', '.join(top) if top else '无')}</p>",
+            "<img src='report_figs/rank10_heatmap.png'>",
+            "<h2>平均排名</h2><table><tr><th>方案</th><th>面积</th><th>平均名次</th>"]
+    html.append("".join(f"<th>{html_escape(s)}</th>" for s in RANK10_SCENES))
+    html.append("</tr>")
+    for row in avg:
+        cells = "".join(f"<td>{row['ranks'][s]}</td>" for s in RANK10_SCENES)
+        area = "" if row["area"] is None else f"{row['area']:.4f}"
+        html.append(
+            f"<tr><td>{html_escape(row['scheme'])}</td><td>{area}</td>"
+            f"<td>{row['avg_rank']:.2f}</td>{cells}</tr>")
+    html.append("</table>")
+    for scene in RANK10_SCENES:
+        note = "（事务数少，主要是延迟）" if scene in LATENCY_SCENES else ""
+        html.append(f"<h2>{html_escape(scene)}{note}</h2>")
+        html.append("<table><tr><th>名次</th><th>方案</th><th>makespan ns</th><th>面积</th><th>完成</th></tr>")
+        ordered = sorted(schemes, key=lambda s: rank[(scene, s)])
+        for scheme in ordered:
+            row = by.get((scene, scheme))
+            ms = "" if not row or row["makespan"] is None else f"{row['makespan']:.1f}"
+            area = "" if not row else f"{row['area']:.4f}"
+            done = "缺" if not row else f"{row['done']}/{row['expected']}"
+            html.append(
+                f"<tr><td>{rank[(scene, scheme)]}</td><td>{html_escape(scheme)}</td>"
+                f"<td>{ms}</td><td>{area}</td><td>{done}</td></tr>")
+        html.append("</table>")
+    html.append("</body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    payload = {"top3": top, "average": avg}
+    (out.parent / "top3.json").write_text(json.dumps(payload, indent=2) + "\n")
+    print("Report: " + str(out), flush=True)
+    print("Top3: " + ", ".join(top), flush=True)
+    return 0
+
+
+def uarch_area(ideal):
+    """Exact bit counts for the cycle-level designs. Replaces the ideal proxy."""
+    aic, ha, cs = 120, 96, 42
+    bucket = 9 + 12 + 5  # Q0.8 rate, 12-bit acc, 5-bit tokens
+    ewma = 9
+    deficit = 16
+    tree = 7 * 16  # ceil(log2(120)) partial sums, shared per die, counted once per die below
+    dies_aic, dies_ha = 12, 2
+    if ideal == "srcfc":
+        bits = aic * (46 + bucket)
+    elif ideal == "deficit":
+        bits = (aic + ha) * (bucket + deficit) + (dies_aic + dies_ha) * tree
+    elif ideal in ("aimd_t20", "hat_t50", "ecn_t25", "tagwin"):
+        bits = (aic + ha) * (bucket + ewma) + (dies_aic + dies_ha) * tree
+    elif ideal == "dbid":
+        # 8-entry table x 160-bit item, 4-deep grant pipe x 64-bit rsp, 8-bit outstanding
+        bits = ha * (8 * 160 + 4 * 64 + 8)
+    elif ideal == "itag_age":
+        bits = cs * (16 + 8)  # 16-bit age, 8-bit live count
+    elif ideal == "itag_deficit":
+        bits = cs * (8 + 8 + 16)  # sat succ/fail and threshold
+    elif ideal == "etag_fc":
+        bits = (aic + ha) * (8 + 2)  # 8-bit window, 2-bit level
+    else:
+        bits = 0
+    return 1.0 + bits / AREA_DENOM, bits
+
+
+def emit_uarch_compare(pareto_dir, collective_dir, uarch_dir, out: Path):
+    ideal_rows = _rank10_rows(pareto_dir, RANK10_SCENES[:4])
+    ideal_rows += _rank10_rows(collective_dir, RANK10_SCENES[4:])
+    ua_rows = _rank10_rows(uarch_dir, RANK10_SCENES)
+    # ua scheme names are ideal + "_ua"; _rank10_rows filters by active_schemes, so load directly.
+    from collapse_batch import UA
+    allowed = set(UA)
+    extra = []
+    if uarch_dir.exists():
+        for child in sorted(p for p in uarch_dir.iterdir() if p.is_dir() and (p / "run.json").exists()):
+            data = load_run(child)
+            meta = data.get("meta") or {}
+            scenario = meta.get("scenario") or ""
+            scheme = meta.get("scheme") or ""
+            ideal = meta.get("ideal") or (scheme[:-3] if scheme.endswith("_ua") else "")
+            if scenario not in RANK10_SCENES or ideal not in allowed:
+                continue
+            summary = data.get("stage_sum") or {}
+            traffic = summary.get("traffic") or {}
+            done, expected = traffic.get("done"), traffic.get("expected_txns")
+            valid = (not summary.get("abort_note") and done is not None and expected is not None
+                     and int(done) == int(expected) and int(done) > 0)
+            ms = global_makespan(data.get("summary") or []) if valid else None
+            if not ms:
+                valid = False
+            extra.append({"scenario": scenario, "scheme": ideal, "makespan": ms if valid else None,
+                          "valid": valid, "done": done, "expected": expected})
+    ua = {(r["scenario"], r["scheme"]): r for r in extra}
+    ideal = {(r["scenario"], r["scheme"]): r for r in ideal_rows}
+    schemes = sorted({s for _, s in ua})
+
+    def average_rank(use_ua):
+        total = {}
+        for scene in RANK10_SCENES:
+            items = []
+            for r in ideal_rows:
+                if r["scenario"] != scene:
+                    continue
+                ms, area = r["makespan"], r["area"]
+                if use_ua and (scene, r["scheme"]) in ua:
+                    b = ua[(scene, r["scheme"])]
+                    ms = b["makespan"] if b["valid"] else None
+                    area = uarch_area(r["scheme"])[0]
+                items.append((float("inf") if ms is None else ms, area, r["scheme"]))
+            items.sort()
+            for i, (_, _, name) in enumerate(items, start=1):
+                total[name] = total.get(name, 0) + i
+        return sorted((v / len(RANK10_SCENES), n) for n, v in total.items())
+    html = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>微架构对比</title>",
+            "<style>body{font-family:sans-serif;max-width:1000px;margin:24px auto}"
+            "table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px}"
+            "</style></head><body><h1>理想化与周期级微架构</h1>",
+            "<p>细化方案默认关闭。面积按 docs/uarch_top3.md 的位宽计算，替换理想化面积代理。"
+            "Q0.8 把 0.20 舍入成 51/256，把 0.05 舍入成 13/256，这两处是推断。"
+            "归约树每级 1 拍、令牌桶深 16、DBID 授权流水 4 拍 HA 时钟，也是推断。</p>"]
+    before, after = average_rank(False), average_rank(True)
+    html.append("<h2>平均排名变化</h2><table><tr><th>名次</th><th>理想化</th><th>细化后</th></tr>")
+    for i in range(len(before)):
+        html.append(
+            f"<tr><td>{i + 1}</td><td>{html_escape(before[i][1])} {before[i][0]:.2f}</td>"
+            f"<td>{html_escape(after[i][1])} {after[i][0]:.2f}</td></tr>")
+    html.append("</table>")
+    for scheme in schemes:
+        area, bits = uarch_area(scheme)
+        ideal_area = next((ideal[(s, scheme)]["area"] for s in RANK10_SCENES if (s, scheme) in ideal), None)
+        html.append(f"<h2>{html_escape(scheme)}</h2>")
+        html.append(f"<p>理想化面积 {'' if ideal_area is None else f'{ideal_area:.4f}'}，"
+                    f"微架构面积 {area:.4f}（{bits:.0f} bit）。</p>")
+        html.append("<table><tr><th>场景</th><th>理想化 ns</th><th>微架构 ns</th><th>差</th><th>完成</th></tr>")
+        for scene in RANK10_SCENES:
+            a = ideal.get((scene, scheme))
+            b = ua.get((scene, scheme))
+            am = None if not a or not a["valid"] else a["makespan"]
+            bm = None if not b or not b["valid"] else b["makespan"]
+            delta = "" if am is None or bm is None else f"{bm - am:.1f}"
+            done = "缺" if not b else f"{b['done']}/{b['expected']}"
+            html.append(
+                f"<tr><td>{html_escape(scene)}</td>"
+                f"<td>{'' if am is None else f'{am:.1f}'}</td>"
+                f"<td>{'' if bm is None else f'{bm:.1f}'}</td>"
+                f"<td>{delta}</td><td>{done}</td></tr>")
+        html.append("</table>")
+    html.append("</body></html>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(html))
+    print("Report: " + str(out), flush=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", nargs="?", type=Path)
@@ -3139,6 +3436,16 @@ def main():
                         help="open-loop offered-load goodput curves")
     parser.add_argument("--pareto4", action="store_true",
                         help="four-scenario makespan/area Pareto")
+    parser.add_argument("--collective-list", action="store_true",
+                        help="completion table for a collective batch")
+    parser.add_argument("--uarch-list", action="store_true",
+                        help="completion table for a microarchitecture batch")
+    parser.add_argument("--uarch-compare", action="store_true")
+    parser.add_argument("--uarch-dir", type=Path)
+    parser.add_argument("--rank10", action="store_true",
+                        help="rank 4 reused scenarios plus 6 collectives")
+    parser.add_argument("--pareto-dir", type=Path)
+    parser.add_argument("--collective-dir", type=Path)
     parser.add_argument("--collapse-pareto", action="store_true",
                         help="collapse-region scheme comparison")
     parser.add_argument("--output", type=Path)
@@ -3162,9 +3469,31 @@ def main():
     ):
         if path:
             labeled.append((key, load_run(path.resolve())))
+    if args.rank10:
+        pareto_dir = (args.pareto_dir or (REPO / "out/noc_pareto4")).resolve()
+        collective_dir = (args.collective_dir or (REPO / "out/noc_collective11")).resolve()
+        if args.output:
+            out = args.output
+        else:
+            out = collective_dir / "rank10.html"
+        return emit_rank10_report(pareto_dir, collective_dir, out)
+    if args.uarch_compare:
+        pareto_dir = (args.pareto_dir or (REPO / "out/noc_pareto4")).resolve()
+        collective_dir = (args.collective_dir or (REPO / "out/noc_collective11")).resolve()
+        uarch_dir = (args.uarch_dir or (REPO / "out/noc_uarch_top3")).resolve()
+        out = args.output or (uarch_dir / "compare.html")
+        return emit_uarch_compare(pareto_dir, collective_dir, uarch_dir, out)
     if not labeled:
         parser.error("need a run_dir or labeled --read-off/--read-req/... or --run")
 
+    if args.collective_list or args.uarch_list:
+        if args.output:
+            out = args.output
+        elif args.run_dir:
+            out = args.run_dir.resolve() / "report.html"
+        else:
+            out = Path("report.html")
+        return emit_collective_list_report(labeled, out)
     if args.pareto4:
         if args.output:
             out = args.output

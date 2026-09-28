@@ -257,6 +257,8 @@ void TRingConfig::readConfigFile(std::string cfgFileName, bool fileMustExist) {
             m_etagReserveCycle = stringTool.to<uint32_t>(inputs.at(1));
         } else if (key == "etagFcEn") {
             m_etagFcEn = inputs.size() > 1 && inputs.at(1) == "true";
+        } else if (key == "etagUarch") {
+            m_etagUarch = inputs.size() > 1 && inputs.at(1) == "true";
         } else if (key == "etagMaxReserveSlots") {
             m_etagMaxReserveSlots = std::max<uint32_t>(1, stringTool.to<uint32_t>(inputs.at(1)));
         } else if (key == "etagFcWindow") {
@@ -487,6 +489,7 @@ void TRingConfig::reset() {
     // flow ctrl begin
     m_flowCtrl_en = false;
     m_etagFcEn = false;
+    m_etagUarch = false;
     m_etagMaxReserveSlots = 1;
     m_etagFcWindow = 64;
     m_etagFcLevel.clear();
