@@ -2776,10 +2776,211 @@ def _rank_spread(data):
     return lasts[-1] - lasts[0], p99[len(p99) // 2], p99[-1]
 
 
+BOTTOM_DIE_IDS = (0, 7)
+CHANNEL_NAMES = ("Req", "Rsp", "Snp", "Dat")
+
+
+def load_point_diagnostics(data):
+    """End-of-run ring state for one load-curve point."""
+    import re
+    stage = data.get("stage_sum") or {}
+    base = Path(data["path"]) / (data.get("stage") or "C") / "out"
+    diag = {"circ": {}, "hold": {}, "mux_rate": None, "ha_rx_min": None, "ha_rx_max": None,
+            "ha_tracked": None}
+    occ_path = base / "ring_occ.csv"
+    if occ_path.exists():
+        with occ_path.open() as fh:
+            for row in csv.DictReader(fh):
+                kind = "bot" if int(row["die"]) in BOTTOM_DIE_IDS else "top"
+                key = (kind, CHANNEL_NAMES[int(row["channel"])])
+                flits, fails = diag["circ"].get(key, (0, 0))
+                diag["circ"][key] = (flits + int(row["highway"]), fails + int(row["eject_fail"]))
+    hold_path = base / "debug_hold.txt"
+    if hold_path.exists():
+        pattern = re.compile(r"ni (\S+) in=(\d+) out=(\d+)")
+        for line in hold_path.read_text().splitlines():
+            tracked = re.search(r"ha_tracked (\d+)", line)
+            if tracked:
+                diag["ha_tracked"] = int(tracked.group(1))
+            m = pattern.match(line)
+            if not m:
+                continue
+            name = m.group(1)
+            ch = re.search(r"(Req|Rsp|Snp|Dat)", name)
+            if not ch:
+                continue
+            key = ("bot" if name.startswith("bot") else "top", ch.group(1),
+                   "rbrg" if "RBRG" in name else "dev")
+            held_in, held_out = diag["hold"].get(key, (0, 0))
+            diag["hold"][key] = (held_in + int(m.group(2)), held_out + int(m.group(3)))
+    links = stage.get("mux_links") or []
+    sim_ns = float(stage.get("g_soc_time") or 0)
+    if links and sim_ns > 0:
+        diag["mux_rate"] = sum(int(link.get("delivered") or 0) for link in links) / sim_ns
+    ha_path = base / "ha_counts.csv"
+    if ha_path.exists():
+        with ha_path.open() as fh:
+            reqs = [int(row["rx_req"]) for row in csv.DictReader(fh)]
+        if reqs:
+            diag["ha_rx_min"], diag["ha_rx_max"] = min(reqs), max(reqs)
+    return diag
+
+
+def circ_stats(diag, kind, channel):
+    flits, fails = diag["circ"].get((kind, channel), (0, 0))
+    return flits, (fails / flits if flits else 0.0)
+
+
+def emit_load_root_cause(points, plt, figs):
+    """Read/write divergence evidence and explanation. Returns HTML fragments."""
+    ops = {op: sorted([p for p in points if p["op"] == op and p.get("diag")], key=lambda r: r["offered"])
+           for op in ("read", "write")}
+    if not ops["read"] or not ops["write"]:
+        return []
+
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+    for op, style in (("read", "o-"), ("write", "s--")):
+        rows = ops[op]
+        axes[0].plot([r["offered"] for r in rows], [r["diag"]["mux_rate"] or 0 for r in rows], style, label=op)
+        for kind, channel, color in (("bot", "Dat", "C0"), ("bot", "Req", "C1"), ("top", "Req", "C2"),
+                                     ("top", "Dat", "C3")):
+            axes[1].plot([r["offered"] for r in rows],
+                         [max(circ_stats(r["diag"], kind, channel)[1], 0.01) for r in rows],
+                         style, color=color, label=f"{op} {kind} {channel}")
+    for ax in axes:
+        ax.set_xscale("log")
+        ax.set_xlabel("offered (B/ns)")
+    axes[0].set_ylabel("3DIO Mux 消息 / ns（96 条链路合计）")
+    axes[0].set_title("3DIO 出口实际吞吐")
+    axes[0].legend(fontsize=8)
+    axes[1].set_yscale("log")
+    axes[1].set_ylabel("环上 flit 平均已弹出失败次数")
+    axes[1].set_title("环上绕圈程度（仿真结束快照）")
+    axes[1].legend(fontsize=6, ncol=2)
+    fig.tight_layout()
+    fig.savefig(figs / "load_curve_root_cause.png", dpi=140)
+    plt.close(fig)
+
+    def fmt(r, kind, channel):
+        flits, loops = circ_stats(r["diag"], kind, channel)
+        return f"{flits} / {loops:.1f}"
+
+    def held(r, key, idx):
+        return r["diag"]["hold"].get(key, (0, 0))[idx]
+
+    table = ["<table><tr><th>op</th><th>P</th><th>offered</th><th>goodput</th><th>Mux 消息/ns</th>"
+             "<th>bottom Dat 环上 flit / 平均失败</th><th>bottom Req</th><th>top Req</th><th>top Dat</th>"
+             "<th>bottom Dat 设备 NI 入口积压</th><th>top Req 设备 NI 入口积压</th><th>top Dat 设备 NI 入口积压</th>"
+             "<th>HA 收到 REQ 最少/最多</th></tr>"]
+    for op in ("read", "write"):
+        for r in ops[op]:
+            d = r["diag"]
+            table.append(
+                f"<tr><td>{op}</td><td>{r['prob']:.4g}</td><td>{r['offered']:.0f}</td><td>{r['goodput']:.0f}</td>"
+                f"<td>{(d['mux_rate'] or 0):.1f}</td><td>{fmt(r, 'bot', 'Dat')}</td><td>{fmt(r, 'bot', 'Req')}</td>"
+                f"<td>{fmt(r, 'top', 'Req')}</td><td>{fmt(r, 'top', 'Dat')}</td>"
+                f"<td>{held(r, ('bot', 'Dat', 'dev'), 0)}</td><td>{held(r, ('top', 'Req', 'dev'), 0)}</td>"
+                f"<td>{held(r, ('top', 'Dat', 'dev'), 0)}</td>"
+                f"<td>{d['ha_rx_min']}/{d['ha_rx_max']}</td></tr>")
+    table.append("</table>")
+
+    def knee_and_last(rows):
+        knee = max(rows, key=lambda r: r["goodput"])
+        return knee, rows[-1]
+
+    rk, rl = knee_and_last(ops["read"])
+    wk, wl = knee_and_last(ops["write"])
+    rk_bd, rl_bd = circ_stats(rk["diag"], "bot", "Dat"), circ_stats(rl["diag"], "bot", "Dat")
+    rl_br, rl_tr = circ_stats(rl["diag"], "bot", "Req"), circ_stats(rl["diag"], "top", "Req")
+    wl_td, wl_br = circ_stats(wl["diag"], "top", "Dat"), circ_stats(wl["diag"], "bot", "Req")
+    drop = (1 - rl["goodput"] / rk["goodput"]) * 100
+    mux_drop = (1 - (rl["diag"]["mux_rate"] or 0) / max(rk["diag"]["mux_rate"] or 1, 1e-9)) * 100
+
+    html = ["<h2>读写曲线差异的根因</h2>",
+            "<p><b>结论：</b>两条曲线的瓶颈是同一个：3DIO 经 Mux 出本 die 的链路（96 条，每条每方向 DAT 通道 32 B/cycle @ 2.5 GHz，"
+            "合计 7680 B/ns；读 DAT 走 bottom→top，写 DAT 走 top→bottom，容量相同）。两者都在 offered ≈ "
+            f"{rk['offered']:.0f} B/ns 时达到峰值（读 {rk['goodput']:.0f}，写 {wk['goodput']:.0f} B/ns）。"
+            "差别在于<b>超出出口能力的那部分流量存放在哪里</b>。"
+            "写的多余数据停在源端 AIC 的 NI 入口缓冲里，环上只有少量绕圈。"
+            "读的多余数据由 bottom die 的 HA 产生，只能停在无缓冲环上绕圈；"
+            "拥塞又通过 HA 的 REQ 接收反压传到两层 die 的 Req 环。"
+            "环带宽被绕圈 flit 占掉，出口反而吃不满，于是读的 goodput 崩塌，写的保持平台。</p>",
+            "<img src='report_figs/load_curve_root_cause.png' alt='root cause'>",
+            "<p class='small'>右图纵轴为对数，平均失败次数为 0 的点画在 0.01。</p>",
+            "<h3>读：拥塞发生在远端，没有地方可以存</h3>",
+            "<ol>",
+            "<li><b>数据在 HA 放大 8 倍，然后才进入瓶颈。</b>一个读 REQ 到 HA 后产生 8 个 64 B 的 DAT beat。"
+            "HA 按 134 B/ns 往 bottom die 的 V 环注入，192 个 HA 合计约 25.7 TB/s，"
+            "远超 3DIO 出口的 7.68 TB/s。这些 DAT 的终点是 3DIO 的出向缓冲（再进 Mux），"
+            "或者是 V→H 的换环 RBRG。</li>",
+            "<li><b>无缓冲环把多余流量存在环上。</b>3DIO 出向缓冲满时，到达的 DAT 弹出失败，只能继续绕环。"
+            f"knee 时 bottom Dat 环上有 {rk_bd[0]} 个有效 flit，平均已失败 {rk_bd[1]:.1f} 次；"
+            f"P={rl['prob']:.3g} 时有 {rl_bd[0]} 个，平均已失败 {rl_bd[1]:.1f} 次。"
+            "绕圈 flit 每拍都占着槽位，HA 注不进去，bottom Dat 设备 NI 入口"
+            f"积压 {held(rl, ('bot', 'Dat', 'dev'), 0)} 个 flit。"
+            "同时，真正能弹出的 flit 也更少按时经过 3DIO 节点，出口被饿住。</li>",
+            "<li><b>跨通道耦合把拥塞传到 Req 环。</b>HA 的 DAT 发送队列（64 beat）注不出去，新 REQ 就留在 HA 内部排队。"
+            "HA 只在追踪数达到 512 时停发 Req credit（Endpoint.h grant_credits）。"
+            f"HA 追踪数合计从 knee 的 {rk['diag'].get('ha_tracked')} 升到 {rl['diag'].get('ha_tracked')}，"
+            f"bottom Req 设备 NI 出向积压 {held(rl, ('bot', 'Req', 'dev'), 1)} 个 flit，"
+            "说明一部分 HA 已到上限、不再取走 REQ。"
+            "到达这些 HA 的 REQ 弹出失败，在 bottom Req 环绕圈"
+            f"（{rl_br[0]} 个，平均失败 {rl_br[1]:.0f} 次）。"
+            "3DIO 注不进 REQ，Mux 背压回 top die，top Req 环也开始绕圈"
+            f"（{rl_tr[0]} 个，平均失败 {rl_tr[1]:.0f} 次）。"
+            f"AIC Req NI 入口积压 {held(rl, ('top', 'Req', 'dev'), 0)} 个 flit"
+            "（每个 NI 深 13，240 个全满时为 3120）。</li>",
+            f"<li><b>结果：</b>3DIO 出口吞吐从 knee 的 {rk['diag']['mux_rate']:.1f} 消息/ns 降到"
+            f" {rl['diag']['mux_rate']:.1f}（−{mux_drop:.0f}%）。goodput 从 {rk['goodput']:.0f} 降到"
+            f" {rl['goodput']:.0f} B/ns（−{drop:.0f}%），平均时延从 {rk['latency']:.0f} ns 升到 {rl['latency']:.0f} ns。"
+            f"HA 之间的负载也变得不均：收到 REQ 数最少/最多为 {rl['diag']['ha_rx_min']}/{rl['diag']['ha_rx_max']}，"
+            f"knee 时为 {rk['diag']['ha_rx_min']}/{rk['diag']['ha_rx_max']}。</li>",
+            "</ol>",
+            "<h3>写：拥塞发生在源端所在的环，多余数据留在环外</h3>",
+            "<ol>",
+            "<li><b>数据由 AIC 在 top die 产生，瓶颈就在同一个 top Dat 环的 3DIO 出口。</b>"
+            "AIC 的 DAT 只有拿到空槽才能上环，否则留在 AIC 的 Dat NI 入口缓冲，"
+            f"其中积压 {held(wl, ('top', 'Dat', 'dev'), 0)} 个 flit，AIC 端被 credit 阻塞。"
+            "所以多余的写流量排在环外，而不是在环上绕圈。</li>",
+            f"<li><b>环上只有轻度绕圈且不随负载增长。</b>P={wl['prob']:.3g} 时 top Dat 环上有 {wl_td[0]} 个 flit，"
+            f"平均已失败 {wl_td[1]:.1f} 次，与 knee 时基本一样。</li>",
+            "<li><b>没有跨通道耦合。</b>写的终点 HA 消化得比 Mux 送得快（134 B/ns × 192 远大于 7680 B/ns），"
+            "bottom Dat 环不出现弹出失败，HA 始终接收 REQ。"
+            f"bottom Req 环平均失败 {wl_br[1]:.1f} 次，Req 通道保持干净，"
+            "回程只有每笔一个 Rsp。</li>",
+            f"<li><b>结果：</b>Mux 出口吞吐稳定在约 {wl['diag']['mux_rate']:.0f} 消息/ns，"
+            f"goodput 平台约 {wl['goodput']:.0f} B/ns。时延上升只是源端排队（{wl['latency']:.0f} ns），"
+            "不是网络崩塌。</li>",
+            "</ol>",
+            "<h3>写平台比读峰值略低的原因</h3>",
+            "<p>两者的 Mux DAT 容量相同，差距（约 4%）来自各自注入的环。写数据走 top die 的 Dat 环。按 noc_setup 的配置，这个环在 CS 0–9 上有 5+5 个静态 leaf-tag 槽位，"
+            "每个方向 42 个槽位里有 5 个只允许 COC 注入。基线流量里 COC 不发流量，这些槽位 AIC 用不了。"
+            "对照实验里去掉 leaf-tag 后，12-top 均匀写的 makespan 缩短 7.7%"
+            "（见 docs/noc_simulator_faq.html）。读数据在 top die 由 3DIO 注入，同样用不了这些槽位，"
+            "但读的瓶颈在 bottom die，影响很小。</p>",
+            "<h3>对应的改进方向</h3>",
+            "<ul>",
+            "<li>读方向需要按<b>出口能力</b>限制 HA 的 DAT 注入或 AIC 的 REQ 发放，"
+            "让多余流量停在环外（HA 发送队列或 AIC 端）。例如源端限速、DBID 式授权、"
+            "依据 3DIO 出向占用的 e-tag/ECN 反馈。</li>",
+            "<li>打破 Req 与 Dat 的耦合：HA 在 DAT 发不出去时应尽早停止接收 REQ，"
+            "让 REQ 留在 NI 入口而不是在环上绕圈；或者给 Req 通道预留弹出资源。</li>",
+            "</ul>",
+            "<h3>逐点证据</h3>",
+            "<p class='small'>环上 flit 数和平均失败次数取自仿真结束时 ring_occ.csv 的快照；"
+            "NI 积压取自 debug_hold.txt；Mux 消息数为 96 条链路 delivered 之和除以仿真时间。"
+            "Mux 消息包含所有通道：读每笔 1 REQ + 8 DAT，写每笔 1 REQ + 8 DAT + 1 RSP，"
+            "所以写的消息数略高于读并不代表写的数据更多。Mux 每个通道每个方向有独立的通道，REQ 不占 DAT 带宽。</p>"]
+    html.extend(table)
+    return html
+
+
 def emit_load_curve_report(labeled, out: Path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
 
     figs = out.parent / "report_figs"
     figs.mkdir(parents=True, exist_ok=True)
@@ -2798,6 +2999,7 @@ def emit_load_curve_report(labeled, out: Path):
             "goodput": float(stage.get("goodput") or 0),
             "accepted": float(stage.get("accepted_bytes") or 0) / max(float(stage.get("g_soc_time") or 1), 1e-9),
             "latency": float(stage.get("avg_latency") or 0),
+            "diag": load_point_diagnostics(data),
         })
     html = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>注入率-goodput</title>",
             "<style>body{font-family:sans-serif;margin:24px} table{border-collapse:collapse} td,th{border:1px solid #ccc;padding:4px 8px}</style></head><body>",
@@ -2847,7 +3049,9 @@ def emit_load_curve_report(labeled, out: Path):
         html.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.4g}</td><td>{:.4g}</td><td>{}</td></tr>".format(
             row["op"], row["cap"], row["outstanding"], row["knee_offered"], row["knee_goodput"],
             "" if row["collapse_from"] is None else f"{row['collapse_from']:.4g}"))
-    html.append("</table></body></html>")
+    html.append("</table>")
+    html.extend(emit_load_root_cause(points, plt, figs))
+    html.append("</body></html>")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(html))
     (out.parent / "knees.json").write_text(json.dumps(knees, indent=2) + "\n")
