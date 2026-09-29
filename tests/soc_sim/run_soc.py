@@ -195,7 +195,8 @@ def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False
 
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
                     itag_max_tags=1, itag_age_boost=4, itag_window=64,
-                    etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False):
+                    etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False,
+                    itag_scope="all"):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
@@ -205,6 +206,7 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                "--itag-max-tags", str(itag_max_tags),
                "--itag-age-boost", str(itag_age_boost),
                "--itag-window", str(itag_window),
+               "--itag-scope", itag_scope,
                "--etag-max-slots", str(etag_max_slots)]
     if etag_fc:
         command.append("--etag-fc")
@@ -345,6 +347,8 @@ def main():
     parser.add_argument("--batch-collective", action="store_true")
     parser.add_argument("--batch-collective-collapse", action="store_true")
     parser.add_argument("--batch-uarch", action="store_true")
+    parser.add_argument("--batch-itag-scope", action="store_true",
+                        help="i-tag policies enabled on top dies only or bottom dies only")
     parser.add_argument("--top3", type=Path, default=None)
     parser.add_argument("--batch-workers", type=int, default=10,
                         help="parallel batch jobs; default 10 from a measured ~0.8 GiB RSS "
@@ -362,7 +366,8 @@ def main():
     run_dir = (args.output or OUT_ROOT / now.strftime("%Y%m%dT%H%M%S%fZ")).resolve()
     resume = run_dir.exists() and (
         args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
-        or args.batch_collective or args.batch_collective_collapse or args.batch_uarch)
+        or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
+        or args.batch_itag_scope)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -404,7 +409,8 @@ def main():
     if args.batch_uarch and args.top3 is None:
         args.top3 = REPO / "out/noc_collective11/top3.json"
     if (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
-            or args.batch_collective or args.batch_collective_collapse or args.batch_uarch):
+            or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
+            or args.batch_itag_scope):
         from collapse_batch import run_mode
         return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
                         write_payload, emit_report)

@@ -2833,6 +2833,7 @@ def circ_stats(diag, kind, channel):
 
 def emit_load_root_cause(points, plt, figs):
     """Read/write divergence evidence and explanation. Returns HTML fragments."""
+    points = [p for p in points if p.get("pattern", "uniform") == "uniform"]
     ops = {op: sorted([p for p in points if p["op"] == op and p.get("diag")], key=lambda r: r["offered"])
            for op in ("read", "write")}
     if not ops["read"] or not ops["write"]:
@@ -2989,9 +2990,11 @@ def emit_load_curve_report(labeled, out: Path):
         stage = data.get("stage_sum") or {}
         if not stage.get("open_loop") and "goodput" not in stage:
             continue
+        hot = float(stage.get("hotspot_frac") or (data.get("meta") or {}).get("hotspot_frac") or 0)
         points.append({
             "label": key or data.get("label"),
             "op": data.get("op") or stage.get("op"),
+            "pattern": "hotspot" if hot > 0 else "uniform",
             "cap": stage.get("bottom_dat_cap"),
             "outstanding": (stage.get("traffic") or {}).get("outstanding"),
             "prob": stage.get("inject_prob"),
@@ -3004,26 +3007,32 @@ def emit_load_curve_report(labeled, out: Path):
     html = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>注入率-goodput</title>",
             "<style>body{font-family:sans-serif;margin:24px} table{border-collapse:collapse} td,th{border:1px solid #ccc;padding:4px 8px}</style></head><body>",
             "<h1>当前硬件的 goodput–注入率</h1>",
-            "<p>开环 Bernoulli 注入。goodput 与 offered rate 取仿真 20%–90% 时间窗。"
+            "<p>开环 Bernoulli 注入，流控关闭，outstanding 为硬件值（读 512，写 256）。"
+            "goodput 与 offered rate 取仿真 20%–90% 时间窗。"
+            "均匀：目的地在该 core 所属 bottom die 的 96 个 HA 上轮转。"
+            "hotspot：每个请求以 0.5 的概率打到本 bottom die 的 HA 分区 0（0x200–0x205），其余仍在 96 个 HA 上轮转。"
             "knee 是该曲线 goodput 最大的点；崩塌区是 knee 之后 goodput 比峰值低至少 5% 的 offered 区间。</p>"]
     knees = []
+    series_style = {"uniform": ("o-", "均匀"), "hotspot": ("s--", "hotspot")}
     for op in ("read", "write"):
         fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
         subset = [p for p in points if p["op"] == op]
         groups = {}
         for p in subset:
-            groups.setdefault((p["cap"], p["outstanding"]), []).append(p)
-        for (cap, outstanding), rows in sorted(groups.items(), key=lambda item: (item[0][0] or 0, item[0][1] or 0)):
+            groups.setdefault(p["pattern"], []).append(p)
+        for pattern, rows in sorted(groups.items(), key=lambda item: 0 if item[0] == "uniform" else 1):
             rows.sort(key=lambda item: item["offered"])
-            label = f"cap={cap} os={outstanding}"
-            axes[0].plot([r["offered"] for r in rows], [r["goodput"] for r in rows], marker="o", label=label)
-            axes[1].plot([r["offered"] for r in rows], [r["latency"] for r in rows], marker="o", label=label)
+            style, label = series_style.get(pattern, ("o-", pattern))
+            axes[0].plot([r["offered"] for r in rows], [r["goodput"] for r in rows], style, label=label)
+            axes[1].plot([r["offered"] for r in rows], [r["latency"] for r in rows], style, label=label)
             if rows:
                 knee = max(rows, key=lambda item: item["goodput"])
                 after = [r for r in rows if r["offered"] > knee["offered"] and r["goodput"] <= knee["goodput"] * 0.95]
                 knees.append({
-                    "op": op, "cap": cap, "outstanding": outstanding,
+                    "op": op, "pattern": pattern,
+                    "cap": rows[0]["cap"], "outstanding": rows[0]["outstanding"],
                     "knee_offered": knee["offered"], "knee_goodput": knee["goodput"],
+                    "knee_latency": knee["latency"],
                     "collapse_from": after[0]["offered"] if after else None,
                 })
         from matplotlib.ticker import LogFormatterMathtext, LogLocator
@@ -3043,13 +3052,43 @@ def emit_load_curve_report(labeled, out: Path):
         fig.savefig(figs / name, dpi=140)
         plt.close(fig)
         html.append(f"<h2>{op}</h2><img src='report_figs/{name}' alt='{op}'>")
-    html.append("<h2>knee 与崩塌区</h2><table><tr><th>op</th><th>cap</th><th>outstanding</th>"
-                "<th>knee offered</th><th>knee goodput</th><th>崩塌起点 offered</th></tr>")
+    html.append("<h2>knee 与崩塌区</h2><table><tr><th>流量</th><th>op</th><th>cap</th><th>outstanding</th>"
+                "<th>knee offered</th><th>knee goodput</th><th>knee 时延 ns</th><th>崩塌起点 offered</th></tr>")
     for row in knees:
-        html.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.4g}</td><td>{:.4g}</td><td>{}</td></tr>".format(
-            row["op"], row["cap"], row["outstanding"], row["knee_offered"], row["knee_goodput"],
+        html.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{:.4g}</td><td>{:.4g}</td><td>{:.4g}</td><td>{}</td></tr>".format(
+            row["pattern"], row["op"], row["cap"], row["outstanding"],
+            row["knee_offered"], row["knee_goodput"], row["knee_latency"],
             "" if row["collapse_from"] is None else f"{row['collapse_from']:.4g}"))
     html.append("</table>")
+    hot = {op: sorted([p for p in points if p["op"] == op and p["pattern"] == "hotspot"],
+                      key=lambda r: r["offered"]) for op in ("read", "write")}
+    if hot["read"] and hot["write"]:
+        def tail(rows):
+            knee = max(rows, key=lambda r: r["goodput"])
+            after = [r for r in rows if r["offered"] > knee["offered"]]
+            if not after:
+                return knee, knee["goodput"], knee["goodput"], knee["latency"], knee["latency"]
+            gps = [r["goodput"] for r in after]
+            lats = [r["latency"] for r in after]
+            return knee, min(gps), max(gps), min(lats), max(lats)
+        rk, rlo, rhi, rllo, rlhi = tail(hot["read"])
+        wk, wlo, whi, wllo, wlhi = tail(hot["write"])
+        html.append(
+            "<h2>hotspot 曲线</h2>"
+            "<p>热分区只有本 bottom die 的 6 个 HA，它们的返回数据按 daw 表只走少数几条 3DIO Mux 链路，"
+            "所以 hotspot 的膝点比均匀早得多。offered 扫点是 2 倍间隔，真正的膝点在表中 knee 与下一个点之间。</p>"
+            "<ul>"
+            f"<li>读：offered {rk['offered']:.0f} B/ns 时 goodput {rk['goodput']:.0f} B/ns、时延 {rk['latency']:.0f} ns，"
+            f"之后 goodput 掉到 {rlo:.0f}–{rhi:.0f} B/ns，时延 {rllo:.0f}–{rlhi:.0f} ns。"
+            "与均匀读一样是崩塌。P=1 的结束快照里 bottom Dat 环上 flit 平均已弹出失败 7.5 次，"
+            "bottom Req 环 103 次、top Req 环 455 次：热 HA 的 DAT 在环上绕圈，REQ 也被拒收后在两层 Req 环上绕圈。</li>"
+            f"<li>写：offered {wk['offered']:.0f} B/ns 时 goodput {wk['goodput']:.0f} B/ns、时延 {wk['latency']:.0f} ns，"
+            f"之后停在 {wlo:.0f}–{whi:.0f} B/ns 的平台，时延 {wllo:.0f}–{wlhi:.0f} ns。"
+            "P=1 快照里 bottom Dat 环没有弹出失败，AIC 的 Dat NI 入口积压 1290 个 flit，top Dat 环平均失败 16 次；"
+            "Req 环已经在绕圈（top 566 次、bottom 36 次），这一点和均匀写不同。"
+            "多余写数据大部分停在环外，所以 goodput 保持平台，没有像读那样继续下滑。</li>"
+            "</ul>"
+            "<p class='small'>环上数据是仿真结束时 ring_occ.csv 的快照，只取 P=1/64 与 P=1 两点对照，不是时间平均。</p>")
     html.extend(emit_load_root_cause(points, plt, figs))
     html.append("</body></html>")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -3350,6 +3389,19 @@ RANK10_SCENES = (
 LATENCY_SCENES = ("broadcast", "gather", "reduce")
 
 
+def area_makespan_front(items):
+    """Schemes not dominated on both area and makespan. Smaller is better on each axis."""
+    keep = []
+    for row in items:
+        dominated = any(
+            other["area"] <= row["area"] and other["makespan"] <= row["makespan"]
+            and (other["area"] < row["area"] or other["makespan"] < row["makespan"])
+            for other in items if other is not row)
+        if not dominated:
+            keep.append(row)
+    return sorted(keep, key=lambda r: (r["area"], r["makespan"], r["scheme"]))
+
+
 def _rank10_rows(root: Path, scenes):
     from collapse_batch import active_schemes
     allowed = {name for name, _ in active_schemes()}
@@ -3415,12 +3467,14 @@ def emit_rank10_report(pareto_dir: Path, collective_dir: Path, out: Path):
                 present.append(row)
             else:
                 missing.append(scheme)
-        present.sort(key=lambda r: (r["makespan"], r["area"], r["scheme"]))
-        for i, row in enumerate(present, start=1):
-            rank[(scene, row["scheme"])] = i
-        base = len(present)
-        for i, scheme in enumerate(sorted(missing), start=1):
-            rank[(scene, scheme)] = base + i
+        present.sort(key=lambda r: (round(r["makespan"], 1), r["scheme"]))
+        for i, row in enumerate(present):
+            if i == 0 or round(row["makespan"], 1) != round(present[i - 1]["makespan"], 1):
+                place = i + 1
+            rank[(scene, row["scheme"])] = place
+        missing_rank = len(present) + 1
+        for scheme in missing:
+            rank[(scene, scheme)] = missing_rank
 
     avg = []
     for scheme in schemes:
@@ -3432,7 +3486,13 @@ def emit_rank10_report(pareto_dir: Path, collective_dir: Path, out: Path):
             "area": next((by[(s, scheme)]["area"] for s in RANK10_SCENES if (s, scheme) in by), None),
         })
     avg.sort(key=lambda r: (r["avg_rank"], r["scheme"]))
-    top = [r["scheme"] for r in avg if r["scheme"] != "off"][:3]
+    contenders = [r for r in avg if r["scheme"] != "off"]
+    place = 1
+    for i, row in enumerate(contenders):
+        if i > 0 and row["avg_rank"] != contenders[i - 1]["avg_rank"]:
+            place = i + 1
+        row["avg_place"] = place
+    top = [r["scheme"] for r in contenders if r["avg_place"] <= 3]
 
     figs = out.parent / "report_figs"
     figs.mkdir(parents=True, exist_ok=True)
@@ -3452,17 +3512,122 @@ def emit_rank10_report(pareto_dir: Path, collective_dir: Path, out: Path):
     fig.savefig(figs / "rank10_heatmap.png", dpi=140)
     plt.close(fig)
 
+    colors = {scheme: plt.get_cmap("tab20")(i) for i, scheme in enumerate(schemes)}
+    fronts = {}
+    for scene in RANK10_SCENES:
+        items = []
+        for scheme in schemes:
+            row = by.get((scene, scheme))
+            if row and row["valid"] and row["makespan"] is not None:
+                items.append(row)
+        edge = area_makespan_front(items)
+        fronts[scene] = [row["scheme"] for row in edge]
+        front_names = set(fronts[scene])
+        fig, ax = plt.subplots(figsize=(8.6, 5.4))
+        line = []
+        for row in edge:
+            pt = (row["area"], row["makespan"])
+            if pt not in line:
+                line.append(pt)
+        if len(line) >= 2:
+            ax.plot([a for a, _ in line], [m for _, m in line],
+                    "--", color="#d00000", lw=1.3, zorder=1, label="Pareto 前沿")
+        for row in items:
+            on = row["scheme"] in front_names
+            ax.scatter(
+                row["area"], row["makespan"],
+                s=120 if on else 50, marker="D" if on else "o",
+                color=colors[row["scheme"]],
+                edgecolors="black" if on else "white",
+                zorder=3, label=row["scheme"])
+        makespans = [row["makespan"] for row in items]
+        if len(makespans) >= 3:
+            ordered_ms = sorted(makespans)
+            if ordered_ms[-1] > 1.4 * ordered_ms[-2]:
+                cluster = [row for row in items if row["makespan"] <= ordered_ms[-2] * 1.05]
+                if len(cluster) >= 2:
+                    axins = ax.inset_axes([0.42, 0.42, 0.55, 0.5])
+                    if len(line) >= 2:
+                        axins.plot([a for a, _ in line], [m for _, m in line],
+                                   "--", color="#d00000", lw=1.0, zorder=1)
+                    for row in cluster:
+                        on = row["scheme"] in front_names
+                        axins.scatter(
+                            row["area"], row["makespan"],
+                            s=70 if on else 28, marker="D" if on else "o",
+                            color=colors[row["scheme"]],
+                            edgecolors="black" if on else "white", zorder=3)
+                    pad_x = max(0.02, (max(r["area"] for r in cluster) - min(r["area"] for r in cluster)) * 0.08)
+                    pad_y = max(1.0, (max(r["makespan"] for r in cluster) - min(r["makespan"] for r in cluster)) * 0.15)
+                    axins.set_xlim(min(r["area"] for r in cluster) - pad_x,
+                                   max(r["area"] for r in cluster) + pad_x)
+                    axins.set_ylim(min(r["makespan"] for r in cluster) - pad_y,
+                                   max(r["makespan"] for r in cluster) + pad_y)
+                    axins.tick_params(labelsize=7)
+                    axins.set_title("去掉远端点", fontsize=8)
+                    ax.indicate_inset_zoom(axins, edgecolor="#6c757d")
+        ax.set_xlabel("面积代理（无额外状态 = 1）")
+        ax.set_ylabel("makespan (ns)")
+        ax.set_title(scene + "：makespan—面积")
+        ax.grid(True, alpha=0.25)
+        ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=8, frameon=False)
+        fig.tight_layout()
+        fig.savefig(figs / f"pareto10_{scene}.png", dpi=140, bbox_inches="tight")
+        plt.close(fig)
+
+    front_count = {scheme: sum(scheme in fronts[scene] for scene in RANK10_SCENES) for scheme in schemes}
+    count_order = sorted(schemes, key=lambda s: (-front_count[s], s))
+    fig, ax = plt.subplots(figsize=(9, 4.2))
+    ax.bar(range(len(count_order)), [front_count[s] for s in count_order],
+           color=[colors[s] for s in count_order])
+    ax.set_xticks(range(len(count_order)))
+    ax.set_xticklabels(count_order, rotation=40, ha="right")
+    ax.set_ylabel("落在前沿上的场景数")
+    ax.set_ylim(0, len(RANK10_SCENES) + 0.5)
+    ax.set_title("十个场景的 Pareto 前沿出现次数")
+    for i, scheme in enumerate(count_order):
+        ax.text(i, front_count[scheme] + 0.15, str(front_count[scheme]), ha="center", fontsize=8)
+    fig.tight_layout()
+    fig.savefig(figs / "pareto10_counts.png", dpi=140)
+    plt.close(fig)
+
     html = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>十场景排行</title>",
             "<style>body{font-family:sans-serif;max-width:1100px;margin:24px auto}"
             "table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px}"
             "img{max-width:100%}</style></head><body>",
             "<h1>十场景 makespan 排行</h1>",
-            "<p>每个场景按 makespan 从小到大排名，相同时面积小的在前。未完成的排在最后。"
+            "<p>每个场景按 makespan 从小到大排名。makespan 相同（精确到 0.1 ns）则名次相同，"
+            "下一名次跳过并列占用的位置。未完成的并列排在所有完成者之后。"
             "broadcast、gather、reduce 事务数很少，名次主要反映延迟。"
-            "平均排名最小的前 3 个方案进入微架构细化；off 没有可细化的逻辑，如果排进前 3 就跳过。</p>",
+            "平均名次最小的前 3 档是 Top3，同一档里的方案都列入；off 没有可细化的逻辑，不进入 Top3。</p>",
             f"<p>Top3：{html_escape(', '.join(top) if top else '无')}</p>",
             "<img src='report_figs/rank10_heatmap.png'>",
-            "<h2>平均排名</h2><table><tr><th>方案</th><th>面积</th><th>平均名次</th>"]
+            "<h2>makespan–面积 Pareto</h2>",
+            "<p>每个场景同时看面积和 makespan，两项都是越小越好。"
+            "一个方案在前沿上，表示没有另一个方案面积不更大、makespan 不更长，并且至少有一项更优。"
+            "off 的面积是 1.00，是最小的，所以它在每个场景的前沿上。"
+            "菱形是前沿上的点，圆点是被支配的点。纵轴被单个远端点拉开时，图内小窗放大其余点。</p>",
+            "<img src='report_figs/pareto10_counts.png'>",
+            "<table><tr><th>方案</th><th>面积</th><th>前沿场景数</th>"]
+    html.append("".join(f"<th>{html_escape(s)}</th>" for s in RANK10_SCENES))
+    html.append("</tr>")
+    area_of = {row["scheme"]: row["area"] for row in avg}
+    for scheme in count_order:
+        cells = "".join(
+            "<td>前沿</td>" if scheme in fronts[scene] else "<td></td>"
+            for scene in RANK10_SCENES)
+        area = area_of.get(scheme)
+        area_txt = "" if area is None else f"{area:.4f}"
+        html.append(
+            f"<tr><td>{html_escape(scheme)}</td><td>{area_txt}</td>"
+            f"<td>{front_count[scheme]}</td>{cells}</tr>")
+    html.append("</table>")
+    for scene in RANK10_SCENES:
+        names = "、".join(fronts[scene]) if fronts[scene] else "无"
+        html.append(f"<h3>{html_escape(scene)}</h3>")
+        html.append(f"<p>前沿：{html_escape(names)}</p>")
+        html.append(f"<img src='report_figs/pareto10_{html_escape(scene)}.png'>")
+    html.append("<h2>平均排名</h2><table><tr><th>方案</th><th>面积</th><th>平均名次</th>")
     html.append("".join(f"<th>{html_escape(s)}</th>" for s in RANK10_SCENES))
     html.append("</tr>")
     for row in avg:
@@ -3476,7 +3641,7 @@ def emit_rank10_report(pareto_dir: Path, collective_dir: Path, out: Path):
         note = "（事务数少，主要是延迟）" if scene in LATENCY_SCENES else ""
         html.append(f"<h2>{html_escape(scene)}{note}</h2>")
         html.append("<table><tr><th>名次</th><th>方案</th><th>makespan ns</th><th>面积</th><th>完成</th></tr>")
-        ordered = sorted(schemes, key=lambda s: rank[(scene, s)])
+        ordered = sorted(schemes, key=lambda s: (rank[(scene, s)], s))
         for scheme in ordered:
             row = by.get((scene, scheme))
             ms = "" if not row or row["makespan"] is None else f"{row['makespan']:.1f}"
@@ -3489,10 +3654,18 @@ def emit_rank10_report(pareto_dir: Path, collective_dir: Path, out: Path):
     html.append("</body></html>")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(html))
-    payload = {"top3": top, "average": avg}
+    payload = {
+        "top3": top,
+        "average": avg,
+        "pareto_front": fronts,
+        "pareto_count": front_count,
+    }
     (out.parent / "top3.json").write_text(json.dumps(payload, indent=2) + "\n")
     print("Report: " + str(out), flush=True)
     print("Top3: " + ", ".join(top), flush=True)
+    print("Pareto:", ", ".join(f"{s}={front_count[s]}" for s in count_order), flush=True)
+    for scene in RANK10_SCENES:
+        print(f"  {scene}: {', '.join(fronts[scene])}", flush=True)
     return 0
 
 

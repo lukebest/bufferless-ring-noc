@@ -37,6 +37,7 @@ def _base(label, **extra):
 
 def load_jobs():
     # Hardware outstanding (0). Ten log-spaced inject probabilities.
+    # Hotspot matches the makespan runs: half the requests go to HA partition 0.
     jobs = []
     for op in ("read", "write"):
         for prob in PROBS:
@@ -45,6 +46,14 @@ def load_jobs():
                 op=op, outstanding=0,
                 open_loop=True, inject_prob=prob,
                 traffic_pattern="uniform"))
+    for op in ("read", "write"):
+        for prob in PROBS:
+            jobs.append(_base(
+                f"hotspot_{op}_p{prob:.6g}",
+                op=op, outstanding=0,
+                open_loop=True, inject_prob=prob,
+                traffic_pattern="uniform",
+                hotspot_frac=0.5, hotspot_partition=0))
     return jobs
 
 
@@ -202,6 +211,33 @@ def collapse_collective_jobs():
     return jobs
 
 
+def itag_scope_jobs():
+    # Scenes where each i-tag policy reached the Pareto front with scope=all.
+    hot = {"hotspot_read": ("uniform", "read", 0.5, 1)}
+    picks = {
+        "itag_age": dict(hot, allgather=("allgather", "read", 0.0, 1),
+                         alltoall=("alltoall", "read", 0.0, 1)),
+        "itag_deficit": dict(hot, broadcast_c32=("broadcast", "read", 0.0, 32),
+                             gather_c32=("gather", "read", 0.0, 32),
+                             allreduce_c32=("allreduce", "read", 0.0, 32)),
+    }
+    extra = dict(SCHEMES)
+    jobs = []
+    for name, scenes in picks.items():
+        for scene, (traffic, op, frac, chunks) in scenes.items():
+            for scope in ("top", "bottom"):
+                item = _base(
+                    f"{scene}_{name}_{scope}", op=op, traffic_pattern=traffic,
+                    hotspot_frac=frac, hotspot_partition=0, txns_per_pair=4,
+                    outstanding=0, collective_chunks=chunks)
+                item.update(extra[name])
+                item["itag_scope"] = scope
+                item["scenario"] = scene
+                item["scheme"] = f"{name}_{scope}"
+                jobs.append(item)
+    return jobs
+
+
 def calib_jobs():
     jobs = []
     for name, pattern, op in PATTERNS:
@@ -236,7 +272,8 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
             etag_fc=bool(item.get("etag_fc")),
             etag_max_slots=item.get("etag_max_slots", 1),
             itag_uarch=bool(item.get("itag_uarch")),
-            etag_uarch=bool(item.get("etag_uarch")))
+            etag_uarch=bool(item.get("etag_uarch")),
+            itag_scope=item.get("itag_scope", "all"))
         shutil.copy2(config / "assumptions.json", child / "assumptions.json")
         local = type(args)()
         # argparse namespace copy
@@ -334,6 +371,12 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         args.sample_every = 2000
         args.top_dies = 12
         jobs = collapse_collective_jobs()
+        mode_flag = "--collective-list"
+    elif getattr(args, "batch_itag_scope", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = itag_scope_jobs()
         mode_flag = "--collective-list"
     elif getattr(args, "batch_uarch", False):
         args.cycles = max(args.cycles, 600000)

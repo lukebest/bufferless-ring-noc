@@ -1,0 +1,94 @@
+{
+ "rows": [
+  {
+   "scheme": "itag_age",
+   "scene": "hotspot_read",
+   "label": "hotspot 读",
+   "off": 27002.600000000002,
+   "all": 25821.2,
+   "top": 25552.600000000002,
+   "bottom": 25940.600000000002
+  },
+  {
+   "scheme": "itag_age",
+   "scene": "allgather",
+   "label": "allgather",
+   "off": 1668.6000000000001,
+   "all": 1618.6000000000001,
+   "top": 1628.6000000000001,
+   "bottom": 1666.0
+  },
+  {
+   "scheme": "itag_age",
+   "scene": "alltoall",
+   "label": "alltoall",
+   "off": 4098.0,
+   "all": 3920.0,
+   "top": 3891.2,
+   "bottom": 4263.2
+  },
+  {
+   "scheme": "itag_deficit",
+   "scene": "hotspot_read",
+   "label": "hotspot 读",
+   "off": 27002.600000000002,
+   "all": 25562.600000000002,
+   "top": 26394.0,
+   "bottom": 27675.2
+  },
+  {
+   "scheme": "itag_deficit",
+   "scene": "broadcast_c32",
+   "label": "broadcast ×32",
+   "off": 9078.0,
+   "all": 9068.6,
+   "top": 9078.0,
+   "bottom": 9068.6
+  },
+  {
+   "scheme": "itag_deficit",
+   "scene": "gather_c32",
+   "label": "gather ×32",
+   "off": 12642.0,
+   "all": 12500.6,
+   "top": 12302.0,
+   "bottom": 12500.6
+  },
+  {
+   "scheme": "itag_deficit",
+   "scene": "allreduce_c32",
+   "label": "allreduce ×32",
+   "off": 21688.600000000002,
+   "all": 21554.600000000002,
+   "top": 21348.600000000002,
+   "bottom": 21554.600000000002
+  }
+ ],
+ "complete": true,
+ "keep": {
+  "itag_age": {
+   "top": 3,
+   "bottom": 1
+  },
+  "itag_deficit": {
+   "top": 2,
+   "bottom": 3
+  }
+ },
+ "area": {
+  "itag_age": {
+   "all": 1.156,
+   "top": 1.0518399999999999,
+   "bottom": 1.10416
+  },
+  "itag_deficit": {
+   "all": 3.34,
+   "top": 1.7776,
+   "bottom": 2.5624000000000002
+  }
+ },
+ "hw": {
+  "top": 2592,
+  "bottom": 5208
+ }
+}
