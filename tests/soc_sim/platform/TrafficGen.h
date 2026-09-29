@@ -321,7 +321,7 @@ class TrafficGen {
         for (auto burst : core.write_q) {
             while (burst.beats_left && (!dbid_mode || burst.granted)) {
                 if (!admit(burst.port) || !burst.port || !burst.port->take_wr(beat_bytes) ||
-                    !burst.port->chi_exist_credit(chi_interface::Dat_CHANNEL)) {
+                    burst.port->pick_sub(chi_interface::Dat_CHANNEL) < 0) {
                     ++blocked;
                     break;
                 }

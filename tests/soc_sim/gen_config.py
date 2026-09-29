@@ -477,6 +477,8 @@ def main():
     parser.add_argument("--itag-uarch", action="store_true")
     parser.add_argument("--itag-scope", choices=("all", "top", "bottom"), default="all",
                         help="dies whose port TOMLs get the i-tag policy")
+    parser.add_argument("--etag-scope", choices=("all", "top", "bottom"), default="all",
+                        help="dies whose ring parameters get e-tag flow control")
     parser.add_argument("--etag-uarch", action="store_true")
     args = parser.parse_args()
     out = args.output.resolve()
@@ -487,9 +489,11 @@ def main():
     itag = itag_kwargs(args.itag_policy, args.itag_max_tags, args.itag_age_boost, args.itag_window,
                        uarch=args.itag_uarch)
     etag = {"slots": args.etag_max_slots, "levels": [1, 2, 4, 8], "uarch": args.etag_uarch} if args.etag_fc else None
+    top_etag = etag if args.etag_scope in ("all", "top") else None
+    bot_etag = etag if args.etag_scope in ("all", "bottom") else None
     top = generate_top(out, flow_req, fc_table, experiment,
-                       itag if args.itag_scope in ("all", "top") else {}, etag)
-    bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, etag)
+                       itag if args.itag_scope in ("all", "top") else {}, top_etag)
+    bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag)
     record = {
         "source_documents": ["topology.md", "noc_setup.md", "flowcontrol_setup.md", "hardware_setup.md"],
         "assumptions": ASSUMPTIONS,
@@ -497,6 +501,7 @@ def main():
         "fc_profile": args.fc_profile,
         "itag_policy": args.itag_policy,
         "itag_scope": args.itag_scope,
+        "etag_scope": args.etag_scope,
         "etag_fc": args.etag_fc,
         "flowCtrl": fc_table,
         "flow_control_scope": {

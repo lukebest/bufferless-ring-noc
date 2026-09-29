@@ -1,0 +1,147 @@
+{
+ "rows": [
+  {
+   "scene": "uniform_read",
+   "label": "均匀读",
+   "off": 4403.2,
+   "all": 4415.2,
+   "top": 4324.0,
+   "bottom": null
+  },
+  {
+   "scene": "uniform_write",
+   "label": "均匀写",
+   "off": 4834.599999999999,
+   "all": 4886.0,
+   "top": 4886.0,
+   "bottom": null
+  },
+  {
+   "scene": "hotspot_read",
+   "label": "hotspot 读",
+   "off": 27002.600000000002,
+   "all": 23818.0,
+   "top": 23829.2,
+   "bottom": 25974.600000000002
+  },
+  {
+   "scene": "hotspot_write",
+   "label": "hotspot 写",
+   "off": 14125.2,
+   "all": 14282.0,
+   "top": 14282.0,
+   "bottom": null
+  },
+  {
+   "scene": "broadcast",
+   "label": "broadcast",
+   "off": 492.0,
+   "all": 492.0,
+   "top": 492.0,
+   "bottom": null
+  },
+  {
+   "scene": "gather",
+   "label": "gather",
+   "off": 537.2,
+   "all": 537.2,
+   "top": 537.2,
+   "bottom": null
+  },
+  {
+   "scene": "reduce",
+   "label": "reduce",
+   "off": 537.2,
+   "all": 537.2,
+   "top": 537.2,
+   "bottom": null
+  },
+  {
+   "scene": "allgather",
+   "label": "allgather",
+   "off": 1668.6000000000001,
+   "all": 1698.0,
+   "top": 1698.0,
+   "bottom": 1698.0
+  },
+  {
+   "scene": "allreduce",
+   "label": "allreduce",
+   "off": 990.6,
+   "all": 990.6,
+   "top": 990.6,
+   "bottom": null
+  },
+  {
+   "scene": "alltoall",
+   "label": "alltoall",
+   "off": 4098.0,
+   "all": 4153.2,
+   "top": 4153.2,
+   "bottom": null
+  },
+  {
+   "scene": "broadcast_c32",
+   "label": "broadcast ×32",
+   "off": 9078.0,
+   "all": 9078.0,
+   "top": 9078.0,
+   "bottom": null
+  },
+  {
+   "scene": "gather_c32",
+   "label": "gather ×32",
+   "off": 12642.0,
+   "all": 12749.2,
+   "top": 12749.2,
+   "bottom": null
+  },
+  {
+   "scene": "reduce_c32",
+   "label": "reduce ×32",
+   "off": 12642.0,
+   "all": 12749.2,
+   "top": 12749.2,
+   "bottom": null
+  },
+  {
+   "scene": "allgather_c4",
+   "label": "allgather ×4",
+   "off": 6465.2,
+   "all": 6429.2,
+   "top": 6390.0,
+   "bottom": null
+  },
+  {
+   "scene": "allreduce_c32",
+   "label": "allreduce ×32",
+   "off": 21688.600000000002,
+   "all": 21804.0,
+   "top": 21804.0,
+   "bottom": null
+  }
+ ],
+ "complete": true,
+ "stats": {
+  "all": {
+   "worst": 0.01761956130888165,
+   "best": -0.11793679127195167,
+   "geomean": -0.003573463571241775,
+   "wins": 2,
+   "losses": 8
+  },
+  "top": {
+   "worst": 0.01761956130888165,
+   "best": -0.11752201639842097,
+   "geomean": -0.005333453779071462,
+   "wins": 3,
+   "losses": 7
+  }
+ },
+ "area": {
+  "all": 2.1112,
+  "top": 1.1248,
+  "bottom": 1.9864000000000002
+ },
+ "conclusion": "只部署在 top：15 个场景最差 +1.8%，最好 −11.8%，几何平均 −0.53%，面积按部署计 1.125 < 1.3。只部署在 bottom 时 hotspot 读仅 −3.8%：收益来自 top 的 Dat 环。"
+}

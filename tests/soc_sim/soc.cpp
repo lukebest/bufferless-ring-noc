@@ -441,6 +441,7 @@ void Soc::connect() {
             auto ep = std::make_unique<Endpoint>(
                 (top ? "T" : "B") + std::to_string(die->die_id) + "_p" + std::to_string(raw),
                 role, die->die_id, raw, encoded, kSubs);
+            ep->sub_rr = sub_rr;
             ep->beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, beat_bytes));
             ep->configure_rx();
             if (!die->ring->connectDevice(ep->port(), encoded, freq, ctype, cross)) {
@@ -1046,6 +1047,7 @@ void Soc::dump_artifacts() {
     summary << "  \"hotspot_frac\": " << hotspot_frac << ",\n";
     summary << "  \"hotspot_partition\": " << hotspot_partition << ",\n";
     summary << "  \"open_loop\": " << (open_loop ? "true" : "false") << ",\n";
+    summary << "  \"sub_rr\": " << (sub_rr ? "true" : "false") << ",\n";
     summary << "  \"inject_prob\": " << inject_prob << ",\n";
     summary << "  \"offered\": " << traffic.offered << ",\n";
     summary << "  \"offered_bytes\": " << (traffic.offered * bytes_per_txn) << ",\n";

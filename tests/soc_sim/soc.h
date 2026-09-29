@@ -82,6 +82,7 @@ class Soc {
     static constexpr uint64_t kValidateStride = 4096;
     uint32_t top_die_count = 12;
     bool open_loop = false;
+    bool sub_rr = false;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     double hotspot_frac = 0;

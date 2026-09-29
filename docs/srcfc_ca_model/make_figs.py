@@ -82,8 +82,11 @@ def fig_curves():
     style = {"uniform": dict(color=NAVY, marker="o", ls="-"),
              "hotspot": dict(color=RED, marker="s", ls="--")}
     label = {"uniform": "均匀", "hotspot": "hotspot"}
-    for kind, idx, ylab in (("goodput", 1, "goodput (B/ns)"), ("latency", 2, "平均时延 (ns)")):
-        fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
+    # Shorter figures so the deck can show them full-width beside definition text.
+    for kind, idx, ylab, figsize in (
+            ("goodput", 1, "goodput (B/ns)", (11.2, 3.2)),
+            ("latency", 2, "平均时延 (ns)", (11.4, 2.9))):
+        fig, axes = plt.subplots(1, 2, figsize=figsize, sharey=True)
         for ax, op in zip(axes, ("read", "write")):
             for pat in ("uniform", "hotspot"):
                 pts = curves[(pat, op)]
@@ -302,7 +305,7 @@ def fig_front_count():
 
 def fig_gain_heatmap():
     scenes = DATA["scenes"]
-    rows = ["srcfc", "itag_age", "itag_deficit"]
+    rows = ["srcfc", "itag_age", "itag_deficit", "etag_fc"]
     labels = {
         "uniform_read": "均匀读", "uniform_write": "均匀写", "hotspot_read": "hs 读",
         "hotspot_write": "hs 写", "broadcast": "bcast", "gather": "gather", "reduce": "reduce",
@@ -313,7 +316,7 @@ def fig_gain_heatmap():
     mat = []
     for s in rows:
         mat.append([(DATA["makespan"][sc][s] / DATA["makespan"][sc]["off"] - 1) * 100 for sc in scenes])
-    fig, ax = plt.subplots(figsize=(11, 2.9))
+    fig, ax = plt.subplots(figsize=(11.4, 3.25))
     im = ax.imshow(mat, cmap="RdYlGn_r", vmin=-12, vmax=12, aspect="auto")
     for i in range(len(rows)):
         for j in range(len(scenes)):
@@ -333,23 +336,30 @@ def fig_gain_heatmap():
 
 
 def fig_thr_eff():
-    thr = 64
-    fig, ax = plt.subplots(figsize=(5.8, 3.7))
-    r = [i / 100 for i in range(0, 101)]
-    ax.plot([x * 100 for x in r], [max(1, 2 * thr * x) for x in r], color=PURPLE, lw=2.4,
-            label="itag_deficit：thr_eff = 128 × 成功率")
-    ax.axhline(2 * thr, color=GRAY, lw=2, ls="--", label="基线 i-tag（fixed）：128 拍")
-    ax.axhline(4 * thr, color=TEAL, lw=2, ls="-.", label="itag_age：64×4 = 256 拍")
-    ax.fill_between([x * 100 for x in r], [max(1, 2 * thr * x) for x in r], 2 * thr,
-                    color=PURPLE, alpha=0.08)
-    ax.set_xlabel("上一窗口（64 拍）注入成功率 (%)")
-    ax.set_ylabel("打 i-tag 前等待拍数")
-    ax.set_ylim(0, 280)
-    ax.set_xlim(0, 100)
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=1, fontsize=10)
-    ax.grid(alpha=0.25)
-    ax.text(52, 18, "成功率越低 → 越早预约空槽", fontsize=10.5, color=PURPLE,
-            bbox=dict(fc="white", ec="none", pad=1))
+    """Grouped-style bars: wait before tagging vs last-window inject success."""
+    fig, ax = plt.subplots(figsize=(5.8, 3.8))
+    labels = ["100%", "50%", "25%", "10%"]
+    # 128 × rate; 10% is 12.8 and rounds to 13.
+    waits = [128, 64, 32, 13]
+    x = list(range(len(labels)))
+    ax.bar(x, waits, color=PURPLE, width=0.62, zorder=2)
+    for i, v in enumerate(waits):
+        ax.text(i, v + 8, str(v), ha="center", va="bottom", fontsize=13,
+                color=PURPLE, fontweight="bold", zorder=4)
+    ax.axhline(128, color=GRAY, lw=1.6, ls="--", zorder=3)
+    ax.axhline(256, color=TEAL, lw=1.6, ls="-.", zorder=3)
+    ax.text(3.42, 136, "基线 i-tag：固定 128 拍", ha="right", va="bottom",
+            fontsize=11, color=GRAY)
+    ax.text(3.42, 262, "itag_age：固定 256 拍", ha="right", va="bottom",
+            fontsize=11, color=TEAL)
+    ax.set_xlim(-0.55, 3.55)
+    ax.set_ylim(0, 330)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, fontsize=12)
+    ax.set_xlabel("上一窗口（64 拍）本 CS 的注入成功率", fontsize=12)
+    ax.set_ylabel("打 i-tag 前要等的拍数", fontsize=12)
+    ax.tick_params(axis="y", labelsize=11)
+    ax.grid(axis="y", alpha=0.25, zorder=0)
     fig.tight_layout()
     save(fig, "thr_eff.png")
 

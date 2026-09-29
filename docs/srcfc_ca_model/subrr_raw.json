@@ -1,0 +1,618 @@
+{
+ "curves": [
+  {
+   "key": "uniform_read",
+   "label": "均匀读",
+   "sub0": {
+    "0.015625": 1443.93,
+    "0.03125": 2885.07,
+    "0.0625": 5760.84,
+    "0.125": 2808.78,
+    "1": 3039.49
+   },
+   "rr": {
+    "0.015625": 1443.93,
+    "0.03125": 2885.01,
+    "0.0625": 5763.49,
+    "0.125": 3360.97,
+    "1": 3987.95
+   },
+   "sub0_peak": 5760.84,
+   "rr_peak": 5763.49,
+   "sub0_p1": 3039.49,
+   "rr_p1": 3987.95
+  },
+  {
+   "key": "uniform_write",
+   "label": "均匀写",
+   "sub0": {
+    "0.015625": 1443.79,
+    "0.03125": 2884.66,
+    "0.0625": 5531.23,
+    "0.125": 5493.41,
+    "1": 5481.76
+   },
+   "rr": {
+    "0.015625": 1443.84,
+    "0.03125": 2884.74,
+    "0.0625": 5757.17,
+    "0.125": 6673.72,
+    "1": 6681.07
+   },
+   "sub0_peak": 5531.23,
+   "rr_peak": 6681.07,
+   "sub0_p1": 5481.76,
+   "rr_p1": 6681.07
+  },
+  {
+   "key": "hotspot_read",
+   "label": "hotspot 读",
+   "sub0": {
+    "0.015625": 1444.48,
+    "0.03125": 810.917,
+    "0.0625": 762.459,
+    "0.125": 793.271,
+    "1": 696.631
+   },
+   "rr": {
+    "0.015625": 1444.43,
+    "0.03125": 792.558,
+    "0.0625": 844.251,
+    "0.125": 690.213,
+    "1": 707.346
+   },
+   "sub0_peak": 1444.48,
+   "rr_peak": 1444.43,
+   "sub0_p1": 696.631,
+   "rr_p1": 707.346
+  },
+  {
+   "key": "hotspot_write",
+   "label": "hotspot 写",
+   "sub0": {
+    "0.015625": 1444.33,
+    "0.03125": 1372.82,
+    "0.0625": 1182.87,
+    "0.125": 1205.69,
+    "1": 1162.81
+   },
+   "rr": {
+    "0.015625": 1444.68,
+    "0.03125": 1372.76,
+    "0.0625": 1199.63,
+    "0.125": 1232.86,
+    "1": 1177.78
+   },
+   "sub0_peak": 1444.33,
+   "rr_peak": 1444.68,
+   "sub0_p1": 1162.81,
+   "rr_p1": 1177.78
+  }
+ ],
+ "makespan": [
+  {
+   "scene": "uniform_read",
+   "scene_label": "均匀读",
+   "scheme": "off",
+   "sub0": 4403.2,
+   "rr": 4249.2
+  },
+  {
+   "scene": "uniform_read",
+   "scene_label": "均匀读",
+   "scheme": "srcfc",
+   "sub0": 4324.0,
+   "rr": 4038.0
+  },
+  {
+   "scene": "uniform_read",
+   "scene_label": "均匀读",
+   "scheme": "itag_age",
+   "sub0": 4639.2,
+   "rr": 3802.0
+  },
+  {
+   "scene": "uniform_read",
+   "scene_label": "均匀读",
+   "scheme": "itag_deficit",
+   "sub0": 4383.2,
+   "rr": 4045.2
+  },
+  {
+   "scene": "uniform_read",
+   "scene_label": "均匀读",
+   "scheme": "etag_fc",
+   "sub0": 4415.2,
+   "rr": 4038.0
+  },
+  {
+   "scene": "uniform_write",
+   "scene_label": "均匀写",
+   "scheme": "off",
+   "sub0": 4834.599999999999,
+   "rr": 3874.6
+  },
+  {
+   "scene": "uniform_write",
+   "scene_label": "均匀写",
+   "scheme": "srcfc",
+   "sub0": 5234.0,
+   "rr": 3996.6
+  },
+  {
+   "scene": "uniform_write",
+   "scene_label": "均匀写",
+   "scheme": "itag_age",
+   "sub0": 5466.0,
+   "rr": 3986.6
+  },
+  {
+   "scene": "uniform_write",
+   "scene_label": "均匀写",
+   "scheme": "itag_deficit",
+   "sub0": 5080.0,
+   "rr": 3833.2
+  },
+  {
+   "scene": "uniform_write",
+   "scene_label": "均匀写",
+   "scheme": "etag_fc",
+   "sub0": 4886.0,
+   "rr": 3864.0
+  },
+  {
+   "scene": "hotspot_read",
+   "scene_label": "hotspot 读",
+   "scheme": "off",
+   "sub0": 27002.600000000002,
+   "rr": 25440.0
+  },
+  {
+   "scene": "hotspot_read",
+   "scene_label": "hotspot 读",
+   "scheme": "srcfc",
+   "sub0": 25974.600000000002,
+   "rr": 22710.600000000002
+  },
+  {
+   "scene": "hotspot_read",
+   "scene_label": "hotspot 读",
+   "scheme": "itag_age",
+   "sub0": 25821.2,
+   "rr": 24984.0
+  },
+  {
+   "scene": "hotspot_read",
+   "scene_label": "hotspot 读",
+   "scheme": "itag_deficit",
+   "sub0": 25562.600000000002,
+   "rr": 24270.0
+  },
+  {
+   "scene": "hotspot_read",
+   "scene_label": "hotspot 读",
+   "scheme": "etag_fc",
+   "sub0": 23818.0,
+   "rr": 22710.600000000002
+  },
+  {
+   "scene": "hotspot_write",
+   "scene_label": "hotspot 写",
+   "scheme": "off",
+   "sub0": 14125.2,
+   "rr": 14123.2
+  },
+  {
+   "scene": "hotspot_write",
+   "scene_label": "hotspot 写",
+   "scheme": "srcfc",
+   "sub0": 14152.6,
+   "rr": 14156.0
+  },
+  {
+   "scene": "hotspot_write",
+   "scene_label": "hotspot 写",
+   "scheme": "itag_age",
+   "sub0": 14357.2,
+   "rr": 14137.2
+  },
+  {
+   "scene": "hotspot_write",
+   "scene_label": "hotspot 写",
+   "scheme": "itag_deficit",
+   "sub0": 14178.0,
+   "rr": 14204.0
+  },
+  {
+   "scene": "hotspot_write",
+   "scene_label": "hotspot 写",
+   "scheme": "etag_fc",
+   "sub0": 14282.0,
+   "rr": 14120.0
+  },
+  {
+   "scene": "allgather",
+   "scene_label": "allgather",
+   "scheme": "off",
+   "sub0": 1668.6000000000001,
+   "rr": 1470.6000000000001
+  },
+  {
+   "scene": "allgather",
+   "scene_label": "allgather",
+   "scheme": "srcfc",
+   "sub0": 1698.0,
+   "rr": 1474.6000000000001
+  },
+  {
+   "scene": "allgather",
+   "scene_label": "allgather",
+   "scheme": "itag_age",
+   "sub0": 1618.6000000000001,
+   "rr": 1456.0
+  },
+  {
+   "scene": "allgather",
+   "scene_label": "allgather",
+   "scheme": "itag_deficit",
+   "sub0": 1677.2,
+   "rr": 1437.2
+  },
+  {
+   "scene": "allgather",
+   "scene_label": "allgather",
+   "scheme": "etag_fc",
+   "sub0": 1698.0,
+   "rr": 1474.6000000000001
+  },
+  {
+   "scene": "alltoall",
+   "scene_label": "alltoall",
+   "scheme": "off",
+   "sub0": 4098.0,
+   "rr": 3741.2
+  },
+  {
+   "scene": "alltoall",
+   "scene_label": "alltoall",
+   "scheme": "srcfc",
+   "sub0": 5315.2,
+   "rr": 3761.2
+  },
+  {
+   "scene": "alltoall",
+   "scene_label": "alltoall",
+   "scheme": "itag_age",
+   "sub0": 3920.0,
+   "rr": 3624.0
+  },
+  {
+   "scene": "alltoall",
+   "scene_label": "alltoall",
+   "scheme": "itag_deficit",
+   "sub0": 4574.0,
+   "rr": 3619.2
+  },
+  {
+   "scene": "alltoall",
+   "scene_label": "alltoall",
+   "scheme": "etag_fc",
+   "sub0": 4153.2,
+   "rr": 3721.2
+  },
+  {
+   "scene": "gather_c32",
+   "scene_label": "gather ×32",
+   "scheme": "off",
+   "sub0": 12642.0,
+   "rr": 9055.2
+  },
+  {
+   "scene": "gather_c32",
+   "scene_label": "gather ×32",
+   "scheme": "srcfc",
+   "sub0": 12642.0,
+   "rr": 9055.2
+  },
+  {
+   "scene": "gather_c32",
+   "scene_label": "gather ×32",
+   "scheme": "itag_deficit",
+   "sub0": 12500.6,
+   "rr": 9032.6
+  },
+  {
+   "scene": "allgather_c4",
+   "scene_label": "allgather ×4",
+   "scheme": "off",
+   "sub0": 6465.2,
+   "rr": 6277.2
+  },
+  {
+   "scene": "allgather_c4",
+   "scene_label": "allgather ×4",
+   "scheme": "srcfc",
+   "sub0": 6132.0,
+   "rr": 6502.0
+  },
+  {
+   "scene": "allgather_c4",
+   "scene_label": "allgather ×4",
+   "scheme": "itag_deficit",
+   "sub0": 6978.0,
+   "rr": 6482.0
+  }
+ ],
+ "summary_rows": [
+  {
+   "scene_label": "均匀读",
+   "off_sub0": 4403.2,
+   "off_rr": 4249.2,
+   "etag_sub0": "+0.3%",
+   "etag_rr": "−5.0%"
+  },
+  {
+   "scene_label": "均匀写",
+   "off_sub0": 4834.599999999999,
+   "off_rr": 3874.6,
+   "etag_sub0": "+1.1%",
+   "etag_rr": "−0.3%"
+  },
+  {
+   "scene_label": "hotspot 读",
+   "off_sub0": 27002.600000000002,
+   "off_rr": 25440.0,
+   "etag_sub0": "−11.8%",
+   "etag_rr": "−10.7%"
+  },
+  {
+   "scene_label": "hotspot 写",
+   "off_sub0": 14125.2,
+   "off_rr": 14123.2,
+   "etag_sub0": "+1.1%",
+   "etag_rr": "0.0%"
+  },
+  {
+   "scene_label": "allgather",
+   "off_sub0": 1668.6000000000001,
+   "off_rr": 1470.6000000000001,
+   "etag_sub0": "+1.8%",
+   "etag_rr": "+0.3%"
+  },
+  {
+   "scene_label": "alltoall",
+   "off_sub0": 4098.0,
+   "off_rr": 3741.2,
+   "etag_sub0": "+1.3%",
+   "etag_rr": "−0.5%"
+  }
+ ],
+ "order": {
+  "uniform_read": {
+   "sub0": [
+    "srcfc",
+    "itag_deficit",
+    "off",
+    "etag_fc",
+    "itag_age"
+   ],
+   "rr": [
+    "itag_age",
+    "srcfc",
+    "etag_fc",
+    "itag_deficit",
+    "off"
+   ],
+   "rel_sub0": {
+    "off": 0.0,
+    "srcfc": -0.01798691860465107,
+    "itag_age": 0.05359738372093026,
+    "itag_deficit": -0.004542151162790664,
+    "etag_fc": 0.002725290697674465
+   },
+   "rel_rr": {
+    "off": 0.0,
+    "srcfc": -0.04970347359502958,
+    "itag_age": -0.10524333992280899,
+    "itag_deficit": -0.048009036995199095,
+    "etag_fc": -0.04970347359502958
+   }
+  },
+  "uniform_write": {
+   "sub0": [
+    "off",
+    "etag_fc",
+    "itag_deficit",
+    "srcfc",
+    "itag_age"
+   ],
+   "rr": [
+    "itag_deficit",
+    "etag_fc",
+    "off",
+    "itag_age",
+    "srcfc"
+   ],
+   "rel_sub0": {
+    "off": 0.0,
+    "srcfc": 0.08261283249906937,
+    "itag_age": 0.13060025648450768,
+    "itag_deficit": 0.050759111405286994,
+    "etag_fc": 0.010631696520911893
+   },
+   "rel_rr": {
+    "off": 0.0,
+    "srcfc": 0.03148712125122599,
+    "itag_age": 0.028906209673256633,
+    "itag_deficit": -0.010684973932793107,
+    "etag_fc": -0.0027357662726474885
+   }
+  },
+  "hotspot_read": {
+   "sub0": [
+    "etag_fc",
+    "itag_deficit",
+    "itag_age",
+    "srcfc",
+    "off"
+   ],
+   "rr": [
+    "srcfc",
+    "etag_fc",
+    "itag_deficit",
+    "itag_age",
+    "off"
+   ],
+   "rel_sub0": {
+    "off": 0.0,
+    "srcfc": -0.03807040803478179,
+    "itag_age": -0.043751342463318355,
+    "itag_deficit": -0.05332819802537536,
+    "etag_fc": -0.11793679127195167
+   },
+   "rel_rr": {
+    "off": 0.0,
+    "srcfc": -0.10728773584905649,
+    "itag_age": -0.017924528301886844,
+    "itag_deficit": -0.04599056603773588,
+    "etag_fc": -0.10728773584905649
+   }
+  },
+  "hotspot_write": {
+   "sub0": [
+    "off",
+    "srcfc",
+    "itag_deficit",
+    "etag_fc",
+    "itag_age"
+   ],
+   "rr": [
+    "etag_fc",
+    "off",
+    "itag_age",
+    "srcfc",
+    "itag_deficit"
+   ],
+   "rel_sub0": {
+    "off": 0.0,
+    "srcfc": 0.001939795542718059,
+    "itag_age": 0.016424546201115664,
+    "itag_deficit": 0.003738000169908995,
+    "etag_fc": 0.011100727777305863
+   },
+   "rel_rr": {
+    "off": 0.0,
+    "srcfc": 0.002322419848193036,
+    "itag_age": 0.0009912767644726372,
+    "itag_deficit": 0.005721083040670649,
+    "etag_fc": -0.00022657754616517423
+   }
+  },
+  "allgather": {
+   "sub0": [
+    "itag_age",
+    "off",
+    "itag_deficit",
+    "srcfc",
+    "etag_fc"
+   ],
+   "rr": [
+    "itag_deficit",
+    "itag_age",
+    "off",
+    "srcfc",
+    "etag_fc"
+   ],
+   "rel_sub0": {
+    "off": 0.0,
+    "srcfc": 0.01761956130888165,
+    "itag_age": -0.029965240321227382,
+    "itag_deficit": 0.005154021335251002,
+    "etag_fc": 0.01761956130888165
+   },
+   "rel_rr": {
+    "off": 0.0,
+    "srcfc": 0.0027199782401741146,
+    "itag_age": -0.009927920576635496,
+    "itag_deficit": -0.022711818305453657,
+    "etag_fc": 0.0027199782401741146
+   }
+  },
+  "alltoall": {
+   "sub0": [
+    "itag_age",
+    "off",
+    "etag_fc",
+    "itag_deficit",
+    "srcfc"
+   ],
+   "rr": [
+    "itag_deficit",
+    "itag_age",
+    "etag_fc",
+    "off",
+    "srcfc"
+   ],
+   "rel_sub0": {
+    "off": 0.0,
+    "srcfc": 0.2970229380185456,
+    "itag_age": -0.04343582235236698,
+    "itag_deficit": 0.11615422157149835,
+    "etag_fc": 0.013469985358711467
+   },
+   "rel_rr": {
+    "off": 0.0,
+    "srcfc": 0.005345878327809306,
+    "itag_age": -0.03132684700096222,
+    "itag_deficit": -0.03260985779963643,
+    "etag_fc": -0.005345878327809306
+   }
+  },
+  "gather_c32": {
+   "sub0": [
+    "itag_deficit",
+    "off",
+    "srcfc"
+   ],
+   "rr": [
+    "itag_deficit",
+    "off",
+    "srcfc"
+   ],
+   "rel_sub0": {
+    "off": 0.0,
+    "srcfc": 0.0,
+    "itag_deficit": -0.011184939091915758
+   },
+   "rel_rr": {
+    "off": 0.0,
+    "srcfc": 0.0,
+    "itag_deficit": -0.002495803516211703
+   }
+  },
+  "allgather_c4": {
+   "sub0": [
+    "srcfc",
+    "off",
+    "itag_deficit"
+   ],
+   "rr": [
+    "off",
+    "itag_deficit",
+    "srcfc"
+   ],
+   "rel_sub0": {
+    "off": 0.0,
+    "srcfc": -0.05153746210480725,
+    "itag_deficit": 0.07931695848542963
+   },
+   "rel_rr": {
+    "off": 0.0,
+    "srcfc": 0.035812145542598595,
+    "itag_deficit": 0.03262601159752765
+   }
+  }
+ },
+ "complete": true,
+ "conclusion": "实测：读仍崩塌（P=1 时均匀读 −31%、hotspot 读 −51%），写仍不崩塌；etag_fc 在 6 个场景最差 +0.3%、最好 −10.7%，结论成立。但各方案幅度与排序会变（srcfc 在 alltoall 由 +29.7% 变为 +0.5%），Pareto 细节需按真实子通道规则重跑。"
+}

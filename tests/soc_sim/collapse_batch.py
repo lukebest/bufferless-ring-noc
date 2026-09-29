@@ -211,6 +211,95 @@ def collapse_collective_jobs():
     return jobs
 
 
+def subrr_jobs():
+    extra = dict(SCHEMES)
+    jobs = []
+    for prefix, op, frac in (
+        ("uniform_read", "read", 0),
+        ("uniform_write", "write", 0),
+        ("hotspot_read", "read", 0.5),
+        ("hotspot_write", "write", 0.5),
+    ):
+        for prob in (1 / 64, 1 / 32, 1 / 16, 1 / 8, 1.0):
+            item = _base(
+                f"lc_{prefix}_p{prob:.6g}",
+                op=op, outstanding=0, open_loop=True, inject_prob=prob,
+                traffic_pattern="uniform", hotspot_frac=frac, hotspot_partition=0,
+                sub_rr=True, cycles=200000, sample_every=200)
+            item["scenario"] = f"lc_{prefix}"
+            item["scheme"] = "off"
+            jobs.append(item)
+    makespan = (
+        ("uniform_read", "uniform", "read", 0.0, 1),
+        ("uniform_write", "uniform", "write", 0.0, 1),
+        ("hotspot_read", "uniform", "read", 0.5, 1),
+        ("hotspot_write", "uniform", "write", 0.5, 1),
+        ("allgather", "allgather", "read", 0.0, 1),
+        ("alltoall", "alltoall", "read", 0.0, 1),
+    )
+    for scene, traffic, op, frac, chunks in makespan:
+        for name in ("off", "srcfc", "itag_age", "itag_deficit", "etag_fc"):
+            item = _base(
+                f"{scene}_{name}", op=op, traffic_pattern=traffic,
+                hotspot_frac=frac, hotspot_partition=0, txns_per_pair=4,
+                outstanding=0, collective_chunks=chunks, sub_rr=True)
+            item.update(extra[name])
+            item["scenario"] = scene
+            item["scheme"] = name
+            jobs.append(item)
+    for scene, traffic, chunks in (
+        ("gather_c32", "gather", 32),
+        ("allgather_c4", "allgather", 4),
+    ):
+        for name in ("off", "srcfc", "itag_deficit"):
+            item = _base(
+                f"{scene}_{name}", op="read", traffic_pattern=traffic,
+                hotspot_frac=0, hotspot_partition=0, txns_per_pair=4,
+                outstanding=0, collective_chunks=chunks, sub_rr=True)
+            item.update(extra[name])
+            item["scenario"] = scene
+            item["scheme"] = name
+            jobs.append(item)
+    return jobs
+
+
+def etag_scope_jobs():
+    extra = dict(SCHEMES)["etag_fc"]
+    scenes = (
+        ("uniform_read", "uniform", "read", 0.0, 1),
+        ("uniform_write", "uniform", "write", 0.0, 1),
+        ("hotspot_read", "uniform", "read", 0.5, 1),
+        ("hotspot_write", "uniform", "write", 0.5, 1),
+        ("broadcast", "broadcast", "read", 0.0, 1),
+        ("gather", "gather", "read", 0.0, 1),
+        ("reduce", "reduce", "read", 0.0, 1),
+        ("allgather", "allgather", "read", 0.0, 1),
+        ("allreduce", "allreduce", "read", 0.0, 1),
+        ("alltoall", "alltoall", "read", 0.0, 1),
+        ("broadcast_c32", "broadcast", "read", 0.0, 32),
+        ("gather_c32", "gather", "read", 0.0, 32),
+        ("reduce_c32", "reduce", "read", 0.0, 32),
+        ("allreduce_c32", "allreduce", "read", 0.0, 32),
+        ("allgather_c4", "allgather", "read", 0.0, 4),
+    )
+    bottom = {"hotspot_read", "allgather"}
+    jobs = []
+    for scope in ("top", "bottom"):
+        for scene, traffic, op, frac, chunks in scenes:
+            if scope == "bottom" and scene not in bottom:
+                continue
+            item = _base(
+                f"{scene}_etag_fc_{scope}", op=op, traffic_pattern=traffic,
+                hotspot_frac=frac, hotspot_partition=0, txns_per_pair=4,
+                outstanding=0, collective_chunks=chunks)
+            item.update(extra)
+            item["etag_scope"] = scope
+            item["scenario"] = scene
+            item["scheme"] = f"etag_fc_{scope}"
+            jobs.append(item)
+    return jobs
+
+
 def itag_scope_jobs():
     # Scenes where each i-tag policy reached the Pareto front with scope=all.
     hot = {"hotspot_read": ("uniform", "read", 0.5, 1)}
@@ -273,7 +362,8 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
             etag_max_slots=item.get("etag_max_slots", 1),
             itag_uarch=bool(item.get("itag_uarch")),
             etag_uarch=bool(item.get("etag_uarch")),
-            itag_scope=item.get("itag_scope", "all"))
+            itag_scope=item.get("itag_scope", "all"),
+            etag_scope=item.get("etag_scope", "all"))
         shutil.copy2(config / "assumptions.json", child / "assumptions.json")
         local = type(args)()
         # argparse namespace copy
@@ -286,10 +376,11 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "deficit_bits", "deficit_delay", "deficit_min_rate", "deficit_side",
                     "cc_target", "cc_alpha", "cc_beta", "cc_additive",
                     "dbid_depth", "dbid_read_depth", "dbid_min_depth", "dbid_max_depth",
-                    "dbid_policy"):
+                    "dbid_policy", "sub_rr", "etag_scope", "sample_every"):
             if key in item:
                 setattr(local, key, item[key])
-        result = run_stage(exe, "C", config, child, args.cycles, env, timeouts["C"], local)
+        cycles = item["cycles"] if "cycles" in item else args.cycles
+        result = run_stage(exe, "C", config, child, cycles, env, timeouts["C"], local)
         write_payload(child, dict(item), [result])
         traffic = (result.get("summary") or {}).get("traffic") or {}
         print(f"{item['label']}: rc={result['returncode']} done={traffic.get('done')}"
@@ -377,6 +468,18 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         args.sample_every = 2000
         args.top_dies = 12
         jobs = itag_scope_jobs()
+        mode_flag = "--collective-list"
+    elif getattr(args, "batch_subrr", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = subrr_jobs()
+        mode_flag = "--collective-list"
+    elif getattr(args, "batch_etag_scope", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = etag_scope_jobs()
         mode_flag = "--collective-list"
     elif getattr(args, "batch_uarch", False):
         args.cycles = max(args.cycles, 600000)

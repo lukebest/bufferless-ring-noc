@@ -25,6 +25,7 @@ int main(int argc, char** argv) {
     uint32_t sample_every = 500;
     uint32_t top_dies = 12;
     bool open_loop = false;
+    bool sub_rr = false;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     double hotspot_frac = 0;
@@ -70,6 +71,7 @@ int main(int argc, char** argv) {
         else if (take("--top-dies")) top_dies = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--flow-control")) flow = argv[i];
         else if (!std::strcmp(argv[i], "--open-loop")) open_loop = true;
+        else if (!std::strcmp(argv[i], "--sub-rr")) sub_rr = true;
         else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
         else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
         else if (take("--hotspot-frac")) hotspot_frac = std::strtod(argv[i], nullptr);
@@ -159,6 +161,7 @@ int main(int argc, char** argv) {
     soc.collective_chunks = collective_chunks ? collective_chunks : 1;
     soc.flow_control = flow;
     soc.open_loop = open_loop;
+    soc.sub_rr = sub_rr;
     soc.inject_prob = inject_prob;
     soc.inject_seed = inject_seed;
     soc.hotspot_frac = hotspot_frac;

@@ -196,7 +196,7 @@ def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
                     itag_max_tags=1, itag_age_boost=4, itag_window=64,
                     etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False,
-                    itag_scope="all"):
+                    itag_scope="all", etag_scope="all"):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
@@ -207,6 +207,7 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                "--itag-age-boost", str(itag_age_boost),
                "--itag-window", str(itag_window),
                "--itag-scope", itag_scope,
+               "--etag-scope", etag_scope,
                "--etag-max-slots", str(etag_max_slots)]
     if etag_fc:
         command.append("--etag-fc")
@@ -245,6 +246,8 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                "--flow-control", args.flow_control]
     if args.open_loop:
         command.append("--open-loop")
+    if getattr(args, "sub_rr", False):
+        command.append("--sub-rr")
     command += ["--inject-prob", str(args.inject_prob),
                 "--inject-seed", str(args.inject_seed),
                 "--hotspot-frac", str(getattr(args, "hotspot_frac", 0)),
@@ -312,6 +315,8 @@ def main():
     parser.add_argument("--sample-every", type=int, default=500)
     parser.add_argument("--top-dies", type=int, default=12)
     parser.add_argument("--open-loop", action="store_true")
+    parser.add_argument("--sub-rr", action="store_true",
+                        help="round-robin CHI Rsp/Dat across subchannels")
     parser.add_argument("--inject-prob", type=float, default=1.0)
     parser.add_argument("--inject-seed", type=int, default=1)
     parser.add_argument("--outstanding", type=int, default=0,
@@ -349,6 +354,10 @@ def main():
     parser.add_argument("--batch-uarch", action="store_true")
     parser.add_argument("--batch-itag-scope", action="store_true",
                         help="i-tag policies enabled on top dies only or bottom dies only")
+    parser.add_argument("--batch-subrr", action="store_true",
+                        help="subchannel round-robin load curve and makespan")
+    parser.add_argument("--batch-etag-scope", action="store_true",
+                        help="e-tag flow control on top dies only or bottom dies only")
     parser.add_argument("--top3", type=Path, default=None)
     parser.add_argument("--batch-workers", type=int, default=10,
                         help="parallel batch jobs; default 10 from a measured ~0.8 GiB RSS "
@@ -367,7 +376,7 @@ def main():
     resume = run_dir.exists() and (
         args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
         or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
-        or args.batch_itag_scope)
+        or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -386,6 +395,7 @@ def main():
             "outstanding": extra.get("outstanding", args.outstanding),
             "top_dies": args.top_dies,
             "open_loop": extra.get("open_loop", args.open_loop),
+            "sub_rr": extra.get("sub_rr", args.sub_rr),
             "inject_prob": extra.get("inject_prob", args.inject_prob),
             "sample_every": args.sample_every,
             "build": str(build_dir),
@@ -410,7 +420,7 @@ def main():
         args.top3 = REPO / "out/noc_collective11/top3.json"
     if (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
             or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
-            or args.batch_itag_scope):
+            or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope):
         from collapse_batch import run_mode
         return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
                         write_payload, emit_report)

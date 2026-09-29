@@ -60,6 +60,9 @@ class Endpoint : public chi_public_modules::ChiModule {
     std::deque<chi_interface::CHIDatInfo> ingress_dat;
     // Experimental DBID layer. Off unless a DBID-family scheme is selected.
     bool dbid_mode = false;
+    // Round-robin Rsp/Dat across CHI subchannels. Off keeps every send on sub 0.
+    bool sub_rr = false;
+    uint32_t sub_next_[4] = {0, 0, 0, 0};
     // Finite grant table and a 4-cycle HA grant pipe. Off keeps the ideal bypass.
     bool dbid_uarch = false;
     uint32_t dbid_depth = 8;
@@ -172,6 +175,37 @@ class Endpoint : public chi_public_modules::ChiModule {
         f.ctrl = {};
     }
 
+    int pick_sub(chi_interface::EChannelType ch) {
+        const uint32_t n = port()->sub_count(ch);
+        if (!sub_rr || n <= 1)
+            return chi_exist_credit(ch, 0, 0) ? 0 : -1;
+        const uint32_t start = sub_next_[static_cast<uint32_t>(ch)] % n;
+        for (uint32_t i = 0; i < n; ++i) {
+            const uint32_t sub = (start + i) % n;
+            if (chi_exist_credit(ch, 0, sub))
+                return static_cast<int>(sub);
+        }
+        return -1;
+    }
+
+    void send_rsp_on(const chi_interface::CHIRspInfo& flit, int sub) {
+        chi_send_rsp(flit, 0, static_cast<uint32_t>(sub));
+        if (sub_rr) {
+            const uint32_t n = port()->sub_count(chi_interface::Rsp_CHANNEL);
+            sub_next_[static_cast<uint32_t>(chi_interface::Rsp_CHANNEL)] =
+                (static_cast<uint32_t>(sub) + 1) % n;
+        }
+    }
+
+    void send_dat_on(const chi_interface::CHIDatInfo& flit, int sub) {
+        chi_send_dat(flit, 0, static_cast<uint32_t>(sub));
+        if (sub_rr) {
+            const uint32_t n = port()->sub_count(chi_interface::Dat_CHANNEL);
+            sub_next_[static_cast<uint32_t>(chi_interface::Dat_CHANNEL)] =
+                (static_cast<uint32_t>(sub) + 1) % n;
+        }
+    }
+
     bool try_send_req(chi_interface::CHIReqInfo flit) {
         reset_route(flit);
         if (!chi_exist_credit(chi_interface::Req_CHANNEL)) {
@@ -184,11 +218,12 @@ class Endpoint : public chi_public_modules::ChiModule {
     }
     bool try_send_rsp(chi_interface::CHIRspInfo flit) {
         reset_route(flit);
-        if (!chi_exist_credit(chi_interface::Rsp_CHANNEL)) {
+        const int sub = pick_sub(chi_interface::Rsp_CHANNEL);
+        if (sub < 0) {
             ++blocked_sends;
             return false;
         }
-        chi_send_rsp(flit);
+        send_rsp_on(flit, sub);
         ++tx_rsp;
         return true;
     }
@@ -204,11 +239,12 @@ class Endpoint : public chi_public_modules::ChiModule {
     }
     bool try_send_dat(chi_interface::CHIDatInfo flit) {
         reset_route(flit);
-        if (!chi_exist_credit(chi_interface::Dat_CHANNEL)) {
+        const int sub = pick_sub(chi_interface::Dat_CHANNEL);
+        if (sub < 0) {
             ++blocked_sends;
             return false;
         }
-        chi_send_dat(flit);
+        send_dat_on(flit, sub);
         ++tx_dat;
         return true;
     }
@@ -359,7 +395,8 @@ class Endpoint : public chi_public_modules::ChiModule {
     void drain_grant_pipe() {
         if (!dbid_uarch) return;
         while (!grant_pipe_.empty() && grant_pipe_.front().ready_ns <= g_soc_time) {
-            if (!chi_exist_credit(chi_interface::Rsp_CHANNEL)) break;
+            const int sub = pick_sub(chi_interface::Rsp_CHANNEL);
+            if (sub < 0) break;
             PendingWrite pw = grant_pipe_.front().pw;
             grant_pipe_.pop_front();
             chi_interface::CHIRspInfo rsp{};
@@ -369,7 +406,7 @@ class Endpoint : public chi_public_modules::ChiModule {
             rsp.flit_addr = pw.req.flit_addr;
             rsp.flit_opcode = kDbidOp;
             reset_route(rsp);
-            chi_send_rsp(rsp);
+            send_rsp_on(rsp, sub);
             ++tx_rsp;
             if (pw.req.flit_opcode == kWriteOp) {
                 accept_write_req(pw.req);
@@ -436,7 +473,8 @@ class Endpoint : public chi_public_modules::ChiModule {
                 continue;
             }
             if (pw.req.flit_opcode == kWriteOp) {
-                if (!chi_exist_credit(chi_interface::Rsp_CHANNEL)) {
+                const int sub = pick_sub(chi_interface::Rsp_CHANNEL);
+                if (sub < 0) {
                     dbid_pending.insert(dbid_pending.begin() + idx, pw);
                     break;
                 }
@@ -447,7 +485,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                 rsp.flit_addr = pw.req.flit_addr;
                 rsp.flit_opcode = kDbidOp;
                 reset_route(rsp);
-                chi_send_rsp(rsp);
+                send_rsp_on(rsp, sub);
                 ++tx_rsp;
                 ++outstanding_grants;
                 accept_write_req(pw.req);
@@ -614,8 +652,9 @@ class Endpoint : public chi_public_modules::ChiModule {
             }
             bool stalled = false;
             if (reply.send_rsp) {
+                const int sub = pick_sub(chi_interface::Rsp_CHANNEL);
                 if (tx_queued(chi_interface::Rsp_CHANNEL) > tx_depth_[chi_interface::Rsp_CHANNEL] ||
-                    !chi_exist_credit(chi_interface::Rsp_CHANNEL)) {
+                    sub < 0) {
                     stalled = true;
                 } else {
                     chi_interface::CHIRspInfo rsp{};
@@ -624,13 +663,14 @@ class Endpoint : public chi_public_modules::ChiModule {
                     rsp.flit_txnid = reply.req.flit_txnid;
                     rsp.flit_addr = reply.req.flit_addr;
                     reset_route(rsp);
-                    chi_send_rsp(rsp);
+                    send_rsp_on(rsp, sub);
                     ++tx_rsp;
                     reply.send_rsp = false;
                 }
             }
             if (!stalled && reply.dat_beats) {
-                if (!chi_exist_credit(chi_interface::Dat_CHANNEL) || !take_rd(kBeatBytes)) {
+                const int sub = pick_sub(chi_interface::Dat_CHANNEL);
+                if (sub < 0 || !take_rd(kBeatBytes)) {
                     stalled = true;
                 } else {
                     chi_interface::CHIDatInfo dat{};
@@ -639,7 +679,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                     dat.flit_txnid = reply.req.flit_txnid;
                     dat.flit_addr = reply.req.flit_addr;
                     reset_route(dat);
-                    chi_send_dat(dat);
+                    send_dat_on(dat, sub);
                     ++tx_dat;
                     --reply.dat_beats;
                 }

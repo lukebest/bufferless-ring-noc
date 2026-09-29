@@ -9,6 +9,25 @@ const DATA = JSON.parse(fs.readFileSync(path.join(HERE, "data.json"), "utf8"));
 const SCOPE_PATH = path.join(HERE, "scope_raw.json");
 const SCOPE = fs.existsSync(SCOPE_PATH) ? JSON.parse(fs.readFileSync(SCOPE_PATH, "utf8")) : null;
 
+function readOptional(name) {
+  const p = path.join(HERE, name);
+  if (!fs.existsSync(p)) return { ok: false, data: null };
+  try {
+    const data = JSON.parse(fs.readFileSync(p, "utf8"));
+    if (!data || typeof data !== "object" || data.complete !== true) return { ok: false, data };
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, data: null };
+  }
+}
+const SUBRR = readOptional("subrr_raw.json");
+const ETAG_SCOPE = readOptional("etag_scope_raw.json");
+const ETAG_SCOPE_SLIDE = ETAG_SCOPE.ok && Array.isArray(ETAG_SCOPE.data.rows) && ETAG_SCOPE.data.rows.some((r) => r && r.label);
+// Slides 1–24 keep their numbers (old slide 13 is replaced in place). etag_fc starts at 25.
+const P = { cap: 5, little: 10, subrr: 13, ageUarch: 20, defUarch: 22, etag: 25 };
+P.area = ETAG_SCOPE_SLIDE ? 27 : 26;
+P.itagScope = P.area + 1;
+
 const FONT = "Noto Sans CJK SC";
 const C = {
   navy: "1B2A41", teal: "0F7C82", amber: "E09F3E", red: "C8553D", purple: "8E44AD",
@@ -73,9 +92,10 @@ function base(section, title, source) {
     fontFace: FONT, fontSize: 8, color: C.gray, align: "right",
   });
   if (source) {
+    const lines = String(source).split("\n").length;
     s.addText(source, {
-      x: 0.45, y: 5.28, w: 8.4, h: 0.22, margin: 0,
-      fontFace: FONT, fontSize: 7.5, color: C.gray,
+      x: 0.45, y: lines > 1 ? 5.16 : 5.28, w: 8.5, h: lines > 1 ? 0.4 : 0.22, margin: 0,
+      fontFace: FONT, fontSize: 7.5, color: C.gray, valign: "top",
     });
   }
   return s;
@@ -92,12 +112,21 @@ function bullets(slide, items, x, y, w, h, o = {}) {
   const runs = [];
   items.forEach((it, i) => {
     const last = i === items.length - 1;
+    // A "\n" inside a bullet is a line break, not a new bullet.
     if (typeof it === "string") {
-      runs.push({ text: it, options: { bullet: { indent: 12 }, breakLine: !last } });
+      it.split("\n").forEach((p, k) => {
+        const end = last && k === it.split("\n").length - 1;
+        const opts = { breakLine: !end };
+        if (k === 0) opts.bullet = { indent: 12 };
+        runs.push({ text: p, options: opts });
+      });
     } else {
-      // [bold lead, rest]
+      const parts = String(it[1]).split("\n");
       runs.push({ text: it[0], options: { bullet: { indent: 12 }, bold: true, color: o.leadColor || C.navy } });
-      runs.push({ text: it[1], options: { breakLine: !last } });
+      parts.forEach((p, k) => {
+        const end = last && k === parts.length - 1;
+        runs.push({ text: p, options: { breakLine: !end } });
+      });
     }
   });
   slide.addText(runs, Object.assign({
@@ -117,7 +146,10 @@ function card(slide, x, y, w, h, color, title, body, o = {}) {
     top += o.titleGap || 0.36;
   }
   if (Array.isArray(body)) {
-    bullets(slide, body, x + 0.2, top, w - 0.32, h - (top - y) - 0.08, { fontSize: o.size || 10.5 });
+    bullets(slide, body, x + 0.2, top, w - 0.32, h - (top - y) - 0.1, {
+      fontSize: o.size || 10.5,
+      paraSpaceAfter: o.para != null ? o.para : 5,
+    });
   } else if (body) {
     text(slide, body, x + 0.2, top, w - 0.32, h - (top - y) - 0.08, { fontSize: o.size || 10.5 });
   }
@@ -157,7 +189,7 @@ function table(slide, rows, x, y, w, colW, o = {}) {
   slide.addTable([head, ...body], {
     x, y, w, colW, fontFace: FONT, fontSize: o.size || 9.5, color: C.ink,
     border: { type: "solid", pt: 0.5, color: C.line }, valign: "middle",
-    rowH: o.rowH || 0.26, margin: 0.04,
+    rowH: o.rowH || 0.26, margin: o.margin != null ? o.margin : 0.04,
   });
 }
 
@@ -168,6 +200,48 @@ function pct(v) {
 function rel(scene, scheme) {
   return DATA.makespan[scene][scheme] / DATA.makespan[scene].off - 1;
 }
+function pct2(v) {
+  if (Math.abs(v) < 0.00005) return "0";
+  return (v > 0 ? "+" : "−") + Math.abs(v * 100).toFixed(2) + "%";
+}
+function pctAbs(v) {
+  return Math.abs(v * 100).toFixed(1) + "%";
+}
+const SCENE_LABEL = {
+  uniform_read: "均匀读", uniform_write: "均匀写", hotspot_read: "hotspot 读", hotspot_write: "hotspot 写",
+  broadcast: "broadcast", gather: "gather", reduce: "reduce", allgather: "allgather",
+  allreduce: "allreduce", alltoall: "alltoall", broadcast_c32: "broadcast×32",
+  gather_c32: "gather×32", reduce_c32: "reduce×32", allgather_c4: "allgather×4",
+  allreduce_c32: "allreduce×32",
+};
+function sceneLabel(k) { return SCENE_LABEL[k] || k || "—"; }
+function schemeStats(scheme) {
+  const scenes = DATA.scenes.filter((sc) => DATA.makespan[sc] && DATA.makespan[sc][scheme] != null && DATA.makespan[sc].off);
+  const ratios = scenes.map((sc) => DATA.makespan[sc][scheme] / DATA.makespan[sc].off);
+  let win = 0, tie = 0, loss = 0, best = Infinity, worst = -Infinity, bestSc = "", worstSc = "";
+  ratios.forEach((r, i) => {
+    const d = r - 1;
+    if (d < -0.0005) win += 1;
+    else if (d > 0.0005) loss += 1;
+    else tie += 1;
+    if (d < best) { best = d; bestSc = scenes[i]; }
+    if (d > worst) { worst = d; worstSc = scenes[i]; }
+  });
+  const geo = Math.exp(ratios.reduce((s, r) => s + Math.log(r), 0) / ratios.length) - 1;
+  return { win, tie, loss, best, worst, bestSc, worstSc, geo, n: scenes.length };
+}
+function showVal(v) {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "string" && !Number.isFinite(Number(v))) return v;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "—";
+  return Math.abs(n) >= 100 ? n.toFixed(0) : n.toFixed(1);
+}
+function frontCount(scheme) {
+  return DATA.scenes.filter((sc) => (DATA.front[sc] || []).includes(scheme)).length;
+}
+const ETAG = schemeStats("etag_fc");
+const ETAG_AREA = DATA.area.etag_fc.toFixed(2);
 
 // ---------------------------------------------------------------- 1 cover
 {
@@ -178,7 +252,7 @@ function rel(scene, scheme) {
   text(s, "研究材料 · 2026-09-28", 0.8, 0.9, 8, 0.3, { fontSize: 12, color: "9FB3C8" });
   text(s, "12 top + 2 bottom 硬件条件下的\n源端流控 CA model 研究", 0.8, 1.35, 8.6, 1.5,
     { fontSize: 32, bold: true, color: C.white, valign: "top" });
-  text(s, "负载曲线理论分析 · subchannel 可行性 · 15 场景 makespan–面积 Pareto · 入选方案原理与微架构",
+  text(s, "负载曲线理论分析 · 15 场景 makespan–面积 Pareto · 入选方案原理与微架构",
     0.8, 3.05, 8.6, 0.4, { fontSize: 13, color: "CADCFC" });
   const tags = [["周期级仿真", C.teal], ["12 top + 2 bottom", C.amber], ["bufferless 多环 NoC", "5B7FA6"]];
   let tx = 0.8;
@@ -197,19 +271,19 @@ function rel(scene, scheme) {
   const s = base("概要", "三个问题与结论");
   const qs = [
     [C.red, "Q1 需要源端流控吗？", "−47%", "均匀读越过饱和点后的 goodput", [
-      ["读：需要。", "hotspot 读掉 43–62%，且不回升。"],
-      ["写：不必为吞吐做。", "只出现平台，流控只改善时延。"],
+      ["读：需要。", "hotspot 读掉 43–62%，\n且不回升。"],
+      ["写：不必为吞吐做。", "只出现平台，\n流控只改善时延。"],
       ["依据：", "硬件 outstanding 是饱和所需的 28×（均匀）、187×（hotspot）。"],
     ]],
-    [C.teal, "Q2 要不要分 subchannel？", "Req × 1", "读方向受控源只有 1 个子通道", [
-      ["不需要：", "Mux 链路、HA、3DIO 出口由两个 Dat 子通道共享。"],
-      ["读不能分：", "DAT 走哪个子通道由 HA 决定，AIC 无从控制。"],
-      ["CA model：", "每个子通道自带 FC 状态但参数共享；仿真只用子通道 0。"],
-    ]],
-    [C.purple, "Q3 Pareto 结果？", "5 · 3 · 2", "itag_deficit · itag_age · srcfc 进入前沿次数", [
+    [C.purple, "Q2 Pareto 结果？", "5 · 3 · 2", "itag_deficit · itag_age · srcfc 进入前沿次数", [
       ["收益：", "最好 −5.3%，三者都有 +5%~+30% 的回退场景。"],
       ["平均：", "15 场景几何平均均略慢于 off。"],
-      ["面积：", "按实际部署计数，itag_deficit 超出 1.3；srcfc 1.086、itag_age 仅部署 top 1.052（第 25–26 页）。"],
+      ["面积：", `按实际部署计数，\nitag_deficit 超出 1.3；srcfc 1.086。\nitag_age 仅 top 1.052（第 ${P.area}–${P.itagScope} 页）。`],
+    ]],
+    [C.teal, "Q3 有没有不劣化的方案？", pct(rel("hotspot_read", "etag_fc")), "etag_fc 在 hotspot 读", [
+      `15 个场景最差 ${pct(ETAG.worst)}，\n几何平均 ${pct2(ETAG.geo)}`,
+      "机制：e-tag 预约弹出槽 1 → 2，\n频度并入环级流控",
+      `只部署在 top 即保住收益，\n按部署计面积 1.125（第 26 页）`,
     ]],
   ];
   qs.forEach(([col, t, v, lab, b], i) => {
@@ -221,7 +295,7 @@ function rel(scene, scheme) {
     bullets(s, b, x + 0.2, y + 1.4, w - 0.32, h - 1.45, { fontSize: 10.3 });
   });
   s.addShape(pres.shapes.RECTANGLE, { x: 0.45, y: 4.52, w: 9.1, h: 0.65, fill: { color: C.navy }, line: { color: C.navy } });
-  text(s, "总体判断：读方向需要一种动态、感知目的地、作用在 AIC 发 REQ 处的源端流控；现有候选方案收益只有几个百分点，而且依赖场景。",
+  text(s, "总体判断：读方向需要动态、感知目的地、作用在 AIC 发 REQ 处的源端流控。入选方案收益只有几个百分点且依赖场景；etag_fc 是唯一在 15 个场景都几乎不劣化、hotspot 读又快 11.8% 的方案。",
     0.65, 4.52, 8.7, 0.65, { fontSize: 10.5, color: C.white, valign: "middle" });
 }
 
@@ -278,7 +352,7 @@ function rel(scene, scheme) {
     "面积 = 1 + 新增状态位 / 10⁵",
     "只计新增寄存器，不含已有硬件",
     "面积 ≥ 2.7 的方案已预先剔除",
-    "精确位宽见第 20、22、25 页",
+    `精确位宽见第 ${P.ageUarch}、${P.defUarch}、${P.area} 页`,
   ], { size: 10.5 });
 }
 
@@ -304,7 +378,10 @@ function rel(scene, scheme) {
 // ---------------------------------------------------------------- 6 goodput curves
 {
   const s = base("① 是否需要源端流控", "goodput–注入率：读崩塌，写平台", "开环、流控关闭、outstanding 为硬件值；out/noc_load_curve_hw（40 个点）");
-  img(s, "curve_goodput.png", 0.45, 1.1, 9.1, 3.25);
+  card(s, 0.45, 1.04, 9.1, 1.32, C.navy, "定义",
+    "goodput：在仿真 20%–90% 时间窗内，已完成事务的字节数 ÷ 窗口时长（B/ns）。\n读以 8 个 DAT beat 全部回到 AIC 计完成，写以收到完成 RSP 计完成。\n注入率（offered）：同一窗口内 AIC 产生的请求字节数 ÷ 时长，包含因 outstanding 满或没有 credit 而被拒绝的请求。\ngoodput 低于注入率的部分就是网络没有消化的流量。",
+    { size: 10.5, titleGap: 0.24 });
+  img(s, "curve_goodput.png", 0.45, 2.44, 9.1, 1.86);
   const facts = [
     [C.navy, "均匀读", "峰值 5761 → 3039（−47%）"],
     [C.red, "hotspot 读", "1444 → 556–825（−43%~−62%）"],
@@ -313,29 +390,29 @@ function rel(scene, scheme) {
   ];
   facts.forEach(([col, a, b], i) => {
     const x = 0.45 + i * 2.3;
-    s.addShape(pres.shapes.RECTANGLE, { x, y: 4.45, w: 2.15, h: 0.65, fill: { color: C.white }, line: { color: C.line } });
-    s.addShape(pres.shapes.RECTANGLE, { x, y: 4.45, w: 0.07, h: 0.65, fill: { color: col }, line: { color: col } });
-    text(s, a, x + 0.17, 4.5, 1.95, 0.25, { fontSize: 10.5, bold: true, color: col });
-    text(s, b, x + 0.17, 4.77, 1.95, 0.3, { fontSize: 9.5 });
+    s.addShape(pres.shapes.RECTANGLE, { x, y: 4.4, w: 2.15, h: 0.68, fill: { color: C.white }, line: { color: C.line } });
+    s.addShape(pres.shapes.RECTANGLE, { x, y: 4.4, w: 0.07, h: 0.68, fill: { color: col }, line: { color: col } });
+    text(s, a, x + 0.16, 4.46, 1.9, 0.24, { fontSize: 10.5, bold: true, color: col });
+    text(s, b, x + 0.16, 4.72, 1.9, 0.28, { fontSize: 9.5 });
   });
 }
 
 // ---------------------------------------------------------------- 7 latency curves
 {
-  const s = base("① 是否需要源端流控", "时延–注入率：越过饱和点即跳到微秒级", "时延为完成事务的平均时延（发出到完成）；诊断为仿真结束时的快照");
-  img(s, "curve_latency.png", 0.45, 1.1, 9.1, 3.25);
-  const facts = [
-    [C.teal, "线性区", "4 条曲线 89–116 ns；hotspot 在 P=1/64 已开始抬升"],
-    [C.red, "饱和后", "读 5.0–7.8 µs；hotspot 写 5.3–7.5 µs；均匀写 2.8 µs"],
-    [C.navy, "时延来源", "读：环上绕圈。写：排在 AIC Dat NI 入口（2472 / 1290 flit）"],
-  ];
-  facts.forEach(([col, a, b], i) => {
-    const x = 0.45 + i * 3.07;
-    s.addShape(pres.shapes.RECTANGLE, { x, y: 4.45, w: 2.93, h: 0.65, fill: { color: C.white }, line: { color: C.line } });
-    s.addShape(pres.shapes.RECTANGLE, { x, y: 4.45, w: 0.07, h: 0.65, fill: { color: col }, line: { color: col } });
-    text(s, a, x + 0.17, 4.5, 2.7, 0.25, { fontSize: 10.5, bold: true, color: col });
-    text(s, b, x + 0.17, 4.76, 2.72, 0.32, { fontSize: 9 });
-  });
+  const s = base("① 是否需要源端流控", "时延–注入率：越过饱和点即跳到微秒级", "开环、流控关闭；out/noc_load_curve_hw。时延只统计已完成事务");
+  img(s, "curve_latency.png", 0.45, 1.05, 9.1, 1.92);
+  card(s, 0.45, 3.05, 4.55, 2.05, C.navy, "时延口径", [
+    "从 REQ 被 AIC 的 CHI 端口接收（进入 NoC）到事务完成：\n读 = 最后一个 DAT beat 回到 AIC，写 = 收到完成 RSP。",
+    "包含：NoC 往返传输、环上绕圈、Mux 排队、HA 排队与处理；\n写还包含 DAT 在源端 AIC 等待注入的时间。",
+    "不包含：REQ 进网前的等待。\n开环下 outstanding 满，或没有 Req credit，请求直接被拒绝，\n只计入注入率，不计时延。",
+    "含义：单笔事务的端到端完成时延（网络 + HA），反映拥塞深度，\n不是纯网络传输时延。",
+  ], { size: 9, para: 2, titleGap: 0.28 });
+  card(s, 5.15, 3.05, 4.4, 2.05, C.teal, "与 makespan 的关系", [
+    "makespan 是固定工作量的完成时间，约等于总字节 ÷ 实际 goodput，再加尾部时延。",
+    "所以 makespan 主要由 goodput 决定；开环曲线上的时延只有参考意义。",
+    `它的用处：说明越过饱和点后单笔事务要等微秒级；线性区的时延用来按 Little 定律估算所需在途量（第 ${P.little} 页）。`,
+    "线性区 89–116 ns；饱和后读 5.0–7.8 µs、hotspot 写 5.3–7.5 µs、均匀写 2.8 µs。",
+  ], { size: 9, para: 2, titleGap: 0.28 });
 }
 
 // ---------------------------------------------------------------- 8 read collapse mechanism
@@ -399,37 +476,47 @@ function rel(scene, scheme) {
 
 // ---------------------------------------------------------------- 10 little's law
 {
-  const s = base("① 是否需要源端流控", "Little 定律：硬件 outstanding 挡不住过量注入", "所需在途量 = 饱和点 goodput × 平均时延 / 512 B，再除以 120 个 core");
-  img(s, "bdp.png", 0.45, 1.2, 4.65, 3.9);
-  card(s, 5.25, 1.2, 4.3, 1.3, C.navy, "计算", [
+  const s = base("① 是否需要源端流控", "Little 定律：硬件 outstanding 上限远高于饱和所需", "所需在途量 = 饱和点 goodput × 平均时延 / 512 B，再除以 120 个 core");
+  img(s, "bdp.png", 0.45, 1.12, 4.5, 2.42);
+  card(s, 5.1, 1.12, 4.45, 2.42, C.navy, "outstanding 是什么", [
+    "outstanding 是每个 core 同时未完成事务数的上限\n（读 512 / 写 256），硬件用它防止事务表溢出。",
+    "它限制在途数量，不限制注入速率：\n只要在途 < 512，core 每拍都可以发新请求。",
+    "要让网络停在饱和点，在途量应不超过 18 笔/core（均匀），\n或约 3 笔/core（hotspot）。\n512 远大于此，在网络饱和前这个上限根本触发不到，\n所以超出饱和点的注入没有任何机制来挡。",
+  ], { size: 9.5, para: 2, titleGap: 0.28 });
+  card(s, 0.45, 3.66, 4.5, 1.42, C.teal, "计算", [
     "均匀：5761 × 195 / 512 = 2194 笔 → 18.3 笔/core",
     "hotspot：1444 × 116 / 512 = 328 笔 → 2.7 笔/core",
     "硬件允许 512 笔/core → 超出 28× / 187×",
-  ], { size: 10 });
-  card(s, 5.25, 2.6, 4.3, 2.5, C.red, "推论", [
-    ["需要源端流控：", "outstanding 上限在饱和点之上一个多数量级，不能起流控作用。"],
+  ], { size: 10, para: 2, titleGap: 0.28 });
+  card(s, 5.1, 3.66, 4.45, 1.42, C.red, "推论", [
+    ["需要源端流控：", "上限远高于饱和所需，饱和前触发不到，过了饱和点也没有别的机制限制注入。"],
     ["需要动态：", "两种流量的合适窗口相差约 7×，固定速率或固定窗口不能同时适配。"],
     ["需要感知目的地：", "hotspot 的瓶颈是特定链路 / HA；全局降速会同时压住冷流量。"],
-  ], { size: 10.5 });
+  ], { size: 9.5, para: 1, titleGap: 0.26 });
 }
 
 // ---------------------------------------------------------------- 11 operating points
 {
-  const s = base("① 是否需要源端流控", "闭环场景的工作点：收益空间有多大", "吞吐 = 23.6 MB / off 的 makespan；上限取第 5 页推导值");
-  img(s, "operating.png", 0.45, 1.2, 5.45, 3.1, "left");
-  card(s, 6.05, 1.2, 3.5, 3.15, C.teal, "解读", [
+  const s = base("① 是否需要源端流控", "闭环场景的工作点：收益空间有多大", `吞吐 = 23.6 MB / off 的 makespan；上限取第 ${P.cap} 页推导值`);
+  s.addShape(pres.shapes.RECTANGLE, {
+    x: 0.45, y: 1.1, w: 9.1, h: 0.62, fill: { color: C.navyLight }, line: { color: C.line },
+  });
+  text(s, "闭环场景：每个 core 有固定工作量（对 96 个 HA 各发 4 笔，共 384 笔），在途达到 outstanding 上限后必须等有事务完成才能再发，发完即停；makespan 是全部完成所需时间。开环则按固定概率持续注入，与是否完成无关。",
+    0.58, 1.14, 8.84, 0.54, { fontSize: 10, valign: "middle" });
+  img(s, "operating.png", 0.45, 1.84, 5.45, 2.48, "left");
+  card(s, 6.05, 1.84, 3.5, 2.48, C.teal, "解读", [
     ["hotspot 读 51%：", "唯一处在崩塌区的闭环场景，理论上最多约 2× 空间。"],
-    ["hotspot 写 98%：", "已贴上限，任何方案都没有空间（实测无方案优于 off）。"],
+    ["hotspot 写 98%：", "已贴上限，\n任何方案都没有空间（实测无方案优于 off）。"],
     ["均匀读 / 写 64–70%：", "在饱和点附近，空间有限。"],
-  ], { size: 10 });
-  s.addShape(pres.shapes.RECTANGLE, { x: 0.45, y: 4.45, w: 9.1, h: 0.7, fill: { color: C.navy }, line: { color: C.navy } });
+  ], { size: 10, para: 3 });
+  s.addShape(pres.shapes.RECTANGLE, { x: 0.45, y: 4.46, w: 9.1, h: 0.66, fill: { color: C.navy }, line: { color: C.navy } });
   text(s, "结论①：读方向需要源端流控，且应当是动态、感知目的地、作用在 AIC 发 REQ 处；写方向无吞吐收益。闭环负载大多不在深度崩塌区，这决定了下文各方案的收益只有几个百分点。",
-    0.65, 4.5, 8.7, 0.6, { fontSize: 10.5, color: C.white, valign: "middle" });
+    0.62, 4.46, 8.76, 0.66, { fontSize: 10.5, color: C.white, valign: "middle" });
 }
 
 // ---------------------------------------------------------------- 12 subchannel structure
 {
-  const s = base("② subchannel", "CA model 里的子通道结构", "src/TRing.cpp:50（每通道每子通道一个 TNetwork）；TNetwork.cpp:41（每个子网读同一份 Network_parameter*.csv_<通道>）");
+  const s = base("② 子通道", "CA model 里的子通道结构与使用状态", "src/TRing.cpp:50（每通道每子通道一个 TNetwork）；TNetwork.cpp:41（每个子网读同一份 Network_parameter*.csv_<通道>）");
   // one CS column with channel stacks
   const chans = [["Req", 1, C.navy], ["Rsp", 2, C.gray], ["Snp", 1, C.gray], ["Dat", 2, C.teal]];
   let y = 1.45;
@@ -451,27 +538,95 @@ function rel(scene, scheme) {
   box(s, 7.5, 2.15, 2.05, 0.5, "环：子通道各走各的子网", C.white, C.teal, { size: 9 });
   arrow(s, 7.5, 2.4, 7.0, 2.4, C.gray);
   box(s, 5.4, 2.15, 1.6, 0.5, "3DIO Mux：每通道 1 个 FIFO，子通道在此合流", C.amberLight, C.amber, { size: 8.5 });
-  card(s, 5.4, 2.95, 4.15, 2.2, C.red, "发现：仿真只用了子通道 0", [
-    "harness 设备固定用 sub = 0 发送（ChiModule.h:22）",
-    "均匀读 P=1：AIC 在子通道 0 注入 295179 个 flit；Rsp/Dat 子通道 1 注入和弹出均为 0",
-    "硬件如何选 Dat 子通道不在现有文档里，需补建模",
-  ], { size: 10 });
+  card(s, 5.4, 2.85, 4.15, 2.22, C.navy, "暂时只用了子通道 0", [
+    "harness 设备暂时固定用 sub = 0 发送 Rsp / Dat；\n子通道 1 的子网在仿真中，但没有流量",
+    "NoC 只透传子通道号，选哪个由发送设备决定；\n硬件的选择规则尚未提供",
+    "0 / 1 轮询对结论的影响见下一页",
+  ], { size: 10.5, para: 3 });
 }
 
-// ---------------------------------------------------------------- 13 subchannel decision
+// ---------------------------------------------------------------- 13 subchannel round-robin
 {
-  const s = base("② subchannel", "是否需要 / 能否分 subchannel 做源端流控");
-  table(s, [
-    ["判据", "事实", "结论"],
-    ["瓶颈是否按子通道分开", "Mux 每通道 1 个 FIFO；HA 带宽与 tracker、3DIO 出向缓冲两子通道共用", "不需要分"],
-    ["读方向的受控源", "AIC 发 REQ，Req 只有 1 个子通道；DAT 的子通道在 HA 回数据时才确定", "读不能分"],
-    ["写方向的受控源", "AIC 自己选 Dat 子通道，技术上可分；但写不崩塌，无吞吐收益", "能分，没必要"],
-    ["CA model 能否表达", "每子通道独立 NI / FC 状态；flowCtrl 参数来自同一文件", "结构能，参数不能"],
-    ["分开的代价", "FC 表、窗口计数、令牌桶全部 ×2；每个子通道只看到一半拥塞信号", "面积翻倍，信号更噪"],
-  ], 0.45, 1.15, 9.1, [2.0, 5.3, 1.8], { size: 9.8, rowH: 0.48 });
-  s.addShape(pres.shapes.RECTANGLE, { x: 0.45, y: 4.3, w: 9.1, h: 0.88, fill: { color: C.navy }, line: { color: C.navy } });
-  text(s, "结论②：不需要分子通道，读方向也分不了。源端流控按「源 AIC × 目的分区（或 3DIO 链路）」聚合，两个子通道共用一个控制器。\n待验证：若硬件把 Dat 分到两个子通道，环容量翻倍而 Mux 上限不变，需补建子通道选择后复核。",
-    0.65, 4.3, 8.7, 0.88, { fontSize: 10, color: C.white, valign: "middle" });
+  const s = base("② 子通道", "若 0 / 1 子通道轮询，结论会变吗？");
+  const rr = SUBRR.ok ? SUBRR.data : null;
+  const curves = rr && Array.isArray(rr.curves) ? rr.curves.filter((r) => r && (r.label || r.label === 0)) : [];
+  const msRows = rr && Array.isArray(rr.makespan) ? rr.makespan.filter((r) => r && (r.scene_label || r.scheme)) : [];
+  const sumRows = rr && Array.isArray(rr.summary_rows) ? rr.summary_rows.filter((r) => r && r.scene_label) : [];
+  const useSummary = sumRows.length > 0 && (msRows.length > 6 || msRows.length === 0);
+  const conclusion = rr && typeof rr.conclusion === "string" ? rr.conclusion.trim() : "";
+  if (!rr) {
+    card(s, 0.45, 1.15, 4.55, 1.15, C.teal, "会变的", "环上 Rsp / Dat 槽位容量 ×2，\n每个子网的绕圈和弹出失败会减少。", { size: 12 });
+    card(s, 0.45, 2.42, 4.55, 1.55, C.navy, "不会变的", "3DIO Mux 链路按通道共用（均匀上限 7680、hotspot 1707 B/ns 不变）；HA 134 B/ns 与 tracker；3DIO 出向缓冲；AIC outstanding；Req 只有 1 个子通道。", { size: 11.5 });
+    card(s, 0.45, 4.09, 4.55, 1.02, C.amber, "推断", "瓶颈与崩塌机理不变，结论应只在数值上变化。", { size: 12 });
+    s.addShape(pres.shapes.RECTANGLE, {
+      x: 5.15, y: 1.15, w: 4.4, h: 3.96, fill: { color: C.white }, line: { color: C.line, width: 1.25, dashType: "dash" },
+    });
+    text(s, "验证仿真进行中", 5.35, 2.7, 4.0, 0.55, { fontSize: 20, bold: true, color: C.navy, align: "center" });
+  } else {
+    const bannerH = conclusion ? 0.58 : 0;
+    const bot = conclusion ? 4.38 : 5.05;
+    card(s, 0.45, 1.12, 3.7, 1.05, C.teal, "会变的", "环上 Rsp / Dat 槽位容量 ×2，\n每个子网的绕圈和弹出失败会减少。", { size: 11, titleGap: 0.26 });
+    card(s, 0.45, 2.25, 3.7, 1.28, C.navy, "不会变的", "3DIO Mux 按通道共用（均匀 7680、hotspot 1707 B/ns）；HA 与 tracker、3DIO 出向缓冲、AIC outstanding；Req 只有 1 个子通道。", { size: 10, titleGap: 0.26, para: 2 });
+    card(s, 0.45, 3.61, 3.7, bot - 3.61, C.amber, "推断 → 实测", "崩塌机理与 etag_fc 不劣化不变；\n但方案幅度与排序不只是缩放。", { size: 10.5, titleGap: 0.26 });
+    let second = msRows;
+    let secondKind = "makespan";
+    if (useSummary) { second = sumRows; secondKind = "summary"; }
+    const fitRows = (cN, sN) => {
+      const blocks = (cN ? 1 : 0) + (sN ? 1 : 0);
+      const rows = (cN ? cN + 1 : 0) + (sN ? sN + 1 : 0);
+      const used = blocks * 0.2 + Math.max(0, blocks - 1) * 0.08;
+      return rows ? (bot - 1.12 - used) / rows : 0.32;
+    };
+    let cShow = curves.slice();
+    let sShow = second.slice();
+    let guard = 0;
+    while (fitRows(cShow.length, sShow.length) < 0.22 && (cShow.length + sShow.length) > 0 && guard < 40) {
+      guard += 1;
+      if (sShow.length >= cShow.length && sShow.length) sShow = sShow.slice(0, -1);
+      else if (cShow.length) cShow = cShow.slice(0, -1);
+      else sShow = sShow.slice(0, -1);
+    }
+    if (!useSummary && msRows.length > 6 && sumRows.length && sShow.length < msRows.length) {
+      secondKind = "summary";
+      sShow = sumRows.slice();
+      while (fitRows(cShow.length, sShow.length) < 0.22 && sShow.length) sShow = sShow.slice(0, -1);
+    }
+    const rowH = Math.min(0.32, Math.max(0.22, fitRows(cShow.length, sShow.length) || 0.22));
+    const tSize = 8.5;
+    let y = 1.12;
+    const rx = 4.3, rw = 5.25;
+    if (cShow.length) {
+      text(s, "负载曲线 goodput（B/ns）", rx, y, rw, 0.2, { fontSize: 10, bold: true, color: C.navy });
+      y += 0.2;
+      table(s, [
+        ["流量", "峰值·子通道 0", "峰值·轮询", "P=1·子通道 0", "P=1·轮询"],
+        ...cShow.map((r) => [String(r.label), showVal(r.sub0_peak), showVal(r.rr_peak), showVal(r.sub0_p1), showVal(r.rr_p1)]),
+      ], rx, y, rw, [0.85, 1.15, 1.0, 1.2, 1.05], { size: tSize, rowH });
+      y += rowH * (cShow.length + 1) + 0.08;
+    }
+    if (sShow.length && secondKind === "makespan") {
+      text(s, "makespan（ns）", rx, y, rw, 0.2, { fontSize: 10, bold: true, color: C.navy });
+      y += 0.2;
+      table(s, [
+        ["场景", "方案", "子通道 0 (ns)", "轮询 (ns)"],
+        ...sShow.map((r) => [r.scene_label || "—", r.scheme || "—", showVal(r.sub0), showVal(r.rr)]),
+      ], rx, y, rw, [1.35, 1.15, 1.4, 1.35], { size: tSize, rowH });
+    } else if (sShow.length) {
+      text(s, "闭环 makespan：off（ns）与 etag_fc 相对 off", rx, y, rw, 0.2, { fontSize: 10, bold: true, color: C.navy });
+      y += 0.2;
+      table(s, [
+        ["场景", "off·子通道 0", "off·轮询", "etag_fc·子通道 0", "etag_fc·轮询"],
+        ...sShow.map((r) => [r.scene_label || "—", showVal(r.off_sub0), showVal(r.off_rr), showVal(r.etag_sub0), showVal(r.etag_rr)]),
+      ], rx, y, rw, [0.95, 1.0, 0.9, 1.3, 1.1], { size: tSize, rowH });
+    }
+    if (!cShow.length && !sShow.length) {
+      text(s, "结果文件没有可显示的行。", rx, 1.4, rw, 0.4, { fontSize: 14, color: C.navy });
+    }
+    if (conclusion) {
+      s.addShape(pres.shapes.RECTANGLE, { x: 0.45, y: 4.48, w: 9.1, h: 0.58, fill: { color: C.navy }, line: { color: C.navy } });
+      text(s, conclusion, 0.62, 4.48, 8.76, 0.58, { fontSize: 10, color: C.white, valign: "middle" });
+    }
+  }
 }
 
 // ---------------------------------------------------------------- 14 scheme set
@@ -496,7 +651,7 @@ function rel(scene, scheme) {
     "i-tag：按 42 个站点计",
     "已剔除面积 ≥ 2.7 的方案",
     "入选门限：面积 < 1.3",
-    "i-tag 实际写进了所有设备端口，按部署计数会大很多（第 25 页）",
+    `i-tag 实际写进了所有设备端口，按部署计数会大很多（第 ${P.area} 页）`,
   ], { size: 10 });
 }
 
@@ -561,13 +716,12 @@ function rel(scene, scheme) {
 // ---------------------------------------------------------------- 19 itag_age principle
 {
   const s = base("④ 入选方案 · itag_age", "itag_age：原理与算法步骤", "src/TCsHighWay.cpp wantItag（policy 1）:1013；配置 itagPolicy=1、itagMaxTags=2、itagAgeBoost=4、itagThreshold=64");
-  card(s, 0.45, 1.15, 3.6, 1.65, C.teal, "原理", [
+  card(s, 0.45, 1.1, 3.55, 1.18, C.teal, "原理", [
     "推迟触发：等 256 拍才打 tag，基线为 128",
     "放宽并发：每 CS 最多 2 个在途 tag（基线 1）",
     "轻度拥塞少浪费空槽，重度饥饿时预约能力加倍",
-  ], { size: 10 });
-  // flowchart
-  const fx = 4.3, fw = 5.25;
+  ], { size: 10, para: 2, titleGap: 0.26 });
+  const fx = 4.2, fw = 5.35;
   const steps = [
     ["1", "本 CS 候选 flit 注入失败", C.navy],
     ["2", "age = now − checked_time（16 位饱和）", C.navy],
@@ -576,19 +730,29 @@ function rel(scene, scheme) {
     ["5", "tag 槽绕回：注入成功或第二次未用取消 → live −= 1", C.teal],
   ];
   steps.forEach(([n, t, col], i) => {
-    const y = 1.15 + i * 0.66;
-    s.addShape(pres.shapes.OVAL, { x: fx, y: y + 0.07, w: 0.36, h: 0.36, fill: { color: col }, line: { color: col } });
-    text(s, n, fx, y + 0.07, 0.36, 0.36, { fontSize: 11, bold: true, color: C.white, align: "center", valign: "middle" });
-    s.addShape(pres.shapes.RECTANGLE, { x: fx + 0.5, y, w: fw - 0.5, h: 0.5, fill: { color: C.white }, line: { color: col } });
-    text(s, t, fx + 0.62, y, fw - 0.7, 0.5, { fontSize: 10, valign: "middle" });
-    if (i < steps.length - 1) arrow(s, fx + 0.18, y + 0.44, fx + 0.18, y + 0.72, C.gray, { width: 1 });
+    const y = 1.1 + i * 0.52;
+    s.addShape(pres.shapes.OVAL, { x: fx, y: y + 0.05, w: 0.34, h: 0.34, fill: { color: col }, line: { color: col } });
+    text(s, n, fx, y + 0.05, 0.34, 0.34, { fontSize: 11, bold: true, color: C.white, align: "center", valign: "middle" });
+    s.addShape(pres.shapes.RECTANGLE, { x: fx + 0.44, y, w: fw - 0.44, h: 0.44, fill: { color: C.white }, line: { color: col } });
+    text(s, t, fx + 0.54, y, fw - 0.62, 0.44, { fontSize: 10, valign: "middle" });
+    if (i < steps.length - 1) arrow(s, fx + 0.17, y + 0.4, fx + 0.17, y + 0.56, C.gray, { width: 1 });
   });
-  const age = ["hotspot_read", "allgather", "alltoall"].map((k) => `${k.replace("hotspot_read", "hotspot 读")} ${pct(rel(k, "itag_age"))}`).join("，");
-  card(s, 0.45, 2.95, 3.6, 2.2, C.purple, "作用点与效果", [
+  const age = ["hotspot_read", "allgather", "alltoall"].map((k) => `${sceneLabel(k)} ${pct(rel(k, "itag_age"))}`).join("，");
+  card(s, 0.45, 2.36, 3.55, 1.28, C.purple, "作用点与效果", [
     "部署在带设备端口的 CS highway，无跨 CS 信号",
     `变快：${age}`,
     `变慢：均匀读 ${pct(rel("uniform_read", "itag_age"))}，均匀写 ${pct(rel("uniform_write", "itag_age"))}，allgather×4 ${pct(rel("allgather_c4", "itag_age"))}`,
-  ], { size: 10 });
+  ], { size: 9.5, para: 2, titleGap: 0.26 });
+  s.addShape(pres.shapes.RECTANGLE, {
+    x: 0.45, y: 3.72, w: 9.1, h: 1.36, fill: { color: C.white }, line: { color: C.line, width: 0.75 },
+  });
+  s.addShape(pres.shapes.RECTANGLE, { x: 0.45, y: 3.72, w: 0.07, h: 1.36, fill: { color: C.navy }, line: { color: C.navy } });
+  text(s, [
+    { text: "checked_time：", options: { bold: true, color: C.navy } },
+    { text: "flit 写入 NI 输入缓冲时记下的时间戳，移到注入队首（input head）时再刷新一次。\n（TNetworkInterfaceBase.cpp:160、227）。age = now − checked_time，约等于它在队首等待注入的拍数。\n阈值由端口 TOML 的 itagThreshold = 64 决定，itag_age 用 64 × 4 = 256。\n", options: { breakLine: true } },
+    { text: "live：", options: { bold: true, color: C.navy } },
+    { text: "本 CS（该子网的 highway）已发出、尚未用掉的 i-tag 个数。打 tag 时 +1；\ntag 槽绕回被本 CS 用来注入，或第二次经过仍未用而被取消时 −1。itag_age 要求 live < 2 才能再打，基线相当于 live < 1。" },
+  ], 0.66, 3.78, 8.75, 1.24, { fontSize: 9.5, paraSpaceAfter: 2 });
 }
 
 // ---------------------------------------------------------------- 20 itag_age uarch
@@ -627,8 +791,8 @@ function rel(scene, scheme) {
 // ---------------------------------------------------------------- 21 itag_deficit principle
 {
   const s = base("④ 入选方案 · itag_deficit", "itag_deficit：原理与算法步骤", "src/TCsHighWay.cpp wantItag（policy 2）:1016；配置 itagPolicy=2、itagWindow=64、itagMaxTags=1、itagThrMin=1");
-  img(s, "thr_eff.png", 0.45, 1.1, 4.4, 2.8, "left");
-  const fx = 5.0, fw = 4.55;
+  img(s, "thr_eff.png", 0.4, 1.08, 4.55, 2.62, "left");
+  const fx = 5.05, fw = 4.5;
   const steps = [
     ["1", "每拍累加本 CS 注入成功 succ、失败 fail", C.navy],
     ["2", "每 64 拍锁存 succ / fail（8 位饱和）并清零", C.navy],
@@ -636,15 +800,15 @@ function rel(scene, scheme) {
     ["4", "live < 1 且等待 ≥ thr_eff → 给经过的满槽打 i-tag", C.teal],
   ];
   steps.forEach(([n, t, col], i) => {
-    const y = 1.15 + i * 0.68;
-    s.addShape(pres.shapes.OVAL, { x: fx, y: y + 0.07, w: 0.36, h: 0.36, fill: { color: col }, line: { color: col } });
-    text(s, n, fx, y + 0.07, 0.36, 0.36, { fontSize: 11, bold: true, color: C.white, align: "center", valign: "middle" });
-    s.addShape(pres.shapes.RECTANGLE, { x: fx + 0.5, y, w: fw - 0.5, h: 0.5, fill: { color: C.white }, line: { color: col } });
-    text(s, t, fx + 0.62, y, fw - 0.7, 0.5, { fontSize: 10, valign: "middle" });
-    if (i < steps.length - 1) arrow(s, fx + 0.18, y + 0.44, fx + 0.18, y + 0.74, C.gray, { width: 1 });
+    const y = 1.12 + i * 0.64;
+    s.addShape(pres.shapes.OVAL, { x: fx, y: y + 0.06, w: 0.34, h: 0.34, fill: { color: col }, line: { color: col } });
+    text(s, n, fx, y + 0.06, 0.34, 0.34, { fontSize: 11, bold: true, color: C.white, align: "center", valign: "middle" });
+    s.addShape(pres.shapes.RECTANGLE, { x: fx + 0.44, y, w: fw - 0.44, h: 0.5, fill: { color: C.white }, line: { color: col } });
+    text(s, t, fx + 0.54, y, fw - 0.58, 0.5, { fontSize: 10, valign: "middle" });
+    if (i < steps.length - 1) arrow(s, fx + 0.17, y + 0.42, fx + 0.17, y + 0.7, C.gray, { width: 1 });
   });
-  card(s, 0.45, 3.95, 4.45, 1.2, C.purple, "原理", "用本站点上一窗口的注入成功率度量饥饿程度：成功率越低，越早预约空槽；没有失败时退化为基线 128 拍。每 CS 最多 1 个在途 tag。", { size: 9.5 });
-  card(s, 5.0, 3.95, 4.55, 1.2, C.teal, "效果（相对 off）", [
+  card(s, 0.45, 3.78, 4.5, 1.32, C.purple, "例", "上一窗口 64 拍内本 CS 注入成功 16 次、失败 48 次，\n成功率 25%，thr_eff = 128 × 25% = 32 拍。\n队首 flit 等 32 拍就能打 tag，比基线早 96 拍。\n没有失败时成功率 100%，退化为基线 128 拍。\n每 CS 最多 1 个在途 tag。", { size: 9.5, titleGap: 0.22 });
+  card(s, 5.1, 3.78, 4.45, 1.32, C.teal, "效果（相对 off）", [
     `变快：hotspot 读 ${pct(rel("hotspot_read", "itag_deficit"))}，gather/reduce×32 ${pct(rel("gather_c32", "itag_deficit"))}，allreduce×32 ${pct(rel("allreduce_c32", "itag_deficit"))}`,
     `变慢：均匀写 ${pct(rel("uniform_write", "itag_deficit"))}，alltoall ${pct(rel("alltoall", "itag_deficit"))}，allgather×4 ${pct(rel("allgather_c4", "itag_deficit"))}`,
   ], { size: 9.2 });
@@ -723,14 +887,79 @@ function rel(scene, scheme) {
 // ---------------------------------------------------------------- 24 benefit comparison
 {
   const s = base("④ 效果对比", "有益效果：与 off、srcfc 逐场景对比", "负值表示 makespan 更短；竖线左侧为 10 个基础场景，右侧为 5 个加大数据量集合通信");
-  img(s, "gain_heatmap.png", 0.45, 1.05, 9.1, 2.1);
+  img(s, "gain_heatmap.png", 0.45, 1.04, 9.1, 1.95);
   table(s, [
     ["方案", "变快 / 持平 / 变慢", "最好", "最差", "15 场景几何平均", "细化版 10 场景几何平均"],
     ["srcfc", "3 / 8 / 4", "−5.2%", "+29.7%", "+1.67%", "+3.01%"],
     ["itag_age", "3 / 5 / 7", "−4.4%", "+13.1%", "+1.34%", "+0.72%"],
     ["itag_deficit", "6 / 4 / 5", "−5.3%", "+11.6%", "+1.04%", "+0.45%"],
-  ], 0.45, 3.33, 9.1, [1.4, 1.8, 1.0, 1.0, 1.9, 2.0], { size: 9.5, rowH: 0.27 });
-  card(s, 0.45, 4.55, 9.1, 0.63, C.red, null, "三者平均都略慢于 off；itag_deficit 变快的场景最多，srcfc 回退最大。与 srcfc 相比，两种 i-tag 策略在 hotspot 读、alltoall 上更好，在均匀读、allgather×4 上更差。", { size: 9.8 });
+    ["etag_fc", `${ETAG.win} / ${ETAG.tie} / ${ETAG.loss}`, pct(ETAG.best), pct(ETAG.worst), pct2(ETAG.geo), "—"],
+  ], 0.45, 3.05, 9.1, [1.35, 1.85, 1.05, 1.0, 1.9, 1.95], { size: 9.5, rowH: 0.26 });
+  card(s, 0.45, 4.42, 9.1, 0.7, C.teal, "有没有不劣化、又有较大收益的方案？",
+    `有：etag_fc。15 个场景最差只慢 ${pctAbs(ETAG.worst)}，hotspot 读快 ${pctAbs(rel("hotspot_read", "etag_fc"))}；只部署在 top 即保住收益，按部署计面积 1.125。只进前沿 ${frontCount("etag_fc")} 次，是因为其余场景略慢于 off（第 25–26 页）。`,
+    { size: 10, titleGap: 0.24, titleSize: 12 });
+}
+
+// ---------------------------------------------------------------- etag_fc principle
+{
+  const s = base("④ 不劣化方案 · etag_fc", "etag_fc：e-tag 预约弹出 + 并入环级流控",
+    "src/TReserveState.cpp（tryToTag / grantReserveSlot）；TNetworkInterfaceBase.cpp:913（e-tag 频度并入 FC 等级）\n配置 etagFcEn=true、etagMaxReserveSlots=2、etagFcLevel=1、2、4、8、etagFcWindow=64");
+  const steps = [
+    ["1", "flit 到达目的 CS 弹出失败 → 给该输入方向打 e-tag", C.navy],
+    ["2", "NI 在它绕回前 10 拍内预留输出缓冲位置，最多 2 个（基线 1 个），下一圈保证弹出", C.teal],
+    ["3", "每 64 拍统计本 NI 发出的 e-tag 数，与输出停顿拍数取大，按 1 / 2 / 4 / 8 映射为等级 0–4", C.amber],
+    ["4", "该等级与注入失败等级取大后沿环反向通告，上游 NI 按 112/128 限速（只有 top 环打开了环级流控）", C.red],
+  ];
+  steps.forEach(([n, t, col], i) => {
+    const col2 = i % 2;
+    const row = Math.floor(i / 2);
+    const x = 0.45 + col2 * 4.6;
+    const y = 1.1 + row * 0.78;
+    s.addShape(pres.shapes.OVAL, { x, y: y + 0.14, w: 0.36, h: 0.36, fill: { color: col }, line: { color: col } });
+    text(s, n, x, y + 0.14, 0.36, 0.36, { fontSize: 12, bold: true, color: C.white, align: "center", valign: "middle" });
+    s.addShape(pres.shapes.RECTANGLE, { x: x + 0.46, y, w: 4.0, h: 0.68, fill: { color: C.white }, line: { color: col } });
+    text(s, t, x + 0.56, y + 0.04, 3.82, 0.6, { fontSize: 11, valign: "middle" });
+  });
+  card(s, 0.45, 2.74, 4.5, 0.95, C.teal, "为什么不劣化", "预约只在弹出失败后才发生，轻载时不动作；\n限速只在拥塞等级和 > 1 时触发。", { size: 11, titleGap: 0.26 });
+  card(s, 5.1, 2.74, 4.45, 0.95, C.amber, "收益来源（实测）", "只开 top 时 hotspot 读仍快 11.8%，只开 bottom 仅快 3.8%：\n收益来自 top Dat 环上 e-tag 驱动的环级限速。", { size: 10.5, titleGap: 0.26 });
+  card(s, 0.45, 3.79, 9.1, 0.95, C.navy, "面积", "面积代理 1.19：按 216 个 NI × 88 位计。按实际部署计：e-tag 流控状态在 11112 个 NI 上（top Dat 环 1248、bottom 全部环 9864），每 NI 约 10 位（8 位窗口计数 + 2 位等级），全部署 2.11，仅 top 1.125；只部署在 top 已保住全部收益（下一页）。", { size: 11, titleGap: 0.26 });
+  if (!ETAG_SCOPE_SLIDE) {
+    text(s, "部署范围验证仿真进行中", 0.45, 4.82, 9.1, 0.28, { fontSize: 12, bold: true, color: C.navy });
+  }
+}
+
+if (ETAG_SCOPE_SLIDE) {
+  const s = base("④ 不劣化方案 · etag_fc", "etag_fc：部署在 top、bottom 或全部", "out/noc_etag_scope；makespan 单位 ns，括号内为相对 off");
+  const rows = (ETAG_SCOPE.data.rows || []).filter((r) => r && r.label);
+  const head = ["场景", "off", "全部署", "仅 top", "仅 bottom"];
+  const body = rows.map((r) => {
+    const fmt = (v) => {
+      if (v === null || v === undefined || v === "") return "—";
+      const n = Number(v);
+      if (!Number.isFinite(n)) return "—";
+      const off = Number(r.off);
+      const base = n.toFixed(1);
+      if (!Number.isFinite(off) || off === 0) return base;
+      return `${base}（${pct(n / off - 1)}）`;
+    };
+    const offN = Number(r.off);
+    const offTxt = Number.isFinite(offN) ? offN.toFixed(1) : "—";
+    return [r.label, offTxt, fmt(r.all), fmt(r.top), fmt(r.bottom)];
+  });
+  const conclusion = typeof ETAG_SCOPE.data.conclusion === "string" ? ETAG_SCOPE.data.conclusion.trim() : "";
+  const top = 1.12;
+  const bannerH = conclusion ? 0.58 : 0;
+  const tableBottom = 5.06 - bannerH - (conclusion ? 0.08 : 0);
+  const rowH = Math.min(0.3, (tableBottom - top) / Math.max(body.length + 1, 1));
+  const tSize = rowH >= 0.26 ? 10 : 8.5;
+  table(s, [head, ...body], 0.45, top, 9.1, [1.5, 1.9, 1.95, 1.9, 1.85], {
+    size: tSize, rowH, margin: rowH < 0.24 ? 0.02 : 0.03,
+  });
+  if (conclusion) {
+    const by = top + rowH * (body.length + 1) + 0.06;
+    s.addShape(pres.shapes.RECTANGLE, { x: 0.45, y: by, w: 9.1, h: bannerH, fill: { color: C.navy }, line: { color: C.navy } });
+    text(s, conclusion, 0.58, by, 8.84, bannerH, { fontSize: 11, color: C.white, valign: "middle" });
+  }
 }
 
 // ---------------------------------------------------------------- 25 area cost
@@ -789,12 +1018,12 @@ function rel(scene, scheme) {
   const items = [
     [C.red, "1 · 需要源端流控（读方向）", "28–187×", "硬件 outstanding / 饱和所需在途量",
       "越过饱和点后读 goodput 崩塌近一半。固定速率的 srcfc 只拿到 −1.8%~−5.2%，离 hotspot 读约 2× 的空间很远。"],
-    [C.teal, "2 · 不分 subchannel", "Req × 1", "读方向受控源的子通道数",
-      "瓶颈两子通道共享。按「源 AIC × 目的分区」聚合，两个子通道共用一个控制器。"],
+    [C.teal, "2 · 不劣化方案：etag_fc", pct(rel("hotspot_read", "etag_fc")), "hotspot 读；其余场景最差 " + pct(ETAG.worst),
+      `15 个场景均劣化 < 5%。只部署在 top 即保住全部收益，按实际部署计面积 1.125 < 1.3（第 26 页）。`],
     [C.purple, "3 · 入选方案都是场景依赖", "+5%~+30%", "入选方案的最差回退",
       "三者前沿场景几乎不重叠，不宜单独默认开启。按部署计数 itag_deficit 超出 1.3；itag_age 只需部署在 top（1.052）。"],
     [C.amber, "4 · 下一步 CA model", "≈18 / ≈3", "均匀 / hotspot 热分区的窗口（笔/core）",
-      "以 AIC 发 REQ 为控制点，按 HA 分区或 3DIO 链路设窗口，用 3DIO 出向占用做反馈；补建 Dat 子通道选择；面积按实际部署计数。"],
+      "以 AIC 发 REQ 为控制点，按 HA 分区或 3DIO 链路设窗口，用 3DIO 出向占用做反馈；按硬件规则补建子通道选择；面积按实际部署计数。"],
   ];
   items.forEach(([col, t, v, lab, b], i) => {
     const x = 0.45 + (i % 2) * 4.6, y = 1.15 + Math.floor(i / 2) * 2.03;
@@ -816,13 +1045,15 @@ function rel(scene, scheme) {
     "加大集合通信：out/noc_collective_collapse",
     "细化版：out/noc_uarch_top3；docs/uarch_top3.md",
     "部署范围：out/noc_itag_scope",
+    "子通道轮询：out/noc_subrr",
+    "e-tag 部署范围：out/noc_etag_scope",
     "图表：docs/srcfc_ca_model/make_figs.py",
     "本文件：docs/srcfc_ca_model/build_deck.js",
   ], { size: 10.5 });
   card(s, 5.1, 1.15, 4.45, 3.95, C.red, "假设与局限", [
     "SoC 框架为重构，非量产导出；HBM 访问延迟取 0",
     "bottom 环链路延迟为推断（文档未给）",
-    "仿真只用 Rsp/Dat 子通道 0",
+    `仿真暂时只用 Rsp/Dat 子通道 0（轮询验证见第 ${P.subrr} 页）`,
     "环上诊断为仿真结束时快照，不是时间平均",
     "面积代理是状态位计数，不是综合面积",
     "开环扫点为 2× 间隔，真实饱和点在相邻两点之间",
