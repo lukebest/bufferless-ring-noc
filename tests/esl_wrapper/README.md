@@ -1,6 +1,6 @@
 # 先运行外部 ESL 测试
 
-当前[已保存的第一批结果](../../docs/ch/tryrun-results.md)：explicit 模式 **6/7 通过**，S3 深背压暴露原代码空 DAT 指针，因此全套预期返回非零退出码。原文件未修改。
+当前状态：`--no-sanitize` 下 **7/7 通过**；开启 sanitizer 且 `--initialization explicit` 时 **6/7**（S3 深背压下在 `TCsHighWay.cpp:535` 访问空 CHI flit，因此全套返回非零退出码）。见[主 README](../../README.ch.md#单环单元用例)。
 
 1. 在仓库根目录下载固定版本的公共依赖：
 

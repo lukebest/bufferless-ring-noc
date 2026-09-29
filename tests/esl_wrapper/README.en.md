@@ -1,6 +1,6 @@
 # Run the external ESL tests
 
-The [saved first-batch result](../../docs/en/tryrun-results.md) is **6/7 passing** in explicit mode. S3 exposes an original null DAT pointer under deep backpressure, so the full suite currently exits nonzero. Imported source files remain unchanged.
+Current status: **7/7 pass** with `--no-sanitize`; **6/7** with sanitizers and `--initialization explicit` (S3 hits a null CHI flit access in `TCsHighWay.cpp:535` under deep back-pressure, so the full suite exits nonzero). See the [main README](../../README.md#single-ring-unit-cases).
 
 1. From the repository root, download the pinned public dependencies:
 
