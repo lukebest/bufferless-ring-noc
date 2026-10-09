@@ -71,38 +71,72 @@ Arms `none/srcfc/dat_mcast/itag_8/16/32/issue_arrival/longest/shortest/uturn` ×
 
 闭环 smoke **从不消费** 这个 rng。`bernoulli()`（`TrafficGen.h:394-397`）只在 `open_loop` 注入（`:410-411`）或 `hotspot_frac>0` 选目的（`:460`）时调用。本 bbox 是闭环 + `hotspot_frac=0`：目的是 cursor RR（`:469-470`），地址是 `0x100000+id*64`（`:489`），集合通信走预定 plan。`soc.cpp:568` 的 HA start offset 也是确定性的（不在 fair-game 里改）。
 
-所以流量完全确定。三颗种子不提供统计信息，**不能当成置信区间**。没有把 dest 洗牌接到 seed 上：那会改已经发表的 `none` 数字，而且集合通信仍是 0-spread（除非再洗 plan）。
+所以闭环默认流量完全确定。三颗种子不提供统计信息，**不能当成置信区间**。`SOC_SIM_DEST_SHUFFLE=1`（`H-DEST-SHUFFLE`）才消费 seed：洗目的表和集合 cell→HA / plan 序。关掉时已发表的 `none` 数字不变，仍标 deterministic-reference。
 
-### 注入等待梯度 / 下游饥饿（`inject_wait.py`）
+### 注入等待 / 下游饥饿（`pool.py` · mean-then-ratio）
 
-Wait = `m_inputFailCntList / m_niInputCnt`（每 AIC CS）。CS 序 `0 2 4 6 8 11 13 15 17 19`。单次尝试的 p99 不在 dump 里；表里的 p99 是该环 10 个 CS 均值的 p99（`inject_wait.py` 的定义）。
+Wait metric（显式）：`wait_cc` / `wait_cw` = `m_inputFailCntList[local][dir] / m_niInputCnt` = **blocked cycles per successful injection**，分方向。`(cc+cw)/succ` 标成 `wait_ratio_cc_plus_cw`（比值，不是周期）。∞（fail>0, succ=0）和 0/0 单列，不进均值。没有逐次注入分布；`cs_mean_second_largest` 是该环 N 个 CS 均值里第 2 大的（N=10 时即旧脚本 `percentile(...,99)` 的下标 8），**不要叫 p99**。
 
-CSV：`tables/inject_wait_by_cs.csv`（全臂）、`tables/inject_wait_none_vs_liball_kv_decode.csv`、`tables/inject_wait_gradient_oneline.csv`、`tables/inject_wait_ring_summary.csv`。种子 20260903（另外两颗相同）。
+汇总：`last_over_first = mean(last) / mean(first)`（`pool.py`）。旧表 1.702 / 2.479 是**比值的算术平均**加上 kv/weight 重复，已作废。确定性 3-seed 参照仍在 `tables/inject_wait_ring_summary.csv`（标 **deterministic-reference**）。
 
-kv_decode、两颗 top die 平均、Req 环序 mean wait（cyc）：
+新 dump（dest-shuffle 8 seeds，HA/3DIO 也测了）：`tables/inject_wait_pooled.csv`、`tables/lib_all_on_starvation.csv`。
 
-- `none` Req0：`0.073 0.073 0.083 0.125 0.323 0.042 0.354 0.229 0.385 0.219`（last/first **5.917**，slope +0.013，p99-of-CS 0.354）
-- `none` Req1：`0.062 0.083 0.073 0.146 0.354 0.042 0.354 0.250 0.396 0.229`（**6.200**，+0.013，0.365）
-- `lib_all_on` Req0：`0.135 0.073 0.146 0.208 0.375 0.417 0.354 0.604 0.385 0.229`（**1.702**，+0.017，0.438）
-- `lib_all_on` Req1：`0.115 0.094 0.167 0.156 0.354 0.448 0.365 0.594 0.375 0.240`（**2.479**，+0.017，0.448）
+**`lib_all_on`（含 `sub_rr`）下游饥饿还在吗（mean-then-ratio，dest-shuffle 8×inference）：**
 
-均匀读不注入 Dat（wait=0）。集合通信 Dat 的 all-inference 池：
+| 口 | 环 | 方向 | pool | mean first → last | last/first | 下游 last>first？ |
+|---|---|---|---|---|---|---|
+| AIC Req | r0 | cc | all-inference | 0.053 → 0.063 | 1.179 | 轻微；未过 1.2 |
+| AIC Req | r0 | cw | all-inference | 0.138 → 0.132 | 0.952 | 否 |
+| AIC Req | r0 | sum | all-inference | 0.191 → 0.194 | 1.015 | 否 |
+| AIC Req | r1 | cc | all-inference | 0.054 → 0.061 | 1.127 | 否 |
+| AIC Req | r1 | cw | all-inference | 0.126 → 0.141 | 1.117 | 否 |
+| AIC Req | r1 | sum | all-inference | 0.180 → 0.202 | 1.120 | 否 |
+| AIC Req | r0 | sum | uniform | 0.086 → 0.066 | 0.771 | 否（旧 1.702 是汇总伪影） |
+| AIC Req | r1 | sum | uniform | 0.067 → 0.044 | 0.659 | 否（旧 2.479 是汇总伪影） |
+| AIC Dat | r0 | cc/cw/sum | all-inference | 1.85/2.43/4.29 → 1.28/1.94/3.21 | 0.69 / 0.80 / 0.75 | 否 |
+| AIC Dat | r1 | cc/cw/sum | all-inference | 1.65/2.22/3.87 → 1.37/2.11/3.48 | 0.83 / 0.95 / 0.90 | 否 |
+| HA Dat | V 12–26 | sum | all-inference | ≤0.067 → ≤0.021 | 0.31–1.04；若干 first=0 last>0 进 **∞ 列**（last≤0.021） | 否（有限样本） |
+| 3DIO Dat | H r0 | cw | all-inference | 0.096 → 0.172 | **1.785** | **是** |
+| 3DIO Dat | H r0 | cc | all-inference | 0.111 → 0.095 | 0.859 | 否 |
+| 3DIO Dat | H r0 | sum | all-inference | 0.207 → 0.267 | **1.290** | **是**（被 cw 拉高） |
+| AIC Rsp / Snp | — | — | — | 无注入 | — | 未测，不是「无饥饿」 |
 
-- `lib_all_on` Dat0 last/first **0.763**（first 10.06 → last 8.81，slope −0.435）
-- `lib_all_on` Dat1 last/first **0.683**（first 8.05 → last 7.47，slope −0.407）
+对照：`none` 的 all-inference AIC Req/Dat 各方向 last/first 都在 1.51–3.70（starve=True）。`lib_all_on` 去掉了 AIC 斜坡；**3DIO Dat r0 cw 仍 last>first**。
 
-**`lib_all_on` 下游饥饿还在吗（逐环）：**
+### dest-shuffle 8 种子（`H-DEST-SHUFFLE`）与审计阈
 
-| Ring | Starve? | 数字 |
-|---|---|---|
-| top Req 0 | **YES** | uniform last/first 1.702（0.135→0.229）；4/4 (class,die) |
-| top Req 1 | **YES** | uniform last/first 2.479（0.115→0.240）；4/4 |
-| top Dat 0 | **NO** | all-inference last/first 0.763（10.06→8.81）；均匀 Dat=0 |
-| top Dat 1 | **NO** | all-inference last/first 0.683（8.05→7.47） |
-| top Rsp 0 / Rsp 1 | **NO** | AIC inject wait 0 |
-| top Snp 0 / Snp 1 | **NO** | AIC inject wait 0；本轮旋钮不走 Snp |
+口径（审计 §2.1，原文）：**有效 ⇔ |1 − r| > T_c，T_c = max(3·ε_c, 2%). ε_c = 该类在 P-os 下比值的最大半幅（kv 再与 P-seed 配对 sd 取大）。实测 T：kv 0.106、p2p 0.02、allreduce 0.02、allgather 0.096、RS 0.02、moe 0.092、mix_L 0.04、mix_S 0.02。**
 
-Req 环饥饿比 `none`（5.92 / 6.20）小，但仍是 last>first。Dat 绝对值高，但没有 last>first 斜坡。
+`SOC_SIM_DEST_SHUFFLE=1` 洗 uniform 目的表和集合 cell→HA / plan 序；关掉则保持已发表的确定性轨迹（标 **deterministic-reference**）。种子 `20260903,11,23,31,41,53,67,79`。Dump：`out/p0198_shuf8`；表 `tables/dest_shuffle_spread.csv`、`tables/dest_shuffle_rel_to_none.csv`。
+
+dest-shuffle 下 **超过 T 的旋钮**（mean rel to none，同种子）：
+
+| arm | class | mean rel [min,max] | T_c | call |
+|---|---|---|---|---|
+| `sub_rr` | p2p_act | 0.966 [0.931, 0.998] | 0.02 | **+** |
+| `lib_all_on` | p2p_act | 0.963 [0.927, 0.979] | 0.02 | **+** |
+
+其余 dest-shuffle 行都是 `~`（含 allreduce 0.984、RS 0.989、mix_L 0.989；|1−r| 未过 T）。确定性参照里签过的 AR/RS/mix_L 0.931/0.961/0.933 **在 dest-shuffle 下不再过阈**。kv / weight 仍不过 kv 的 T=0.106。
+
+### outstanding 16 / 128 / 512（FC 是否触发）
+
+`tables/outstanding_fc_os.csv`。`fc_blocked` = NI `m_injectFailCntAll − m_injectFailCntNoFlowCtrl`。
+
+| os | kv none | kv srcfc | kv exp_srcfc | kv lib_all_on | AR 四臂 |
+|---|---|---|---|---|---|
+| 16 | fc=0 / 1060.6 | 0 / 1060.6 | 0 / 1060.6 | 0 / 996.6 | 全部 fc=0 |
+| 128 | 0 / 1072.6 | **5** / 1072.6 | **45** / 1073.2 | **87** / 866.6 | 全部 fc=0 |
+| 512 | 0 / 1072.6 | **5** / 1072.6 | **45** / 1073.2 | **87** / 866.6 | 全部 fc=0（lib AR 5503 vs none 6695） |
+
+os=16 流控未触发（与审计一致）。os≥128 时 kv 的 srcfc / exp_srcfc / lib_all_on **FC 计数 > 0**。AR 到 512 仍 fc=0。
+
+### kv_decode ≠ weight_reread
+
+dest-shuffle 后两者不再是同一条命令：kv `txns_per_pair=1`、地址 `0x200000`、步长 1；weight `txns_per_pair=4`（**假设** `H-WEIGHT-SMOKE-SCALE`）、地址 `0x80000000`、步长 7（**假设** `H-WEIGHT-DEST-STRIDE`）。none 均值 956 ns vs 3448 ns；weight 7680 txn vs kv 1920。
+
+### `lib_all_on` leave-one-out（对照 = `sub_rr` ON）
+
+`tables/loo_vs_sub_rr.csv`。dest-shuffle 8 种子。过 T 的只有 **去掉 `sub_rr`**（变慢）：p2p 1.032、AR 1.024、RS 1.020。`loo_no_itag16` / `loo_no_iar` / `loo_no_exp_srcfc` 以及 `lib_all_on` 本身相对 `sub_rr` 全是 `~`。
 
 ### 一圈环时延（生成配置的 Link LAT 求和）
 
@@ -147,6 +181,7 @@ Req 环饥饿比 `none`（5.92 / 6.20）小，但仍是 last>first。Dat 绝对�
 | `sub_rr` | Rsp/Dat 子通道轮询 | `--sub-rr` | 是。默认 **off**（`Endpoint.h:72`）；off 时 `pick_sub` 永远走 sub 0，Dat1/Rsp1 空转。off 对照就是 `none` |
 | `iar_false` | 设备口 `insertAfterRemoval=false` | `--insert-after-removal off` | 是。已有 TOML 字段。SLLC/ChangeRing 因 `TPortConfig.cpp:61` 保持 true。on 对照是 `none` |
 | `lib_all_on` | 库开关全开，**未来卡的参照** | `--sub-rr` + `--fc-profile experiment_srcfc` + `--itag-threshold 16` + `--leaf-tag on` + `--insert-after-removal off` | 是。i-tag **16** 是 {8,16,32,64} 里种子均值 makespan 最低的（不是单一种子）。Uturn 默认 OFF。`sub_rr` 默认 OFF → Dat0 only。 |
+| `loo_no_subrr` / `loo_no_itag16` / `loo_no_iar` / `loo_no_exp_srcfc` | `lib_all_on` 每次去掉一个组件 | 见 `configs/baseline_loo_*.json` | 是。消融对照是 **`sub_rr` ON**，不是 `none` |
 
 配置文件：`configs/baseline_*.json`。
 

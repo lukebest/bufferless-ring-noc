@@ -1,19 +1,23 @@
 # P-0198 smoke tables
 
-Numbers are **smoke-only** (2 top dies, outstanding 16). Do not rank.
-Three inject seeds are listed in the jobs; they are identical
-(`H-SMOKE-SEED-DEAD`) and are not a confidence interval.
+Numbers are **smoke-only** (2 top dies). Do not rank.
+Deterministic 3-seed tables are a **labeled reference** (`H-SMOKE-SEED-DEAD`).
+Dest-shuffle 8-seed tables consume `inject_seed` (`H-DEST-SHUFFLE`).
 
 | file | contents |
 |---|---|
-| `inference_new_arms.csv` | new arms × inference classes; makespan / worst / p99 vs `none` |
-| `inference_new_arms.md` | same table, PR/README format |
-| `inject_wait_by_cs.csv` | per-CS mean wait (all new arms, seed 20260903, both top dies) |
-| `inject_wait_none_vs_liball_kv_decode.csv` | same, `none` vs `lib_all_on` on `kv_decode` only |
-| `inject_wait_ring_summary.csv` | per-ring first/last/ratio/slope/p99-of-CS-means |
-| `inject_wait_gradient_oneline.csv` | one row per arm×pool×channel×ring; starvation call |
-| `one_lap_times.csv` | sum of generated `Link … LAT` fields vs director 42 / 72–76 / 132/148/152 |
+| `inference_new_arms.csv` | deterministic new arms × inference; makespan / worst / p99 vs `none` |
+| `inject_wait_pooled.csv` | mean-then-ratio first/last; ∞ and 0/0 columns; cc/cw/sum; aic/ha/dio |
+| `lib_all_on_starvation.csv` | lib_all_on slice of the pooled table |
+| `dest_shuffle_spread.csv` | 8-seed mean/sd/min/max makespan + deterministic reference |
+| `dest_shuffle_rel_to_none.csv` | dest-shuffle mean rel to none; audit T call |
+| `loo_vs_sub_rr.csv` | leave-one-out vs sub_rr ON |
+| `outstanding_fc_os.csv` | outstanding 16/128/512 + `fc_blocked` |
+| `inject_wait_by_cs.csv` | older per-CS AIC-only dump (deterministic reference) |
+| `inject_wait_ring_summary.csv` | older ratio-of-ratios table (superseded by `pool.py`) |
+| `one_lap_times.csv` | sum of generated Link LAT fields |
 
-Wait = `m_inputFailCntList / m_niInputCnt` via `../inject_wait.py`.
-`p99_of_cs_means` is the 99th percentile of the 10 CS-mean waits on that
-ring. Per-attempt p99 is not in `core_ring_counts.csv`.
+Wait = blocked cycles per successful injection (`wait_cc` / `wait_cw`).
+`wait_ratio_cc_plus_cw` is (cc+cw)/succ, a ratio, not cycles.
+`cs_mean_second_largest` is the 2nd-largest CS mean (not a per-attempt p99).
+Pooling is `mean(last)/mean(first)` in `../pool.py`.
