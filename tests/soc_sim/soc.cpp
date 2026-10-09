@@ -28,6 +28,7 @@
 #include <set>
 #include <sstream>
 #include <thread>
+#include <tuple>
 
 namespace soc_sim {
 using totem_v2_chi_ring::TMultiRing;
@@ -36,6 +37,8 @@ using totem_v2_chi_ring::TNetworkInterface;
 using totem_v2_chi_ring::TNetworkInterfaceBase;
 using totem_v2_chi_ring::UP_DIRECTION;
 using totem_v2_chi_ring::DOWN_DIRECTION;
+using totem_v2_chi_ring::UP_PORT;
+using totem_v2_chi_ring::DOWN_PORT;
 using totem_v2_chi_ring::CC_DIRECTION;
 using totem_v2_chi_ring::CW_DIRECTION;
 
@@ -244,7 +247,7 @@ void Soc::dump_ring_counts() {
     const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
     std::filesystem::create_directories(text_dir);
     std::ofstream detail(text_dir + "/core_ring_counts.csv");
-    detail << "role,core,port,raw,ring,channel,sub,inject_succ,inject_attempt,inject_fail,"
+    detail << "role,core,port,raw,ring,cs,channel,sub,inject_succ,inject_attempt,inject_fail,"
               "fc_blocked,eject_succ,eject_fail,inject_fail_cc,inject_fail_cw,local\n";
     std::ofstream summary(text_dir + "/core_ring_summary.csv");
     summary << "core,inject_succ,inject_attempt,inject_fail,fc_blocked,eject_succ,eject_fail,tx_req,tx_dat,rx_rsp,rx_dat\n";
@@ -262,13 +265,6 @@ void Soc::dump_ring_counts() {
             if (ep->role != EndpointRole::Aic && ep->role != EndpointRole::Coc &&
                 ep->role != EndpointRole::Ha && ep->role != EndpointRole::Dio)
                 continue;
-            uint32_t ring_id = 0, cs_id = 0;
-            try {
-                ring_id = die->ring->getRingIdFromPortId(ep->encoded_port);
-                cs_id = die->ring->getCsIdFromPortId(ep->encoded_port);
-            } catch (...) {
-                continue;
-            }
             const char* role = "other";
             if (ep->role == EndpointRole::Aic) role = "aic";
             else if (ep->role == EndpointRole::Coc) role = "coc";
@@ -281,11 +277,33 @@ void Soc::dump_ring_counts() {
                 core = static_cast<int>(ep->raw_port - 0x200);
             else if (ep->role == EndpointRole::Dio)
                 core = static_cast<int>(ep->raw_port);
-            const int local =
-                (ep->role == EndpointRole::Dio &&
-                 die->type == soc_platform::DIE_TYPE::AI_TOP_DIE)
-                    ? DOWN_DIRECTION
-                    : UP_DIRECTION;
+            // Every (ring,cs,local) from manyring. 1x2 3DIO has two rings;
+            // getRingIdFromPortId only returns the first. Do not walk both
+            // locals: AIC UP and 3DIO DOWN can share a CS.
+            std::vector<std::tuple<uint32_t, uint32_t, int>> slots;
+            auto pit = die->ring->m_portIdToChiId.find(ep->encoded_port);
+            if (pit != die->ring->m_portIdToChiId.end()) {
+                const auto& v = pit->second;
+                for (size_t i = 0; i + 2 < v.size(); i += 3) {
+                    uint32_t ring = v[i];
+                    uint32_t cs = v[i + 1];
+                    uint32_t port_id = v[i + 2];
+                    int local = (port_id == DOWN_PORT) ? DOWN_DIRECTION : UP_DIRECTION;
+                    std::tuple<uint32_t, uint32_t, int> slot{ring, cs, local};
+                    if (std::find(slots.begin(), slots.end(), slot) == slots.end())
+                        slots.push_back(slot);
+                }
+            }
+            if (slots.empty()) {
+                try {
+                    slots.emplace_back(die->ring->getRingIdFromPortId(ep->encoded_port),
+                                       die->ring->getCsIdFromPortId(ep->encoded_port),
+                                       UP_DIRECTION);
+                } catch (...) {
+                    continue;
+                }
+            }
+            for (auto [ring_id, cs_id, local] : slots) {
             const char* local_name = (local == DOWN_DIRECTION) ? "down" : "up";
             for (auto* ring : die->ring->m_ringList) {
                 if (ring->m_ringId != ring_id) continue;
@@ -325,7 +343,8 @@ void Soc::dump_ring_counts() {
                             }
                         }
                         detail << role << ',' << (core < 0 ? -1 : core) << ',' << ep->encoded_port << ','
-                               << ep->raw_port << ',' << ring_id << ',' << ch << ',' << net->m_subChannel
+                               << ep->raw_port << ',' << ring_id << ',' << cs_id << ',' << ch << ','
+                               << net->m_subChannel
                                << ',' << inj_s << ',' << att << ',' << inj_f << ',' << fcb << ','
                                << ej_s << ',' << ej_f << ',' << fail_cc << ',' << fail_cw << ','
                                << local_name << '\n';
@@ -339,6 +358,7 @@ void Soc::dump_ring_counts() {
                         }
                     }
                 }
+            }
             }
             if (core >= 0 && core < 10) {
                 cores[core].tx_req += ep->tx_req;

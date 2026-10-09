@@ -37,7 +37,8 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 | HA per bottom | 96 | `TDaw.h++:26` `kHaCount`; `docs/bottom_manyring.csv` ConnectDev HA | doc |
 | HA per partition | 6 | `TDaw.h++:27` `kHaPerPartition` | inference (used at `TDaw.h++:164`) |
 | HA partitions | 16 (`96/6`) | `TDaw.h++:164` `ha_raw / kHaPerPartition`; `gen_config.py:40` “all 16 rows” | inference |
-| Top 3DIO ports / die | 8 (`0x50–0x57`) | `TDaw.h++:24` `kTop3dioPerDie`; `gen_config.py:364-371`; `docs/topology.md:80-83` | doc |
+| Top 3DIO ports / die | 8 (`0x50–0x57`) | `TDaw.h++:24` `kTop3dioPerDie`; `docs/topology.md:80-83` | doc |
+| Top 3DIO ConnectDev | **candidate, not a silent pick**. Doc is contradictory: `docs/noc_setup.md:436` (7.2) says no top ConnectDev; `docs/topology.md:80` lists `0x50–0x57`; `docs/noc_setup.md:137` says devices hang UP. `TMultiRing.cpp:527-529` asserts if the port is missing; `TCrossStation.cpp:181` asserts a second UP on the same CS; `TBridge.cpp:502` asserts if dst 3DIO is not in the router. `--top-3dio-place` selects a candidate (`gen_config.py` `TOP_3DIO_PLACES`); all bootable candidates are run. The old silent hang (1×2 DOWN on AIC CS `0,2,4,6,8,11,13,15`) is `aic_down_1x2`, still a candidate, no longer the default assumption. | inference / model-forced |
 | Bottom 3DIO idx | 48 idx × 2 ports | `TDaw.h++:25` `kBottom3dioCount`; `gen_config.py:38`; `docs/bottom_manyring.csv` | inference vs `docs/topology.md:136` “48 ports” / `docs/noc_setup.md:283` “64” — conflict `gen_config.py:617,619` |
 | Smoke `--top-dies` | 2 | `workloads/p0198-llm-noc/generate.py:99` `top_dies: 2` | code (smoke bbox; envelope is 12) |
 | Smoke `--inject-seed` | passed, unused | `generate.py:105,179-180`; `run_soc.py:257-258`; `TrafficGen.h:82,166`. Consumed only if `open_loop` or `hotspot_frac>0` (`TrafficGen.h:410-411,460`). | code (`H-SMOKE-SEED-DEAD`) |

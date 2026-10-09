@@ -1,22 +1,31 @@
 #!/usr/bin/env python3
-"""Committed pooling for inject-wait gradients (sign-off audit §6.1).
+"""Committed pooling for inject-wait gradients (r2 wrap-up).
 
-Pool rule: **mean-then-ratio**.
-    last_over_first = mean(last_wait) / mean(first_wait)
-among samples with succ>0 at both ends. Never fold ∞ or 0/0 into that mean.
+Pool rule: **mean-then-ratio**, per die and per ring.
+    R_cw = mean(downstream) / mean(upstream) with downstream = last (high CS)
+    R_cc = mean(downstream) / mean(upstream) with downstream = first (low CS)
 
-Wait metric: blocked cycles per successful injection
-    wait_dir = inject_fail_<dir> / inject_succ
-for dir in {cc, cw}. The summed (cc+cw) figure is a *ratio* of
-cycle×direction events per success, labeled `wait_ratio_cc_plus_cw`, not cycles.
+Library direction (verified TNetwork.cpp:83-106):
+    Node_list is 0..N-1 in CS order.
+    CC neighbour = previous node (lower CS); CW neighbour = next node (higher CS).
+    So cw = toward higher CS, downstream = last.
+       cc = toward lower CS, downstream = first.
 
-p99 is not measured per injection (the dump has no per-attempt distribution).
-`cs_mean_second_largest` = the 2nd-largest of the 10 CS means on that ring
-(same index as inject_wait.percentile(..., 99) on n=10: i=int(0.99*9)=8).
+3DIO is exported as two halves: dio_top (top-die 0x50-0x57) and
+dio_bot (bottom-die 0x100+). They are never in the same pool.
 
-kv_decode and weight_reread are distinct loads after H-WEIGHT-SMOKE-SCALE;
-this script does not alias them. Older identical-command dumps should be
-deduped by the caller (pass --dedupe-kv-weight).
+Old mixed-pool finding '3DIO Dat H r0 cw 1.785' (raw-as-CS, top+bottom
+folded, last/first on both dirs) maps to:
+    dio_top Dat ring0 cw   (unmixed was 1.450; library dir unchanged for cw)
+    dio_bot Dat H-ring0 cw (contaminant; physical CS, not raw)
+See OLD_3DIO_1785_MAP.
+
+Starvation line (audit r2 §2.1; all four required):
+    S0  one die and one ring; both ends finite
+    S1  R − 3·SE > 1.10 and R_s > 1 in ≥7/8 seeds (SE = seed bootstrap 5000)
+    S2  downstream ≥ 1.0 blocked cycle/injection
+    S3  downstream − upstream ≥ 0.5
+S3 in the user wrap-up is the Δ clause of audit S2; kept as its own flag.
 """
 from __future__ import annotations
 
@@ -24,6 +33,8 @@ import argparse
 import csv
 import json
 import math
+import random
+import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -40,7 +51,6 @@ INFER = {
 }
 
 # Audit §2.1: 有效 ⇔ |1−r| > T_c, T_c = max(3·ε_c, 2%).
-# Quoted measured T from the attached sign-off audit.
 AUDIT_T = {
     "kv_decode": 0.106,
     "weight_reread": 0.106,
@@ -59,6 +69,26 @@ AUDIT_T_QUOTE = (
     "RS 0.02、moe 0.092、mix_L 0.04、mix_S 0.02。"
 )
 
+# TNetwork.cpp:83-106 — CC = previous node, CW = next node on Node_list.
+LIB_DIR = {
+    "cw": "toward higher CS; downstream = last",
+    "cc": "toward lower CS; downstream = first",
+}
+
+OLD_3DIO_1785_MAP = (
+    "old '3DIO Dat H r0 cw 1.785' (mixed top+bottom, raw-as-CS, last/first) "
+    "→ dio_top Dat ring0 cw (unmixed 1.450; library cw still last/first) "
+    "+ dio_bot Dat H-ring0 cw (contaminant). "
+    "cc on that mixed row was last/first (flipped); library cc is first/last."
+)
+
+N_BOOT = 5000
+BOOT_SEED = 20260903
+S1_FLOOR = 1.10
+S2_DOWN = 1.0
+S3_DELTA = 0.5
+S1_SEEDS = 7
+
 
 def mean(xs):
     xs = [x for x in xs if x is not None and math.isfinite(x)]
@@ -67,9 +97,9 @@ def mean(xs):
 
 def ckey(r):
     lab = r.get("label") or ""
-    if lab.endswith("_large"):
+    if lab.endswith("_large") or "_large_" in lab:
         return r["class"] + "_large"
-    if lab.endswith("_small"):
+    if lab.endswith("_small") or "_small_" in lab:
         return r["class"] + "_small"
     return r["class"]
 
@@ -80,7 +110,8 @@ def load_results(paths):
         data = json.loads(Path(p).read_text())
         for r in data.get("results") or []:
             key = (r.get("baseline"), ckey(r), r.get("seed"), r.get("label"),
-                   r.get("outstanding"), r.get("dest_shuffle"))
+                   r.get("outstanding"), r.get("dest_shuffle"),
+                   r.get("top_3dio_place"))
             if key in seen:
                 continue
             seen.add(key)
@@ -98,14 +129,104 @@ def classify_end(succ, fail):
     return "finite"
 
 
-def pool_gradients(summaries, *, pool="all_inference", direction="sum",
-                   roles=("aic",), dedupe_kv_weight=False):
-    """Mean-then-ratio over (class, seed, die) samples.
+def half_means(cs_ids, waits):
+    """Low-CS half and high-CS half. Odd count: drop the middle CS."""
+    pairs = [(c, w) for c, w in zip(cs_ids or [], waits or [])
+             if w is not None and math.isfinite(w)]
+    if len(pairs) < 2:
+        return None, None
+    pairs.sort()
+    n = len(pairs)
+    mid = n // 2
+    if n % 2 == 1:
+        lo = [w for _, w in pairs[:mid]]
+        hi = [w for _, w in pairs[mid + 1:]]
+    else:
+        lo = [w for _, w in pairs[:mid]]
+        hi = [w for _, w in pairs[mid:]]
+    return mean(lo), mean(hi)
 
-    direction: 'cc' | 'cw' | 'sum'
-    Each summary is inject_wait.analyze_run output.
+
+def oriented(g, direction, metric="end"):
+    """Return (upstream, downstream) using library CC/CW.
+
+    metric='end': first CS / last CS.
+    metric='half': low-CS half / high-CS half.
     """
-    samples = defaultdict(list)  # (channel, ring) -> list of rec
+    if direction == "cw":
+        if metric == "half":
+            lo, hi = half_means(g.get("cs_order"), g.get("wait"))
+            return lo, hi
+        return g.get("first_wait"), g.get("last_wait")
+    if direction == "cc":
+        if metric == "half":
+            lo, hi = half_means(g.get("cs_order"), g.get("wait"))
+            return hi, lo
+        return g.get("last_wait"), g.get("first_wait")
+    return None, None
+
+
+def _ratio(up, down):
+    if up is None or down is None:
+        return None
+    if up > 0:
+        return down / up
+    if down > 0:
+        return math.inf
+    return 0.0
+
+
+def bootstrap_se(seed_pairs, n_boot=N_BOOT, rng_seed=BOOT_SEED):
+    """SE of mean-then-ratio by resampling seeds. seed_pairs: {seed: [(up,down),...]}."""
+    seeds = [s for s, xs in seed_pairs.items() if xs]
+    if len(seeds) < 2:
+        return None, None, None
+    rng = random.Random(rng_seed)
+    rs = []
+    for _ in range(n_boot):
+        draw = [rng.choice(seeds) for _ in seeds]
+        ups, downs = [], []
+        for s in draw:
+            for u, d in seed_pairs[s]:
+                ups.append(u)
+                downs.append(d)
+        mu, md = mean(ups), mean(downs)
+        r = _ratio(mu, md)
+        if r is not None and math.isfinite(r):
+            rs.append(r)
+    if len(rs) < 2:
+        return None, None, None
+    se = statistics.pstdev(rs)
+    lo = statistics.quantiles(rs, n=40)[0]  # 2.5%
+    hi = statistics.quantiles(rs, n=40)[-1]  # 97.5%
+    return se, lo, hi
+
+
+def t_ci(xs):
+    """t-distribution 95% CI of the mean. n=8 → df=7, t=2.365."""
+    xs = [x for x in xs if x is not None and math.isfinite(x)]
+    if not xs:
+        return None, None, None
+    m = statistics.mean(xs)
+    if len(xs) < 2:
+        return m, None, None
+    sd = statistics.stdev(xs)
+    tcrit = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571,
+             6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262}
+    t = tcrit.get(len(xs) - 1, 1.96)
+    half = t * sd / math.sqrt(len(xs))
+    return m, m - half, m + half
+
+
+def pool_gradients(summaries, *, pool="all_inference", direction="cw",
+                   roles=("aic",), dedupe_kv_weight=False, metric="end"):
+    """Mean-then-ratio over (class, seed) samples, keyed by die×ring.
+
+    direction: 'cc' | 'cw'  (sum has no single downstream; skipped for starve)
+    roles: aic / ha / dio_top / dio_bot / dio
+    metric: 'end' | 'half'
+    """
+    samples = defaultdict(list)  # (channel, die, ring) -> list of rec
     for s in summaries:
         cls = s.get("class")
         if pool == "uniform" and cls not in UNIFORM:
@@ -115,55 +236,89 @@ def pool_gradients(summaries, *, pool="all_inference", direction="sum",
         if dedupe_kv_weight and cls == "weight_reread":
             continue
         for g in s.get("gradients") or []:
-            if g.get("role") not in roles:
+            role = g.get("role")
+            if role not in roles:
                 continue
             if g.get("direction") != direction:
                 continue
-            key = (g["channel"], int(g["ring"]))
-            samples[key].append(g)
+            if g.get("end_class") != "finite":
+                continue
+            up, down = oriented(g, direction, metric=metric)
+            if up is None or down is None:
+                continue
+            rec = dict(g)
+            rec["upstream"] = up
+            rec["downstream"] = down
+            rec["class"] = cls
+            rec["seed"] = s.get("seed")
+            rec["baseline"] = s.get("baseline")
+            samples[(g["channel"], int(g["die"]), int(g["ring"]))].append(rec)
 
     out = []
-    for (ch, ring), xs in sorted(samples.items()):
-        firsts, lasts = [], []
-        n_inf = n_00 = n_fin = 0
-        for g in xs:
-            tag = g.get("end_class") or "finite"
-            if tag == "inf":
-                n_inf += 1
-                continue
-            if tag == "zero_over_zero":
-                n_00 += 1
-                continue
-            n_fin += 1
-            if g.get("first_wait") is not None:
-                firsts.append(float(g["first_wait"]))
-            if g.get("last_wait") is not None:
-                lasts.append(float(g["last_wait"]))
-        mf, ml = mean(firsts), mean(lasts)
-        ratio = None
-        if mf is not None and ml is not None:
-            if mf > 0:
-                ratio = ml / mf
-            elif ml > 0:
-                ratio = math.inf
-            else:
-                ratio = 0.0
-        starve = None
-        if ratio is not None and math.isfinite(ratio):
-            starve = bool(ml is not None and ml >= 0.05 and ratio >= 1.2)
+    for (ch, die, ring), xs in sorted(samples.items()):
+        ups = [float(x["upstream"]) for x in xs]
+        downs = [float(x["downstream"]) for x in xs]
+        mu, md = mean(ups), mean(downs)
+        ratio = _ratio(mu, md)
+        seed_pairs = defaultdict(list)
+        for x in xs:
+            seed_pairs[x.get("seed")].append((float(x["upstream"]),
+                                              float(x["downstream"])))
+        se, ci_lo, ci_hi = bootstrap_se(seed_pairs)
+        seed_rs = []
+        for seed, pairs in sorted(seed_pairs.items()):
+            su = mean([p[0] for p in pairs])
+            sdn = mean([p[1] for p in pairs])
+            rs = _ratio(su, sdn)
+            if rs is not None and math.isfinite(rs):
+                seed_rs.append(rs)
+        n_gt1 = sum(1 for r in seed_rs if r > 1)
+        r_minus_3se = None
+        if ratio is not None and math.isfinite(ratio) and se is not None:
+            r_minus_3se = ratio - 3.0 * se
+        s0 = True  # this key is already one die × one ring; both ends finite
+        s1 = bool(
+            ratio is not None and math.isfinite(ratio)
+            and r_minus_3se is not None and r_minus_3se > S1_FLOOR
+            and n_gt1 >= S1_SEEDS
+        )
+        s2 = bool(md is not None and md >= S2_DOWN)
+        s3 = bool(md is not None and mu is not None and (md - mu) >= S3_DELTA)
+        starve = bool(s0 and s1 and s2 and s3)
+        dkind = xs[0].get("die_kind") or iw.die_kind(die)
         out.append({
-            "pool": pool, "channel": ch, "ring": ring, "direction": direction,
+            "pool": pool, "channel": ch, "die": die, "die_kind": dkind,
+            "ring": ring, "direction": direction, "metric": metric,
             "roles": ",".join(roles),
-            "n_samples": len(xs), "n_finite": n_fin,
-            "n_inf": n_inf, "n_zero_over_zero": n_00,
-            "mean_first": None if mf is None else round(mf, 6),
-            "mean_last": None if ml is None else round(ml, 6),
+            "n_samples": len(xs), "n_finite": len(xs),
+            "n_inf": 0, "n_zero_over_zero": 0,
+            "n_seeds": len(seed_rs),
+            "mean_upstream": None if mu is None else round(mu, 6),
+            "mean_downstream": None if md is None else round(md, 6),
+            "mean_first": None if mu is None else round(mu, 6),
+            "mean_last": None if md is None else round(md, 6),
+            "R": (
+                None if ratio is None else
+                ("inf" if ratio == math.inf else round(ratio, 6))
+            ),
             "last_over_first": (
                 None if ratio is None else
                 ("inf" if ratio == math.inf else round(ratio, 6))
             ),
-            "starve_last_gt_first": starve,
-            "note": "mean-then-ratio; ∞ and 0/0 not folded into the mean",
+            "R_minus_3SE": None if r_minus_3se is None else round(r_minus_3se, 6),
+            "SE": None if se is None else round(se, 6),
+            "R_ci95_lo": None if ci_lo is None else round(ci_lo, 6),
+            "R_ci95_hi": None if ci_hi is None else round(ci_hi, 6),
+            "seeds_R_gt1": n_gt1,
+            "seed_R_min": None if not seed_rs else round(min(seed_rs), 6),
+            "seed_R_max": None if not seed_rs else round(max(seed_rs), 6),
+            "S0": s0, "S1": s1, "S2": s2, "S3": s3,
+            "starve": starve,
+            "lib_dir": LIB_DIR.get(direction, ""),
+            "note": (
+                "mean-then-ratio; per die×ring; library dir; "
+                "∞ and 0/0 dropped; both ends required"
+            ),
         })
     return out
 
@@ -188,9 +343,10 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     rows = load_results(args.smoke_json)
     print("AUDIT_T:", AUDIT_T_QUOTE)
+    print("LIB_DIR:", LIB_DIR)
+    print("OLD_3DIO_1785_MAP:", OLD_3DIO_1785_MAP)
     print("loaded", len(rows), "result rows")
 
-    # Re-analyze each run so new dumps get cc/cw + HA/Dio.
     by_arm = defaultdict(list)
     for r in rows:
         out = r.get("output")
@@ -204,19 +360,26 @@ def main():
         summary["class"] = ckey(r)
         summary["baseline"] = r.get("baseline")
         summary["seed"] = r.get("seed")
-        by_arm[r.get("baseline")].append(summary)
+        summary["top_3dio_place"] = r.get("top_3dio_place")
+        summary["outstanding"] = r.get("outstanding")
+        by_arm[(r.get("baseline"), r.get("top_3dio_place"),
+                r.get("outstanding"))].append(summary)
 
     pool_rows = []
-    for arm, sums in sorted(by_arm.items()):
+    for (arm, place, os_), sums in sorted(by_arm.items(), key=lambda x: str(x[0])):
         for pool in ("uniform", "all_inference"):
-            for direction in ("cc", "cw", "sum"):
-                for roles in (("aic",), ("ha",), ("dio",), ("aic", "ha")):
-                    recs = pool_gradients(
-                        sums, pool=pool, direction=direction, roles=roles,
-                        dedupe_kv_weight=args.dedupe_kv_weight)
-                    for rec in recs:
-                        rec["arm"] = arm
-                        pool_rows.append(rec)
+            for direction in ("cc", "cw"):
+                for roles in (("aic",), ("ha",), ("dio_top",), ("dio_bot")):
+                    for metric in ("end", "half"):
+                        recs = pool_gradients(
+                            sums, pool=pool, direction=direction, roles=roles,
+                            dedupe_kv_weight=args.dedupe_kv_weight,
+                            metric=metric)
+                        for rec in recs:
+                            rec["arm"] = arm
+                            rec["top_3dio_place"] = place
+                            rec["outstanding"] = os_
+                            pool_rows.append(rec)
 
     path = args.out / "inject_wait_pooled.csv"
     if pool_rows:
@@ -226,20 +389,32 @@ def main():
             w.writerows(pool_rows)
         print("wrote", path, "rows", len(pool_rows))
 
-    # Print lib_all_on vs none, aic, mean-then-ratio, cc/cw/sum.
-    print("\n## lib_all_on starvation (mean-then-ratio; ∞/0/0 excluded from mean)")
-    for arm in ("none", "lib_all_on", "sub_rr"):
-        for rec in pool_rows:
-            if rec["arm"] != arm:
-                continue
-            if rec["roles"] != "aic":
-                continue
-            if rec["channel"] not in ("req", "dat"):
-                continue
-            print(f"  {arm:12} {rec['pool']:14} {rec['channel']} r{rec['ring']} "
-                  f"{rec['direction']:3} first={rec['mean_first']} last={rec['mean_last']} "
-                  f"l/f={rec['last_over_first']} starve={rec['starve_last_gt_first']} "
-                  f"n_fin={rec['n_finite']} inf={rec['n_inf']} 0/0={rec['n_zero_over_zero']}")
+    starve_path = args.out / "lib_all_on_starvation.csv"
+    starve_rows = [r for r in pool_rows if r.get("starve")]
+    if starve_rows:
+        with starve_path.open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(starve_rows[0].keys()))
+            w.writeheader()
+            w.writerows(starve_rows)
+        print("wrote", starve_path, "rows", len(starve_rows))
+
+    print("\n## starve line (S0∧S1∧S2∧S3); library dir; per die×ring")
+    for rec in pool_rows:
+        if rec.get("channel") not in ("req", "dat"):
+            continue
+        if rec.get("starve") or (
+                rec.get("roles") == "dio_top" and rec.get("channel") == "dat"
+                and rec.get("ring") == 0 and rec.get("direction") == "cc"):
+            print(
+                f"  starve={rec['starve']} {rec['arm']} os={rec['outstanding']} "
+                f"{rec['top_3dio_place']} {rec['roles']} die{rec['die']} "
+                f"{rec['die_kind']} r{rec['ring']} {rec['channel']} "
+                f"{rec['direction']} {rec['metric']} "
+                f"up={rec['mean_upstream']} down={rec['mean_downstream']} "
+                f"R={rec['R']} R-3SE={rec['R_minus_3SE']} "
+                f"seeds={rec['seeds_R_gt1']}/{rec['n_seeds']} "
+                f"S0={rec['S0']} S1={rec['S1']} S2={rec['S2']} S3={rec['S3']}"
+            )
 
 
 if __name__ == "__main__":

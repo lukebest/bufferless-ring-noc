@@ -40,7 +40,7 @@ ASSUMPTIONS = [
     "HA partition to 3DIO uses all 16 rows of daw.cfg 3dio_port_by_HApartitionId, including 3DioPortIdx. Every HA-to-3DIO return path is then 0-hop or 1-hop V-to-H.",
     "Traffic targets all 96 HAs. daw.cfg HA DAW entries skip 0x20b and 0x25a (94 per bottom); the manyring and partition map include them.",
     "Network_parameter12-19 Special_Routing and Change_Ring_*_Slot lines are commented out in the source, and reservedChangeRingSlot is false on every bottom ring.",
-    "noc_setup.md 7.2 says the top die has no 3DIO ConnectDev. connectDevice asserts if the port is missing, so 0x50-0x57 are hung 1x2 DOWN on AIC CS 0,2,4,6,8,11,13,15. Those CS already have an AIC UP port; a DOWN-only CS null-dereferences in TCsHighWay::tryLocalToWay.",
+    "Top 3DIO ConnectDev is a candidate, not a silent pick. noc_setup.md:436 (7.2) says top has no 3DIO ConnectDev; topology.md:80 lists ports 0x50-0x57; noc_setup.md:137 says devices hang UP. TMultiRing.cpp:527-529 asserts if the port is missing. --top-3dio-place selects a candidate; all bootable candidates are run.",
     "noc_setup.md lists 10 AIC x 2 ports. topology.md and hardware_setup.md say 24 AI cores per die but give no port table. The ConnectDev table is used.",
     "Top AIC/COC ports are share-only (singleSplitEn and doubleSplitEn false), matching the real bottom HA/3DIO files. SLLC ports use the same setting.",
     "Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency.",
@@ -331,8 +331,81 @@ def uturn_connect_line(n, occupied):
     return "UturnConnect " + " ".join(f"CS {i}" for i in free)
 
 
+# Top 3DIO candidates. Doc is ambiguous / incomplete: noc_setup.md:436 says
+# no ConnectDev; topology.md:80 lists 0x50-0x57; noc_setup.md:137 says UP.
+# The removed workaround hung 1x2 DOWN on AIC CS (old ASSUMPTIONS[9]).
+# Do not silently pick — probe every complete 8-port candidate.
+TOP_3DIO_PLACES = (
+    "none",            # noc_setup.md:436 — TBridge.cpp:502 (dstPort missing)
+    "aic_up_1x1",      # noc_setup.md:123-126 + :137 UP — TCrossStation.cpp:181 (AIC already UP)
+    "aic_up_1x2",      # same, 1x2 — TCrossStation.cpp:181
+    "coc_up_1x1",      # noc_setup.md:133-135 + :137 UP — TCrossStation.cpp:181 (COC already UP)
+    "reserved_up_1x2", # noc_setup.md:90 CS 9/10/20; only 3 of 8 — TBridge.cpp:502
+    "aic_down_1x1",    # opposite local on AIC CS (model-forced; :137 UP asserts)
+    "aic_down_1x2",    # old workaround, still a candidate (not a silent default)
+    "coc_down_1x1",    # opposite local on COC CS
+    "coc_down_1x2",
+)
+
+
+def top_3dio_connects(place: str, dio_toml: str):
+    """Return (lines, ports, note). Cite file:line for every CS used."""
+    aic_cs = [0, 2, 4, 6, 8, 11, 13, 15]  # noc_setup.md:123-124
+    coc_cs = [1, 3, 5, 7, 12, 14, 16, 18]  # noc_setup.md:133-134
+    reserved = [9, 10, 20]  # noc_setup.md:90 RBIST/MN/DISP
+    ports = list(range(0x50, 0x58))  # topology.md:80-94
+    if place == "none":
+        return [], [], "noc_setup.md:436 no ConnectDev"
+    if place == "aic_up_1x1":
+        lines = []
+        for i, port in enumerate(ports):
+            ring = 0 if i < 4 else 1
+            cs = aic_cs[i % 4]  # ring0: CS 0,2,4,6; ring1: CS 0,2,4,6
+            lines.append(connect_1x1("3DIO", port, ring, cs, "UP", dio_toml))
+        return lines, ports, "noc_setup.md:123-124 AIC CS + :137 UP; 1x1 (4/ring)"
+    if place == "aic_up_1x2":
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "UP", 1, cs, "UP", dio_toml)
+                 for i, cs in enumerate(aic_cs)]
+        return lines, ports, "noc_setup.md:123-124 AIC CS + :137 UP; 1x2 both rings"
+    if place == "coc_up_1x1":
+        lines = []
+        for i, port in enumerate(ports):
+            ring = 0 if i < 4 else 1
+            cs = coc_cs[i % 4]
+            lines.append(connect_1x1("3DIO", port, ring, cs, "UP", dio_toml))
+        return lines, ports, "noc_setup.md:133-134 COC CS + :137 UP; 1x1 (4/ring)"
+    if place == "reserved_up_1x2":
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "UP", 1, cs, "UP", dio_toml)
+                 for i, cs in enumerate(reserved)]
+        return lines, ports[:3], "noc_setup.md:90 CS 9/10/20 UP 1x2; only 3 of 8 ports"
+    if place == "aic_down_1x1":
+        lines = []
+        for i, port in enumerate(ports):
+            ring = 0 if i < 4 else 1
+            cs = aic_cs[i % 4]
+            lines.append(connect_1x1("3DIO", port, ring, cs, "DOWN", dio_toml))
+        return lines, ports, "DOWN on AIC CS (TCrossStation.cpp:181 forbids second UP)"
+    if place == "aic_down_1x2":
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio_toml)
+                 for i, cs in enumerate(aic_cs)]
+        return lines, ports, "DOWN 1x2 on AIC CS (removed silent default; still a candidate)"
+    if place == "coc_down_1x1":
+        lines = []
+        for i, port in enumerate(ports):
+            ring = 0 if i < 4 else 1
+            cs = coc_cs[i % 4]
+            lines.append(connect_1x1("3DIO", port, ring, cs, "DOWN", dio_toml))
+        return lines, ports, "DOWN on COC CS (TCrossStation.cpp:181 forbids second UP)"
+    if place == "coc_down_1x2":
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio_toml)
+                 for i, cs in enumerate(coc_cs)]
+        return lines, ports, "DOWN 1x2 on COC CS"
+    raise ValueError("unknown --top-3dio-place " + place)
+
+
 def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None,
-                 itag_threshold=64, uturn=False, leaf_tag=True, insert_after_removal=True):
+                 itag_threshold=64, uturn=False, leaf_tag=True, insert_after_removal=True,
+                 dio_place="aic_up_1x1"):
     cfg = out / "parameter_AI_top" / "ring_cfg"
     write_port_tomls(cfg, itag, itag_threshold=itag_threshold,
                      insert_after_removal=insert_after_removal)
@@ -363,12 +436,8 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
         lines.append(connect_1x1("COC", port, ring, cs, "UP", coc))
     for g in range(8):
         lines.append(f"portIdGroup {g}  {hex_port(0x40 + 2 * g)} {hex_port(0x41 + 2 * g)}")
-    # Inference: DOWN on AIC CS so the CS is not DOWN-only. See ASSUMPTIONS.
-    dio_cs = [0, 2, 4, 6, 8, 11, 13, 15]
-    dio_ports = []
-    for i, cs in enumerate(dio_cs):
-        lines.append(connect_1x2("3DIO", 0x50 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio))
-        dio_ports.append(0x50 + i)
+    dio_lines, dio_ports, dio_note = top_3dio_connects(dio_place, dio)
+    lines.extend(dio_lines)
     write(cfg / "manyring.csv", "\n".join(lines))
 
     write(cfg / "Network_parameter_common.csv", "\n".join([
@@ -419,6 +488,7 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
                 dat_lines.append("etagUarch true")
         write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat_lines))
     return {"aic": sorted(aic_map), "coc": sorted(coc_map), "3dio": dio_ports,
+            "3dio_place": dio_place, "3dio_note": dio_note,
             "flowCtrl_En_req": flow_req,
             "itag_threshold": itag_threshold,
             "leaf_tag": bool(leaf_tag),
@@ -558,6 +628,8 @@ def main():
                         help="top-die Dat sta/dyn leaf tags (noc_setup.md 3.2; default on)")
     parser.add_argument("--insert-after-removal", choices=("on", "off"), default="on",
                         help="device-port insertAfterRemoval (AIC/COC/HA/3DIO); SLLC/ChangeRing stay on")
+    parser.add_argument("--top-3dio-place", choices=TOP_3DIO_PLACES, default="aic_up_1x1",
+                        help="top 3DIO ConnectDev candidate (see TOP_3DIO_PLACES)")
     args = parser.parse_args()
     if args.itag_threshold < 1:
         parser.error("--itag-threshold must be >= 1")
@@ -575,7 +647,8 @@ def main():
     top = generate_top(out, flow_req, fc_table, experiment,
                        itag if args.itag_scope in ("all", "top") else {}, top_etag,
                        itag_threshold=args.itag_threshold, uturn=args.uturn_connect,
-                       leaf_tag=args.leaf_tag == "on", insert_after_removal=iar)
+                       leaf_tag=args.leaf_tag == "on", insert_after_removal=iar,
+                       dio_place=args.top_3dio_place)
     bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag,
                           itag_threshold=args.itag_threshold, uturn=args.uturn_connect,
                           insert_after_removal=iar)

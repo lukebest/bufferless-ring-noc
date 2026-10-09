@@ -22,6 +22,9 @@ CATALOG = json.loads((HERE / "catalog.json").read_text())
 SEED = int(CATALOG["seed"]["value"])
 # Extra seeds listed for P-0221. Closed-loop does not consume them (H-SMOKE-SEED-DEAD).
 P0221_SEEDS = (20260903, 20260911, 20260923)
+# Dest-shuffle 8-seed set used by the r2 audit and this wrap-up.
+SHUFFLE_SEEDS = (20260903, 20260911, 20260923, 20260931,
+                 20260941, 20260953, 20260967, 20260979)
 
 from inject_wait import analyze_run, compact as inject_wait_compact  # noqa: E402
 
@@ -84,12 +87,13 @@ def job_env(job: dict) -> dict:
 
 
 def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None = None,
-              dest_shuffle: bool = False, outstanding: int | None = None) -> dict:
+              dest_shuffle: bool = False, outstanding: int | None = None,
+              top_3dio_place: str = "aic_up_1x1") -> dict:
     """Reduced-bbox closed-loop job. Not the 12+2 envelope."""
     spec = load_class(name)
     knobs = baseline_knobs(baseline_id)
     seed = SEED if seed is None else int(seed)
-    label = f"{name}_{baseline_id}"
+    label = f"{name}_{baseline_id}_{top_3dio_place}"
     if dest_shuffle:
         label = f"{label}_shuf"
     if outstanding is not None and outstanding != int(CATALOG["outstanding"]["smoke"]["value"]):
@@ -118,6 +122,7 @@ def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None =
         "collective_chunks": 1,
         "load_kind": "",
         "dest_shuffle": bool(dest_shuffle),
+        "top_3dio_place": top_3dio_place,
         "output": str(output_root / label),
         "closed_note": None,
     }
@@ -218,6 +223,8 @@ def run_soc_argv(job: dict) -> list:
         cmd.extend(["--insert-after-removal", str(knobs["insert_after_removal"])])
     if knobs.get("sub_rr"):
         cmd.append("--sub-rr")
+    if job.get("top_3dio_place"):
+        cmd.extend(["--top-3dio-place", str(job["top_3dio_place"])])
     return cmd
 
 
@@ -364,6 +371,7 @@ def collect_result(job: dict, returncode: int) -> dict:
         "p99_group_max_ns": group_p99_ns(run_dir),
         "output": job["output"],
         "seed": job.get("seed"),
+        "top_3dio_place": job.get("top_3dio_place"),
         "smoke_only": True,
     }
     rec.update(eject_fail_counts(run_dir))
@@ -374,7 +382,22 @@ def collect_result(job: dict, returncode: int) -> dict:
     return rec
 
 
+def job_already_done(job: dict) -> bool:
+    summary = read_summary(Path(job["output"]))
+    traffic = summary.get("traffic") or {}
+    try:
+        done = int(traffic.get("done") or 0)
+        expected = int(traffic.get("expected_txns") or 0)
+    except (TypeError, ValueError):
+        return False
+    return expected > 0 and done == expected
+
+
 def run_job(job: dict) -> dict:
+    if job.get("skip_done") and job.get("available", True) and job.get("run_soc") and job_already_done(job):
+        rec = collect_result(job, 0)
+        rec["skipped_done"] = True
+        return rec
     if not job.get("available", True) or job.get("run_soc") is None:
         return {
             "class": job["class"],
@@ -473,6 +496,10 @@ def main() -> int:
                         help="override closed-loop outstanding (default smoke 16)")
     parser.add_argument("--jobs", type=int, default=1,
                         help="parallel run_soc workers after one compile")
+    parser.add_argument("--top-3dio-place", default="aic_up_1x1",
+                        help="top 3DIO ConnectDev candidate, or comma list of candidates")
+    parser.add_argument("--skip-done", action="store_true",
+                        help="reuse a run dir whose summary already has done==expected")
     args = parser.parse_args()
 
     if args.check:
@@ -491,21 +518,26 @@ def main() -> int:
     names = args.classes or list(SMOKE_CLASSES)
     baselines = [b.strip() for b in args.baselines.split(",") if b.strip()]
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
+    places = [p.strip() for p in args.top_3dio_place.split(",") if p.strip()]
     output_root = args.output.resolve()
     output_root.mkdir(parents=True, exist_ok=True)
 
     planned = []
-    for seed in seeds:
-        for name in names:
-            for baseline_id in baselines:
-                planned.append(smoke_job(
-                    name, baseline_id, output_root, seed=seed,
-                    dest_shuffle=args.dest_shuffle,
-                    outstanding=args.outstanding))
+    for place in places:
+        for seed in seeds:
+            for name in names:
+                for baseline_id in baselines:
+                    planned.append(smoke_job(
+                        name, baseline_id, output_root, seed=seed,
+                        dest_shuffle=args.dest_shuffle,
+                        outstanding=args.outstanding,
+                        top_3dio_place=place))
 
     atomic = []
     for job in planned:
-        atomic.extend(flatten_jobs(job))
+        for part in flatten_jobs(job):
+            part["skip_done"] = bool(args.skip_done)
+            atomic.append(part)
 
     if args.emit_cmd or not args.run:
         for job in atomic:

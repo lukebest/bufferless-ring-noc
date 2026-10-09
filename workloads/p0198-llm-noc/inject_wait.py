@@ -58,7 +58,10 @@ def lin_slope(xs, ys):
 
 
 def parse_manyring(path: Path) -> dict:
-    """port_raw -> (ring, cs) from ConnectDev AIC/HA lines."""
+    """port_raw -> list of (ring, cs, side) from every ConnectDev triple.
+
+    1x2 3DIO lists both rings. Do not keep only the first triple.
+    """
     out = {}
     if not path.exists():
         return out
@@ -66,16 +69,44 @@ def parse_manyring(path: Path) -> dict:
         parts = line.split()
         if len(parts) < 6 or parts[0] != "ConnectDev":
             continue
-        if parts[1] not in ("AIC", "HA"):
+        if parts[1] not in ("AIC", "HA", "3DIO"):
             continue
         try:
             port = int(parts[2], 0)
-            ring = int(parts[3], 0)
-            cs = int(parts[4], 0)
         except ValueError:
             continue
-        out[port] = (ring, cs)
+        slots = []
+        i = 3
+        while i + 2 < len(parts):
+            side = parts[i + 2]
+            if side not in ("UP", "DOWN"):
+                break
+            try:
+                ring = int(parts[i], 0)
+                cs = int(parts[i + 1], 0)
+            except ValueError:
+                break
+            slot = (ring, cs, side)
+            if slot not in slots:
+                slots.append(slot)
+            i += 3
+        if slots:
+            out[port] = slots
     return out
+
+
+def die_kind(die: int) -> str:
+    """topology.md:20 / TDaw: bottoms 0,7; tops 1-6 and 8-13."""
+    if die in (0, 7):
+        return "bottom"
+    return "top"
+
+
+def dio_half(role: str, die: int) -> str:
+    """Export 3DIO as its two halves: top-die ports vs bottom-die ports."""
+    if role != "dio":
+        return role
+    return "dio_top" if die_kind(die) == "top" else "dio_bot"
 
 
 def load_core_rows(run_dir: Path):
@@ -126,9 +157,10 @@ def analyze_run(run_dir: Path, write=True) -> dict:
     port_cs = dict(bot_map)
     port_cs.update(top_map)
     for raw, cs in AIC_CS_RING0.items():
-        port_cs.setdefault(raw, (0 if raw % 2 == 0 else 1, cs))
+        port_cs.setdefault(raw, [(0 if raw % 2 == 0 else 1, cs, "UP")])
 
     # key: (role, die, ring, cs, channel) -> counts
+    # Dump already selects the attached local; do not mix UP+DOWN on a shared CS.
     agg = defaultdict(lambda: {
         "inject_succ": 0, "inject_fail": 0, "inject_fail_cc": 0,
         "inject_fail_cw": 0, "inject_attempt": 0, "fc_blocked": 0,
@@ -150,8 +182,16 @@ def analyze_run(run_dir: Path, write=True) -> dict:
         except (TypeError, ValueError, KeyError):
             continue
         die = port >> 16
-        mapped = port_cs.get(raw)
-        cs = mapped[1] if mapped else raw
+        if "cs" in row and row.get("cs") not in (None, ""):
+            try:
+                cs = int(row["cs"])
+            except ValueError:
+                mapped = port_cs.get(raw) or []
+                cs = mapped[0][1] if mapped else raw
+        else:
+            mapped = port_cs.get(raw) or []
+            match = next((s for s in mapped if s[0] == ring), None)
+            cs = match[1] if match else (mapped[0][1] if mapped else raw)
         cell = agg[(role, die, ring, cs, ch)]
         cell["inject_succ"] += succ
         cell["inject_fail"] += fail
@@ -170,7 +210,9 @@ def analyze_run(run_dir: Path, write=True) -> dict:
         wait_cc, tag_cc = _wait(succ, v["inject_fail_cc"]) if v["has_dir"] else (None, "no_dir")
         wait_cw, tag_cw = _wait(succ, v["inject_fail_cw"]) if v["has_dir"] else (None, "no_dir")
         rows.append({
-            "role": role, "die": die, "ring": ring, "cs": cs, "channel": ch,
+            "role": role, "die": die, "die_kind": die_kind(die),
+            "dio_half": dio_half(role, die),
+            "ring": ring, "cs": cs, "channel": ch,
             "channel_name": CHANNEL_NAME.get(ch, str(ch)),
             "inject_succ": succ, "inject_fail": fail,
             "inject_fail_cc": v["inject_fail_cc"], "inject_fail_cw": v["inject_fail_cw"],
@@ -194,11 +236,12 @@ def analyze_run(run_dir: Path, write=True) -> dict:
         wait_key = {"cc": "wait_cc", "cw": "wait_cw", "sum": "wait_ratio_cc_plus_cw"}[direction]
         tag_key = {"cc": "end_class_cc", "cw": "end_class_cw", "sum": "end_class_sum"}[direction]
         for r in rows:
-            key = (r["role"], r["die"], r["ring"], r["channel_name"])
+            half = r.get("dio_half") or r["role"]
+            key = (half, r["die"], r["die_kind"], r["ring"], r["channel_name"])
             rings.setdefault(key, []).append(r)
         grads = []
-        for (role, die, ring, ch), seq in sorted(rings.items()):
-            seq = sorted(seq, key=lambda x: x["cs"])
+        for (role, die, dkind, ring, ch), seq in sorted(rings.items()):
+            seq = sorted(seq, key=lambda x: x["cs"])  # physical CS order
             waits = [x[wait_key] for x in seq]
             tags = [x[tag_key] for x in seq]
             cs_ids = [x["cs"] for x in seq]
@@ -223,7 +266,8 @@ def analyze_run(run_dir: Path, write=True) -> dict:
             slope = lin_slope([c for c, _ in finite], [w for _, w in finite]) if len(finite) >= 2 else None
             second = percentile(finite_waits, 99) if finite_waits else None
             grads.append({
-                "role": role, "die": die, "ring": ring, "channel": ch,
+                "role": role, "die": die, "die_kind": dkind,
+                "ring": ring, "channel": ch,
                 "direction": direction,
                 "cs_order": cs_ids,
                 "wait": waits,
@@ -269,7 +313,7 @@ def analyze_run(run_dir: Path, write=True) -> dict:
         out.mkdir(parents=True, exist_ok=True)
         csv_path = out / "inject_wait_by_cs.csv"
         fields = [
-            "role", "die", "ring", "cs", "channel", "channel_name",
+            "role", "die", "die_kind", "dio_half", "ring", "cs", "channel", "channel_name",
             "inject_succ", "inject_fail", "inject_fail_cc", "inject_fail_cw",
             "inject_attempt", "fc_blocked",
             "wait_cc", "wait_cw", "wait_ratio_cc_plus_cw",
