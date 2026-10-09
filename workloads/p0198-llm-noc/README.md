@@ -45,6 +45,82 @@ Arms `none/srcfc/dat_mcast/itag_8/16/32/issue_arrival/longest/shortest/uturn` ×
 
 `srcfc` 与 `none` 在本 bbox 全部 same。`dat_mcast` 只在扇出类（p2p / allgather / mix / allreduce）上动 makespan；p2p/RS 行禁止当 p2p/RS 时延。worst-node 除 `p2p_act`（none 2870.6）外等于 makespan。p99 与 done 见 dump。
 
+### 新臂 3-seed 推理（`sub_rr` / `exp_srcfc` / `leaf_off` / `iar_false` / combo / `lib_all_on`）
+
+同一 smoke bbox、同一三颗种子、同一 `rel = arm/none` 格式。Dump：`/workspace/out/p0198_p0221` + `/workspace/out/p0198_liball`（`none` 行与审计表相同）。CSV：`tables/inference_new_arms.csv`。
+
+**Spread = 0。这不是置信区间**（见 `H-SMOKE-SEED-DEAD`）。表里的数是确定性 makespan，写三颗种子只是复现了同一条轨迹。
+
+| class | none ms / worst / p99 / done | sub_rr | exp_srcfc | leaf_off | iar_false | combo_8 | combo_16 | combo_32 | lib_all_on |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| kv_decode | 1060.6 / 1060.6 / 364.0 / 1920 | 0.924 | 1 same | 0.952 | 1.071 | 0.968 | 0.934 | 1.040 | 0.940 |
+| weight_reread | 1060.6 / 1060.6 / 364.0 / 1920 | 0.924 | 1 same | 0.952 | 1.071 | 0.968 | 0.934 | 1.040 | 0.940 |
+| p2p_act | 3249.2 / 2870.6 / 1586.8 / 640 | 0.878 | 1 same | 0.997 | 1.000 | 1 same | 1 same | 1 same | 0.879 |
+| tp_allreduce | 9066.6 / 9066.6 / 1480.6 / 1920 | 0.931 | 1 same | 0.994 | 1.019 | 1.005 | 0.996 | 1.014 | 0.936 |
+| tp_allgather | 3589.2 / 3589.2 / 1601.4 / 1680 | 1.033 | 1 same | 0.989 | 0.973 | 0.971 | 0.948 | 0.983 | 1.077 |
+| tp_reducescatter | 5902.0 / 5902.0 / 1303.4 / 1280 | 0.961 | 1 same | 0.992 | 1.030 | 1.008 | 0.994 | 1.021 | 0.969 |
+| moe_alltoall | 582.6 / 582.6 / 258.0 / 800 | 0.969 | 0.983 | 1.033 | 1.016 | 1.046 | 0.983 | 0.977 | 0.975 |
+| mix_15_1 large | 4523.2 / 4523.2 / 1399.4 / 900 | 0.933 | 1 same | 0.993 | 1.004 | 1.006 | 1.001 | 1.012 | 0.935 |
+| mix_15_1 small | 597.2 / 597.2 / 162.0 / 60 | 0.996 | 1 same | 1.008 | 1.010 | 1 same | 1 same | 1 same | 0.996 |
+
+`exp_srcfc` 与 `none` 在本 bbox 几乎全部 same（只有 `moe_alltoall` 0.983）。`lib_all_on` 的 i-tag 是 **16**（见下）。**不排序。**
+
+### 种子 spread = 0 的原因（`H-SMOKE-SEED-DEAD`）
+
+`--inject-seed` **已经接到** `TrafficGen`：`generate.py` → `run_soc.py:257-258` → `soc_main.cpp` → `soc.cpp:552` → `TrafficGen.h:166`（`rng = inject_seed + rank * golden`）。
+
+闭环 smoke **从不消费** 这个 rng。`bernoulli()`（`TrafficGen.h:394-397`）只在 `open_loop` 注入（`:410-411`）或 `hotspot_frac>0` 选目的（`:460`）时调用。本 bbox 是闭环 + `hotspot_frac=0`：目的是 cursor RR（`:469-470`），地址是 `0x100000+id*64`（`:489`），集合通信走预定 plan。`soc.cpp:568` 的 HA start offset 也是确定性的（不在 fair-game 里改）。
+
+所以流量完全确定。三颗种子不提供统计信息，**不能当成置信区间**。没有把 dest 洗牌接到 seed 上：那会改已经发表的 `none` 数字，而且集合通信仍是 0-spread（除非再洗 plan）。
+
+### 注入等待梯度 / 下游饥饿（`inject_wait.py`）
+
+Wait = `m_inputFailCntList / m_niInputCnt`（每 AIC CS）。CS 序 `0 2 4 6 8 11 13 15 17 19`。单次尝试的 p99 不在 dump 里；表里的 p99 是该环 10 个 CS 均值的 p99（`inject_wait.py` 的定义）。
+
+CSV：`tables/inject_wait_by_cs.csv`（全臂）、`tables/inject_wait_none_vs_liball_kv_decode.csv`、`tables/inject_wait_gradient_oneline.csv`、`tables/inject_wait_ring_summary.csv`。种子 20260903（另外两颗相同）。
+
+kv_decode、两颗 top die 平均、Req 环序 mean wait（cyc）：
+
+- `none` Req0：`0.073 0.073 0.083 0.125 0.323 0.042 0.354 0.229 0.385 0.219`（last/first **5.917**，slope +0.013，p99-of-CS 0.354）
+- `none` Req1：`0.062 0.083 0.073 0.146 0.354 0.042 0.354 0.250 0.396 0.229`（**6.200**，+0.013，0.365）
+- `lib_all_on` Req0：`0.135 0.073 0.146 0.208 0.375 0.417 0.354 0.604 0.385 0.229`（**1.702**，+0.017，0.438）
+- `lib_all_on` Req1：`0.115 0.094 0.167 0.156 0.354 0.448 0.365 0.594 0.375 0.240`（**2.479**，+0.017，0.448）
+
+均匀读不注入 Dat（wait=0）。集合通信 Dat 的 all-inference 池：
+
+- `lib_all_on` Dat0 last/first **0.763**（first 10.06 → last 8.81，slope −0.435）
+- `lib_all_on` Dat1 last/first **0.683**（first 8.05 → last 7.47，slope −0.407）
+
+**`lib_all_on` 下游饥饿还在吗（逐环）：**
+
+| Ring | Starve? | 数字 |
+|---|---|---|
+| top Req 0 | **YES** | uniform last/first 1.702（0.135→0.229）；4/4 (class,die) |
+| top Req 1 | **YES** | uniform last/first 2.479（0.115→0.240）；4/4 |
+| top Dat 0 | **NO** | all-inference last/first 0.763（10.06→8.81）；均匀 Dat=0 |
+| top Dat 1 | **NO** | all-inference last/first 0.683（8.05→7.47） |
+| top Rsp 0 / Rsp 1 | **NO** | AIC inject wait 0 |
+| top Snp 0 / Snp 1 | **NO** | AIC inject wait 0；本轮旋钮不走 Snp |
+
+Req 环饥饿比 `none`（5.92 / 6.20）小，但仍是 last>first。Dat 绝对值高，但没有 last>first 斜坡。
+
+### 一圈环时延（生成配置的 Link LAT 求和）
+
+源：`out/p0198_liball/kv_decode_lib_all_on/config/parameter_AI_{top,bottom}/ring_cfg/Network_parameter{N}.csv`，对每条 `Link CS i 1 CS j 0 LAT WT` 求和（writer `gen_config.py:251-259` `link_lines`；偶和 `gen_config.py:262-274`）。表：`tables/one_lap_times.csv`。
+
+| 环 | CS | 算出的 lap | 导演期望 | 差 |
+|---|---:|---:|---|---|
+| Top 0, 1 | 21 | 42 | 42 | **无** |
+| Bottom H 2,3,6,7,8,9 | 24 | 72 | ~72–76 | **无** |
+| Bottom H 0,1,4,5,10,11 | 25 | 76 | ~72–76 | **无**（25×3=75 奇，`even_sum` +1；环 0 文档链已经是 76） |
+| Bottom V 14–25 | 33 | 132 | 132 | **无** |
+| Bottom V 12, 13 | 37 | 148 | 148 | **无** |
+| Bottom V 26, 27 | 38 | 152 | 152 | **无** |
+
+### `lib_all_on` 选用的 i-tag
+
+**16。** 证据：`{8,16,32,64}` 里 10 个推理+反例类的 **class-mean** makespan 最低（2801.7 vs itag_8 2839.1 / itag_32 2876.1 / itag_64 2843.5 / none 2844.5）。不是单一种子，也 **不是种子 CI**（三条轨迹相同）。推理-only combo 表上 `combo_16` 在 kv/weight/allgather/allreduce/RS 最低或并列最低；moe 上 `combo_32` 好 0.006 rel。配置：`configs/baseline_lib_all_on.json`。
+
 `run_soc.py` 每次编译都跑 `verify_originals()`。本 PR **不改** `include/`、`src/`、RTL。
 
 **范围（显式）：**
@@ -132,7 +208,7 @@ Prefill 重流量（长序列、大 AllReduce）按 `workloads/README.md` 也是
 | `--outstanding` | 16 | sourced：M-5 smoke（本仓无法核外部 README） |
 | `--txns-per-pair` | 1 | **假设** `H-SMOKE-BBOX`（缩尺，不是硬件字段） |
 | `--cycles` | 80000 | **假设** `H-SMOKE-CYCLES`：够 2-die 闭环小作业结束；`all_done` 提前停。不是 cycle-cap「修」dat_mcast |
-| `--inject-seed` | 20260903 | sourced：M-5 |
+| `--inject-seed` | 20260903（另两颗 20260911/20260923） | sourced：M-5。**假设** `H-SMOKE-SEED-DEAD`：已接到 rng，闭环不消费；三颗种子不是 CI |
 | `collapsed_smoke` | `done < expected` 或 abort | 假设 `H-SMOKE-COLLAPSE`（≠ `collapse_batch` 的 0.85×peak） |
 
 Makespan = `max(last_done_ns) − min(first_issue_ns)`，与 `makespan_report.py` `global_makespan` 相同（`group_summary.csv`）。
@@ -162,6 +238,7 @@ Makespan = `max(last_done_ns) − min(first_issue_ns)`，与 `makespan_report.py
 | `catalog.json` | 全部数字、公式、假设 id |
 | `generate.py` | 生成 / 跑 smoke / `--check` |
 | `configs/baseline_*.json` | 对照臂开关 |
+| `tables/` | 新臂表、inject-wait CSV、一圈 lap |
 | `../../tests/soc_sim/run_soc.py` | 唯一执行器 |
 | `../../tests/soc_sim/gen_config.py` | 透传 `--itag-threshold` / `--uturn-connect` / `--leaf-tag` / `--insert-after-removal`（默认不变） |
 | `../../tests/soc_sim/platform/TrafficGen.h` | 发行序（单独 commit） |

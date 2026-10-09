@@ -3,7 +3,9 @@
   "seed": {
     "value": 20260903,
     "tag": "sourced",
-    "source": "M-5 CRRF README (ArchTeam sims/P-0198/M-5): seed 20260903. Reused so this tree and the SimPy tree share one seed; not an LLM-traffic measurement."
+    "source": "M-5 CRRF README (ArchTeam sims/P-0198/M-5): seed 20260903. Reused so this tree and the SimPy tree share one seed; not an LLM-traffic measurement.",
+    "extra_seeds": [20260911, 20260923],
+    "extra_seeds_note": "H-SMOKE-SEED-DEAD: generate.py passes --inject-seed and TrafficGen.h:166 seeds the LCG, but closed-loop smoke never calls bernoulli(). Three listed seeds produce identical traces; they are not a confidence interval."
   },
   "chi_txn_bytes": {
     "value": 512,
@@ -186,6 +188,11 @@
       "id": "H-UTURN-UNUSED-CS",
       "text": "UturnConnect 只写在没有 ConnectDev/ConnectPoint 的 CS 上。",
       "rationale": "TCsHighWay：U-turn CS 只执行 tryUTurn 然后 return，不能挂设备。占满的 CS 打开 UturnConnect 会让该口失联，所以不是「全 CS 打开」。"
+    },
+    {
+      "id": "H-SMOKE-SEED-DEAD",
+      "text": "Closed-loop smoke is fully deterministic. --inject-seed is plumbed into TrafficGen.rng but never consumed, so seeds 20260903/20260911/20260923 add no statistical information.",
+      "rationale": "TrafficGen.h:166 sets rng = inject_seed + rank*golden. bernoulli() (TrafficGen.h:394-397) runs only for open_loop inject_prob (TrafficGen.h:410-411) or hotspot_frac>0 dest bias (TrafficGen.h:460). Smoke is closed-loop (H-INJECT-CLOSED-LOOP) with hotspot_frac=0. Uniform dest is cursor RR (TrafficGen.h:469-470); address is 0x100000+id*64 (TrafficGen.h:489); collectives use planned cells. soc.cpp:568 start offset is also deterministic (not fair-game). Plumbing dest shuffle would change already-published none numbers and still leave collectives 0-spread unless plans were shuffled. Do not present three identical seeds as a CI."
     }
   ],
   "classes": {

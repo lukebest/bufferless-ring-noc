@@ -12,28 +12,38 @@ user-cited ~180-181 lines are `take_wr`). Same code on this branch.
 
 **`lib_all_on` future-card baseline:** `--sub-rr` + `experiment_srcfc` +
 `--itag-threshold 16` + `--leaf-tag on` + `--insert-after-removal off`.
-i-tag 16 is the lowest seed-mean makespan of {8,16,32,64} across the
-10 inference+counter classes × 3 seeds (grand class-mean 2801.7 ns vs
-none 2844.5 / itag_8 2839.1 / itag_32 2876.1 / itag_64 2843.5). Uturn
-defaults OFF. `sub_rr` defaults OFF → Dat0 only.
+i-tag **16** is the lowest class-mean makespan of {8,16,32,64} across the
+10 inference+counter classes (grand class-mean 2801.7 ns vs none 2844.5 /
+itag_8 2839.1 / itag_32 2876.1 / itag_64 2843.5). Makespans are
+deterministic (`H-SMOKE-SEED-DEAD`); the three seeds are identical and
+are **not** a CI. Uturn defaults OFF. `sub_rr` defaults OFF → Dat0 only.
 
-## Downstream starvation with `lib_all_on` (3 seeds)
+## Seed plumbing (`H-SMOKE-SEED-DEAD`)
+
+`--inject-seed` is plumbed: `generate.py` → `run_soc.py:257-258` →
+`soc_main.cpp` → `soc.cpp:552` → `TrafficGen.h:166`. Closed-loop smoke
+never calls `bernoulli()` (`TrafficGen.h:410-411` open_loop only;
+`:460` hotspot only). Dest / address / collective plans are deterministic.
+Three seeds add **no statistical information**. Do not present them as a
+confidence interval. Dest shuffle was not added: it would change published
+`none` numbers and leave collectives 0-spread.
+
+## Downstream starvation with `lib_all_on`
 
 Wait = `m_inputFailCntList / m_niInputCnt` per AIC CS
 (`inject_wait.py`; source `C/out/core_ring_counts.csv`). Downstream =
 last AIC CS vs first AIC CS on that ring (CS order
 `0,2,4,6,8,11,13,15,17,19`). Dump: `/workspace/out/p0198_liball`.
-
-**Seed spread on this 2-die smoke bbox is zero:** all three seeds
-(`20260903`, `20260911`, `20260923`) produced identical makespans and
-identical wait vectors for every class × arm in this matrix.
+Repo CSV: `workloads/p0198-llm-noc/tables/inject_wait_*.csv`.
+Per-attempt p99 is not in the dump; p99 is the 99th percentile of the
+10 CS-mean waits on that ring.
 
 | Ring | Starve? | Evidence (`lib_all_on`) | vs `none` |
 |---|---|---|---|
-| top **Req 0** | **YES** | uniform last/first **1.702** (first 0.135 → last 0.229 cyc); 18/18 uniform (class,seed,die). Seeds all 1.702. | none uniform last/first 5.917 |
-| top **Req 1** | **YES** | uniform last/first **2.479** (first 0.115 → last 0.240); 18/18. Seeds all 2.479. | none 6.200 |
-| top **Dat 0** | **NO** | last/first **0.760** (first 8.32 → last 7.36). Uniform reads inject 0 Dat. Collectives have high absolute wait but not a last>first ramp (15/42). | none last/first 1.835 (YES on collectives) |
-| top **Dat 1** | **NO** | last/first **0.559** (first 6.60 → last 6.11). Uniform 0. Collectives 12/42. | none 1.283 (NO overall) |
+| top **Req 0** | **YES** | uniform last/first **1.702** (first 0.135 → last 0.229 cyc); 4/4 (class,die). Slope +0.017. | none uniform last/first 5.917 |
+| top **Req 1** | **YES** | uniform last/first **2.479** (first 0.115 → last 0.240); 4/4. Slope +0.017. | none 6.200 |
+| top **Dat 0** | **NO** | all-inference last/first **0.763** (first 10.06 → last 8.81). Uniform reads inject 0 Dat. High absolute wait, no last>first ramp. | none all-inference last/first 1.896 (YES on collectives) |
+| top **Dat 1** | **NO** | all-inference last/first **0.683** (first 8.05 → last 7.47). | none 1.568 |
 | top **Rsp 0** | **NO** | AIC inject wait 0 (AIC does not inject Rsp). | same |
 | top **Rsp 1** | **NO** | same | same |
 | top **Snp 0** | **NO** | AIC inject wait 0. This round’s knobs do not route through Snp. | same |

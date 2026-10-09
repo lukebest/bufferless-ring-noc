@@ -20,7 +20,7 @@ REPO = HERE.parents[1]
 RUN_SOC = REPO / "tests" / "soc_sim" / "run_soc.py"
 CATALOG = json.loads((HERE / "catalog.json").read_text())
 SEED = int(CATALOG["seed"]["value"])
-# Extra seeds for P-0221 inject-wait (catalog seed stays 20260903).
+# Extra seeds listed for P-0221. Closed-loop does not consume them (H-SMOKE-SEED-DEAD).
 P0221_SEEDS = (20260903, 20260911, 20260923)
 
 from inject_wait import analyze_run, compact as inject_wait_compact  # noqa: E402
@@ -437,7 +437,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--seeds", default=str(SEED),
-        help="comma list of inject seeds (catalog 20260903; P-0221 extras 20260911,20260923)",
+        help="comma list of inject seeds (catalog 20260903; extras 20260911,20260923 are H-SMOKE-SEED-DEAD)",
     )
     parser.add_argument("--output", type=Path,
                         default=REPO / "out" / "p0198_llm_noc")

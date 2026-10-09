@@ -1,0 +1,31 @@
+side,file,ring,n_seg,lap_cycles,lats,source_run
+top,parameter_AI_top/ring_cfg/Network_parameter0.csv,0,21,42,2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+top,parameter_AI_top/ring_cfg/Network_parameter1.csv,1,21,42,2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter0.csv,0,25,76,3 4 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter1.csv,1,25,76,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter10.csv,10,25,76,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter11.csv,11,25,76,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter12.csv,12,37,148,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter13.csv,13,37,148,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter14.csv,14,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter15.csv,15,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter16.csv,16,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter17.csv,17,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter18.csv,18,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter19.csv,19,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter2.csv,2,24,72,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter20.csv,20,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter21.csv,21,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter22.csv,22,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter23.csv,23,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter24.csv,24,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter25.csv,25,33,132,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter26.csv,26,38,152,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter27.csv,27,38,152,4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter3.csv,3,24,72,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter4.csv,4,25,76,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter5.csv,5,25,76,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 4,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter6.csv,6,24,72,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter7.csv,7,24,72,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter8.csv,8,24,72,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3,/workspace/out/p0198_liball/kv_decode_lib_all_on/config
+bottom,parameter_AI_bottom/ring_cfg/Network_parameter9.csv,9,24,72,3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3,/workspace/out/p0198_liball/kv_decode_lib_all_on/config

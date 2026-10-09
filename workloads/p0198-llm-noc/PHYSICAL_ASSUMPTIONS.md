@@ -39,7 +39,8 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 | HA partitions | 16 (`96/6`) | `TDaw.h++:164` `ha_raw / kHaPerPartition`; `gen_config.py:40` “all 16 rows” | inference |
 | Top 3DIO ports / die | 8 (`0x50–0x57`) | `TDaw.h++:24` `kTop3dioPerDie`; `gen_config.py:364-371`; `docs/topology.md:80-83` | doc |
 | Bottom 3DIO idx | 48 idx × 2 ports | `TDaw.h++:25` `kBottom3dioCount`; `gen_config.py:38`; `docs/bottom_manyring.csv` | inference vs `docs/topology.md:136` “48 ports” / `docs/noc_setup.md:283` “64” — conflict `gen_config.py:617,619` |
-| Smoke `--top-dies` | 2 | `workloads/p0198-llm-noc/generate.py:88` `top_dies: 2` | code (smoke bbox; envelope is 12) |
+| Smoke `--top-dies` | 2 | `workloads/p0198-llm-noc/generate.py:99` `top_dies: 2` | code (smoke bbox; envelope is 12) |
+| Smoke `--inject-seed` | passed, unused | `generate.py:105,179-180`; `run_soc.py:257-258`; `TrafficGen.h:82,166`. Consumed only if `open_loop` or `hotspot_frac>0` (`TrafficGen.h:410-411,460`). | code (`H-SMOKE-SEED-DEAD`) |
 
 ## 2. Clocks / time base
 
@@ -58,7 +59,7 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 
 | Parameter | Sim value | In-repo source | Kind |
 |---|---|---|---|
-| CHI request / txn size | 512 B | `TrafficGen.h:67` default; `soc_main.cpp:24`; `docs/hardware_setup.md:57`; `workloads/p0198-llm-noc/catalog.json:8-9` | doc |
+| CHI request / txn size | 512 B | `TrafficGen.h:67` default; `soc_main.cpp:24`; `docs/hardware_setup.md:57`; `workloads/p0198-llm-noc/catalog.json:10-11` | doc |
 | Beat / flit payload | 64 B | `Endpoint.h:29` `kBeatBytes`; `docs/noc_setup.md:166` `ai_flit_min_size 64` (top) | doc |
 | Bottom `ai_flit_min_size` | 128 — **not used** | `docs/noc_setup.md:307`; conflict `gen_config.py:618` | doc unused |
 | Beats / txn | `512/64 = 8` | `soc.cpp:445,549`; `TrafficGen.h:69` default | inference |
@@ -71,7 +72,7 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 |---|---|---|---|
 | Envelope read outstanding | 512 | `TrafficGen.h:145-148` (`128×4`); `docs/hardware_setup.md:60` | **推导** (`128+128+128+128`) |
 | Envelope write outstanding | 256 | `TrafficGen.h:148` (`64×4`); `docs/hardware_setup.md:61` | **推导** (`64+64+64+64`) |
-| Smoke outstanding | 16 | `catalog.json:41-42` `outstanding.smoke`; `generate.py:91` | code (M-5 README smoke; not envelope) |
+| Smoke outstanding | 16 | `catalog.json:45-48` `outstanding.smoke`; `generate.py:102` | code (M-5 README smoke; not envelope) |
 | HA request trackers | 512 | `Endpoint.h:26` `kHaTrackers`; `docs/hardware_setup.md:163` `p_req_mem_size` | doc |
 | HA RX depths req/rsp/snp/dat | 10 / 13 / 10 / 13 | `Endpoint.h:132-136`; `docs/hardware_setup.md:149-152` | doc |
 | HA TX depths req/rsp/snp/dat | 17 / 16 / 16 / 20 | `Endpoint.h:148-151`; `docs/hardware_setup.md:153-156` | doc |
@@ -204,7 +205,7 @@ Written only when `--flow-control on`. Table from `gen_config.py:23-31` /
 | Parameter | Sim value | Source | Kind |
 |---|---|---|---|
 | i-tag threshold reference | 64 | `gen_config.py:134,198`; `docs/topology.md:402` | doc |
-| i-tag sweep | 8 / 16 / 32 / **16 picked for `lib_all_on`** | `--itag-threshold` (`gen_config.py:553`; `run_soc.py:213,309`) | code (same library field). Seed-mean makespan lowest at 16. |
+| i-tag sweep | 8 / 16 / 32 / **16 picked for `lib_all_on`** | `--itag-threshold` (`gen_config.py:553`; `run_soc.py:213,309`) | code (same library field). Class-mean makespan lowest at 16 (deterministic; not a seed CI). |
 | UturnConnect | unused CS only | `gen_config.py:327` `uturn_connect_line`; top free CS 9,10,20 (`gen_config.py:386-391`) | inference (`H-UTURN-UNUSED-CS`; library `TCsHighWay` U-turn CS must not host a device) |
 | Top Dat leaf-tag (default) | on (`sta` CS 0/2/4/6/8 + 1/3/5/7/9, `dyn_leaf_tag_en true`) | `gen_config.py:399-407`; `docs/noc_setup.md:115` | doc |
 | Top Dat leaf-tag off | omit sta lists; `dyn_leaf_tag_en false` | `gen_config.py:409`; `run_soc.py:313` `--leaf-tag off` | code (library default `src/TRingConfig.cpp:481-487`) |
@@ -242,14 +243,15 @@ sim uses them.
 ## 15. One-lap ring time (sum of segment link latencies)
 
 Computed as the sum of the latency field of every `Link CS i 1 CS j 0 LAT WT`
-line in the generated `Network_parameter{N}.csv`. Writer: `gen_config.py:250-258`
-`link_lines`; even-sum bump `gen_config.py:261-273`. Example generated files
-from the dat_mcast canary (`out/p0198_mcast_fix/p2p_act_dat_mcast/config/...`).
+line in the generated `Network_parameter{N}.csv`. Writer: `gen_config.py:251-259`
+`link_lines`; even-sum bump `gen_config.py:262-274`. Measured files:
+`out/p0198_liball/kv_decode_lib_all_on/config/parameter_AI_{top,bottom}/ring_cfg/Network_parameter{N}.csv`
+(CSV copy: `workloads/p0198-llm-noc/tables/one_lap_times.csv`).
 
 Director expected: top 42, bottom H ~72–76, V 132/148/152. **Computed values
-match those expectations.** 25-CS H rings are 76 (not 75) because `25×3=75` is
-odd and `even_sum` adds 1 (`TRingConfig` even-sum assert). Ring 0 is already
-even (documented 3+4+3+…+3 = 76) so it is not bumped.
+match those expectations. No discrepancy.** 25-CS H rings are 76 (not 75)
+because `25×3=75` is odd and `even_sum` adds 1 (`TRingConfig` even-sum assert).
+Ring 0 is already even (documented 3+4+3+…+3 = 76) so it is not bumped.
 
 | Ring | CS | Lap (cycles) | How | Source | Kind |
 |---|---:|---:|---|---|---|
