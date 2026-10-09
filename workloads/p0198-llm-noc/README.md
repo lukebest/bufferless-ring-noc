@@ -2,6 +2,27 @@
 
 给 `tests/soc_sim` 用的 **sourced** 负载与可切换基线。不评价、不排序机制。
 
+## 闸门（option A · 船长 18:21 CST）
+
+**否：非单根集合（ring / hier）+ `lib_all_on` + os=512 下，没有任何一个 die × 一个环跨过审计四条件饥饿线。** 两个挂接（`aic_down_1x2`、`rsv_up_plus_down`）都是 0 条。416/416 作业 `done==expected`。未扩 12+2。未改 ring model。
+
+过线清单：**空。**
+
+最近的半环/端点（`lib_all_on`，非单根池，Dat，半环除非注明）：
+
+| 条件 | 定义 | 最近的一条（aic die2 r0 dat cc half） |
+|---|---|---|
+| (a) S0 | 一个 die × 一个环 | **die=2，ring=0** |
+| (b) S1 | R−3SE > 1.10 且 ≥7/8 种子 R>1 | **R=0.528，R−3SE=0.233，1/8** — 不过 |
+| (c) S2 | downstream ≥ 1.0 | **0.211** — 不过 |
+| (d) S3 | downstream − upstream ≥ 0.5 | **−0.189** — 不过 |
+
+`rsv_up_plus_down` 最近 Dat 端点 down=0.287（aic die1 r0 cw），同样不过 S2。单根对照臂仍然过线（root 所在 die 的 3DIO Dat cc；root=5 时 `rsv` die1 r1 cw half 也过）。表：`tables/option_a_starvation.csv`。集合映射：`COLLECTIVES.md`。lat=1 死锁：`LAT1_DEADLOCK.md`。
+
+`rsv_up_plus_down` **不在** r2 `TOP_3DIO_CANDIDATES` 表里。本回合定义并开机：`0x50–0x52` UP 1×2 挂 reserved CS 9/10/20（`noc_setup.md:90`）+ `0x53–0x57` DOWN 1×2 挂 AIC CS 0,2,4,6,8（`:123-124`）。`reserved_up_1x2` 单独崩在 `TBridge.cpp:502`。
+
+SHA of this report: see git tip on this branch.
+
 ## 闸门（os=512 · 船长 16:20 CST）
 
 **是：校正挂接后，`lib_all_on` / os=512，top 3DIO Dat ring0 cc 在 die 1 上仍然饥饿。die 2 不饿。** 两个能开机的挂接（`aic_down_1x2`、`coc_down_1x2`）结论相同。未扩 12+2。

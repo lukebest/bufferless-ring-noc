@@ -279,3 +279,4 @@ No AIC↔AIC P2P. Every collective is HA-mediated write/read. See `COLLECTIVES.m
 | Hier AllReduce | 6 phases; die-roots 0 and `N/2` | `TrafficGen.h` `hier_allreduce` | **假设** `H-HIER-DIE-SPLIT` |
 | Single-root controls | roots 0 / 5 / 10 (CS 0 / 11 / die2 CS 0) | `generate.py` `OPTION_A_ROOTS`; `aic_map` | **假设** `H-ROOT-SWEEP` |
 | Dest-shuffle on ring | HA targets shuffled; plans not | `apply_dest_shuffle(false)` | **假设** (preserve step order) |
+| Top lat=1 AR/RS | deadlock (phase 0 write Dat; 309/1920) | `LAT1_DEADLOCK.md`; assert `src/TRingConfig.cpp:439`; unused workaround `TCsHighWay.cpp:1131-1146` | genuine bufferless resource cycle + even-lap bump |

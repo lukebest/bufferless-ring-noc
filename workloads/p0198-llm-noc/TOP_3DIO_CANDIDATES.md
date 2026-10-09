@@ -39,7 +39,7 @@ AIC CS used for 8-port 3DIO (first 8 of the 10 AIC CS): **0,2,4,6,8,11,13,15**
 | `coc_down_1x1` | COC CS 1,3,5,7 DOWN; 4 ports/ring | **crash** `TBridge.cpp:504` `m_isCanArrived` |
 | `aic_down_1x2` | AIC CS 0,2,4,6,8,11,13,15 DOWN both rings | **boot** 1920/1920, makespan 1060.6 ns |
 | `coc_down_1x2` | COC CS 1,3,5,7,12,14,16,18 DOWN both rings | **boot** 1920/1920, makespan 1059.2 ns |
-| `rsv_up_plus_down` | **Not in the r2 audit table.** Captain 18:21 CST: reserved-CS 9/10/20 UP for 3 ports plus DOWN 1x2 for the rest. Closest complete 8-port mix: `0x50–0x52` UP 1x2 on reserved CS 9/10/20 (`noc_setup.md:90`; those CS have no AIC/COC NI so UP is free — `TCrossStation.cpp:181`) + `0x53–0x57` DOWN 1x2 on AIC CS 0,2,4,6,8 (`:123-124`; AIC already occupies UP). `reserved_up_1x2` alone crashes `TBridge.cpp:502` (only 3 of 8 ports). Boot probe is in this turn's log. | probe |
+| `rsv_up_plus_down` | **Not in the r2 audit table.** Captain 18:21 CST: reserved-CS 9/10/20 UP for 3 ports plus DOWN 1x2 for the rest. Closest complete 8-port mix: `0x50–0x52` UP 1x2 on reserved CS 9/10/20 (`noc_setup.md:90`; those CS have no AIC/COC NI so UP is free — `TCrossStation.cpp:181`) + `0x53–0x57` DOWN 1x2 on AIC CS 0,2,4,6,8 (`:123-124`; AIC already occupies UP). `reserved_up_1x2` alone crashes `TBridge.cpp:502` (only 3 of 8 ports). | **boot** 1920/1920, makespan 1010.6 ns (`out/p0198_rsv_probe`) |
 
 No free CS can host 8 UP ports: AIC + COC + reserved cover all 21 CS
 (`:90,123-135`). 1×1 (4 ports/ring) leaves destinations unreachable.

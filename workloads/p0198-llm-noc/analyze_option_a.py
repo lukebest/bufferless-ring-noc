@@ -197,12 +197,12 @@ def main():
     hop_agg = hw.aggregate(
         dat,
         ("class", "baseline", "place", "pattern", "root", "hop_from_root",
-         "cross_die", "direction", "ring"),
+         "cross_die", "direction", "ring", "channel"),
     )
     pos_agg = hw.aggregate(
         dat,
         ("class", "baseline", "place", "pattern", "ring_position",
-         "direction", "ring"),
+         "direction", "ring", "channel"),
     )
     write_csv(args.out / "option_a_wait_vs_hop.csv", hop_agg)
     write_csv(args.out / "option_a_wait_vs_ringpos.csv", pos_agg)
