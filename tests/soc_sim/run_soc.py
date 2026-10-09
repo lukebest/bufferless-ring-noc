@@ -196,7 +196,8 @@ def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
                     itag_max_tags=1, itag_age_boost=4, itag_window=64,
                     etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False,
-                    itag_scope="all", etag_scope="all", itag_threshold=64, uturn_connect=False):
+                    itag_scope="all", etag_scope="all", itag_threshold=64, uturn_connect=False,
+                    leaf_tag="on"):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
@@ -209,7 +210,8 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                "--itag-scope", itag_scope,
                "--etag-scope", etag_scope,
                "--etag-max-slots", str(etag_max_slots),
-               "--itag-threshold", str(itag_threshold)]
+               "--itag-threshold", str(itag_threshold),
+               "--leaf-tag", leaf_tag]
     if etag_fc:
         command.append("--etag-fc")
     if itag_uarch:
@@ -307,6 +309,8 @@ def main():
                         help="port TOML itagThreshold; DV200 reference is 64")
     parser.add_argument("--uturn-connect", action="store_true",
                         help="enable library UturnConnect on unused CS")
+    parser.add_argument("--leaf-tag", choices=("on", "off"), default="on",
+                        help="top-die Dat leaf tags (noc_setup.md 3.2; default on)")
     parser.add_argument("--etag-fc", action="store_true")
     parser.add_argument("--etag-max-slots", type=int, default=1)
     parser.add_argument("--op", choices=("read", "write"), default="read")
@@ -442,7 +446,8 @@ def main():
                     etag_fc=args.etag_fc,
                     etag_max_slots=args.etag_max_slots,
                     itag_threshold=args.itag_threshold,
-                    uturn_connect=args.uturn_connect)
+                    uturn_connect=args.uturn_connect,
+                    leaf_tag=args.leaf_tag)
     shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
     results = []
     for stage in args.stages:

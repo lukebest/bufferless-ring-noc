@@ -331,7 +331,7 @@ def uturn_connect_line(n, occupied):
 
 
 def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None,
-                 itag_threshold=64, uturn=False):
+                 itag_threshold=64, uturn=False, leaf_tag=True):
     cfg = out / "parameter_AI_top" / "ring_cfg"
     write_port_tomls(cfg, itag, itag_threshold=itag_threshold)
     fc_table = fc_table or FC
@@ -390,15 +390,21 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
         write(cfg / f"Network_parameter{ring}.csv", "\n".join(ring_body))
         write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req, fc_table)))
         # noc_setup.md 3.2 Dat leaf tags. Not a flow-control enable.
+        # TRingConfig.cpp:481-487 defaults: empty sta lists, m_dyn_leaf_tag_en false.
         dat_lines = [
             "reservedChangeRingSlot true",
-            "sta_leaf_tag_cc_cs 0 2 4 6 8",
-            "sta_leaf_tag_cw_cs 1 3 5 7 9",
-            "dyn_leaf_tag_en true",
-            "dyn_leaf_tag_monitor_window 100",
-            "dyn_leaf_tag_th 80 90 95",
-            "dyn_leaf_tag_num 1 2 3",
         ]
+        if leaf_tag:
+            dat_lines += [
+                "sta_leaf_tag_cc_cs 0 2 4 6 8",
+                "sta_leaf_tag_cw_cs 1 3 5 7 9",
+                "dyn_leaf_tag_en true",
+                "dyn_leaf_tag_monitor_window 100",
+                "dyn_leaf_tag_th 80 90 95",
+                "dyn_leaf_tag_num 1 2 3",
+            ]
+        else:
+            dat_lines.append("dyn_leaf_tag_en false")
         if dat_fc:
             dat_lines += flow_req_overlay(True, fc_table)
         if etag:
@@ -413,6 +419,7 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
     return {"aic": sorted(aic_map), "coc": sorted(coc_map), "3dio": dio_ports,
             "flowCtrl_En_req": flow_req,
             "itag_threshold": itag_threshold,
+            "leaf_tag": bool(leaf_tag),
             "uturn_connect": bool(uturn_top),
             "uturn_cs": [i for i in range(TOP_CS) if i not in occupied_top] if uturn else []}
 
@@ -538,6 +545,8 @@ def main():
                         help="port TOML itagThreshold; library default / DV200 reference is 64")
     parser.add_argument("--uturn-connect", action="store_true",
                         help="write UturnConnect on CS with no ConnectDev/ConnectPoint")
+    parser.add_argument("--leaf-tag", choices=("on", "off"), default="on",
+                        help="top-die Dat sta/dyn leaf tags (noc_setup.md 3.2; default on)")
     args = parser.parse_args()
     if args.itag_threshold < 1:
         parser.error("--itag-threshold must be >= 1")
@@ -553,7 +562,8 @@ def main():
     bot_etag = etag if args.etag_scope in ("all", "bottom") else None
     top = generate_top(out, flow_req, fc_table, experiment,
                        itag if args.itag_scope in ("all", "top") else {}, top_etag,
-                       itag_threshold=args.itag_threshold, uturn=args.uturn_connect)
+                       itag_threshold=args.itag_threshold, uturn=args.uturn_connect,
+                       leaf_tag=args.leaf_tag == "on")
     bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag,
                           itag_threshold=args.itag_threshold, uturn=args.uturn_connect)
     record = {
@@ -564,13 +574,14 @@ def main():
         "itag_policy": args.itag_policy,
         "itag_threshold": args.itag_threshold,
         "uturn_connect": args.uturn_connect,
+        "leaf_tag": args.leaf_tag,
         "itag_scope": args.itag_scope,
         "etag_scope": args.etag_scope,
         "etag_fc": args.etag_fc,
         "flowCtrl": fc_table,
         "flow_control_scope": {
             "top_req_rings": [0, 1] if flow_req else [],
-            "top_dat_rings": [],
+            "top_dat_rings": [0, 1] if experiment else [],
             "bottom_req_rings": [],
             "bottom_dat_rings": [],
             "static_cs": FC["static_cs"],
