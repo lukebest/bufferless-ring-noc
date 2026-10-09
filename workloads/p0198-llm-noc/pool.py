@@ -48,6 +48,13 @@ INFER = {
     "kv_decode", "p2p_act", "weight_reread", "tp_allreduce",
     "tp_allgather", "tp_reducescatter", "moe_alltoall",
     "mix_15_1_large", "mix_15_1_small",
+    "ring_allreduce", "ring_reducescatter", "ring_allgather", "hier_allreduce",
+}
+NON_SINGLE = {
+    "ring_allreduce", "ring_reducescatter", "ring_allgather", "hier_allreduce",
+}
+SINGLE_ROOT = {
+    "tp_allreduce", "tp_allgather", "tp_reducescatter",
 }
 
 # Audit §2.1: 有效 ⇔ |1−r| > T_c, T_c = max(3·ε_c, 2%).

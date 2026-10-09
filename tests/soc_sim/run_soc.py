@@ -198,7 +198,7 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                     etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False,
                     itag_scope="all", etag_scope="all", itag_threshold=64, uturn_connect=False,
                     leaf_tag="on", insert_after_removal="on",
-                    top_3dio_place="aic_up_1x1"):
+                    top_3dio_place="aic_up_1x1", top_link_latency=2):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
@@ -214,7 +214,8 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                "--itag-threshold", str(itag_threshold),
                "--leaf-tag", leaf_tag,
                "--insert-after-removal", insert_after_removal,
-               "--top-3dio-place", top_3dio_place]
+               "--top-3dio-place", top_3dio_place,
+               "--top-link-latency", str(top_link_latency)]
     if etag_fc:
         command.append("--etag-fc")
     if itag_uarch:
@@ -318,12 +319,17 @@ def main():
                         help="device-port insertAfterRemoval")
     parser.add_argument("--top-3dio-place", default="aic_up_1x1",
                         help="top 3DIO ConnectDev candidate (gen_config TOP_3DIO_PLACES)")
+    parser.add_argument("--top-link-latency", type=int, default=2,
+                        help="top-die Link CS latency (noc_setup.md:103 range 1-3; "
+                             "even_sum bumps one hop if 21*lat is odd)")
     parser.add_argument("--etag-fc", action="store_true")
     parser.add_argument("--etag-max-slots", type=int, default=1)
     parser.add_argument("--op", choices=("read", "write"), default="read")
     parser.add_argument("--traffic-pattern",
                         choices=("uniform", "broadcast", "gather", "reduce",
-                                 "allgather", "allreduce", "alltoall"),
+                                 "allgather", "allreduce", "alltoall",
+                                 "ring_reducescatter", "ring_allgather",
+                                 "ring_allreduce", "hier_allreduce"),
                         default="uniform")
     parser.add_argument("--collective-root", type=int, default=0)
     parser.add_argument("--collective-chunks", type=int, default=1,
@@ -456,7 +462,8 @@ def main():
                     uturn_connect=args.uturn_connect,
                     leaf_tag=args.leaf_tag,
                     insert_after_removal=args.insert_after_removal,
-                    top_3dio_place=args.top_3dio_place)
+                    top_3dio_place=args.top_3dio_place,
+                    top_link_latency=args.top_link_latency)
     shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
     results = []
     for stage in args.stages:

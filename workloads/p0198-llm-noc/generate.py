@@ -25,6 +25,24 @@ P0221_SEEDS = (20260903, 20260911, 20260923)
 # Dest-shuffle 8-seed set used by the r2 audit and this wrap-up.
 SHUFFLE_SEEDS = (20260903, 20260911, 20260923, 20260931,
                  20260941, 20260953, 20260967, 20260979)
+# Single-root controls keep a root; ring/hier ignore it (H-RING-NEIGHBOR-RANK).
+OPTION_A_CLASSES = (
+    "tp_allreduce",
+    "tp_allgather",
+    "tp_reducescatter",
+    "ring_allreduce",
+    "ring_reducescatter",
+    "ring_allgather",
+    "hier_allreduce",
+)
+RINGISH = frozenset({
+    "ring_allreduce", "ring_reducescatter", "ring_allgather", "hier_allreduce",
+})
+SINGLE_ROOT = frozenset({
+    "tp_allreduce", "tp_allgather", "tp_reducescatter", "p2p_act",
+    "mix_15_1", "counter_tiny_collective",
+})
+OPTION_A_ROOTS = (0, 5, 10)  # ring end / middle / die2 (H-ROOT-SWEEP)
 
 from inject_wait import analyze_run, compact as inject_wait_compact  # noqa: E402
 
@@ -88,7 +106,8 @@ def job_env(job: dict) -> dict:
 
 def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None = None,
               dest_shuffle: bool = False, outstanding: int | None = None,
-              top_3dio_place: str = "aic_up_1x1") -> dict:
+              top_3dio_place: str = "aic_up_1x1", collective_root: int = 0,
+              top_link_latency: int = 2) -> dict:
     """Reduced-bbox closed-loop job. Not the 12+2 envelope."""
     spec = load_class(name)
     knobs = baseline_knobs(baseline_id)
@@ -98,6 +117,10 @@ def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None =
         label = f"{label}_shuf"
     if outstanding is not None and outstanding != int(CATALOG["outstanding"]["smoke"]["value"]):
         label = f"{label}_os{outstanding}"
+    if name in SINGLE_ROOT or collective_root:
+        label = f"{label}_r{collective_root}"
+    if int(top_link_latency) != 2:
+        label = f"{label}_lat{top_link_latency}"
     if seed != SEED:
         label = f"{label}_s{seed}"
     common = {
@@ -123,6 +146,8 @@ def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None =
         "load_kind": "",
         "dest_shuffle": bool(dest_shuffle),
         "top_3dio_place": top_3dio_place,
+        "collective_root": int(collective_root),
+        "top_link_latency": int(top_link_latency),
         "output": str(output_root / label),
         "closed_note": None,
     }
@@ -165,6 +190,9 @@ def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None =
         common["collective_chunks"] = 32
     elif name == "moe_alltoall":
         # 假设 H-MOE-CHUNKS-1: derived 8192/512=16; smoke keeps 1 because O(N²).
+        common["collective_chunks"] = 1
+    elif name in RINGISH:
+        # 假设 H-RING-CHUNK-512: one 512 B cell per rank chunk.
         common["collective_chunks"] = 1
     common["run_soc"] = run
     return common
@@ -225,6 +253,10 @@ def run_soc_argv(job: dict) -> list:
         cmd.append("--sub-rr")
     if job.get("top_3dio_place"):
         cmd.extend(["--top-3dio-place", str(job["top_3dio_place"])])
+    if job.get("collective_root") is not None:
+        cmd.extend(["--collective-root", str(job["collective_root"])])
+    if job.get("top_link_latency") is not None:
+        cmd.extend(["--top-link-latency", str(job["top_link_latency"])])
     return cmd
 
 
@@ -372,6 +404,8 @@ def collect_result(job: dict, returncode: int) -> dict:
         "output": job["output"],
         "seed": job.get("seed"),
         "top_3dio_place": job.get("top_3dio_place"),
+        "collective_root": job.get("collective_root"),
+        "top_link_latency": job.get("top_link_latency"),
         "smoke_only": True,
     }
     rec.update(eject_fail_counts(run_dir))
@@ -500,6 +534,13 @@ def main() -> int:
                         help="top 3DIO ConnectDev candidate, or comma list of candidates")
     parser.add_argument("--skip-done", action="store_true",
                         help="reuse a run dir whose summary already has done==expected")
+    parser.add_argument("--roots", default=None,
+                        help="comma list of collective roots for single-root arms "
+                             "(default 0; option-A default 0,5,10)")
+    parser.add_argument("--top-link-latency", type=int, default=2,
+                        help="top-die Link CS latency (default 2; lat=1 is the deadlock probe)")
+    parser.add_argument("--option-a", action="store_true",
+                        help="captain 18:21: ring/hier collectives + root sweep 0/5/10")
     args = parser.parse_args()
 
     if args.check:
@@ -515,10 +556,16 @@ def main() -> int:
         print("arms-smoke:", arms_command_help())
         return 0
 
-    names = args.classes or list(SMOKE_CLASSES)
+    names = args.classes or (list(OPTION_A_CLASSES) if args.option_a else list(SMOKE_CLASSES))
     baselines = [b.strip() for b in args.baselines.split(",") if b.strip()]
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
     places = [p.strip() for p in args.top_3dio_place.split(",") if p.strip()]
+    if args.roots:
+        roots = [int(s) for s in args.roots.split(",") if s.strip()]
+    elif args.option_a:
+        roots = list(OPTION_A_ROOTS)
+    else:
+        roots = [0]
     output_root = args.output.resolve()
     output_root.mkdir(parents=True, exist_ok=True)
 
@@ -526,12 +573,16 @@ def main() -> int:
     for place in places:
         for seed in seeds:
             for name in names:
-                for baseline_id in baselines:
-                    planned.append(smoke_job(
-                        name, baseline_id, output_root, seed=seed,
-                        dest_shuffle=args.dest_shuffle,
-                        outstanding=args.outstanding,
-                        top_3dio_place=place))
+                use_roots = [0] if name in RINGISH else roots
+                for root in use_roots:
+                    for baseline_id in baselines:
+                        planned.append(smoke_job(
+                            name, baseline_id, output_root, seed=seed,
+                            dest_shuffle=args.dest_shuffle,
+                            outstanding=args.outstanding,
+                            top_3dio_place=place,
+                            collective_root=root,
+                            top_link_latency=args.top_link_latency))
 
     atomic = []
     for job in planned:

@@ -40,10 +40,10 @@ ASSUMPTIONS = [
     "HA partition to 3DIO uses all 16 rows of daw.cfg 3dio_port_by_HApartitionId, including 3DioPortIdx. Every HA-to-3DIO return path is then 0-hop or 1-hop V-to-H.",
     "Traffic targets all 96 HAs. daw.cfg HA DAW entries skip 0x20b and 0x25a (94 per bottom); the manyring and partition map include them.",
     "Network_parameter12-19 Special_Routing and Change_Ring_*_Slot lines are commented out in the source, and reservedChangeRingSlot is false on every bottom ring.",
-    "Top 3DIO ConnectDev is a candidate, not a silent pick. noc_setup.md:436 (7.2) says top has no 3DIO ConnectDev; topology.md:80 lists ports 0x50-0x57; noc_setup.md:137 says devices hang UP. TMultiRing.cpp:527-529 asserts if the port is missing. --top-3dio-place selects a candidate; all bootable candidates are run.",
+    "Top 3DIO ConnectDev is a candidate, not a silent pick. noc_setup.md:436 (7.2) says top has no 3DIO ConnectDev; topology.md:80 lists ports 0x50-0x57; noc_setup.md:137 says devices hang UP. TMultiRing.cpp:527-529 asserts if the port is missing. --top-3dio-place selects a candidate; all bootable candidates are run. rsv_up_plus_down is not in the r2 audit: reserved CS 9/10/20 UP 1x2 for 0x50-0x52 (noc_setup.md:90) plus AIC DOWN 1x2 for 0x53-0x57 on CS 0,2,4,6,8 (:123-124). reserved_up_1x2 alone crashes TBridge.cpp:502.",
     "noc_setup.md lists 10 AIC x 2 ports. topology.md and hardware_setup.md say 24 AI cores per die but give no port table. The ConnectDev table is used.",
     "Top AIC/COC ports are share-only (singleSplitEn and doubleSplitEn false), matching the real bottom HA/3DIO files. SLLC ports use the same setting.",
-    "Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency.",
+    "Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. Top links default to latency 2 (noc_setup.md:103 range 1-3); --top-link-latency overrides. Weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig.cpp:439 asserts an even ring latency. 21×1 is odd so lat=1 becomes twenty 1s and one 2 (sum 22).",
     "SLLC maxSplitNum is 2 because the documented l1SwapDirection is 2 and TPortConfig asserts that pair.",
     "Bottom-to-bottom D2D is not wired; daw.cfg sllc_link_connect is not modeled.",
     "HBM access latency is 0 because no document gives it. HA clock is 1.8 GHz (bottom TopologyAndIDMap), not the 2.2 GHz in hardware_setup.md 2.11.",
@@ -345,6 +345,9 @@ TOP_3DIO_PLACES = (
     "aic_down_1x2",    # old workaround, still a candidate (not a silent default)
     "coc_down_1x1",    # opposite local on COC CS
     "coc_down_1x2",
+    # Not in r2 audit / prior TOP_3DIO_CANDIDATES. Captain 18:21 CST:
+    # reserved-CS 9/10/20 UP for 3 ports plus DOWN 1x2 for the rest.
+    "rsv_up_plus_down",
 )
 
 
@@ -400,12 +403,26 @@ def top_3dio_connects(place: str, dio_toml: str):
         lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio_toml)
                  for i, cs in enumerate(coc_cs)]
         return lines, ports, "DOWN 1x2 on COC CS"
+    if place == "rsv_up_plus_down":
+        # Closest bootable reading of "reserved UP + DOWN for the rest".
+        # reserved_up_1x2 alone is only 3 of 8 ports and crashes TBridge.cpp:502.
+        # Reserved CS have no AIC/COC NI, so UP is free (TCrossStation.cpp:181).
+        # AIC already occupies UP, so the remaining 5 ports hang DOWN 1x2.
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "UP", 1, cs, "UP", dio_toml)
+                 for i, cs in enumerate(reserved)]
+        lines += [connect_1x2("3DIO", 0x53 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio_toml)
+                  for i, cs in enumerate(aic_cs[:5])]
+        return lines, ports, (
+            "0x50-0x52 UP 1x2 on reserved CS 9/10/20 (noc_setup.md:90) + "
+            "0x53-0x57 DOWN 1x2 on AIC CS 0,2,4,6,8 (noc_setup.md:123-124). "
+            "Not in r2 audit; closest bootable reserved-UP + AIC-DOWN mix."
+        )
     raise ValueError("unknown --top-3dio-place " + place)
 
 
 def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None,
                  itag_threshold=64, uturn=False, leaf_tag=True, insert_after_removal=True,
-                 dio_place="aic_up_1x1"):
+                 dio_place="aic_up_1x1", top_link_latency=2):
     cfg = out / "parameter_AI_top" / "ring_cfg"
     write_port_tomls(cfg, itag, itag_threshold=itag_threshold,
                      insert_after_removal=insert_after_removal)
@@ -447,10 +464,16 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
         "etagReserveCycle 10",
         "flowCtrl_En false",
     ]))
-    lats = [2] * TOP_CS
+    lat = int(top_link_latency)
+    if lat < 1 or lat > 3:
+        raise ValueError("top link latency must be in noc_setup.md:103 range 1-3")
+    lats = [lat] * TOP_CS
     weights = [1] * TOP_CS
     for a, b in ((9, 10), (10, 11), (20, 0)):
         weights[a] = 0
+    # 21×1 = 21 is odd; TRingConfig.cpp:439 asserts even lap. even_sum
+    # bumps the last unfrozen hop (CS20→0) from 1 to 2; sum becomes 22.
+    lats = even_sum(lats, 1, 3, set())
     occupied_top = set(cs for _, cs in aic_map.values()) | set(cs for _, cs in coc_map.values())
     uturn_top = uturn_connect_line(TOP_CS, occupied_top) if uturn else None
     for ring in (0, 1):
@@ -489,6 +512,9 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
         write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat_lines))
     return {"aic": sorted(aic_map), "coc": sorted(coc_map), "3dio": dio_ports,
             "3dio_place": dio_place, "3dio_note": dio_note,
+            "top_link_latency_requested": lat,
+            "top_link_latency_written": list(lats),
+            "top_lap": sum(lats),
             "flowCtrl_En_req": flow_req,
             "itag_threshold": itag_threshold,
             "leaf_tag": bool(leaf_tag),
@@ -630,6 +656,8 @@ def main():
                         help="device-port insertAfterRemoval (AIC/COC/HA/3DIO); SLLC/ChangeRing stay on")
     parser.add_argument("--top-3dio-place", choices=TOP_3DIO_PLACES, default="aic_up_1x1",
                         help="top 3DIO ConnectDev candidate (see TOP_3DIO_PLACES)")
+    parser.add_argument("--top-link-latency", type=int, default=2,
+                        help="top-die Link CS latency (noc_setup.md:103 range 1-3)")
     args = parser.parse_args()
     if args.itag_threshold < 1:
         parser.error("--itag-threshold must be >= 1")
@@ -648,7 +676,8 @@ def main():
                        itag if args.itag_scope in ("all", "top") else {}, top_etag,
                        itag_threshold=args.itag_threshold, uturn=args.uturn_connect,
                        leaf_tag=args.leaf_tag == "on", insert_after_removal=iar,
-                       dio_place=args.top_3dio_place)
+                       dio_place=args.top_3dio_place,
+                       top_link_latency=args.top_link_latency)
     bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag,
                           itag_threshold=args.itag_threshold, uturn=args.uturn_connect,
                           insert_after_removal=iar)

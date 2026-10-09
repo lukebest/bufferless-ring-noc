@@ -38,7 +38,7 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 | HA per partition | 6 | `TDaw.h++:27` `kHaPerPartition` | inference (used at `TDaw.h++:164`) |
 | HA partitions | 16 (`96/6`) | `TDaw.h++:164` `ha_raw / kHaPerPartition`; `gen_config.py:40` “all 16 rows” | inference |
 | Top 3DIO ports / die | 8 (`0x50–0x57`) | `TDaw.h++:24` `kTop3dioPerDie`; `docs/topology.md:80-83` | doc |
-| Top 3DIO ConnectDev | **candidate, not a silent pick**. Doc is contradictory: `docs/noc_setup.md:436` (7.2) says no top ConnectDev; `docs/topology.md:80` lists `0x50–0x57`; `docs/noc_setup.md:137` says devices hang UP. `TMultiRing.cpp:527-529` asserts if the port is missing; `TCrossStation.cpp:181` asserts a second UP on the same CS; `TBridge.cpp:502` asserts if dst 3DIO is not in the router. `--top-3dio-place` selects a candidate (`gen_config.py` `TOP_3DIO_PLACES`); all bootable candidates are run. The old silent hang (1×2 DOWN on AIC CS `0,2,4,6,8,11,13,15`) is `aic_down_1x2`, still a candidate, no longer the default assumption. | inference / model-forced |
+| Top 3DIO ConnectDev | **candidate, not a silent pick**. Doc is contradictory: `docs/noc_setup.md:436` (7.2) says no top ConnectDev; `docs/topology.md:80` lists `0x50–0x57`; `docs/noc_setup.md:137` says devices hang UP. `TMultiRing.cpp:527-529` asserts if the port is missing; `TCrossStation.cpp:181` asserts a second UP on the same CS; `TBridge.cpp:502` asserts if dst 3DIO is not in the router. `--top-3dio-place` selects a candidate (`gen_config.py` `TOP_3DIO_PLACES`); bootable candidates are run. The old silent hang (1×2 DOWN on AIC CS `0,2,4,6,8,11,13,15`) is `aic_down_1x2`. **`rsv_up_plus_down` is not in the r2 audit table.** Closest bootable reading of “reserved-CS 9/10/20 UP + DOWN 1×2 for the rest”: ports `0x50–0x52` UP 1×2 on CS 9/10/20 (`noc_setup.md:90`) + `0x53–0x57` DOWN 1×2 on AIC CS 0,2,4,6,8 (`:123-124`). `reserved_up_1x2` alone crashes `TBridge.cpp:502`. 假设 `H-RSV-UP-PLUS-DOWN`. | inference / model-forced |
 | Bottom 3DIO idx | 48 idx × 2 ports | `TDaw.h++:25` `kBottom3dioCount`; `gen_config.py:38`; `docs/bottom_manyring.csv` | inference vs `docs/topology.md:136` “48 ports” / `docs/noc_setup.md:283` “64” — conflict `gen_config.py:617,619` |
 | Smoke `--top-dies` | 2 | `workloads/p0198-llm-noc/generate.py:99` `top_dies: 2` | code (smoke bbox; envelope is 12) |
 | Smoke `--inject-seed` | passed, unused | `generate.py:105,179-180`; `run_soc.py:257-258`; `TrafficGen.h:82,166`. Consumed only if `open_loop` or `hotspot_frac>0` (`TrafficGen.h:410-411,460`). | code (`H-SMOKE-SEED-DEAD`) |
@@ -108,7 +108,7 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 
 | Parameter | Sim value | In-repo source | Kind |
 |---|---|---|---|
-| Top link latency | 2 (constant) | Writer `gen_config.py:381`. Doc `docs/noc_setup.md:103` says range **1–3**, not a constant 2. | **假设** (pick 2 inside the documented 1–3 range) |
+| Top link latency | default **2**; `--top-link-latency` overrides (1–3) | Writer `gen_config.py` `generate_top`. Doc `docs/noc_setup.md:103` range **1–3**. `21×1=21` is odd; `even_sum` (`gen_config.py:262-274`) bumps CS20→0 from 1 to 2 because `TRingConfig.cpp:439` asserts even lap. Lat=1 therefore writes twenty 1s + one 2 (sum 22), not twenty-one 1s. | **假设** (default 2 inside 1–3; lat=1 is the deadlock probe) |
 | Top link weight | 1, except 0 on CS 9–10, 10–11, 20–0 | `gen_config.py:382-384`; `docs/noc_setup.md:103` names those three weight-0 links | doc (zero-weight CS); other weights **假设** |
 | Bottom ring 0 documented links | 3/6, 4/7, 3/6, wrap 3/50 | `gen_config.py:491-501`; `docs/topology.md:274-278` | doc |
 | Other bottom H | lat 3, weight 6; weight 50 on CS12–13 and CS24–0 of 25-CS rings | Writer `gen_config.py:502-509`. Doc `docs/noc_setup.md:208` says H latency **2–4**, weight often 6–7, weight 50 on CS12–13 / CS24–0. Constant 3 is not in the doc. | **假设** (3 inside 2–4; weight-50 CS are documented) |
@@ -265,3 +265,17 @@ Ring 0 is already even (documented 3+4+3+…+3 = 76) so it is not bumped.
 | Bottom V 26, 27 | 38 | **152** | `38 × 4` | `gen_config.py:18,510-514` | inference (matches 152) |
 
 No discrepancy with the director’s expected set.
+
+When `--top-link-latency 1`, top lap is **22** (twenty hops at 1 + CS20→0 bumped to 2), not 21. That is the even-latency assert workaround, not a documented 1-cycle ring.
+
+## 16. Collectives (option A; TrafficGen only)
+
+No AIC↔AIC P2P. Every collective is HA-mediated write/read. See `COLLECTIVES.md`.
+
+| Parameter | Sim value | Source | Kind |
+|---|---|---|---|
+| Ring AllReduce | RS then AG, `4(N−1)` global phases | `TrafficGen.h` `ring_rs`/`ring_ag`; NCCL ring / Patarasuk & Yuan 2009 | **假设** `H-RING-NEIGHBOR-RANK`, `H-RING-BARRIER-PHASE`, `H-RING-CHUNK-512` |
+| Neighbor order | `(rank±1) mod N` program rank, not physical CS | `TrafficGen.h`; `soc.cpp` `program_traffic` | **假设** `H-RING-NEIGHBOR-RANK` |
+| Hier AllReduce | 6 phases; die-roots 0 and `N/2` | `TrafficGen.h` `hier_allreduce` | **假设** `H-HIER-DIE-SPLIT` |
+| Single-root controls | roots 0 / 5 / 10 (CS 0 / 11 / die2 CS 0) | `generate.py` `OPTION_A_ROOTS`; `aic_map` | **假设** `H-ROOT-SWEEP` |
+| Dest-shuffle on ring | HA targets shuffled; plans not | `apply_dest_shuffle(false)` | **假设** (preserve step order) |

@@ -216,8 +216,38 @@
     },
     {
       "id": "H-SMOKE-SEED-DEAD",
-      "text": "Closed-loop smoke is fully deterministic. --inject-seed is plumbed into TrafficGen.rng but never consumed, so seeds 20260903/20260911/20260923 add no statistical information.",
-      "rationale": "TrafficGen.h:166 sets rng = inject_seed + rank*golden. bernoulli() (TrafficGen.h:394-397) runs only for open_loop inject_prob (TrafficGen.h:410-411) or hotspot_frac>0 dest bias (TrafficGen.h:460). Smoke is closed-loop (H-INJECT-CLOSED-LOOP) with hotspot_frac=0. Uniform dest is cursor RR (TrafficGen.h:469-470); address is 0x100000+id*64 (TrafficGen.h:489); collectives use planned cells. soc.cpp:568 start offset is also deterministic (not fair-game). Plumbing dest shuffle would change already-published none numbers and still leave collectives 0-spread unless plans were shuffled. Do not present three identical seeds as a CI."
+      "text": "Closed-loop smoke is fully deterministic unless dest-shuffle is on. --inject-seed is plumbed into TrafficGen.rng but never consumed without shuffle/hotspot/open-loop.",
+      "rationale": "Dest-shuffle (H-DEST-SHUFFLE) consumes rng. Without it, seeds 20260903/20260911/20260923 add no statistical information."
+    },
+    {
+      "id": "H-RING-NEIGHBOR-RANK",
+      "text": "Ring neighbor = (rank±1) mod N in program rank order, not physical CS order. 9↔10 and 19↔0 are cross-die HA-mediated hops.",
+      "rationale": "NCCL / Patarasuk & Yuan 2009 walk the communicator ring. program_traffic adds die1 ranks 0-9 then die2 ranks 10-19 (soc.cpp). Physical CS order on a die is 0,2,4,6,8,11,13,15,17,19. Mapping neighbor onto physical CS would skip the cross-die pair the algorithm needs. The sim has no AIC↔AIC P2P (H-HA-MEDIATED)."
+    },
+    {
+      "id": "H-RING-BARRIER-PHASE",
+      "text": "Each ring send/recv half-step is a global TrafficGen phase barrier: all ranks finish the write (or read) before anyone starts the next half-step.",
+      "rationale": "NCCL ring steps are synchronized. TrafficGen only has a global phase counter (advance_collective_phase). A per-neighbor credit would need AIC↔AIC P2P, which the sim does not have."
+    },
+    {
+      "id": "H-RING-CHUNK-512",
+      "text": "Ring/hier smoke uses collective_chunks=1 (one 512 B cell per rank chunk).",
+      "rationale": "Ring RS/AG is 2·N·(N-1) txns; ring AR is 4·N·(N-1). chunks=32 would be 48k txns on 20 ranks — not smoke. Single-root controls keep chunks=32/4."
+    },
+    {
+      "id": "H-HIER-DIE-SPLIT",
+      "text": "Hierarchical allreduce: first ranks/2 are die1 (roots 0 and N/2). Phase 0 all write; 1 die-roots read their half; 2 each die-root writes a partial; 3 cross-die read; 4 both write the global cell; 5 others read.",
+      "rationale": "Segmented / two-level aggregation (per-die root then cross-die then die broadcast). Matches program_traffic die order. Not a published NCCL tree; it is the smallest multi-root mapping onto HA-mediated write/read."
+    },
+    {
+      "id": "H-ROOT-SWEEP",
+      "text": "Single-root controls use root at rank0 (die1 CS0, ring end), rank5 (die1 CS11, ring middle), rank10 (die2 CS0).",
+      "rationale": "Captain 18:21 CST. AIC CS ring0: 0,2,4,6,8,11,13,15,17,19 (gen_config.py aic_map / noc_setup.md:123-124)."
+    },
+    {
+      "id": "H-RSV-UP-PLUS-DOWN",
+      "text": "rsv_up_plus_down = 0x50-0x52 UP 1x2 on reserved CS 9/10/20 plus 0x53-0x57 DOWN 1x2 on AIC CS 0,2,4,6,8. Not in the r2 audit TOP_3DIO_CANDIDATES table.",
+      "rationale": "Captain understood reserved-CS 9/10/20 UP for 3 ports plus DOWN 1x2 for the rest. reserved_up_1x2 alone crashes TBridge.cpp:502 (only 3 of 8 ports). This is the closest complete 8-port mix that can boot: reserved CS have no AIC/COC NI so UP is free; AIC already occupies UP so DOWN is free. Citations: noc_setup.md:90,123-124; TCrossStation.cpp:181; TBridge.cpp:502."
     }
   ],
   "classes": {
@@ -319,6 +349,58 @@
       "src_dst": "same HA-mediated allreduce as tp_allreduce",
       "mix": "15:1 by allreduce cell-chunk count: large collective_chunks=15 (7680 B), small chunks=1 (512 B). 8192 B is MoE I, not this large cell.",
       "soc_sim_expressible": "sequential"
+    },
+    "ring_allreduce": {
+      "family": "inference",
+      "title": "Ring AllReduce = ring ReduceScatter + ring AllGather (NCCL / Patarasuk 2009)",
+      "pattern": "ring_allreduce",
+      "op": "read",
+      "message_bytes": 512,
+      "message_tag": "假设",
+      "inject": "closed-loop outstanding; H-RING-CHUNK-512",
+      "src_dst": "HA-mediated: send=write HA cell, recv=neighbor read. Neighbor (rank±1) mod N (H-RING-NEIGHBOR-RANK). N-1 RS steps then N-1 AG steps, each a write/read pair with a global barrier (H-RING-BARRIER-PHASE). Source: NCCL ring algorithm / Patarasuk & Yuan, Bandwidth optimal all-reduce algorithms for clusters of workstations, JPDC 2009.",
+      "mix": "homogeneous 512 B; 4·N·(N-1) txns",
+      "soc_sim_expressible": "proxy",
+      "unexpressed": "true AIC↔AIC P2P; numeric reduction"
+    },
+    "ring_reducescatter": {
+      "family": "inference",
+      "title": "Ring ReduceScatter (NCCL ring RS half)",
+      "pattern": "ring_reducescatter",
+      "op": "read",
+      "message_bytes": 512,
+      "message_tag": "假设",
+      "inject": "closed-loop outstanding; H-RING-CHUNK-512",
+      "src_dst": "N-1 steps: rank i writes chunk (i-s) mod N toward i+1, then reads chunk (i-1-s) from i-1. HA-mediated (H-HA-MEDIATED). Not the single-root H-RS-AS-REDUCE proxy.",
+      "mix": "homogeneous 512 B; 2·N·(N-1) txns",
+      "soc_sim_expressible": "proxy",
+      "unexpressed": "true AIC↔AIC P2P; numeric reduction"
+    },
+    "ring_allgather": {
+      "family": "inference",
+      "title": "Ring AllGather (NCCL ring AG half)",
+      "pattern": "ring_allgather",
+      "op": "read",
+      "message_bytes": 512,
+      "message_tag": "假设",
+      "inject": "closed-loop outstanding; H-RING-CHUNK-512",
+      "src_dst": "Same neighbor/step mapping as ring RS after the scatter half. HA-mediated.",
+      "mix": "homogeneous 512 B; 2·N·(N-1) txns",
+      "soc_sim_expressible": "proxy",
+      "unexpressed": "true AIC↔AIC P2P"
+    },
+    "hier_allreduce": {
+      "family": "inference",
+      "title": "Segmented / hierarchical AllReduce (per-die root, then cross-die)",
+      "pattern": "hier_allreduce",
+      "op": "read",
+      "message_bytes": 512,
+      "message_tag": "假设",
+      "inject": "closed-loop outstanding; H-RING-CHUNK-512",
+      "src_dst": "H-HIER-DIE-SPLIT: die roots 0 and N/2. Six HA-mediated phases. Multi-root replacement for single-root aggregation.",
+      "mix": "homogeneous 512 B; N+N+2+2+2+(N-2) txns",
+      "soc_sim_expressible": "proxy",
+      "unexpressed": "true intra-die P2P tree; numeric reduction"
     },
     "counter_uniform_read": {
       "family": "counterexample",
