@@ -1,0 +1,17 @@
+{
+  "id": "iar_false",
+  "label": "device-port insertAfterRemoval=false",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "insert_after_removal": "off"
+  },
+  "notes": [
+    "Existing library TOML field insertAfterRemoval, already written by gen_config.py write_port_tomls.",
+    "No CLI existed; --insert-after-removal off is the equivalent knob (same pattern as --leaf-tag / --itag-threshold).",
+    "Applies to AIC/COC/HA/3DIO only. SLLC and ChangeRing stay true because TPortConfig.cpp:61 asserts l1SwapEn=true requires insertAfterRemoval=true.",
+    "The on member of this pair is `none` (default insertAfterRemoval=true on device ports)."
+  ]
+}

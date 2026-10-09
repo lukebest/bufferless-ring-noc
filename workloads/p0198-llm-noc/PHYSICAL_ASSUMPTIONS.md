@@ -205,6 +205,9 @@ Written only when `--flow-control on`. Table from `gen_config.py:23-31` /
 | Top Dat leaf-tag (default) | on (`sta` CS 0/2/4/6/8 + 1/3/5/7/9, `dyn_leaf_tag_en true`) | `gen_config.py:397-405`; `docs/noc_setup.md:115` | doc |
 | Top Dat leaf-tag off | omit sta lists; `dyn_leaf_tag_en false` | `gen_config.py:407`; `run_soc.py --leaf-tag off` | code (library default `TRingConfig.cpp:481-487`) |
 | `experiment_srcfc` table | rate 112, credit 2, window 16, timeout 64, spread 3, CS `0x1fffff 0` on top Req **and Dat** | `gen_config.py:225-233,408-409`; `--fc-profile experiment_srcfc` | code (not the hardware §6.1 `srcfc` arm) |
+| `sub_rr` default | **off** → `pick_sub` always sub 0 | `Endpoint.h:72,195-196`; `soc.cpp:39` kSubs 1/2/1/2 | code. Dat1 and Rsp1 idle. See `PLATFORM_FACTS.md`. |
+| UturnConnect default | **off** | `gen_config.py` `--uturn-connect` store_true | code |
+| Device `insertAfterRemoval` | true (default) / false (`iar_false`) | `gen_config.py` `write_port_tomls`; `--insert-after-removal` | doc default (`docs/noc_setup.md:370`). SLLC/ChangeRing stay true (`TPortConfig.cpp:61`) |
 
 ## 13. Bit widths the harness relies on (locked library)
 

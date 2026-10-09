@@ -181,6 +181,10 @@ def run_soc_argv(job: dict) -> list:
         cmd.append("--uturn-connect")
     if knobs.get("leaf_tag"):
         cmd.extend(["--leaf-tag", str(knobs["leaf_tag"])])
+    if knobs.get("insert_after_removal"):
+        cmd.extend(["--insert-after-removal", str(knobs["insert_after_removal"])])
+    if knobs.get("sub_rr"):
+        cmd.append("--sub-rr")
     return cmd
 
 
@@ -310,6 +314,8 @@ def collect_result(job: dict, returncode: int) -> dict:
         "itag_threshold": (job.get("run_soc") or {}).get("itag_threshold", 64),
         "uturn_connect": bool((job.get("run_soc") or {}).get("uturn_connect")),
         "leaf_tag": (job.get("run_soc") or {}).get("leaf_tag", "on"),
+        "insert_after_removal": (job.get("run_soc") or {}).get("insert_after_removal", "on"),
+        "sub_rr": bool((job.get("run_soc") or {}).get("sub_rr")),
         "fc_profile": (job.get("run_soc") or {}).get("fc_profile"),
         "issue_order": (job.get("run_soc") or {}).get("issue_order", "arrival"),
         "dat_multicast": bool((job.get("run_soc") or {}).get("dat_multicast")),

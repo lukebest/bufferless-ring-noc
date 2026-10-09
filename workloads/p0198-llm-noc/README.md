@@ -44,6 +44,9 @@ python3 workloads/p0198-llm-noc/generate.py --smoke --run \
 | `exp_srcfc` | 实验源端 FC 写到 **top Req+Dat** | `--flow-control on --fc-profile experiment_srcfc` | 是。库表 `EXP_FC`（rate 112）。**P-0221 文档组合臂**：leaf-tag 默认 on + itag 64 |
 | `leaf_off` | 关掉 top Dat leaf-tag | `--leaf-tag off` | 是。省略 `sta_leaf_tag_*`，`dyn_leaf_tag_en false`（`TRingConfig` 默认） |
 | `combo_exp_itag_8/16/32` | experiment_srcfc + leaf on + 该 i-tag | 上面两个 flag 一起 | 是。文档组合阈值是 64（`exp_srcfc`）；这三行是 8/16/32 扫描 |
+| `sub_rr` | Rsp/Dat 子通道轮询 | `--sub-rr` | 是。默认 **off**（`Endpoint.h:72`）；off 时 `pick_sub` 永远走 sub 0，Dat1/Rsp1 空转。off 对照就是 `none` |
+| `iar_false` | 设备口 `insertAfterRemoval=false` | `--insert-after-removal off` | 是。已有 TOML 字段。SLLC/ChangeRing 因 `TPortConfig.cpp:61` 保持 true。on 对照是 `none` |
+| `lib_all_on` | 库开关全开，未来卡的参照 | 见该 json | 是。sub-rr + experiment_srcfc + 种子均值最优 i-tag + leaf on + iar false |
 
 配置文件：`configs/baseline_*.json`。
 
