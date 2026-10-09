@@ -1,0 +1,15 @@
+{
+  "id": "itag_8",
+  "label": "i-tag threshold 8 (reference is 64)",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "itag_threshold": 8
+  },
+  "notes": [
+    "Existing library switch: port TOML itagThreshold, already written by gen_config.py (docs/topology.md / noc_setup.md = 64).",
+    "run_soc.py --itag-threshold 8. Does not change itagPolicy (stays fixed)."
+  ]
+}

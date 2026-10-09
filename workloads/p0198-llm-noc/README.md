@@ -16,19 +16,33 @@ python3 workloads/p0198-llm-noc/generate.py --smoke --run --baselines none,srcfc
 ```
 
 `--baselines none,srcfc,crrf` 会多一行 **CRRF unavailable**（不假装跑通）。  
-产物：`out/p0198_llm_noc/smoke_results.json`。这些是 **smoke-only**，不是 12+2 信封，也不能当崩塌曲线。
+对照臂（Dat 多播 / i-tag 8·16·32 / 发行序 / UturnConnect）见下表；一键：
 
-`run_soc.py` 每次编译都跑 `verify_originals()`。本 PR **不改** `include/`、`src/`、`soc.cpp` / `soc.h` / `platform/*`，锁定哈希应保持通过。
+```bash
+python3 workloads/p0198-llm-noc/generate.py --smoke --run \
+  --baselines none,dat_mcast,itag_8,itag_16,itag_32,issue_arrival,issue_longest,issue_shortest,uturn \
+  --class kv_decode --class p2p_act --class tp_allgather --class counter_tiny_collective
+```
 
-## 开关（只改 config / flag）
+产物：`out/p0198_llm_noc/smoke_results.json`。这些是 **smoke-only**，不是 12+2 信封，也不能当崩塌曲线。**不排序机制。**
 
-| id | 含义 | flag | 是否可在 soc_sim 落地 |
+`run_soc.py` 每次编译都跑 `verify_originals()`。本 PR **不改** `include/`、`src/`、RTL。`tests/soc_sim/platform/` 的改动在单独 commit；`gen_config.py` / `run_soc.py` 只暴露库里已有的 `itagThreshold` / `UturnConnect`。
+
+## 开关（库旋钮或 platform；不改 ring model）
+
+| id | 含义 | 怎么打开 | 是否可在 soc_sim 落地 |
 |---|---|---|---|
-| `none` | 无拥塞控制 | `--flow-control off --cc-scheme none` | 是。`docs/flowcontrol_setup.md` §10：`flowCtrl_En false` |
-| `srcfc` | 源端流控 | `--flow-control on --fc-profile hardware --cc-scheme none` | 是。§6.1 硬件表写到 top die Req 环（rate 72 / credit 4 / window 64 / timeout 128 / spread 8 / Static_CS `0x55555 0`） |
+| `none` | 无拥塞控制；itag 64；arrival | `--flow-control off --cc-scheme none` | 是。`docs/flowcontrol_setup.md` §10：`flowCtrl_En false`。**itag=64 与 arrival 的参照臂** |
+| `srcfc` | 源端流控 | `--flow-control on --fc-profile hardware --cc-scheme none` | 是。§6.1 硬件表写到 top die Req 环 |
 | `crrf` | M-5 CRRF | `--baseline crrf` | **否**。见下，勿当作已实现 |
+| `dat_mcast` | 库内 Dat 多播（broadcast / allgather 扇出） | `SOC_SIM_DAT_MULTICAST=1`（`platform/Endpoint.h`） | 是。`TBridge.cpp:527` `m_isCoalesceSucc`。HA 合并同地址、同目的 die 的读 Dat。跨 die AIC 不合组 |
+| `itag_8` / `itag_16` / `itag_32` | i-tag 阈值扫描 | `--itag-threshold 8\|16\|32` | 是。库开关，参照仍是 64（`none`/`srcfc`） |
+| `issue_arrival` | 发行序 arrival / FCFS | `SOC_SIM_ISSUE_ORDER=arrival` | 是。与 `none` 同序；显式对照 |
+| `issue_longest` | 发行序最长弧先发（LPT） | `SOC_SIM_ISSUE_ORDER=longest` | 是。`platform/TrafficGen.h` 按 HA raw 降序。假设 `H-ISSUE-HOPS-RAW` |
+| `issue_shortest` | 发行序最短弧先发（SPT） | `SOC_SIM_ISSUE_ORDER=shortest` | 是。同上，升序 |
+| `uturn` | 打开 UturnConnect 并报 eject_fail | `--uturn-connect` | 是。只写在空闲 CS（`H-UTURN-UNUSED-CS`）。设备 CS 打开会失联，不做 |
 
-配置文件：`configs/baseline_{none,srcfc,crrf}.json`。
+配置文件：`configs/baseline_*.json`。
 
 `srcfc` 用的是文档里的环上源端流控（`TRingConfig` 令牌桶），**不是** `collapse_batch.py` 里实验性的 `--cc-scheme srcfc --fc-profile experiment_srcfc`。
 
@@ -91,11 +105,16 @@ Prefill 重流量（长序列、大 AllReduce）按 `workloads/README.md` 也是
 | `--top-dies` | 2 | 假设 `H-SMOKE-BBOX`（信封是 12） |
 | `--outstanding` | 16 | sourced：M-5 smoke |
 | `--txns-per-pair` | 1 | smoke 缩尺 |
-| `--cycles` | 20000 | 假设：足够闭环小作业结束 |
+| `--cycles` | 80000 | 假设：够 2-die 闭环小作业结束；`all_done` 会提前停 |
 | `--inject-seed` | 20260903 | sourced：M-5 |
 | `collapsed_smoke` | `done < expected` 或 abort | 假设 `H-SMOKE-COLLAPSE`（≠ `collapse_batch` 的 0.85×peak） |
 
 Makespan = `max(last_done_ns) − min(first_issue_ns)`，与 `makespan_report.py` `global_makespan` 相同（`group_summary.csv`）。
+
+尾延迟：`p99_txn_ns` = `events.csv` 里 txn 完成（read=`dat_lat`，write=`rsp_lat`）的 p99，再 ×0.2 ns/cycle。按流量类一行。`p99_group_max_ns` 是 `group_summary.csv` 各组 `lat_p99` 的最大值。
+
+`eject_fail_inflight_snapshot`：`ring_occ.csv` 结束时仍在 highway 上的 flit 的 `eject_failed_times` 之和（快照，不是寿命）。  
+`eject_fail_lifetime_aic_coc_up`：`core_ring_counts.csv` 的 `eject_fail`（AIC/COC UP 口 `m_outputFailCntList` 寿命计数）。
 
 ## 本树表达不了的东西（诚实清单）
 
@@ -107,6 +126,8 @@ Makespan = `max(last_done_ns) − min(first_issue_ns)`，与 `makespan_report.py
 | 同一 run 里 8192 B 与 512 B 同时注入 | `bytes_per_txn` 全局；15:1 是顺序作业 |
 | 开环崩塌曲线 | 不在 smoke 范围；见 `tests/soc_sim/collapse_settings.json` |
 | 权重缓存命中 / HBM 时序 / 一致性 | 超出 soc_sim（README Scope） |
+| 设备口上的 UturnConnect | **不做**。库要求 U-turn CS 不挂设备；本臂只写空闲 CS |
+| 用真实 hop 排序发行序 | **未做**。要读 ring router map 就得离开 platform/。用 HA raw（`H-ISSUE-HOPS-RAW`） |
 
 ## 文件
 
@@ -114,10 +135,14 @@ Makespan = `max(last_done_ns) − min(first_issue_ns)`，与 `makespan_report.py
 |---|---|
 | `catalog.json` | 全部数字、公式、假设 id |
 | `generate.py` | 生成 / 跑 smoke / `--check` |
-| `configs/baseline_*.json` | 三档开关 |
+| `configs/baseline_*.json` | 对照臂开关 |
 | `../../tests/soc_sim/run_soc.py` | 唯一执行器 |
+| `../../tests/soc_sim/gen_config.py` | `--itag-threshold` / `--uturn-connect`（库开关） |
+| `../../tests/soc_sim/platform/TrafficGen.h` | 发行序（单独 commit） |
+| `../../tests/soc_sim/platform/Endpoint.h` | Dat 多播激活（单独 commit） |
 
 ```bash
 python3 workloads/p0198-llm-noc/generate.py --list
 python3 workloads/p0198-llm-noc/generate.py --smoke --emit-cmd --baselines none,srcfc,crrf
+python3 workloads/p0198-llm-noc/generate.py --smoke --emit-cmd --baselines dat_mcast,itag_8,issue_longest,uturn --class p2p_act
 ```

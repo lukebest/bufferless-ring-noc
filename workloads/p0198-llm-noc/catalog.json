@@ -148,7 +148,17 @@
     {
       "id": "H-NO-SIMULTANEOUS-MIX",
       "text": "同一 soc_sim 进程只有一个 bytes_per_txn；15:1 混合是顺序两次作业。",
-      "rationale": "TrafficGen 全局 bytes_per_txn。同时发 8192 B 与 512 B 需要改 platform/TrafficGen.h；本 PR 不改模拟器结构。"
+      "rationale": "TrafficGen 全局 bytes_per_txn。同时发 8192 B 与 512 B 需要再改 platform/TrafficGen.h；本卡 15:1 仍用顺序两次作业。"
+    },
+    {
+      "id": "H-ISSUE-HOPS-RAW",
+      "text": "发行序 longest/shortest 用 HA raw 端口号当作 hop 代理，不是环上真实 hop。",
+      "rationale": "TrafficGen 在 platform/ 内看不到 TMultiRing 路由表。改 ring model 才能读 hop。raw 是稳定、可复现的排序键。"
+    },
+    {
+      "id": "H-UTURN-UNUSED-CS",
+      "text": "UturnConnect 只写在没有 ConnectDev/ConnectPoint 的 CS 上。",
+      "rationale": "TCsHighWay：U-turn CS 只执行 tryUTurn 然后 return，不能挂设备。占满的 CS 打开 UturnConnect 会让该口失联，所以不是「全 CS 打开」。"
     }
   ],
   "classes": {

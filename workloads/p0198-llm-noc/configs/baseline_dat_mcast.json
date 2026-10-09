@@ -1,0 +1,18 @@
+{
+  "id": "dat_mcast",
+  "label": "library Dat multicast on broadcast / allgather fan-out",
+  "available": true,
+  "applies_to_patterns": ["broadcast", "allgather"],
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "dat_multicast": true
+  },
+  "notes": [
+    "Enables the library Dat multicast already present in TBridge.cpp:527 (ctrl.m_isCoalesceSucc + tgt/txn lists).",
+    "tests/soc_sim/platform/Endpoint.h HA coalesces same-address same-dest-die read Dat beats. SOC_SIM_DAT_MULTICAST=1.",
+    "CHIPort does not call validate_unicast; the ESL wrapper reject path is not used by soc_sim.",
+    "Multicast activates on the destination die. Cross-die AICs are separate groups. No include/src edit."
+  ]
+}

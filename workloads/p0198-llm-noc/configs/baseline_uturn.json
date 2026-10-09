@@ -1,0 +1,17 @@
+{
+  "id": "uturn",
+  "label": "UturnConnect on unused CS; report eject_failed",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "uturn_connect": true
+  },
+  "notes": [
+    "Existing TRingConfig keyword: UturnConnect CS i CS j ...",
+    "Only unused CS (no ConnectDev / ConnectPoint). A U-turn CS only runs tryUTurn and must not host a device (TCsHighWay.cpp).",
+    "Top unused CS are 9, 10, 20. Bottom rings get whatever CS manyring leaves free.",
+    "eject_failed_times: ring_occ.csv is an end-of-run in-flight snapshot; core_ring_counts.csv eject_fail is lifetime AIC/COC UP m_outputFailCntList."
+  ]
+}

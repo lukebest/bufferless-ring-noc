@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -53,8 +54,16 @@ def load_class(name: str) -> dict:
 
 def baseline_knobs(baseline_id: str) -> dict:
     if baseline_id not in BASELINES:
-        raise SystemExit("unknown baseline: " + baseline_id + " (none|srcfc|crrf)")
+        raise SystemExit("unknown baseline: " + baseline_id + " (" + ",".join(BASELINES) + ")")
     return BASELINES[baseline_id]
+
+
+def job_env(job: dict) -> dict:
+    env = os.environ.copy()
+    knobs = job.get("run_soc") or {}
+    env["SOC_SIM_ISSUE_ORDER"] = knobs.get("issue_order") or "arrival"
+    env["SOC_SIM_DAT_MULTICAST"] = "1" if knobs.get("dat_multicast") else "0"
+    return env
 
 
 def smoke_job(name: str, baseline_id: str, output_root: Path) -> dict:
@@ -71,7 +80,7 @@ def smoke_job(name: str, baseline_id: str, output_root: Path) -> dict:
         "bbox": "smoke",
         "top_dies": 2,
         "stages": ["C"],
-        "cycles": 20000,
+        "cycles": 80000,
         "outstanding": int(CATALOG["outstanding"]["smoke"]["value"]),
         "txns_per_pair": 1,
         "bytes_per_txn": int(CATALOG["chi_txn_bytes"]["value"]),
@@ -159,6 +168,10 @@ def run_soc_argv(job: dict) -> list:
         "--timeout",
         "1800",
     ]
+    if knobs.get("itag_threshold") is not None:
+        cmd.extend(["--itag-threshold", str(knobs["itag_threshold"])])
+    if knobs.get("uturn_connect"):
+        cmd.append("--uturn-connect")
     return cmd
 
 
@@ -186,6 +199,79 @@ def read_summary(run_dir: Path) -> dict:
     return json.loads(path.read_text())
 
 
+def percentile(xs, p):
+    if not xs:
+        return None
+    xs = sorted(xs)
+    i = int(p / 100.0 * (len(xs) - 1))
+    if i >= len(xs):
+        i = len(xs) - 1
+    return xs[i]
+
+
+def p99_txn_ns(run_dir: Path):
+    """p99 txn completion latency (accepted→done), ns. 0.2 ns/cycle."""
+    path = run_dir / "C" / "out" / "events.csv"
+    if not path.exists():
+        return None
+    lats = []
+    with path.open() as fh:
+        for row in csv.DictReader(fh):
+            ev = row.get("event")
+            try:
+                if ev == "dat":
+                    lats.append(float(row.get("dat_lat") or 0) * 0.2)
+                elif ev == "rsp":
+                    lats.append(float(row.get("rsp_lat") or 0) * 0.2)
+            except (TypeError, ValueError):
+                continue
+    return percentile(lats, 99)
+
+
+def group_p99_ns(run_dir: Path):
+    """Per-group lat_p99 already in ns; return max (worst traffic-class member)."""
+    path = run_dir / "C" / "out" / "group_summary.csv"
+    if not path.exists():
+        return None
+    vals = []
+    with path.open() as fh:
+        for row in csv.DictReader(fh):
+            try:
+                vals.append(float(row.get("lat_p99") or 0))
+            except (TypeError, ValueError):
+                continue
+    return max(vals) if vals else None
+
+
+def eject_fail_counts(run_dir: Path) -> dict:
+    occ = run_dir / "C" / "out" / "ring_occ.csv"
+    inflight = 0
+    if occ.exists():
+        with occ.open() as fh:
+            for row in csv.DictReader(fh):
+                try:
+                    inflight += int(row.get("eject_fail") or 0)
+                except (TypeError, ValueError):
+                    continue
+    core = run_dir / "C" / "out" / "core_ring_counts.csv"
+    lifetime = 0
+    if core.exists():
+        with core.open() as fh:
+            for row in csv.DictReader(fh):
+                try:
+                    lifetime += int(row.get("eject_fail") or 0)
+                except (TypeError, ValueError):
+                    continue
+    return {
+        "eject_fail_inflight_snapshot": inflight,
+        "eject_fail_lifetime_aic_coc_up": lifetime,
+        "eject_fail_note": (
+            "inflight is end-of-run highway flits (ring_occ.csv eject_failed_times); "
+            "lifetime is m_outputFailCntList at AIC/COC UP (core_ring_counts.csv)"
+        ),
+    }
+
+
 def collect_result(job: dict, returncode: int) -> dict:
     run_dir = Path(job["output"])
     summary = read_summary(run_dir)
@@ -194,7 +280,7 @@ def collect_result(job: dict, returncode: int) -> dict:
     expected = int(traffic.get("expected_txns") or 0)
     abort = summary.get("abort_note") or ""
     incomplete = bool(abort) or (expected > 0 and done < expected) or returncode != 0
-    return {
+    rec = {
         "class": job["class"],
         "baseline": job["baseline"],
         "label": job["label"],
@@ -212,9 +298,17 @@ def collect_result(job: dict, returncode: int) -> dict:
         "traffic_pattern": job.get("traffic_pattern"),
         "collective_chunks": job.get("collective_chunks"),
         "flow_control": (job.get("run_soc") or {}).get("flow_control"),
+        "itag_threshold": (job.get("run_soc") or {}).get("itag_threshold", 64),
+        "uturn_connect": bool((job.get("run_soc") or {}).get("uturn_connect")),
+        "issue_order": (job.get("run_soc") or {}).get("issue_order", "arrival"),
+        "dat_multicast": bool((job.get("run_soc") or {}).get("dat_multicast")),
+        "p99_txn_ns": p99_txn_ns(run_dir),
+        "p99_group_max_ns": group_p99_ns(run_dir),
         "output": job["output"],
         "smoke_only": True,
     }
+    rec.update(eject_fail_counts(run_dir))
+    return rec
 
 
 def run_job(job: dict) -> dict:
@@ -232,13 +326,23 @@ def run_job(job: dict) -> dict:
             "crrf_note": job.get("crrf_note") or BASELINES["crrf"]["reason"],
             "evaluated_today": BASELINES["crrf"]["evaluated_today"],
             "structural_hook_needed": BASELINES["crrf"]["structural_hook_needed"],
+            "p99_txn_ns": None,
+            "eject_fail_inflight_snapshot": None,
+            "eject_fail_lifetime_aic_coc_up": None,
             "smoke_only": True,
         }
     cmd = run_soc_argv(job)
+    env = job_env(job)
     print("+ " + " ".join(cmd), flush=True)
-    code = subprocess.call(cmd, cwd=REPO)
+    print("+ env SOC_SIM_ISSUE_ORDER=" + env["SOC_SIM_ISSUE_ORDER"]
+          + " SOC_SIM_DAT_MULTICAST=" + env["SOC_SIM_DAT_MULTICAST"], flush=True)
+    code = subprocess.call(cmd, cwd=REPO, env=env)
     result = collect_result(job, code)
     result["command"] = cmd
+    result["env"] = {
+        "SOC_SIM_ISSUE_ORDER": env["SOC_SIM_ISSUE_ORDER"],
+        "SOC_SIM_DAT_MULTICAST": env["SOC_SIM_DAT_MULTICAST"],
+    }
     return result
 
 
@@ -270,6 +374,16 @@ def one_command_help() -> str:
     )
 
 
+def arms_command_help() -> str:
+    return (
+        "python3 workloads/p0198-llm-noc/generate.py --smoke --run "
+        "--baselines none,dat_mcast,itag_8,itag_16,itag_32,"
+        "issue_arrival,issue_longest,issue_shortest,uturn "
+        "--class kv_decode --class p2p_act --class tp_allgather "
+        "--class counter_tiny_collective"
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true")
@@ -277,8 +391,11 @@ def main() -> int:
     parser.add_argument("--smoke", action="store_true", help="reduced-bbox jobs (2 top dies)")
     parser.add_argument("--run", action="store_true", help="exec run_soc.py (implies --smoke if no --class)")
     parser.add_argument("--class", dest="classes", action="append", default=[])
-    parser.add_argument("--baselines", default="none,srcfc",
-                        help="comma list: none,srcfc,crrf")
+    parser.add_argument(
+        "--baselines", default="none,srcfc",
+        help="comma list of baseline_*.json ids (none,srcfc,crrf,dat_mcast,"
+             "itag_8,itag_16,itag_32,issue_arrival,issue_longest,issue_shortest,uturn)",
+    )
     parser.add_argument("--output", type=Path,
                         default=REPO / "out" / "p0198_llm_noc")
     parser.add_argument("--emit-cmd", action="store_true")
@@ -290,6 +407,7 @@ def main() -> int:
         print("classes:", ", ".join(CATALOG["classes"]))
         print("baselines:", ", ".join(BASELINES))
         print("one-command:", one_command_help())
+        print("arms-smoke:", arms_command_help())
         return 0
 
     names = args.classes or list(SMOKE_CLASSES)
@@ -312,6 +430,10 @@ def main() -> int:
                    "run_soc": job.get("run_soc")}
             if job.get("run_soc"):
                 rec["command"] = run_soc_argv(job)
+                rec["env"] = {
+                    "SOC_SIM_ISSUE_ORDER": (job.get("run_soc") or {}).get("issue_order", "arrival"),
+                    "SOC_SIM_DAT_MULTICAST": "1" if (job.get("run_soc") or {}).get("dat_multicast") else "0",
+                }
             else:
                 rec["command"] = None
                 rec["unavailable"] = True
@@ -327,6 +449,7 @@ def main() -> int:
         "not_envelope": True,
         "bbox": "2 top dies + attached bottom; outstanding 16; txns_per_pair 1",
         "one_command": one_command_help(),
+        "arms_command": arms_command_help(),
         "verify_originals": "run_soc.py calls verify_originals() on every build; locked include/src hashes unchanged",
         "results": results,
     }
@@ -336,9 +459,11 @@ def main() -> int:
     for row in results:
         print(
             f"{row.get('label')}: available={row.get('available')} "
-            f"makespan={row.get('makespan_ns')} done={row.get('completed_txns')}/"
-            f"{row.get('expected_txns')} collapsed_smoke={row.get('collapsed_smoke')} "
-            f"rc={row.get('returncode')}",
+            f"makespan={row.get('makespan_ns')} p99={row.get('p99_txn_ns')} "
+            f"eject_fail_life={row.get('eject_fail_lifetime_aic_coc_up')} "
+            f"eject_fail_snap={row.get('eject_fail_inflight_snapshot')} "
+            f"done={row.get('completed_txns')}/{row.get('expected_txns')} "
+            f"collapsed_smoke={row.get('collapsed_smoke')} rc={row.get('returncode')}",
             flush=True,
         )
     # CRRF rows are unavailable (rc 2) and must not fail the smoke of (a)/(b).
