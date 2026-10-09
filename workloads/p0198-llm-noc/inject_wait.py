@@ -21,7 +21,7 @@ from collections import defaultdict
 from pathlib import Path
 
 # Top-die AIC ConnectDev CS, ring 0 even ports / ring 1 odd ports.
-# Source: tests/soc_sim/gen_config.py:346-351 aic_map.
+# Source: tests/soc_sim/gen_config.py:348-353 aic_map.
 AIC_CS_RING0 = {
     0x0: 0, 0x2: 2, 0x4: 4, 0x6: 6, 0x8: 8,
     0xa: 11, 0xc: 13, 0xe: 15, 0x10: 17, 0x12: 19,

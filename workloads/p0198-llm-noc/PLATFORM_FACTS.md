@@ -1,8 +1,21 @@
 # P-0198 / P-0221 platform facts
 
-Pinned after the commit that adds this file. Line numbers are for
-`cursor/p0198-llm-noc-baseline-aa90` HEAD. Differences from `89f9c88`
-are called out.
+Pinned to `cursor/p0198-llm-noc-baseline-aa90` (SHA filled after the
+final push of this turn). Line numbers match that tree. Differences
+from `89f9c88` are called out.
+
+**Design-verification finding (verified):** without `--sub-rr`,
+`pick_sub` always returns 0, so Dat1 and Rsp1 sit idle. None of the 11
+baseline configs at `89f9c88` set `sub_rr`. Every arm through that SHA
+used Dat0 only. At `89f9c88` `pick_sub` is `Endpoint.h:193-196` (the
+user-cited ~180-181 lines are `take_wr`). Same code on this branch.
+
+**`lib_all_on` future-card baseline:** `--sub-rr` + `experiment_srcfc` +
+`--itag-threshold 16` + `--leaf-tag on` + `--insert-after-removal off`.
+i-tag 16 is the lowest seed-mean makespan of {8,16,32,64} across the
+10 inference+counter classes × 3 seeds (grand class-mean 2801.7 ns vs
+none 2844.5 / itag_8 2839.1 / itag_32 2876.1 / itag_64 2843.5). Uturn
+defaults OFF. `sub_rr` defaults OFF → Dat0 only.
 
 ## Subchannel use (verified)
 
@@ -27,7 +40,7 @@ are called out.
 | Fact | Value | Source |
 |---|---|---|
 | Device-port default | **true** (AIC/COC/HA/3DIO) | `gen_config.py` `write_port_tomls`; `docs/port_ha.toml:2`; `docs/port_3dio.toml:2`; `docs/noc_setup.md:370` |
-| SLLC / ChangeRing | always **true** | `TPortConfig.cpp:61` (`l1SwapEn=true` assert). Not flipped by `--insert-after-removal off`. |
+| SLLC / ChangeRing | always **true** | `src/TPortConfig.cpp:61` (`l1SwapEn=true` assert). Not flipped by `--insert-after-removal off`. |
 | Off arm | `--insert-after-removal off` | new CLI over the existing TOML field (not a ring-model edit) |
 
 ## Leaf-tag / experiment_srcfc / i-tag

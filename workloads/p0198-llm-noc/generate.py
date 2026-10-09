@@ -401,7 +401,8 @@ def arms_command_help() -> str:
         "python3 workloads/p0198-llm-noc/generate.py --smoke --run "
         "--baselines none,dat_mcast,itag_8,itag_16,itag_32,"
         "issue_arrival,issue_longest,issue_shortest,uturn,"
-        "exp_srcfc,leaf_off,combo_exp_itag_8,combo_exp_itag_16,combo_exp_itag_32 "
+        "exp_srcfc,leaf_off,combo_exp_itag_8,combo_exp_itag_16,combo_exp_itag_32,"
+        "sub_rr,iar_false,lib_all_on "
         "--class kv_decode --class p2p_act --class tp_allgather "
         "--class counter_tiny_collective"
     )
