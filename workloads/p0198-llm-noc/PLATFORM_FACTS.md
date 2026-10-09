@@ -1,8 +1,7 @@
 # P-0198 / P-0221 platform facts
 
-Pinned to `cursor/p0198-llm-noc-baseline-aa90` (SHA filled after the
-final push of this turn). Line numbers match that tree. Differences
-from `89f9c88` are called out.
+Pinned to `cursor/p0198-llm-noc-baseline-aa90` at **PIN_SHA**. Line
+numbers match that tree. Differences from `89f9c88` are called out.
 
 **Design-verification finding (verified):** without `--sub-rr`,
 `pick_sub` always returns 0, so Dat1 and Rsp1 sit idle. None of the 11
@@ -16,6 +15,33 @@ i-tag 16 is the lowest seed-mean makespan of {8,16,32,64} across the
 10 inference+counter classes × 3 seeds (grand class-mean 2801.7 ns vs
 none 2844.5 / itag_8 2839.1 / itag_32 2876.1 / itag_64 2843.5). Uturn
 defaults OFF. `sub_rr` defaults OFF → Dat0 only.
+
+## Downstream starvation with `lib_all_on` (3 seeds)
+
+Wait = `m_inputFailCntList / m_niInputCnt` per AIC CS
+(`inject_wait.py`; source `C/out/core_ring_counts.csv`). Downstream =
+last AIC CS vs first AIC CS on that ring (CS order
+`0,2,4,6,8,11,13,15,17,19`). Dump: `/workspace/out/p0198_liball`.
+
+**Seed spread on this 2-die smoke bbox is zero:** all three seeds
+(`20260903`, `20260911`, `20260923`) produced identical makespans and
+identical wait vectors for every class × arm in this matrix.
+
+| Ring | Starve? | Evidence (`lib_all_on`) | vs `none` |
+|---|---|---|---|
+| top **Req 0** | **YES** | uniform last/first **1.702** (first 0.135 → last 0.229 cyc); 18/18 uniform (class,seed,die). Seeds all 1.702. | none uniform last/first 5.917 |
+| top **Req 1** | **YES** | uniform last/first **2.479** (first 0.115 → last 0.240); 18/18. Seeds all 2.479. | none 6.200 |
+| top **Dat 0** | **NO** | last/first **0.760** (first 8.32 → last 7.36). Uniform reads inject 0 Dat. Collectives have high absolute wait but not a last>first ramp (15/42). | none last/first 1.835 (YES on collectives) |
+| top **Dat 1** | **NO** | last/first **0.559** (first 6.60 → last 6.11). Uniform 0. Collectives 12/42. | none 1.283 (NO overall) |
+| top **Rsp 0** | **NO** | AIC inject wait 0 (AIC does not inject Rsp). | same |
+| top **Rsp 1** | **NO** | same | same |
+| top **Snp 0** | **NO** | AIC inject wait 0. This round’s knobs do not route through Snp. | same |
+| top **Snp 1** | **NO** | same | same |
+
+So: **Req rings still show downstream starvation** with the library all
+on (ratio smaller than `none` but last>first on every uniform seed).
+**Dat rings do not** show a last>first gradient (wait is high on
+collectives, peaked mid-ring). **Rsp/Snp:** no AIC inject-wait signal.
 
 ## Subchannel use (verified)
 
