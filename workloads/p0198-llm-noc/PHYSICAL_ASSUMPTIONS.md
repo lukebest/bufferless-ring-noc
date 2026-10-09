@@ -29,12 +29,12 @@ propose changing them.
 | Bottom die IDs | 0, 7 | `TDaw.h++:31`; `docs/topology.md:20` | doc |
 | Port encoding | `die<<16 \| port` | `TDaw.h++:3` (comment); `gen_config.py:35` ASSUMPTIONS[1] | doc |
 | AIC cores used per top die | 10 (ports `0x0–0x13` even+odd) | `soc.cpp:564` `for (c = 0; c < 10)`; `gen_config.py:346-351` `aic_map` | inference (`gen_config.py:44` / ASSUMPTIONS[10]: ConnectDev table, not `Core_num=24`) |
-| Doc `Core_num` | 24 — **not used** | `docs/hardware_setup.md:24`; conflict `gen_config.py:591` | doc unused |
+| Doc `Core_num` | 24 — **not used** | `docs/hardware_setup.md:24`; conflict `gen_config.py:602` | doc unused |
 | HA per bottom | 96 | `TDaw.h++:26` `kHaCount`; `docs/bottom_manyring.csv` ConnectDev HA | doc |
 | HA per partition | 6 | `TDaw.h++:27` `kHaPerPartition` | inference (used at `TDaw.h++:164`) |
 | HA partitions | 16 (`96/6`) | `TDaw.h++:164` `ha_raw / kHaPerPartition`; `gen_config.py:40` “all 16 rows” | inference |
 | Top 3DIO ports / die | 8 (`0x50–0x57`) | `TDaw.h++:24` `kTop3dioPerDie`; `gen_config.py:365-369`; `docs/topology.md:80-83` | doc |
-| Bottom 3DIO idx | 48 idx × 2 ports | `TDaw.h++:25` `kBottom3dioCount`; `gen_config.py:38`; `docs/bottom_manyring.csv` | inference vs `docs/topology.md:136` “48 ports” / `docs/noc_setup.md:283` “64” — conflict `gen_config.py:592,594` |
+| Bottom 3DIO idx | 48 idx × 2 ports | `TDaw.h++:25` `kBottom3dioCount`; `gen_config.py:38`; `docs/bottom_manyring.csv` | inference vs `docs/topology.md:136` “48 ports” / `docs/noc_setup.md:283` “64” — conflict `gen_config.py:603,605` |
 | Smoke `--top-dies` | 2 | `workloads/p0198-llm-noc/generate.py:81` `top_dies: 2` | code (smoke bbox; envelope is 12) |
 
 ## 2. Clocks / time base
@@ -42,13 +42,13 @@ propose changing them.
 | Parameter | Sim value | In-repo source | Kind |
 |---|---|---|---|
 | Sim step | 0.2 ns | `tests/soc_sim/platform/Endpoint.h:18` `kSimStepNs` | code (time base only) |
-| Top NoC | 2.5 GHz (0.4 ns) | `Endpoint.h:19`; `gen_config.py:581`; `docs/noc_setup.md:168,485` | doc |
-| Bottom NoC | 1.8 GHz | `Endpoint.h:20`; `gen_config.py:582`; `docs/noc_setup.md:309,499` | doc |
-| AIC clock used | 1.5 GHz | `Endpoint.h:21`; `gen_config.py:583`; `docs/noc_setup.md:169,486` | doc |
-| AIC clock conflicts (unused) | 1.6 / 1.65 / 2.0 GHz | `docs/hardware_setup.md:22` (1.6); `:56` (1650 MHz); conflict string `gen_config.py:590` | doc unused |
-| HA clock used | 1.8 GHz | `Endpoint.h:22`; `gen_config.py:584`; `docs/noc_setup.md:311,502` | doc |
-| HA clock unused | 2.2 GHz | `docs/hardware_setup.md:206`; `docs/noc_setup.md:170,488`; `gen_config.py:586` | doc unused |
-| Mux / 3DIO | 2.5 GHz | `Endpoint.h:23`; `gen_config.py:585`; `docs/noc_setup.md:414` `p_frequency 2.5` | doc |
+| Top NoC | 2.5 GHz (0.4 ns) | `Endpoint.h:19`; `gen_config.py:592`; `docs/noc_setup.md:168,485` | doc |
+| Bottom NoC | 1.8 GHz | `Endpoint.h:20`; `gen_config.py:593`; `docs/noc_setup.md:309,499` | doc |
+| AIC clock used | 1.5 GHz | `Endpoint.h:21`; `gen_config.py:594`; `docs/noc_setup.md:169,486` | doc |
+| AIC clock conflicts (unused) | 1.6 / 1.65 / 2.0 GHz | `docs/hardware_setup.md:22` (1.6); `:56` (1650 MHz); conflict string `gen_config.py:601` | doc unused |
+| HA clock used | 1.8 GHz | `Endpoint.h:22`; `gen_config.py:595`; `docs/noc_setup.md:311,502` | doc |
+| HA clock unused | 2.2 GHz | `docs/hardware_setup.md:206`; `docs/noc_setup.md:170,488`; `gen_config.py:597` | doc unused |
+| Mux / 3DIO | 2.5 GHz | `Endpoint.h:23`; `gen_config.py:596`; `docs/noc_setup.md:414` `p_frequency 2.5` | doc |
 
 ## 3. CHI transaction / flit / beat
 
@@ -56,9 +56,9 @@ propose changing them.
 |---|---|---|---|
 | CHI request / txn size | 512 B | `TrafficGen.h:67` default; `soc_main.cpp:24`; `docs/hardware_setup.md:57`; `workloads/p0198-llm-noc/catalog.json:8-9` | doc |
 | Beat / flit payload | 64 B | `Endpoint.h:29` `kBeatBytes`; `docs/noc_setup.md:166` `ai_flit_min_size 64` (top) | doc |
-| Bottom `ai_flit_min_size` | 128 — **not used** | `docs/noc_setup.md:307`; conflict `gen_config.py:593` | doc unused |
+| Bottom `ai_flit_min_size` | 128 — **not used** | `docs/noc_setup.md:307`; conflict `gen_config.py:604` | doc unused |
 | Beats / txn | `512/64 = 8` | `soc.cpp:445,549`; `TrafficGen.h:69` default | inference |
-| Subchannels req/rsp/snp/dat | 1 / 2 / 1 / 2 | `soc.cpp:39` `kSubs`; `gen_config.py:342,596`; `docs/noc_setup.md:41,84` | doc |
+| Subchannels req/rsp/snp/dat | 1 / 2 / 1 / 2 | `soc.cpp:39` `kSubs`; `gen_config.py:342,607`; `docs/noc_setup.md:41,84` | doc |
 | CHIPort default RX capacity | 1 (before `configure_rx`) | `tests/soc_sim/platform/CHIPort.h:207` `Lane::receive_capacity` | code |
 
 ## 4. Outstanding, trackers, smoke caps
@@ -93,9 +93,9 @@ propose changing them.
 | Bottom rings | 28 (12 H + 16 V) | `docs/bottom_manyring.csv:2-3`; `docs/topology.md:285-287` | doc |
 | Bottom H CS | 25 or 24 by ring | `gen_config.py:17` `H_CS` | inference from noc_setup placement (see `gen_config.py:46`) |
 | Bottom V CS | 37 / 33 / 38 by ring | `gen_config.py:18` `V_CS` | inference |
-| Bottom topology | FullRing | `gen_config.py:498`; `docs/topology.md:265,272` | doc |
+| Bottom topology | FullRing | `gen_config.py:505`; `docs/topology.md:265,272` | doc |
 | Top `routingStrategy*` | **not written** (library default) | `generate_top` manyring lines `gen_config.py:341-345` omit it | code (library default; smoke `summary.json` readback was `1Hop=1`) |
-| Bottom `routingStrategy1Hop` | 2 | `docs/bottom_manyring.csv:5` copied by `gen_config.py:440-443` `write_real_bottom_manyring` | doc |
+| Bottom `routingStrategy1Hop` | 2 | `docs/bottom_manyring.csv:5` copied by `gen_config.py:447-450` `write_real_bottom_manyring` | doc |
 | Bottom `routingStrategy2Hop` | 0 | `docs/bottom_manyring.csv:6` | doc |
 
 ## 7. Link latency / weight (cycles, even-sum constraint)
@@ -104,9 +104,9 @@ propose changing them.
 |---|---|---|---|
 | Top link latency | 2 | `gen_config.py:379` | inference (`gen_config.py:46`) |
 | Top link weight | 1, except 0 on CS 9–10, 10–11, 20–0 | `gen_config.py:380-382` | inference |
-| Bottom ring 0 documented links | 3/6, 4/7, 3/6, wrap 3/50 | `gen_config.py:476-482`; `docs/topology.md:274-278` | doc |
-| Other bottom H | lat 3, weight 6; weight 50 on CS12–13 and CS24–0 of 25-CS rings | `gen_config.py:487-493`; `gen_config.py:46` | inference |
-| Bottom V | lat 4, weight 8 | `gen_config.py:495-497`; `gen_config.py:46` | inference |
+| Bottom ring 0 documented links | 3/6, 4/7, 3/6, wrap 3/50 | `gen_config.py:483-492`; `docs/topology.md:274-278` | doc |
+| Other bottom H | lat 3, weight 6; weight 50 on CS12–13 and CS24–0 of 25-CS rings | `gen_config.py:493-500`; `gen_config.py:46` | inference |
+| Bottom V | lat 4, weight 8 | `gen_config.py:502-504`; `gen_config.py:46` | inference |
 | Even-sum bump | ±1 on one H/V link if sum odd (`TRingConfig` assert) | `gen_config.py:261-273,46` | inference |
 | 3DIO link width | 32 B/cycle | `Mux3dio.h:29` `bytes_per_cycle`; comment `Mux3dio.h:22` cites `docs/topology.md` §4.1 “typically 32B” | doc |
 | 3DIO beat cycles | `ceil(64/32)=2` | `Mux3dio.h:53-54` | inference |
@@ -115,7 +115,7 @@ propose changing them.
 
 Values below are what `write_port_tomls` emits (`gen_config.py:130-222`). Bottom
 HA / 3DIO / ChangeRing TOMLs are then overwritten from `docs/port_*.toml`
-(`gen_config.py:420-437`). AIC/3DIO `itagThreshold` default 64 matches
+(`gen_config.py:431-444`). AIC/3DIO `itagThreshold` default 64 matches
 `docs/topology.md:402` and `docs/noc_setup.md:370`. Sweep arms override via
 `--itag-threshold`.
 
@@ -145,23 +145,23 @@ HA / 3DIO / ChangeRing TOMLs are then overwritten from `docs/port_*.toml`
 | ChangeRing l1 swap th high/low | 8 / 6 | `gen_config.py:215`; `docs/noc_setup.md:405` | doc |
 | ChangeRing ejectCbusy window | 64 (`ejectCbusyEn true`) | `gen_config.py:217`; `docs/noc_setup.md:405` | doc |
 | `reservedChangeRingSlot` top common | false | `gen_config.py:373` | doc (`docs/noc_setup.md` 4.2 style) |
-| `reservedChangeRingSlotNum` top/bottom | 2 | `gen_config.py:374,471` | inference |
+| `reservedChangeRingSlotNum` top/bottom | 2 | `gen_config.py:374,478` | inference |
 | `justCcRingSlot` top | true | `gen_config.py:375` | inference |
-| `etagReserveCycle` top | 10 | `gen_config.py:376` | inference (not on bottom; `gen_config.py:469-471`) |
-| `reservedChangeRingSlot` top Dat | true | `gen_config.py:394` | doc (noc_setup 3.2 leaf tags) |
-| Top Dat `sta_leaf_tag_cc_cs` / `cw_cs` | `0 2 4 6 8` / `1 3 5 7 9` | `gen_config.py:395-396` | inference |
-| Top Dat `dyn_leaf_tag_*` | en true; window 100; th 80 90 95; num 1 2 3 | `gen_config.py:397-400` | inference |
+| `etagReserveCycle` top | 10 | `gen_config.py:376` | inference (not on bottom; `gen_config.py:476-478`) |
+| `reservedChangeRingSlot` top Dat | true | `gen_config.py:395` | doc (noc_setup 3.2 leaf tags) |
+| Top Dat `sta_leaf_tag_cc_cs` / `cw_cs` | `0 2 4 6 8` / `1 3 5 7 9` | `gen_config.py:399-400` | inference |
+| Top Dat `dyn_leaf_tag_*` | en true; window 100; th 80 90 95; num 1 2 3 | `gen_config.py:401-404` | inference |
 
 ## 9. Mux / AFIFO (3DIO hop)
 
 | Parameter | Sim value | In-repo source | Kind |
 |---|---|---|---|
-| rx/tx buffer | 5 | `run_soc.py:224`; `Mux3dio.h:23`; `docs/noc_setup.md:414` | doc |
-| pipe | 20 | `run_soc.py:225`; `Mux3dio.h:24`; `docs/noc_setup.md:414` | doc |
-| AFIFO latency | 6 | `run_soc.py:228`; `Mux3dio.h:25`; cited `Mux3dio.h:21` Afifo.cfg | doc |
-| AFIFO depth | 15 | `run_soc.py:229`; `Mux3dio.h:26` | doc |
-| `resource_pool_size` | 2048 **parsed, unused** | `run_soc.py:226`; `Mux3dio.h:27`; `gen_config.py:50` | doc unused |
-| `interleave_size` | 512 **parsed, unused** | `run_soc.py:227`; `Mux3dio.h:28` | doc unused |
+| rx/tx buffer | 5 | `run_soc.py:226`; `Mux3dio.h:23`; `docs/noc_setup.md:414` | doc |
+| pipe | 20 | `run_soc.py:227`; `Mux3dio.h:24`; `docs/noc_setup.md:414` | doc |
+| AFIFO latency | 6 | `run_soc.py:230`; `Mux3dio.h:25`; cited `Mux3dio.h:21` Afifo.cfg | doc |
+| AFIFO depth | 15 | `run_soc.py:231`; `Mux3dio.h:26` | doc |
+| `resource_pool_size` | 2048 **parsed, unused** | `run_soc.py:228`; `Mux3dio.h:27`; `gen_config.py:50` | doc unused |
+| `interleave_size` | 512 **parsed, unused** | `run_soc.py:229`; `Mux3dio.h:28` | doc unused |
 | Modeled hop delay | `pipe + 2*afifo_latency = 32` | `Mux3dio.h:52` | inference |
 | Modeled occupancy | `5+20+15 = 40` | `Mux3dio.h:51` | inference |
 
@@ -178,8 +178,8 @@ HA / 3DIO / ChangeRing TOMLs are then overwritten from `docs/port_*.toml`
 
 Written only when `--flow-control on`. Table from `gen_config.py:23-31` /
 `docs/flowcontrol_setup.md:297-304` §6.1. Applied to **top Req rings 0/1 only**
-(`gen_config.py:391`, `571-575`). Bottom stays `flowCtrl_En false`
-(`gen_config.py:471`). Global FCU stays off (`docs/flowcontrol_setup.md:462`).
+(`gen_config.py:391`, `582-588`). Bottom stays `flowCtrl_En false`
+(`gen_config.py:478`). Global FCU stays off (`docs/flowcontrol_setup.md:462`).
 
 | Parameter | Sim value | Source | Kind |
 |---|---|---|---|
@@ -200,8 +200,11 @@ Written only when `--flow-control on`. Table from `gen_config.py:23-31` /
 | Parameter | Sim value | Source | Kind |
 |---|---|---|---|
 | i-tag threshold reference | 64 | `gen_config.py:134,198`; `docs/topology.md:402` | doc |
-| i-tag sweep | 8 / 16 / 32 | `--itag-threshold` (`gen_config.py:537`; `run_soc.py:212,306`) | code (same library field) |
+| i-tag sweep | 8 / 16 / 32 | `--itag-threshold` (`gen_config.py:544`; `run_soc.py:212,308`) | code (same library field) |
 | UturnConnect | unused CS only | `gen_config.py:326-330` `uturn_connect_line`; top free CS 9,10,20 (`gen_config.py:384-389`) | inference (`H-UTURN-UNUSED-CS`; library `TCsHighWay` U-turn CS must not host a device) |
+| Top Dat leaf-tag (default) | on (`sta` CS 0/2/4/6/8 + 1/3/5/7/9, `dyn_leaf_tag_en true`) | `gen_config.py:397-405`; `docs/noc_setup.md:115` | doc |
+| Top Dat leaf-tag off | omit sta lists; `dyn_leaf_tag_en false` | `gen_config.py:407`; `run_soc.py --leaf-tag off` | code (library default `TRingConfig.cpp:481-487`) |
+| `experiment_srcfc` table | rate 112, credit 2, window 16, timeout 64, spread 3, CS `0x1fffff 0` on top Req **and Dat** | `gen_config.py:225-233,408-409`; `--fc-profile experiment_srcfc` | code (not the hardware §6.1 `srcfc` arm) |
 
 ## 13. Bit widths the harness relies on (locked library)
 
@@ -220,8 +223,32 @@ sim uses them.
 |---|---|---|
 | HBM DRAM timing | 0 extra delay | `gen_config.py:49` |
 | L2 / weight cache | absent | `workloads/p0198-llm-noc/README.md` Scope |
-| Bottom 128 B flit | ignored; 64 B used | `gen_config.py:593` |
+| Bottom 128 B flit | ignored; 64 B used | `gen_config.py:604` |
 | `resource_pool_size` / `interleave_size` | parsed, unused | `Mux3dio.h:27-28` |
 | Bottom-to-bottom D2D | not wired | `gen_config.py:48` |
-| `Core_num=24` | not the rank count | `gen_config.py:44,591` |
+| `Core_num=24` | not the rank count | `gen_config.py:44,602` |
 | NixBar `xbar_share_buf_depth` | documented, not written by `gen_config.py` | `docs/noc_setup.md:410-411` |
+
+## 15. One-lap ring time (sum of segment link latencies)
+
+Computed as the sum of the latency field of every `Link CS i 1 CS j 0 LAT WT`
+line in the generated `Network_parameter{N}.csv`. Writer: `gen_config.py:250-258`
+`link_lines`; even-sum bump `gen_config.py:261-273`. Example generated files
+from the dat_mcast canary (`out/p0198_mcast_fix/p2p_act_dat_mcast/config/...`).
+
+Director expected: top 42, bottom H ~72–76, V 132/148/152. **Computed values
+match those expectations.** 25-CS H rings are 76 (not 75) because `25×3=75` is
+odd and `even_sum` adds 1 (`TRingConfig` even-sum assert). Ring 0 is already
+even (documented 3+4+3+…+3 = 76) so it is not bumped.
+
+| Ring | CS | Lap (cycles) | How | Source | Kind |
+|---|---:|---:|---|---|---|
+| Top 0, 1 | 21 | **42** | `21 × 2` | `gen_config.py:19` `TOP_CS`; `:379` `lats = [2]*TOP_CS`; `:387` `link_lines` | inference (matches director 42) |
+| Bottom H 2,3,6,7,8,9 | 24 | **72** | `24 × 3` | `gen_config.py:17` `H_CS`; `:493-500` | inference (in 72–76) |
+| Bottom H 1,4,5,10,11 | 25 | **76** | `25 × 3 = 75` + even-sum +1 | `gen_config.py:17,261-273,493-500` | inference (in 72–76) |
+| Bottom H 0 | 25 | **76** | documented 3+4+3+… wrap 3 (`3+4+3×23`) | `gen_config.py:483-492`; `docs/topology.md:274-278` | doc |
+| Bottom V 14–25 | 33 | **132** | `33 × 4` | `gen_config.py:18` `V_CS`; `:502-504` | inference (matches 132) |
+| Bottom V 12, 13 | 37 | **148** | `37 × 4` | `gen_config.py:18,502-504` | inference (matches 148) |
+| Bottom V 26, 27 | 38 | **152** | `38 × 4` | `gen_config.py:18,502-504` | inference (matches 152) |
+
+No discrepancy with the director’s expected set.

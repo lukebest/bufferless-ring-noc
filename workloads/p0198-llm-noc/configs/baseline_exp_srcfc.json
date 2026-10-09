@@ -1,0 +1,17 @@
+{
+  "id": "exp_srcfc",
+  "label": "experiment_srcfc on top Req+Dat (P-0221)",
+  "available": true,
+  "run_soc": {
+    "flow_control": "on",
+    "fc_profile": "experiment_srcfc",
+    "cc_scheme": "none"
+  },
+  "notes": [
+    "Existing library switch: tests/soc_sim/gen_config.py --fc-profile experiment_srcfc.",
+    "Writes EXP_FC (rate 112, credit 2, window 16, timeout 64, spread 3, Static_CS 0x1fffff 0) on top Req rings 0/1 AND top Dat rings (dat_fc=True).",
+    "Leaf tags stay on (noc_setup.md 3.2 default). itagThreshold stays 64 (documented).",
+    "This is the documented combined arm: experiment_srcfc + leaf-tag on + itag 64.",
+    "Not the hardware srcfc arm (docs/flowcontrol_setup.md §6.1 rate 72 on Req only)."
+  ]
+}

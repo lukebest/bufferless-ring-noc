@@ -20,6 +20,10 @@ REPO = HERE.parents[1]
 RUN_SOC = REPO / "tests" / "soc_sim" / "run_soc.py"
 CATALOG = json.loads((HERE / "catalog.json").read_text())
 SEED = int(CATALOG["seed"]["value"])
+# Extra seeds for P-0221 inject-wait (catalog seed stays 20260903).
+P0221_SEEDS = (20260903, 20260911, 20260923)
+
+from inject_wait import analyze_run, compact as inject_wait_compact  # noqa: E402
 
 BASELINES = {
     path.stem.replace("baseline_", ""): json.loads(path.read_text())
@@ -66,17 +70,20 @@ def job_env(job: dict) -> dict:
     return env
 
 
-def smoke_job(name: str, baseline_id: str, output_root: Path) -> dict:
+def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None = None) -> dict:
     """Reduced-bbox closed-loop job. Not the 12+2 envelope."""
     spec = load_class(name)
     knobs = baseline_knobs(baseline_id)
+    seed = SEED if seed is None else int(seed)
     label = f"{name}_{baseline_id}"
+    if seed != SEED:
+        label = f"{label}_s{seed}"
     common = {
         "class": name,
         "baseline": baseline_id,
         "available": knobs.get("available", True),
         "label": label,
-        "seed": SEED,
+        "seed": seed,
         "bbox": "smoke",
         "top_dies": 2,
         "stages": ["C"],
@@ -84,7 +91,7 @@ def smoke_job(name: str, baseline_id: str, output_root: Path) -> dict:
         "outstanding": int(CATALOG["outstanding"]["smoke"]["value"]),
         "txns_per_pair": 1,
         "bytes_per_txn": int(CATALOG["chi_txn_bytes"]["value"]),
-        "inject_seed": SEED,
+        "inject_seed": seed,
         "op": spec["op"],
         "traffic_pattern": spec["pattern"],
         "collective_chunks": 1,
@@ -172,6 +179,8 @@ def run_soc_argv(job: dict) -> list:
         cmd.extend(["--itag-threshold", str(knobs["itag_threshold"])])
     if knobs.get("uturn_connect"):
         cmd.append("--uturn-connect")
+    if knobs.get("leaf_tag"):
+        cmd.extend(["--leaf-tag", str(knobs["leaf_tag"])])
     return cmd
 
 
@@ -300,14 +309,21 @@ def collect_result(job: dict, returncode: int) -> dict:
         "flow_control": (job.get("run_soc") or {}).get("flow_control"),
         "itag_threshold": (job.get("run_soc") or {}).get("itag_threshold", 64),
         "uturn_connect": bool((job.get("run_soc") or {}).get("uturn_connect")),
+        "leaf_tag": (job.get("run_soc") or {}).get("leaf_tag", "on"),
+        "fc_profile": (job.get("run_soc") or {}).get("fc_profile"),
         "issue_order": (job.get("run_soc") or {}).get("issue_order", "arrival"),
         "dat_multicast": bool((job.get("run_soc") or {}).get("dat_multicast")),
         "p99_txn_ns": p99_txn_ns(run_dir),
         "p99_group_max_ns": group_p99_ns(run_dir),
         "output": job["output"],
+        "seed": job.get("seed"),
         "smoke_only": True,
     }
     rec.update(eject_fail_counts(run_dir))
+    try:
+        rec.update(inject_wait_compact(analyze_run(run_dir, write=True)))
+    except Exception as exc:
+        rec["inject_wait_error"] = str(exc)
     return rec
 
 
@@ -378,7 +394,8 @@ def arms_command_help() -> str:
     return (
         "python3 workloads/p0198-llm-noc/generate.py --smoke --run "
         "--baselines none,dat_mcast,itag_8,itag_16,itag_32,"
-        "issue_arrival,issue_longest,issue_shortest,uturn "
+        "issue_arrival,issue_longest,issue_shortest,uturn,"
+        "exp_srcfc,leaf_off,combo_exp_itag_8,combo_exp_itag_16,combo_exp_itag_32 "
         "--class kv_decode --class p2p_act --class tp_allgather "
         "--class counter_tiny_collective"
     )
@@ -393,8 +410,11 @@ def main() -> int:
     parser.add_argument("--class", dest="classes", action="append", default=[])
     parser.add_argument(
         "--baselines", default="none,srcfc",
-        help="comma list of baseline_*.json ids (none,srcfc,crrf,dat_mcast,"
-             "itag_8,itag_16,itag_32,issue_arrival,issue_longest,issue_shortest,uturn)",
+        help="comma list of baseline_*.json ids",
+    )
+    parser.add_argument(
+        "--seeds", default=str(SEED),
+        help="comma list of inject seeds (catalog 20260903; P-0221 extras 20260911,20260923)",
     )
     parser.add_argument("--output", type=Path,
                         default=REPO / "out" / "p0198_llm_noc")
@@ -412,13 +432,15 @@ def main() -> int:
 
     names = args.classes or list(SMOKE_CLASSES)
     baselines = [b.strip() for b in args.baselines.split(",") if b.strip()]
+    seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
     output_root = args.output.resolve()
     output_root.mkdir(parents=True, exist_ok=True)
 
     planned = []
-    for name in names:
-        for baseline_id in baselines:
-            planned.append(smoke_job(name, baseline_id, output_root))
+    for seed in seeds:
+        for name in names:
+            for baseline_id in baselines:
+                planned.append(smoke_job(name, baseline_id, output_root, seed=seed))
 
     atomic = []
     for job in planned:
@@ -444,7 +466,8 @@ def main() -> int:
     results = [run_job(job) for job in atomic]
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "seed": SEED,
+        "seed": seeds[0] if len(seeds) == 1 else seeds,
+        "seeds": seeds,
         "smoke_only": True,
         "not_envelope": True,
         "bbox": "2 top dies + attached bottom; outstanding 16; txns_per_pair 1",
@@ -463,6 +486,8 @@ def main() -> int:
             f"eject_fail_life={row.get('eject_fail_lifetime_aic_coc_up')} "
             f"eject_fail_snap={row.get('eject_fail_inflight_snapshot')} "
             f"done={row.get('completed_txns')}/{row.get('expected_txns')} "
+            f"worst={row.get('worst_node_makespan_ns')} "
+            f"wait_l/f={row.get('inject_wait_last_over_first')} "
             f"collapsed_smoke={row.get('collapsed_smoke')} rc={row.get('returncode')}",
             flush=True,
         )
