@@ -200,11 +200,14 @@ class TrafficGen {
         }
     }
 
-    void apply_dest_shuffle() {
+    void apply_dest_shuffle(bool shuffle_plans = true) {
         if (!dest_shuffle) return;
         for (auto& core : cores) {
             fisher_yates(core, core.targets[0]);
             fisher_yates(core, core.targets[1]);
+            // Ring neighbor steps are (rank±1) mod N. Shuffling the plan
+            // list would break step order (假设 H-RING-BARRIER-PHASE).
+            if (!shuffle_plans) continue;
             for (auto& phase : core.plans) {
                 for (size_t n = phase.size(); n > 1; --n) {
                     const size_t j = static_cast<size_t>(next_rng(core) % n);
@@ -246,11 +249,19 @@ class TrafficGen {
         const uint32_t ranks = static_cast<uint32_t>(cores.size());
         if (!ranks) throw std::runtime_error("collective requires at least one rank");
         if (root >= ranks) throw std::runtime_error("collective root is outside rank count");
+        const bool is_ring = pattern.rfind("ring_", 0) == 0;
+        const bool is_hier = pattern.rfind("hier_", 0) == 0;
         if (pattern == "broadcast") collective_phases = 2;
         else if (pattern == "gather" || pattern == "reduce" || pattern == "allgather" ||
                  pattern == "alltoall")
             collective_phases = 2;
         else if (pattern == "allreduce") collective_phases = 4;
+        else if (pattern == "ring_reducescatter" || pattern == "ring_allgather")
+            collective_phases = 2u * (ranks - 1);
+        else if (pattern == "ring_allreduce")
+            collective_phases = 4u * (ranks - 1);
+        else if (pattern == "hier_allreduce")
+            collective_phases = 6;
         else throw std::runtime_error("unknown collective " + pattern);
         for (auto& core : cores) {
             core.group = core.rank;
@@ -310,6 +321,68 @@ class TrafficGen {
             for (uint32_t dst = 0; dst < ranks; ++dst)
                 for (uint32_t src = 0; src < ranks; ++src)
                     add(dst, 1, TrafficOp::Read, uint64_t(src) * ranks + dst, src);
+        } else if (is_ring) {
+            // Ring RS + AG. Source: NCCL ring / Patarasuk & Yuan 2009
+            // (Bandwidth optimal all-reduce, JPDC). Neighbor = (rank±1) mod N
+            // in program rank order (假设 H-RING-NEIGHBOR-RANK; not physical
+            // CS order, and 9↔10 / 19↔0 are cross-die). Each step is a global
+            // barrier (假设 H-RING-BARRIER-PHASE). One 512 B cell per rank
+            // chunk (假设 H-RING-CHUNK-512). Send = write HA cell; recv =
+            // neighbor read (假设 H-HA-MEDIATED). Reduction is not modeled.
+            auto ring_rs = [&](uint32_t phase0) {
+                for (uint32_t s = 0; s + 1 < ranks; ++s) {
+                    for (uint32_t i = 0; i < ranks; ++i) {
+                        const uint32_t chunk = (i + ranks - s) % ranks;
+                        const uint32_t nxt = (i + 1) % ranks;
+                        add(i, phase0 + 2 * s, TrafficOp::Write, chunk, nxt);
+                    }
+                    for (uint32_t i = 0; i < ranks; ++i) {
+                        const uint32_t chunk = (i + ranks - 1 - s) % ranks;
+                        const uint32_t prv = (i + ranks - 1) % ranks;
+                        add(i, phase0 + 2 * s + 1, TrafficOp::Read, chunk, prv);
+                    }
+                }
+            };
+            auto ring_ag = [&](uint32_t phase0) {
+                for (uint32_t s = 0; s + 1 < ranks; ++s) {
+                    for (uint32_t i = 0; i < ranks; ++i) {
+                        const uint32_t chunk = (i + ranks - s) % ranks;
+                        const uint32_t nxt = (i + 1) % ranks;
+                        add(i, phase0 + 2 * s, TrafficOp::Write, chunk, nxt);
+                    }
+                    for (uint32_t i = 0; i < ranks; ++i) {
+                        const uint32_t chunk = (i + ranks - 1 - s) % ranks;
+                        const uint32_t prv = (i + ranks - 1) % ranks;
+                        add(i, phase0 + 2 * s + 1, TrafficOp::Read, chunk, prv);
+                    }
+                }
+            };
+            if (pattern == "ring_reducescatter") ring_rs(0);
+            else if (pattern == "ring_allgather") ring_ag(0);
+            else {
+                ring_rs(0);
+                ring_ag(2u * (ranks - 1));
+            }
+        } else if (is_hier) {
+            // Per-die root, then cross-die, then die broadcast.
+            // 假设 H-HIER-DIE-SPLIT: first ranks/2 are die1 (matches
+            // program_traffic die order). Die roots = 0 and n/2.
+            // 假设 H-HIER-HA-MEDIATED: same write/read-HA mapping.
+            const uint32_t half = ranks / 2;
+            const uint32_t r0 = 0;
+            const uint32_t r1 = half;
+            for (uint32_t i = 0; i < ranks; ++i) add(i, 0, TrafficOp::Write, i, i);
+            for (uint32_t i = 0; i < half; ++i) add(r0, 1, TrafficOp::Read, i, i);
+            for (uint32_t i = half; i < ranks; ++i) add(r1, 1, TrafficOp::Read, i, i);
+            add(r0, 2, TrafficOp::Write, ranks, r0);
+            add(r1, 2, TrafficOp::Write, ranks + 1, r1);
+            add(r0, 3, TrafficOp::Read, ranks + 1, r1);
+            add(r1, 3, TrafficOp::Read, ranks, r0);
+            add(r0, 4, TrafficOp::Write, ranks + 2, r0);
+            add(r1, 4, TrafficOp::Write, ranks + 2, r1);
+            for (uint32_t i = 0; i < ranks; ++i)
+                if (i != r0 && i != r1)
+                    add(i, 5, TrafficOp::Read, ranks + 2, i < half ? r0 : r1);
         }
         uint64_t expected = 0;
         if (pattern == "broadcast") expected = ranks;
@@ -317,12 +390,18 @@ class TrafficGen {
         else if (pattern == "allgather") expected = uint64_t(ranks) + uint64_t(ranks) * ranks;
         else if (pattern == "allreduce") expected = 3ull * ranks;
         else if (pattern == "alltoall") expected = 2ull * ranks * ranks;
+        else if (pattern == "ring_reducescatter" || pattern == "ring_allgather")
+            expected = 2ull * ranks * (ranks - 1);
+        else if (pattern == "ring_allreduce")
+            expected = 4ull * ranks * (ranks - 1);
+        else if (pattern == "hier_allreduce")
+            expected = uint64_t(ranks) + ranks + 2 + 2 + 2 + (ranks - 2);
         expected *= chunks;
         if (expected_txns != expected)
             throw std::runtime_error("collective planner transaction-count mismatch");
         apply_issue_order();
         if (dest_shuffle)
-            apply_dest_shuffle();
+            apply_dest_shuffle(!is_ring);
     }
 
     bool all_done() const {

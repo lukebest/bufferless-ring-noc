@@ -129,7 +129,8 @@ int main(int argc, char** argv) {
         return 2;
     }
     const std::vector<std::string> patterns = {
-        "uniform", "broadcast", "gather", "reduce", "allgather", "allreduce", "alltoall"};
+        "uniform", "broadcast", "gather", "reduce", "allgather", "allreduce", "alltoall",
+        "ring_reducescatter", "ring_allgather", "ring_allreduce", "hier_allreduce"};
     if (std::find(patterns.begin(), patterns.end(), traffic_pattern) == patterns.end()) {
         std::cerr << "--traffic-pattern is not supported\n";
         return 2;

@@ -1140,6 +1140,49 @@ void Soc::dump_artifacts() {
             << ", \"phases\": " << (traffic.collective() ? traffic.collective_phases : 1)
             << ", \"phase_reached\": "
             << (traffic.collective() ? traffic.collective_phase : 1) << "},\n";
+    summary << "  \"hang_cores\": [\n";
+    for (size_t i = 0; i < traffic.cores.size(); ++i) {
+        const auto& c = traffic.cores[i];
+        uint32_t plan_n = 0;
+        if (traffic.collective() && traffic.collective_phase < traffic.collective_phases &&
+            traffic.collective_phase < c.plans.size())
+            plan_n = static_cast<uint32_t>(c.plans[traffic.collective_phase].size());
+        summary << "    {\"rank\": " << c.rank
+                << ", \"phase_cursor\": " << c.phase_cursor
+                << ", \"plan_this_phase\": " << plan_n
+                << ", \"inflight\": " << c.inflight
+                << ", \"issued\": " << c.issued
+                << ", \"quota\": " << c.quota
+                << ", \"write_q\": " << c.write_q.size()
+                << ", \"awaiting_grant\": " << c.awaiting_grant << "}";
+        if (i + 1 < traffic.cores.size()) summary << ",";
+        summary << "\n";
+    }
+    summary << "  ],\n";
+    summary << "  \"inflight_txns\": [\n";
+    {
+        uint32_t dumped = 0;
+        bool first_txn = true;
+        for (const auto& t : traffic.txns) {
+            if (t.done_at) continue;
+            if (dumped >= 64) break;
+            if (!first_txn) summary << ",\n";
+            first_txn = false;
+            summary << "    {\"id\": " << t.id
+                    << ", \"src_die\": " << t.src_die
+                    << ", \"dst_die\": " << t.dst_die
+                    << ", \"phase\": " << t.phase
+                    << ", \"peer\": " << t.peer
+                    << ", \"op\": \"" << (t.op == TrafficOp::Write ? "write" : "read") << "\""
+                    << ", \"offer\": " << t.offer
+                    << ", \"accepted\": " << t.accepted
+                    << ", \"rsp_at\": " << t.rsp_at
+                    << ", \"dat_at\": " << t.dat_at << "}";
+            ++dumped;
+        }
+        if (dumped) summary << "\n";
+    }
+    summary << "  ],\n";
     summary << "  \"mux\": {\"rx_tx_buffer\": " << mux.rx_tx_buffer
             << ", \"pipe\": " << mux.pipe_delay
             << ", \"afifo_latency\": " << mux.afifo_latency
