@@ -27,6 +27,24 @@ python3 workloads/p0198-llm-noc/generate.py --smoke --run \
 
 产物：`out/p0198_llm_noc/smoke_results.json`。这些是 **smoke-only**，不是 12+2 信封，也不能当崩塌曲线。**不排序机制。**
 
+### 审计 3-seed 推理重跑（smoke bbox）
+
+Arms `none/srcfc/dat_mcast/itag_8/16/32/issue_arrival/longest/shortest/uturn` × 推理类 × seeds `20260903,20260911,20260923`。270/270 `done==expected`，collapsed=false。本 2-die bbox **种子 spread = 0**（每个 class×arm 三颗种子 makespan 完全相同），所以「落在种子区间内」的不可分辨项只有 **rel=1（same）**。非 1 的比值是确定性差值，仍只是 smoke，**不排序**。Dump：`/workspace/out/p0198_audit_infer/smoke_results.json`。
+
+| class | none ms | srcfc | dat_mcast | itag_8 | itag_16 | itag_32 | arrival | longest | shortest | uturn |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| kv_decode | 1060.6 | 1 (same) | 1 (same) | 0.968 | 0.934 | 1.040 | 1 (same) | 0.950 | 1 (same) | 0.960 |
+| weight_reread | 1060.6 | 1 (same) | 1 (same) | 0.968 | 0.934 | 1.040 | 1 (same) | 0.950 | 1 (same) | 0.960 |
+| p2p_act | 3249.2 | 1 (same) | 0.938 | 1 (same) | 1 (same) | 1 (same) | 1 (same) | 1 (same) | 1 (same) | 1.004 |
+| tp_allreduce | 9066.6 | 1 (same) | 0.986 | 1.005 | 0.996 | 1.014 | 1 (same) | 0.987 | 1 (same) | 0.991 |
+| tp_allgather | 3589.2 | 1 (same) | 0.919 | 0.971 | 0.948 | 0.983 | 1 (same) | 0.914 | 1 (same) | 1.104 |
+| tp_reducescatter | 5902.0 | 1 (same) | 1 (same) | 1.008 | 0.994 | 1.021 | 1 (same) | 0.980 | 1 (same) | 0.985 |
+| moe_alltoall | 582.6 | 1 (same) | 1 (same) | 1.046 | 0.983 | 0.966 | 1 (same) | 1.149 | 1.175 | 1.048 |
+| mix_15_1 large | 4523.2 | 1 (same) | 0.973 | 1.006 | 1.001 | 1.012 | 1 (same) | 0.962 | 1 (same) | 0.987 |
+| mix_15_1 small | 597.2 | 1 (same) | 0.898 | 1 (same) | 1 (same) | 1 (same) | 1 (same) | 0.999 | 1 (same) | 1 (same) |
+
+`srcfc` 与 `none` 在本 bbox 全部 same。`dat_mcast` 只在扇出类（p2p / allgather / mix / allreduce）上动 makespan；p2p/RS 行禁止当 p2p/RS 时延。worst-node 除 `p2p_act`（none 2870.6）外等于 makespan。p99 与 done 见 dump。
+
 `run_soc.py` 每次编译都跑 `verify_originals()`。本 PR **不改** `include/`、`src/`、RTL。
 
 **范围（显式）：**
