@@ -14,7 +14,7 @@ Columns:
   with no matching doc), or `inference` (`gen_config.py` ASSUMPTIONS / named
   inference rule). Conflicts are spelled out.
 
-Line numbers are for `cursor/p0198-llm-noc-baseline-aa90` at **PIN_SHA**
+Line numbers are for `cursor/p0198-llm-noc-baseline-aa90` at **5c0c42931f82437780dfcbe5d883aeb0aaf6b7bb**
 (see `PLATFORM_FACTS.md`). This pin supersedes `1c63696` / `89f9c88`.
 Paths without a directory are under `tests/soc_sim/` unless noted.
 `include/` and `src/` are the locked ChiRingFabric; this table does not
