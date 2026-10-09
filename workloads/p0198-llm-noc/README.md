@@ -2,6 +2,37 @@
 
 给 `tests/soc_sim` 用的 **sourced** 负载与可切换基线。不评价、不排序机制。
 
+## 闸门（os=512 · 船长 16:20 CST）
+
+**是：校正挂接后，`lib_all_on` / os=512，top 3DIO Dat ring0 cc 在 die 1 上仍然饥饿。die 2 不饿。** 两个能开机的挂接（`aic_down_1x2`、`coc_down_1x2`）结论相同。未扩 12+2。
+
+主数字（`aic_down_1x2`，与审计同一组 AIC CS；半环指标，与审计 §2.5 同口径；dest-shuffle 8 种子 × 全部推理类）：
+
+| 条件 | 定义 | 数 |
+|---|---|---|
+| (a) S0 同质池 | 一个 die × 一个环 | **die=1，ring=0** |
+| (b) S1 统计 | R−3SE > 1.10 且 ≥7/8 种子 R>1 | **R=5.678，R−3SE=3.460，8/8** |
+| (c) S2 下游绝对值 | downstream ≥ 1.0 阻塞周期/注入 | **2.096** |
+| (d) S3 斜率 | downstream − upstream ≥ 0.5 | **1.727**（2.096 − 0.369） |
+
+端点指标同一行也过线：downstream=2.070，R=28.72，R−3SE=9.73，Δ=1.998，8/8。die 2 ring0 cc：downstream=0.160，S1/S2/S3 都不过。
+
+`coc_down_1x2` die1 ring0 cc 半环：downstream=**1.119**，R−3SE=**8.057**，Δ=**1.040**，8/8，同样过线。
+
+过线的 die×ring×direction（半环或端点任一过 S0–S3）见下。角色 `dio_top` = top-die 3DIO 半边（与 bottom `dio_bot` 分列）。
+
+**`lib_all_on` os=512**
+- `aic_down_1x2`：die1 r0 dat cc；die1 r1 dat cc
+- `coc_down_1x2`：die1 r0 dat cc；die1 r1 dat cc；die1 r1 dat cw
+
+**`none` os=512**
+- `aic_down_1x2`：die1 r0 dat cc（仅半环；端点 CS0 下陷，down=0.387 不过 S2，与审计 §2.5 相同）；die1 r1 dat cc（半环）；die1 r1 dat cw（端点）
+- `coc_down_1x2`：die1 r0/r1 dat cc；die1 r0/r1 dat cw
+
+旧「3DIO Dat H r0 cw 1.785」→ **dio_top Dat ring0 cw**（去掉 bottom 混池后 os16 是 1.45，下游 0.17，**不过 S2**）。方向仍是 cw。os=512 过线的是 **cc，不是 cw**；die 从混 die 拆开后是 **die1，不是 die2**。表：`tables/os512_starvation_line.csv`。挂接候选与 file:line：`TOP_3DIO_CANDIDATES.md`。
+
+os16/128 比值、LOO 归因本轮未跑完；**不写**「收益全部来自 sub_rr」。
+
 - 问题卡：P-0198（DV200 12 top + 2 bottom，CHI 四通道独立环，无缓冲双向环）
 - 入口：`tests/soc_sim/run_soc.py`（本目录 `generate.py` 只发它已支持的 flag）
 - 种子：`20260903`（[M-5 CRRF README](https://github.com/lukebest/ArchTeam/tree/main/sims/P-0198/M-5)）
@@ -96,9 +127,7 @@ Wait metric（显式）：`wait_cc` / `wait_cw` = `m_inputFailCntList[local][dir
 | AIC Dat | r0 | cc/cw/sum | all-inference | 1.85/2.43/4.29 → 1.28/1.94/3.21 | 0.69 / 0.80 / 0.75 | 否 |
 | AIC Dat | r1 | cc/cw/sum | all-inference | 1.65/2.22/3.87 → 1.37/2.11/3.48 | 0.83 / 0.95 / 0.90 | 否 |
 | HA Dat | V 12–26 | sum | all-inference | ≤0.067 → ≤0.021 | 0.31–1.04；若干 first=0 last>0 进 **∞ 列**（last≤0.021） | 否（有限样本） |
-| 3DIO Dat | H r0 | cw | all-inference | 0.096 → 0.172 | **1.785** | **是** |
-| 3DIO Dat | H r0 | cc | all-inference | 0.111 → 0.095 | 0.859 | 否 |
-| 3DIO Dat | H r0 | sum | all-inference | 0.207 → 0.267 | **1.290** | **是**（被 cw 拉高） |
+| 3DIO Dat | H r0 | cw | all-inference | 0.096 → 0.172 | **1.785** | **作废（混池伪影）** → `dio_top` Dat r0 cw；见文首闸门 |
 | AIC Rsp / Snp | — | — | — | 无注入 | — | 未测，不是「无饥饿」 |
 
 对照：`none` 的 all-inference AIC Req/Dat 各方向 last/first 都在 1.51–3.70（starve=True）。`lib_all_on` 去掉了 AIC 斜坡；**3DIO Dat r0 cw 仍 last>first**。
@@ -273,7 +302,8 @@ Makespan = `max(last_done_ns) − min(first_issue_ns)`，与 `makespan_report.py
 | `catalog.json` | 全部数字、公式、假设 id |
 | `generate.py` | 生成 / 跑 smoke / `--check` |
 | `configs/baseline_*.json` | 对照臂开关 |
-| `tables/` | 新臂表、inject-wait CSV、一圈 lap |
+| `tables/` | 新臂表、inject-wait CSV、一圈 lap、`os512_starvation_line.csv` |
+| `TOP_3DIO_CANDIDATES.md` | top 3DIO 挂接候选与 file:line；开机的只有 DOWN 1×2 |
 | `../../tests/soc_sim/run_soc.py` | 唯一执行器 |
 | `../../tests/soc_sim/gen_config.py` | 透传 `--itag-threshold` / `--uturn-connect` / `--leaf-tag` / `--insert-after-removal`（默认不变） |
 | `../../tests/soc_sim/platform/TrafficGen.h` | 发行序（单独 commit） |

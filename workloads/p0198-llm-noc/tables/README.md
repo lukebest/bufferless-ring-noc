@@ -10,6 +10,7 @@ Dest-shuffle 8-seed tables consume `inject_seed` (`H-DEST-SHUFFLE`).
 | `inject_wait_pooled.csv` | mean-then-ratio per die×ring; library cc/cw; 3DIO as `dio_top`/`dio_bot`; S0–S3 |
 | `lib_all_on_starvation.csv` | rows that meet S0∧S1∧S2∧S3 |
 | `outstanding_rel_to_none.csv` | dest-shuffle mean rel to none at os 16/128/512 with t 95% CI |
+| `os512_starvation_line.csv` | os=512 S0–S3 per die×ring×dir×place（`aic_down_1x2` / `coc_down_1x2`） |
 | `dest_shuffle_spread.csv` | 8-seed mean/sd/min/max makespan + deterministic reference |
 | `dest_shuffle_rel_to_none.csv` | dest-shuffle mean rel to none; audit T call |
 | `loo_vs_sub_rr.csv` | leave-one-out vs sub_rr ON |
