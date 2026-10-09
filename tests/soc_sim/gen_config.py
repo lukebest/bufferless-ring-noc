@@ -127,11 +127,12 @@ def itag_kwargs(policy, max_tags, age_boost, window, uarch=False):
     return fields
 
 
-def write_port_tomls(cfg: Path, itag=None, itag_threshold=64):
+def write_port_tomls(cfg: Path, itag=None, itag_threshold=64, insert_after_removal=True):
     itag = itag or {}
-    # Share buffer is forwarded only when doubleSplitEn is set and singleSplitEn is off.
+    # SLLC / ChangeRing keep insertAfterRemoval true: TPortConfig.cpp:61 asserts
+    # l1SwapEn=true requires it. Device ports (AIC/COC/HA/3DIO) have l1SwapEn false.
     write(cfg / "port_aic.toml", toml_base(
-        insertAfterRemoval=True, itagThreshold=itag_threshold, shareBufferEn=True,
+        insertAfterRemoval=insert_after_removal, itagThreshold=itag_threshold, shareBufferEn=True,
         singleSplitEn=False, doubleSplitEn=False,
         inLatency=0, outLatency=1, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         **itag,
@@ -141,7 +142,7 @@ def write_port_tomls(cfg: Path, itag=None, itag_threshold=64):
         channel_section("dat", shareBufferDepth=11, maxSplitNum=1, outputBufferDepth=14))
 
     write(cfg / "port_coc.toml", toml_base(
-        insertAfterRemoval=True, shareBufferEn=True, broadcastSplitEn=True,
+        insertAfterRemoval=insert_after_removal, shareBufferEn=True, broadcastSplitEn=True,
         singleSplitEn=False, doubleSplitEn=False,
         inLatency=1, outLatency=1, outputBufferDepth=8, ejectCbusyEn=False,
         l1SwapEn=False, l2SwapEn=False,
@@ -153,7 +154,7 @@ def write_port_tomls(cfg: Path, itag=None, itag_threshold=64):
 
     ha_wrr = wrr([12, 14, 16, 18, 20, 22, 24, 26])
     ha_common = toml_base(
-        insertAfterRemoval=True, shareBufferEn=True, shareBufferDepth=14,
+        insertAfterRemoval=insert_after_removal, shareBufferEn=True, shareBufferDepth=14,
         singleSplitEn=False, doubleSplitEn=False,
         inLatency=2, dualRingRRFlag=True, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         ha_special_routing=False,
@@ -195,7 +196,7 @@ def write_port_tomls(cfg: Path, itag=None, itag_threshold=64):
     # topology.md section 8. Both split modes off.
     dio_wrr = wrr(list(range(0, 28, 2)))
     write(cfg / "port_3dio.toml", toml_base(
-        insertAfterRemoval=True, itagThreshold=itag_threshold, shareBufferEn=True,
+        insertAfterRemoval=insert_after_removal, itagThreshold=itag_threshold, shareBufferEn=True,
         singleSplitEn=False, doubleSplitEn=False, splitBufferDepth=0,
         inLatency=2, outLatency=2, dualRingRRFlag=True,
         ejectCbusyEn=False, bufCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
@@ -331,9 +332,10 @@ def uturn_connect_line(n, occupied):
 
 
 def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None,
-                 itag_threshold=64, uturn=False, leaf_tag=True):
+                 itag_threshold=64, uturn=False, leaf_tag=True, insert_after_removal=True):
     cfg = out / "parameter_AI_top" / "ring_cfg"
-    write_port_tomls(cfg, itag, itag_threshold=itag_threshold)
+    write_port_tomls(cfg, itag, itag_threshold=itag_threshold,
+                     insert_after_removal=insert_after_removal)
     fc_table = fc_table or FC
     aic = str(cfg / "port_aic.toml")
     coc = str(cfg / "port_coc.toml")
@@ -428,12 +430,16 @@ REAL_BOTTOM_TOMLS = ("port_ha.toml", "port_ha_special_routing.toml", "port_3dio.
                      "port_ChangeRing_cc.toml", "port_ChangeRing_cw.toml")
 
 
-def copy_real_bottom_tomls(cfg: Path, itag=None, itag_threshold=64):
+def copy_real_bottom_tomls(cfg: Path, itag=None, itag_threshold=64, insert_after_removal=True):
+    device = ("port_ha.toml", "port_ha_special_routing.toml", "port_3dio.toml")
     for name in REAL_BOTTOM_TOMLS:
         text = (DOCS / name).read_text()
         if itag_threshold != 64:
             text = text.replace("itagThreshold = 64", f"itagThreshold = {itag_threshold}")
             text = text.replace("itagThreshold=64", f"itagThreshold={itag_threshold}")
+        if not insert_after_removal and name in device:
+            text = text.replace("insertAfterRemoval = true", "insertAfterRemoval = false")
+            text = text.replace("insertAfterRemoval=true", "insertAfterRemoval=false")
         if itag and name != "port_ChangeRing_cc.toml" and name != "port_ChangeRing_cw.toml":
             def cell(v):
                 if isinstance(v, bool):
@@ -466,10 +472,13 @@ def write_real_bottom_manyring(cfg: Path):
     return counts
 
 
-def generate_bottom(out: Path, itag=None, etag=None, itag_threshold=64, uturn=False):
+def generate_bottom(out: Path, itag=None, etag=None, itag_threshold=64, uturn=False,
+                    insert_after_removal=True):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
-    write_port_tomls(cfg, itag, itag_threshold=itag_threshold)
-    copy_real_bottom_tomls(cfg, itag, itag_threshold=itag_threshold)
+    write_port_tomls(cfg, itag, itag_threshold=itag_threshold,
+                     insert_after_removal=insert_after_removal)
+    copy_real_bottom_tomls(cfg, itag, itag_threshold=itag_threshold,
+                           insert_after_removal=insert_after_removal)
     stats = write_real_bottom_manyring(cfg)
     occupied = occupied_cs_from_manyring((cfg / "manyring.csv").read_text())
     uturn_rings = {}
@@ -547,6 +556,8 @@ def main():
                         help="write UturnConnect on CS with no ConnectDev/ConnectPoint")
     parser.add_argument("--leaf-tag", choices=("on", "off"), default="on",
                         help="top-die Dat sta/dyn leaf tags (noc_setup.md 3.2; default on)")
+    parser.add_argument("--insert-after-removal", choices=("on", "off"), default="on",
+                        help="device-port insertAfterRemoval (AIC/COC/HA/3DIO); SLLC/ChangeRing stay on")
     args = parser.parse_args()
     if args.itag_threshold < 1:
         parser.error("--itag-threshold must be >= 1")
@@ -560,12 +571,14 @@ def main():
     etag = {"slots": args.etag_max_slots, "levels": [1, 2, 4, 8], "uarch": args.etag_uarch} if args.etag_fc else None
     top_etag = etag if args.etag_scope in ("all", "top") else None
     bot_etag = etag if args.etag_scope in ("all", "bottom") else None
+    iar = args.insert_after_removal == "on"
     top = generate_top(out, flow_req, fc_table, experiment,
                        itag if args.itag_scope in ("all", "top") else {}, top_etag,
                        itag_threshold=args.itag_threshold, uturn=args.uturn_connect,
-                       leaf_tag=args.leaf_tag == "on")
+                       leaf_tag=args.leaf_tag == "on", insert_after_removal=iar)
     bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag,
-                          itag_threshold=args.itag_threshold, uturn=args.uturn_connect)
+                          itag_threshold=args.itag_threshold, uturn=args.uturn_connect,
+                          insert_after_removal=iar)
     record = {
         "source_documents": ["topology.md", "noc_setup.md", "flowcontrol_setup.md", "hardware_setup.md"],
         "assumptions": ASSUMPTIONS,
@@ -575,6 +588,7 @@ def main():
         "itag_threshold": args.itag_threshold,
         "uturn_connect": args.uturn_connect,
         "leaf_tag": args.leaf_tag,
+        "insert_after_removal": args.insert_after_removal,
         "itag_scope": args.itag_scope,
         "etag_scope": args.etag_scope,
         "etag_fc": args.etag_fc,
