@@ -181,10 +181,13 @@ class Endpoint : public chi_public_modules::ChiModule {
         return true;
     }
 
+    // Clear per-die router annotations before re-injecting (3DIO / Mux).
+    // Do not wipe CHIControl: Dat multicast (m_isCoalesceSucc + tgt/txn lists)
+    // is set by the HA and must survive the bottom→top hop so TBridge can
+    // activate copy-forward on the destination die (TBridge.cpp:526).
     static void reset_route(chi_interface::CHIFlitFields& f) {
         f.flit_router = {};
         f.m_isVringDetour = false;
-        f.ctrl = {};
     }
 
     int pick_sub(chi_interface::EChannelType ch) {
