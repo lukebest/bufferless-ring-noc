@@ -1,0 +1,17 @@
+{
+  "id": "loo_no_itag16",
+  "label": "lib_all_on minus itag 16 (itag stays 64; compare to sub_rr ON)",
+  "available": true,
+  "run_soc": {
+    "flow_control": "on",
+    "fc_profile": "experiment_srcfc",
+    "cc_scheme": "none",
+    "sub_rr": true,
+    "itag_threshold": 64,
+    "leaf_tag": "on",
+    "insert_after_removal": "off"
+  },
+  "notes": [
+    "Leave-one-out of lib_all_on: drop itag 16 (reference 64). Ablation baseline is sub_rr ON."
+  ]
+}

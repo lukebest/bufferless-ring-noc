@@ -78,15 +78,22 @@ def job_env(job: dict) -> dict:
     knobs = job.get("run_soc") or {}
     env["SOC_SIM_ISSUE_ORDER"] = knobs.get("issue_order") or "arrival"
     env["SOC_SIM_DAT_MULTICAST"] = "1" if knobs.get("dat_multicast") else "0"
+    env["SOC_SIM_DEST_SHUFFLE"] = "1" if job.get("dest_shuffle") else "0"
+    env["SOC_SIM_LOAD_KIND"] = job.get("load_kind") or ""
     return env
 
 
-def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None = None) -> dict:
+def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None = None,
+              dest_shuffle: bool = False, outstanding: int | None = None) -> dict:
     """Reduced-bbox closed-loop job. Not the 12+2 envelope."""
     spec = load_class(name)
     knobs = baseline_knobs(baseline_id)
     seed = SEED if seed is None else int(seed)
     label = f"{name}_{baseline_id}"
+    if dest_shuffle:
+        label = f"{label}_shuf"
+    if outstanding is not None and outstanding != int(CATALOG["outstanding"]["smoke"]["value"]):
+        label = f"{label}_os{outstanding}"
     if seed != SEED:
         label = f"{label}_s{seed}"
     common = {
@@ -99,16 +106,28 @@ def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None =
         "top_dies": 2,
         "stages": ["C"],
         "cycles": 80000,  # 假设 H-SMOKE-CYCLES
-        "outstanding": int(CATALOG["outstanding"]["smoke"]["value"]),
+        "outstanding": (
+            int(outstanding) if outstanding is not None
+            else int(CATALOG["outstanding"]["smoke"]["value"])
+        ),
         "txns_per_pair": 1,  # 假设 H-SMOKE-BBOX
         "bytes_per_txn": int(CATALOG["chi_txn_bytes"]["value"]),
         "inject_seed": seed,
         "op": spec["op"],
         "traffic_pattern": spec["pattern"],
         "collective_chunks": 1,
+        "load_kind": "",
+        "dest_shuffle": bool(dest_shuffle),
         "output": str(output_root / label),
         "closed_note": None,
     }
+    if name == "kv_decode":
+        common["load_kind"] = "kv_decode"
+        common["txns_per_pair"] = 1  # H-KV-SMOKE-SCALE
+    elif name == "weight_reread":
+        # 假设 H-WEIGHT-SMOKE-SCALE: 4 cells/HA (140 GB ≫ one KV token).
+        common["load_kind"] = "weight_reread"
+        common["txns_per_pair"] = 4
     if knobs.get("closed") or not knobs.get("available", True):
         common["available"] = False
         common["closed_note"] = knobs.get("reason")
@@ -337,6 +356,10 @@ def collect_result(job: dict, returncode: int) -> dict:
         "fc_profile": (job.get("run_soc") or {}).get("fc_profile"),
         "issue_order": (job.get("run_soc") or {}).get("issue_order", "arrival"),
         "dat_multicast": bool((job.get("run_soc") or {}).get("dat_multicast")),
+        "dest_shuffle": bool(job.get("dest_shuffle")),
+        "load_kind": job.get("load_kind") or "",
+        "outstanding": job.get("outstanding"),
+        "txns_per_pair": job.get("txns_per_pair"),
         "p99_txn_ns": p99_txn_ns(run_dir),
         "p99_group_max_ns": group_p99_ns(run_dir),
         "output": job["output"],
@@ -373,7 +396,9 @@ def run_job(job: dict) -> dict:
     env = job_env(job)
     print("+ " + " ".join(cmd), flush=True)
     print("+ env SOC_SIM_ISSUE_ORDER=" + env["SOC_SIM_ISSUE_ORDER"]
-          + " SOC_SIM_DAT_MULTICAST=" + env["SOC_SIM_DAT_MULTICAST"], flush=True)
+          + " SOC_SIM_DAT_MULTICAST=" + env["SOC_SIM_DAT_MULTICAST"]
+          + " SOC_SIM_DEST_SHUFFLE=" + env["SOC_SIM_DEST_SHUFFLE"]
+          + " SOC_SIM_LOAD_KIND=" + env["SOC_SIM_LOAD_KIND"], flush=True)
     code = subprocess.call(cmd, cwd=REPO, env=env)
     result = collect_result(job, code)
     result["command"] = cmd
@@ -442,6 +467,12 @@ def main() -> int:
     parser.add_argument("--output", type=Path,
                         default=REPO / "out" / "p0198_llm_noc")
     parser.add_argument("--emit-cmd", action="store_true")
+    parser.add_argument("--dest-shuffle", action="store_true",
+                        help="shuffle dest / collective cell→HA (consumes inject_seed)")
+    parser.add_argument("--outstanding", type=int, default=None,
+                        help="override closed-loop outstanding (default smoke 16)")
+    parser.add_argument("--jobs", type=int, default=1,
+                        help="parallel run_soc workers after one compile")
     args = parser.parse_args()
 
     if args.check:
@@ -467,7 +498,10 @@ def main() -> int:
     for seed in seeds:
         for name in names:
             for baseline_id in baselines:
-                planned.append(smoke_job(name, baseline_id, output_root, seed=seed))
+                planned.append(smoke_job(
+                    name, baseline_id, output_root, seed=seed,
+                    dest_shuffle=args.dest_shuffle,
+                    outstanding=args.outstanding))
 
     atomic = []
     for job in planned:
@@ -490,7 +524,16 @@ def main() -> int:
         if not args.run:
             return 0
 
-    results = [run_job(job) for job in atomic]
+    if args.jobs > 1:
+        # Compile once so parallel workers share the exe.
+        subprocess.call([
+            sys.executable, str(RUN_SOC), "--no-sanitize", "--build-only",
+        ], cwd=REPO)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            results = list(pool.map(run_job, atomic))
+    else:
+        results = [run_job(job) for job in atomic]
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "seed": seeds[0] if len(seeds) == 1 else seeds,

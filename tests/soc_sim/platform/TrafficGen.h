@@ -27,6 +27,16 @@ inline std::string issue_order_from_env() {
     return "arrival";
 }
 
+inline bool dest_shuffle_from_env() {
+    const char* env = std::getenv("SOC_SIM_DEST_SHUFFLE");
+    return env && *env && std::strcmp(env, "0") && std::strcmp(env, "off");
+}
+
+inline std::string load_kind_from_env() {
+    const char* env = std::getenv("SOC_SIM_LOAD_KIND");
+    return env ? std::string(env) : "";
+}
+
 enum class TrafficOp { Read, Write };
 
 struct Transaction {
@@ -100,6 +110,11 @@ class TrafficGen {
     // Platform issue-order arm (M-20 / Jackson LPT-SPT). arrival = plan order.
     // Read once from SOC_SIM_ISSUE_ORDER so soc_main.cpp stays untouched.
     std::string issue_order = issue_order_from_env();
+    // Dest shuffle consumes inject_seed (H-SMOKE-SEED-DEAD fix). Off keeps
+    // the published deterministic traces.
+    bool dest_shuffle = dest_shuffle_from_env();
+    // kv_decode / weight_reread differ only when this is set (generate.py).
+    std::string load_kind = load_kind_from_env();
 
     struct HaTarget {
         uint32_t encoded = 0;
@@ -173,6 +188,32 @@ class TrafficGen {
     // cannot query the ring router map without leaving platform/.
     static int hop_proxy(const HaTarget& target) { return static_cast<int>(target.raw); }
 
+    static uint64_t next_rng(Core& core) {
+        core.rng = core.rng * 6364136223846793005ull + 1;
+        return core.rng;
+    }
+
+    static void fisher_yates(Core& core, std::vector<HaTarget>& v) {
+        for (size_t n = v.size(); n > 1; --n) {
+            const size_t j = static_cast<size_t>(next_rng(core) % n);
+            std::swap(v[j], v[n - 1]);
+        }
+    }
+
+    void apply_dest_shuffle() {
+        if (!dest_shuffle) return;
+        for (auto& core : cores) {
+            fisher_yates(core, core.targets[0]);
+            fisher_yates(core, core.targets[1]);
+            for (auto& phase : core.plans) {
+                for (size_t n = phase.size(); n > 1; --n) {
+                    const size_t j = static_cast<size_t>(next_rng(core) % n);
+                    std::swap(phase[j], phase[n - 1]);
+                }
+            }
+        }
+    }
+
     void sort_uniform_targets(Core& core) {
         if (issue_order != "longest" && issue_order != "shortest") return;
         const bool longest = issue_order == "longest";
@@ -219,6 +260,11 @@ class TrafficGen {
             core.phase_cursor = 0;
             core.plans.assign(collective_phases, {});
         }
+        if (dest_shuffle)
+            for (auto& core : cores) {
+                fisher_yates(core, core.targets[0]);
+                fisher_yates(core, core.targets[1]);
+            }
         auto target_for = [&](Core& core, uint64_t cell) -> HaTarget {
             const auto& candidates = !core.targets[0].empty() ? core.targets[0] : core.targets[1];
             if (candidates.empty()) throw std::runtime_error("collective rank has no HA target");
@@ -275,6 +321,8 @@ class TrafficGen {
         if (expected_txns != expected)
             throw std::runtime_error("collective planner transaction-count mismatch");
         apply_issue_order();
+        if (dest_shuffle)
+            apply_dest_shuffle();
     }
 
     bool all_done() const {
@@ -402,8 +450,10 @@ class TrafficGen {
     void issue(Core& core, uint64_t cycle) {
         if (!issue_order_applied_) {
             issue_order_applied_ = true;
-            if (!collective())
+            if (!collective()) {
                 for (auto& item : cores) sort_uniform_targets(item);
+                apply_dest_shuffle();
+            }
         }
         uint32_t issued_now = 0;
         const uint32_t limit = outstanding_limit();
@@ -467,7 +517,10 @@ class TrafficGen {
                     tgt = core.targets[pick][hot[core.cursor[pick] % hot_n]];
                 else
                     tgt = core.targets[pick][core.cursor[pick] % n];
-                core.cursor[pick] = (core.cursor[pick] + 1) % n;
+                // 假设 H-WEIGHT-DEST-STRIDE: weight walks HAs with step 7 so
+                // the stream is not the same RR as kv_decode.
+                const uint32_t step = (load_kind == "weight_reread") ? 7u : 1u;
+                core.cursor[pick] = (core.cursor[pick] + step) % n;
             }
             Transaction t;
             t.id = next_id++;
@@ -486,7 +539,21 @@ class TrafficGen {
             req.flit_srcid = port->encoded_port;
             req.flit_tgtid = tgt.encoded;
             req.flit_txnid = t.id;
-            req.flit_addr = collective() ? address : 0x100000ull + uint64_t(t.id) * 64;
+            if (collective()) {
+                req.flit_addr = address;
+            } else if (load_kind == "kv_decode") {
+                // 假设 H-KV-ADDR-BASE: KV region, sequential 4 KiB block per HA.
+                const uint32_t ha = tgt.raw >= 0x200 ? tgt.raw - 0x200 : tgt.raw;
+                req.flit_addr = 0x200000ull + uint64_t(ha) * 4096ull +
+                                uint64_t(core.issued_port[pick]) * 64ull;
+            } else if (load_kind == "weight_reread") {
+                // 假设 H-WEIGHT-ADDR-BASE: high address, 1 MiB stripe per HA.
+                const uint32_t ha = tgt.raw >= 0x200 ? tgt.raw - 0x200 : tgt.raw;
+                req.flit_addr = 0x80000000ull + uint64_t(ha) * 0x100000ull +
+                                uint64_t(core.issued) * 64ull;
+            } else {
+                req.flit_addr = 0x100000ull + uint64_t(t.id) * 64;
+            }
             req.flit_opcode = (txn_op == TrafficOp::Write) ? kWriteOp : kReadOp;
             req.flit_paid = beats_per_txn;
             if (!admit(port) || !port->try_send_req(req)) {

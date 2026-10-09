@@ -190,6 +190,31 @@
       "rationale": "TCsHighWay：U-turn CS 只执行 tryUTurn 然后 return，不能挂设备。占满的 CS 打开 UturnConnect 会让该口失联，所以不是「全 CS 打开」。"
     },
     {
+      "id": "H-WEIGHT-SMOKE-SCALE",
+      "text": "smoke weight_reread 用 txns_per_pair=4（每 HA 4 个 cell），不是每 token 140 GB。",
+      "rationale": "信封权值 70B×2 B = 140 GB。smoke 不能发 140 GB。4 是相对 kv_decode 的 txns_per_pair=1 拉开负载的缩尺，不是硬件字段。"
+    },
+    {
+      "id": "H-KV-ADDR-BASE",
+      "text": "kv_decode 地址基址 0x200000，每 HA 连续 4 KiB 块。",
+      "rationale": "PagedAttention 按 token/block 连续存放 KV。soc_sim 没有页表；用固定基址 + HA×4096 近似块连续，不是真实虚拟地址。"
+    },
+    {
+      "id": "H-WEIGHT-ADDR-BASE",
+      "text": "weight_reread 地址基址 0x80000000，每 HA 1 MiB 条带。",
+      "rationale": "权值与 KV 分区不同。1 MiB 条带是为了和 KV 的 4 KiB 块在地址流上可区分，不是硬件映射。"
+    },
+    {
+      "id": "H-WEIGHT-DEST-STRIDE",
+      "text": "weight_reread 目的 HA 步长 7（mod 96），kv_decode 步长 1。",
+      "rationale": "catalog 两者都打 96 HA。步长 7 让权值访问顺序不是 KV 的 RR，从而拆开两个本是相同命令的类。"
+    },
+    {
+      "id": "H-DEST-SHUFFLE",
+      "text": "SOC_SIM_DEST_SHUFFLE=1 时用 inject_seed 洗 uniform 目的表和集合 cell→HA / plan 序。关掉则保持已发表的确定性轨迹。",
+      "rationale": "闭环默认不消费 rng（H-SMOKE-SEED-DEAD）。洗牌是 platform 扰动，不改 ring model。"
+    },
+    {
       "id": "H-SMOKE-SEED-DEAD",
       "text": "Closed-loop smoke is fully deterministic. --inject-seed is plumbed into TrafficGen.rng but never consumed, so seeds 20260903/20260911/20260923 add no statistical information.",
       "rationale": "TrafficGen.h:166 sets rng = inject_seed + rank*golden. bernoulli() (TrafficGen.h:394-397) runs only for open_loop inject_prob (TrafficGen.h:410-411) or hotspot_frac>0 dest bias (TrafficGen.h:460). Smoke is closed-loop (H-INJECT-CLOSED-LOOP) with hotspot_frac=0. Uniform dest is cursor RR (TrafficGen.h:469-470); address is 0x100000+id*64 (TrafficGen.h:489); collectives use planned cells. soc.cpp:568 start offset is also deterministic (not fair-game). Plumbing dest shuffle would change already-published none numbers and still leave collectives 0-spread unless plans were shuffled. Do not present three identical seeds as a CI."
@@ -230,7 +255,7 @@
       "message_tag": "推导",
       "inject": "closed-loop outstanding rd 512",
       "src_dst": "AIC → 96 HA (weights in HBM). Same uniform-read topology as README baseline.",
-      "mix": "homogeneous 512 B",
+      "mix": "homogeneous 512 B. Smoke: txns_per_pair=4 (H-WEIGHT-SMOKE-SCALE), dest stride 7 (H-WEIGHT-DEST-STRIDE), addr 0x80000000 (H-WEIGHT-ADDR-BASE). Distinct from kv_decode.",
       "soc_sim_expressible": true
     },
     "tp_allreduce": {

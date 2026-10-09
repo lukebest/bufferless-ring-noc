@@ -94,10 +94,10 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 | Parameter | Sim value | In-repo source | Kind |
 |---|---|---|---|
 | Top rings | 2 (both H) | `gen_config.py:345-346`; `docs/noc_setup.md:85-86`; `docs/topology.md:63-68` | doc |
-| Top CS / ring | 21 | `gen_config.py:19` `TOP_CS` | inference (`gen_config.py` ConnectDev map; topology samples do not list 21) |
+| Top CS / ring | 21 | `docs/noc_setup.md:97,102` `CS_NUM 21`; writer `gen_config.py:19` `TOP_CS` | doc |
 | Bottom rings | 28 (12 H + 16 V) | `docs/bottom_manyring.csv:2-3`; `docs/topology.md:285-287` | doc |
-| Bottom H CS | 25 or 24 by ring | `gen_config.py:17` `H_CS` | inference from noc_setup placement (see `gen_config.py:46`) |
-| Bottom V CS | 37 / 33 / 38 by ring | `gen_config.py:18` `V_CS` | inference |
+| Bottom H CS | 25 (0,1,4,5,10,11) or 24 (2,3,6–9) | `docs/noc_setup.md:202-203`; writer `gen_config.py:17` `H_CS` | doc |
+| Bottom V CS | 37 (12,13) / 33 (14–25) / 38 (26,27) | `docs/noc_setup.md:204-206`; writer `gen_config.py:18` `V_CS` | doc |
 | Bottom topology | FullRing | `gen_config.py:514`; `docs/topology.md:265,272` | doc |
 | Top `routingStrategy*` | **not written** (library default) | `generate_top` manyring lines `gen_config.py:343-347` omit it | code (library default; smoke `summary.json` readback was `1Hop=1`) |
 | Bottom `routingStrategy1Hop` | 2 | `docs/bottom_manyring.csv:5` copied by `gen_config.py:453-456` `write_real_bottom_manyring` | doc |
@@ -107,11 +107,11 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 
 | Parameter | Sim value | In-repo source | Kind |
 |---|---|---|---|
-| Top link latency | 2 | Writer `gen_config.py:381` `lats = [2]*TOP_CS`. Named rule `gen_config.py:45` ASSUMPTIONS[12]. No topology.md top-link table. | **推断** |
-| Top link weight | 1, except 0 on CS 9–10, 10–11, 20–0 | `gen_config.py:382-384`; rule `gen_config.py:45` | **推断** |
+| Top link latency | 2 (constant) | Writer `gen_config.py:381`. Doc `docs/noc_setup.md:103` says range **1–3**, not a constant 2. | **假设** (pick 2 inside the documented 1–3 range) |
+| Top link weight | 1, except 0 on CS 9–10, 10–11, 20–0 | `gen_config.py:382-384`; `docs/noc_setup.md:103` names those three weight-0 links | doc (zero-weight CS); other weights **假设** |
 | Bottom ring 0 documented links | 3/6, 4/7, 3/6, wrap 3/50 | `gen_config.py:491-501`; `docs/topology.md:274-278` | doc |
-| Other bottom H | lat 3, weight 6; weight 50 on CS12–13 and CS24–0 of 25-CS rings | Writer `gen_config.py:502-509`; rule `gen_config.py:45` ASSUMPTIONS[12] | **推断** |
-| Bottom V | lat 4, weight 8 | Writer `gen_config.py:510-514`; rule `gen_config.py:45` | **推断** |
+| Other bottom H | lat 3, weight 6; weight 50 on CS12–13 and CS24–0 of 25-CS rings | Writer `gen_config.py:502-509`. Doc `docs/noc_setup.md:208` says H latency **2–4**, weight often 6–7, weight 50 on CS12–13 / CS24–0. Constant 3 is not in the doc. | **假设** (3 inside 2–4; weight-50 CS are documented) |
+| Bottom V | lat 4, weight 8 | Writer `gen_config.py:510-514`. Doc `docs/noc_setup.md:208` says V latency **1–7**, weight 3–13. Constant 4 is not in the doc. | **假设** |
 | Even-sum bump | ±1 on one H/V link if sum odd (`TRingConfig` assert) | `gen_config.py:261-273,46` | inference |
 | 3DIO link width | 32 B/cycle | `Mux3dio.h:29` `bytes_per_cycle`; comment `Mux3dio.h:22` cites `docs/topology.md` §4.1 “typically 32B” | doc |
 | 3DIO beat cycles | `ceil(64/32)=2` | `Mux3dio.h:53-54` | inference |
@@ -198,7 +198,7 @@ Written only when `--flow-control on`. Table from `gen_config.py:23-31` /
 | `flowCtrl_Static_CS` | `0x55555 0` | `gen_config.py:30`; `docs/flowcontrol_setup.md:300` | doc |
 
 `experiment_srcfc` (`EXP_FC` `gen_config.py:226-234`: rate 112, credit 2, …) is
-**not** the P-0198 `srcfc` arm.
+**not** the P-0198 `srcfc` arm and has **no in-repo hardware table** — **假设**.
 
 ## 12. U-turn / i-tag (comparison arms)
 
@@ -209,7 +209,7 @@ Written only when `--flow-control on`. Table from `gen_config.py:23-31` /
 | UturnConnect | unused CS only | `gen_config.py:327` `uturn_connect_line`; top free CS 9,10,20 (`gen_config.py:386-391`) | inference (`H-UTURN-UNUSED-CS`; library `TCsHighWay` U-turn CS must not host a device) |
 | Top Dat leaf-tag (default) | on (`sta` CS 0/2/4/6/8 + 1/3/5/7/9, `dyn_leaf_tag_en true`) | `gen_config.py:399-407`; `docs/noc_setup.md:115` | doc |
 | Top Dat leaf-tag off | omit sta lists; `dyn_leaf_tag_en false` | `gen_config.py:409`; `run_soc.py:313` `--leaf-tag off` | code (library default `src/TRingConfig.cpp:481-487`) |
-| `experiment_srcfc` table | rate 112, credit 2, window 16, timeout 64, spread 3, CS `0x1fffff 0` on top Req **and Dat** | `gen_config.py:226-234,410-411`; `--fc-profile experiment_srcfc` | code (not the hardware §6.1 `srcfc` arm) |
+| `experiment_srcfc` table | rate 112, credit 2, window 16, timeout 64, spread 3, CS `0x1fffff 0` on top Req **and Dat** | `gen_config.py:226-234,410-411`; `--fc-profile experiment_srcfc`. **No docs/ table.** | **假设** (not the hardware §6.1 `srcfc` arm at `docs/flowcontrol_setup.md:297-304`) |
 | `sub_rr` default | **off** → `pick_sub` always sub 0 | `Endpoint.h:72,193-196`; `soc.cpp:39` kSubs 1/2/1/2 | code. Dat1 and Rsp1 idle. Same at `89f9c88`. See `PLATFORM_FACTS.md`. |
 | UturnConnect default | **off** | `gen_config.py:555` `--uturn-connect` store_true; `run_soc.py:311` | code |
 | Device `insertAfterRemoval` | true (default) / false (`iar_false`) | `gen_config.py:130-199` `write_port_tomls`; `--insert-after-removal` (`gen_config.py:559`; `run_soc.py:315`) | doc default (`docs/noc_setup.md:370`). SLLC/ChangeRing stay true (`src/TPortConfig.cpp:61`) |

@@ -1,0 +1,17 @@
+{
+  "id": "loo_no_exp_srcfc",
+  "label": "lib_all_on minus experiment_srcfc (FC off; compare to sub_rr ON)",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "sub_rr": true,
+    "itag_threshold": 16,
+    "leaf_tag": "on",
+    "insert_after_removal": "off"
+  },
+  "notes": [
+    "Leave-one-out of lib_all_on: drop experiment_srcfc. Ablation baseline is sub_rr ON."
+  ]
+}

@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
-"""Per-CS injection-wait gradient from existing soc_sim dumps.
+"""Per-CS injection-wait from existing soc_sim dumps.
 
-Does not instrument the locked ring model. Wait cycles are the library
-counters already written to C/out/core_ring_counts.csv:
+Does not instrument the locked ring model. Counters come from
+C/out/core_ring_counts.csv (library TCsHighWay):
 
-    inject_fail  = TCsHighWay m_inputFailCntList (cycle × direction events)
-    inject_succ  = TCsHighWay m_niInputCnt
-    mean_wait    = inject_fail / inject_succ   (cycles of blocked inject per success)
+    inject_succ     = m_niInputCnt
+    inject_fail_cc  = m_inputFailCntList[local][CC]   (blocked CC cycles)
+    inject_fail_cw  = m_inputFailCntList[local][CW]   (blocked CW cycles)
+    inject_fail     = fail_cc + fail_cw               (cycle × direction events)
 
-Individual-attempt p99 is not in the dump; p99 here is the 99th percentile
-of per-CS mean_wait values on that ring (a CS-mean p99, labeled as such).
+Wait metric (explicit):
+    wait_<dir> = inject_fail_<dir> / inject_succ
+    = blocked cycles per successful injection, one direction.
+    wait_ratio_cc_plus_cw = (fail_cc+fail_cw)/succ
+    is a *ratio* of cycle×direction events per success, not a cycle count.
+
+Per-attempt latency distribution is not in the dump. `cs_mean_second_largest`
+is the 2nd-largest of the N CS means on that ring (for N=10 AIC CS this is
+the same index as percentile(..., 99): i=int(0.99*9)=8). Do not call it p99.
 """
 from __future__ import annotations
 
@@ -100,20 +108,35 @@ def worst_node(run_dir: Path) -> dict:
     }
 
 
+def _wait(succ, fail):
+    """blocked cycles (or cycle×direction events) per successful injection."""
+    if succ > 0:
+        return fail / succ, "finite"
+    if fail > 0:
+        return None, "inf"
+    return None, "zero_over_zero"
+
+
 def analyze_run(run_dir: Path, write=True) -> dict:
     run_dir = Path(run_dir)
     top_map = parse_manyring(
         run_dir / "config" / "parameter_AI_top" / "ring_cfg" / "manyring.csv")
-    # Fallback to the hardcoded AIC map if config was cleaned.
-    port_cs = dict(top_map)
+    bot_map = parse_manyring(
+        run_dir / "config" / "parameter_AI_bottom" / "ring_cfg" / "manyring.csv")
+    port_cs = dict(bot_map)
+    port_cs.update(top_map)
     for raw, cs in AIC_CS_RING0.items():
         port_cs.setdefault(raw, (0 if raw % 2 == 0 else 1, cs))
 
-    # key: (die, ring, cs, channel) -> succ/fail
-    agg = defaultdict(lambda: {"inject_succ": 0, "inject_fail": 0,
-                               "inject_attempt": 0, "fc_blocked": 0})
+    # key: (role, die, ring, cs, channel) -> counts
+    agg = defaultdict(lambda: {
+        "inject_succ": 0, "inject_fail": 0, "inject_fail_cc": 0,
+        "inject_fail_cw": 0, "inject_attempt": 0, "fc_blocked": 0,
+        "has_dir": False,
+    })
     for row in load_core_rows(run_dir):
-        if row.get("role") != "aic":
+        role = row.get("role")
+        if role not in ("aic", "ha", "dio"):
             continue
         try:
             raw = int(row["raw"])
@@ -129,81 +152,144 @@ def analyze_run(run_dir: Path, write=True) -> dict:
         die = port >> 16
         mapped = port_cs.get(raw)
         cs = mapped[1] if mapped else raw
-        cell = agg[(die, ring, cs, ch)]
+        cell = agg[(role, die, ring, cs, ch)]
         cell["inject_succ"] += succ
         cell["inject_fail"] += fail
         cell["inject_attempt"] += att
         cell["fc_blocked"] += fcb
+        if "inject_fail_cc" in row or "inject_fail_cw" in row:
+            cell["has_dir"] = True
+            cell["inject_fail_cc"] += int(row.get("inject_fail_cc") or 0)
+            cell["inject_fail_cw"] += int(row.get("inject_fail_cw") or 0)
 
     rows = []
-    for (die, ring, cs, ch), v in sorted(agg.items()):
+    for (role, die, ring, cs, ch), v in sorted(agg.items()):
         succ = v["inject_succ"]
         fail = v["inject_fail"]
-        mean = (fail / succ) if succ else (float(fail) if fail else 0.0)
+        wait_sum, tag_sum = _wait(succ, fail)
+        wait_cc, tag_cc = _wait(succ, v["inject_fail_cc"]) if v["has_dir"] else (None, "no_dir")
+        wait_cw, tag_cw = _wait(succ, v["inject_fail_cw"]) if v["has_dir"] else (None, "no_dir")
         rows.append({
-            "die": die, "ring": ring, "cs": cs, "channel": ch,
+            "role": role, "die": die, "ring": ring, "cs": cs, "channel": ch,
             "channel_name": CHANNEL_NAME.get(ch, str(ch)),
             "inject_succ": succ, "inject_fail": fail,
+            "inject_fail_cc": v["inject_fail_cc"], "inject_fail_cw": v["inject_fail_cw"],
             "inject_attempt": v["inject_attempt"],
             "fc_blocked": v["fc_blocked"],
-            "mean_wait_cyc": round(mean, 6),
+            "wait_ratio_cc_plus_cw": None if wait_sum is None else round(wait_sum, 6),
+            "wait_cc": None if wait_cc is None else round(wait_cc, 6),
+            "wait_cw": None if wait_cw is None else round(wait_cw, 6),
+            "end_class_sum": tag_sum, "end_class_cc": tag_cc, "end_class_cw": tag_cw,
+            "wait_note": (
+                "wait_cc/cw = blocked cycles per successful injection; "
+                "wait_ratio_cc_plus_cw is (cc+cw)/succ, a ratio, not cycles"
+            ),
+            # kept for compact() / older tables
+            "mean_wait_cyc": 0.0 if wait_sum is None else round(wait_sum, 6),
         })
 
-    rings = {}
-    for r in rows:
-        key = (r["die"], r["ring"], r["channel_name"])
-        rings.setdefault(key, []).append(r)
+    def make_gradients(direction):
+        """direction: cc | cw | sum"""
+        rings = {}
+        wait_key = {"cc": "wait_cc", "cw": "wait_cw", "sum": "wait_ratio_cc_plus_cw"}[direction]
+        tag_key = {"cc": "end_class_cc", "cw": "end_class_cw", "sum": "end_class_sum"}[direction]
+        for r in rows:
+            key = (r["role"], r["die"], r["ring"], r["channel_name"])
+            rings.setdefault(key, []).append(r)
+        grads = []
+        for (role, die, ring, ch), seq in sorted(rings.items()):
+            seq = sorted(seq, key=lambda x: x["cs"])
+            waits = [x[wait_key] for x in seq]
+            tags = [x[tag_key] for x in seq]
+            cs_ids = [x["cs"] for x in seq]
+            finite = [(c, w) for c, w in zip(cs_ids, waits) if w is not None]
+            first = waits[0] if waits else None
+            last = waits[-1] if waits else None
+            first_tag = tags[0] if tags else None
+            last_tag = tags[-1] if tags else None
+            if first_tag == "inf" or last_tag == "inf":
+                end = "inf"
+                ratio = math.inf
+            elif first_tag == "zero_over_zero" and last_tag == "zero_over_zero":
+                end = "zero_over_zero"
+                ratio = None
+            elif first is not None and last is not None:
+                end = "finite"
+                ratio = (last / first) if first > 0 else (math.inf if last > 0 else 0.0)
+            else:
+                end = first_tag or last_tag or "finite"
+                ratio = None
+            finite_waits = [w for w in waits if w is not None]
+            slope = lin_slope([c for c, _ in finite], [w for _, w in finite]) if len(finite) >= 2 else None
+            second = percentile(finite_waits, 99) if finite_waits else None
+            grads.append({
+                "role": role, "die": die, "ring": ring, "channel": ch,
+                "direction": direction,
+                "cs_order": cs_ids,
+                "wait": waits,
+                "first_cs": cs_ids[0] if cs_ids else None,
+                "last_cs": cs_ids[-1] if cs_ids else None,
+                "first_wait": first,
+                "last_wait": last,
+                "end_class": end,
+                "last_over_first": (
+                    None if ratio is None else
+                    (None if ratio == math.inf else round(ratio, 6))
+                ),
+                "last_over_first_inf": ratio == math.inf,
+                "slope_wait_per_cs": None if slope is None else round(slope, 6),
+                "cs_mean_second_largest": second,
+                "note": (
+                    "cs_mean_second_largest = 2nd-largest CS mean "
+                    "(n=10 → index 8); not a per-attempt p99"
+                ),
+            })
+        return grads
 
-    gradients = []
-    for (die, ring, ch), seq in sorted(rings.items()):
-        seq = sorted(seq, key=lambda x: x["cs"])
-        waits = [x["mean_wait_cyc"] for x in seq]
-        cs_ids = [x["cs"] for x in seq]
-        first = waits[0] if waits else None
-        last = waits[-1] if waits else None
-        ratio = None
-        if first is not None and last is not None:
-            ratio = (last / first) if first > 0 else (math.inf if last > 0 else 0.0)
-        slope = lin_slope(cs_ids, waits)
-        gradients.append({
-            "die": die, "ring": ring, "channel": ch,
-            "cs_order": cs_ids,
-            "mean_wait_cyc": waits,
-            "first_cs": cs_ids[0] if cs_ids else None,
-            "last_cs": cs_ids[-1] if cs_ids else None,
-            "first_mean_wait": first,
-            "last_mean_wait": last,
-            "last_over_first": None if ratio is None or ratio == math.inf else round(ratio, 6),
-            "slope_wait_per_cs": None if slope is None else round(slope, 6),
-            "p99_of_cs_means": percentile(waits, 99),
-            "note": "p99_of_cs_means is the 99th percentile of per-CS mean waits; not a per-attempt p99",
-        })
+    gradients = (
+        make_gradients("cc") + make_gradients("cw") + make_gradients("sum")
+    )
 
     summary = {
         "run_dir": str(run_dir),
-        "source": "C/out/core_ring_counts.csv inject_fail/inject_succ; CS from manyring / aic_map",
-        "wait_definition": "mean_wait_cyc = m_inputFailCntList / m_niInputCnt (library cycle-fail events)",
+        "source": "C/out/core_ring_counts.csv; CS from manyring / aic_map",
+        "wait_definition": (
+            "wait_cc/cw = m_inputFailCntList[local][dir] / m_niInputCnt "
+            "(blocked cycles per successful injection). "
+            "wait_ratio_cc_plus_cw = (cc+cw)/succ is a ratio, not cycles."
+        ),
         "worst_node": worst_node(run_dir),
         "gradients": gradients,
         "rows": rows,
+        "fc_blocked_total": sum(r["fc_blocked"] for r in rows),
     }
 
     if write:
         out = run_dir / "C" / "out"
         out.mkdir(parents=True, exist_ok=True)
         csv_path = out / "inject_wait_by_cs.csv"
+        fields = [
+            "role", "die", "ring", "cs", "channel", "channel_name",
+            "inject_succ", "inject_fail", "inject_fail_cc", "inject_fail_cw",
+            "inject_attempt", "fc_blocked",
+            "wait_cc", "wait_cw", "wait_ratio_cc_plus_cw",
+            "end_class_cc", "end_class_cw", "end_class_sum",
+            "wait_note", "mean_wait_cyc",
+        ]
         with csv_path.open("w", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=[
-                "die", "ring", "cs", "channel", "channel_name",
-                "inject_succ", "inject_fail", "inject_attempt", "fc_blocked",
-                "mean_wait_cyc",
-            ])
+            w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
             w.writeheader()
             w.writerows(rows)
         (out / "inject_wait_gradient.json").write_text(
             json.dumps({k: summary[k] for k in (
-                "run_dir", "source", "wait_definition", "worst_node", "gradients")},
+                "run_dir", "source", "wait_definition", "worst_node",
+                "fc_blocked_total", "gradients")},
                        indent=2) + "\n")
+        rings = {}
+        for r in rows:
+            if r["role"] != "aic":
+                continue
+            rings.setdefault((r["die"], r["ring"], r["channel_name"]), []).append(r)
         write_svg(out / "inject_wait_by_ring.svg", rings)
         summary["csv"] = str(csv_path)
         summary["svg"] = str(out / "inject_wait_by_ring.svg")
@@ -222,7 +308,7 @@ def write_svg(path: Path, rings: dict):
              "<style>text{font:11px sans-serif;fill:#222} .ax{stroke:#999;stroke-width:1}</style>"]
     for i, ((die, ring, ch), seq) in enumerate(wanted):
         seq = sorted(seq, key=lambda x: x["cs"])
-        ys = [x["mean_wait_cyc"] for x in seq]
+        ys = [x.get("mean_wait_cyc") or x.get("wait_ratio_cc_plus_cw") or 0 for x in seq]
         xs = [x["cs"] for x in seq]
         y0 = top + i * row_h
         ymax = max(ys) if ys and max(ys) > 0 else 1.0
@@ -248,8 +334,9 @@ def write_svg(path: Path, rings: dict):
 
 def compact(summary: dict) -> dict:
     """Fields generate.py stores on each smoke row."""
-    req = [g for g in summary.get("gradients") or [] if g["channel"] == "req"]
-    # Prefer top-die ring 0 req (AIC inject on the first H ring).
+    req = [g for g in summary.get("gradients") or []
+           if g["channel"] == "req" and g.get("direction") == "sum"
+           and g.get("role") == "aic"]
     pick = next((g for g in req if g["die"] in (1, 2) and g["ring"] == 0), None)
     if pick is None and req:
         pick = req[0]
@@ -259,18 +346,20 @@ def compact(summary: dict) -> dict:
         "worst_node_makespan_ns": wn.get("worst_node_makespan_ns"),
         "worst_node_p99_ns": wn.get("worst_node_p99_ns"),
         "inject_wait_note": summary.get("wait_definition"),
+        "fc_blocked_total": summary.get("fc_blocked_total"),
     }
     if pick:
         out.update({
             "inject_wait_die": pick["die"],
             "inject_wait_ring": pick["ring"],
             "inject_wait_channel": pick["channel"],
-            "inject_wait_first_mean_cyc": pick["first_mean_wait"],
-            "inject_wait_last_mean_cyc": pick["last_mean_wait"],
-            "inject_wait_last_over_first": pick["last_over_first"],
-            "inject_wait_slope_per_cs": pick["slope_wait_per_cs"],
-            "inject_wait_p99_of_cs_means": pick["p99_of_cs_means"],
-            "inject_wait_cs_order": pick["cs_order"],
+            "inject_wait_first_mean_cyc": pick.get("first_wait"),
+            "inject_wait_last_mean_cyc": pick.get("last_wait"),
+            "inject_wait_last_over_first": pick.get("last_over_first"),
+            "inject_wait_slope_per_cs": pick.get("slope_wait_per_cs"),
+            "inject_wait_cs_mean_second_largest": pick.get("cs_mean_second_largest"),
+            "inject_wait_cs_order": pick.get("cs_order"),
+            "inject_wait_end_class": pick.get("end_class"),
         })
     return out
 

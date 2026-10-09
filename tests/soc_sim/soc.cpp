@@ -35,6 +35,9 @@ using totem_v2_chi_ring::TBridge;
 using totem_v2_chi_ring::TNetworkInterface;
 using totem_v2_chi_ring::TNetworkInterfaceBase;
 using totem_v2_chi_ring::UP_DIRECTION;
+using totem_v2_chi_ring::DOWN_DIRECTION;
+using totem_v2_chi_ring::CC_DIRECTION;
+using totem_v2_chi_ring::CW_DIRECTION;
 
 static const std::vector<uint32_t> kSubs{1, 2, 1, 2};
 
@@ -241,7 +244,8 @@ void Soc::dump_ring_counts() {
     const std::string text_dir = (std::filesystem::path(output_dir) / "out").string();
     std::filesystem::create_directories(text_dir);
     std::ofstream detail(text_dir + "/core_ring_counts.csv");
-    detail << "role,core,port,raw,ring,channel,sub,inject_succ,inject_attempt,inject_fail,fc_blocked,eject_succ,eject_fail\n";
+    detail << "role,core,port,raw,ring,channel,sub,inject_succ,inject_attempt,inject_fail,"
+              "fc_blocked,eject_succ,eject_fail,inject_fail_cc,inject_fail_cw,local\n";
     std::ofstream summary(text_dir + "/core_ring_summary.csv");
     summary << "core,inject_succ,inject_attempt,inject_fail,fc_blocked,eject_succ,eject_fail,tx_req,tx_dat,rx_rsp,rx_dat\n";
 
@@ -255,7 +259,9 @@ void Soc::dump_ring_counts() {
     for (auto& die : dies) {
         if (!die->ring) continue;
         for (auto& ep : die->endpoints) {
-            if (ep->role != EndpointRole::Aic && ep->role != EndpointRole::Coc) continue;
+            if (ep->role != EndpointRole::Aic && ep->role != EndpointRole::Coc &&
+                ep->role != EndpointRole::Ha && ep->role != EndpointRole::Dio)
+                continue;
             uint32_t ring_id = 0, cs_id = 0;
             try {
                 ring_id = die->ring->getRingIdFromPortId(ep->encoded_port);
@@ -263,10 +269,24 @@ void Soc::dump_ring_counts() {
             } catch (...) {
                 continue;
             }
-            const char* role = ep->role == EndpointRole::Aic ? "aic" : "coc";
+            const char* role = "other";
+            if (ep->role == EndpointRole::Aic) role = "aic";
+            else if (ep->role == EndpointRole::Coc) role = "coc";
+            else if (ep->role == EndpointRole::Ha) role = "ha";
+            else if (ep->role == EndpointRole::Dio) role = "dio";
             int core = -1;
             if (ep->role == EndpointRole::Aic && ep->raw_port < 20)
                 core = static_cast<int>(ep->raw_port / 2);
+            else if (ep->role == EndpointRole::Ha && ep->raw_port >= 0x200 && ep->raw_port < 0x260)
+                core = static_cast<int>(ep->raw_port - 0x200);
+            else if (ep->role == EndpointRole::Dio)
+                core = static_cast<int>(ep->raw_port);
+            const int local =
+                (ep->role == EndpointRole::Dio &&
+                 die->type == soc_platform::DIE_TYPE::AI_TOP_DIE)
+                    ? DOWN_DIRECTION
+                    : UP_DIRECTION;
+            const char* local_name = (local == DOWN_DIRECTION) ? "down" : "up";
             for (auto* ring : die->ring->m_ringList) {
                 if (ring->m_ringId != ring_id) continue;
                 for (uint32_t ch = 0; ch < ring->m_networkList.size(); ++ch) {
@@ -276,15 +296,24 @@ void Soc::dump_ring_counts() {
                         if (!cs || !cs->m_pCsHighWay) continue;
                         auto* hw = cs->m_pCsHighWay;
                         uint64_t inj_s = 0, inj_f = 0, ej_s = 0, ej_f = 0, att = 0, fcb = 0;
-                        if (hw->m_niInputCnt.size() > UP_DIRECTION) inj_s += hw->m_niInputCnt.at(UP_DIRECTION);
-                        if (hw->m_niOutputCnt.size() > UP_DIRECTION) ej_s += hw->m_niOutputCnt.at(UP_DIRECTION);
-                        if (hw->m_inputFailCntList.size() > UP_DIRECTION)
-                            for (auto v : hw->m_inputFailCntList.at(UP_DIRECTION)) inj_f += v;
-                        if (hw->m_outputFailCntList.size() > UP_DIRECTION)
-                            for (auto v : hw->m_outputFailCntList.at(UP_DIRECTION)) ej_f += v;
+                        uint64_t fail_cc = 0, fail_cw = 0;
+                        if (hw->m_niInputCnt.size() > static_cast<size_t>(local))
+                            inj_s += hw->m_niInputCnt.at(local);
+                        if (hw->m_niOutputCnt.size() > static_cast<size_t>(local))
+                            ej_s += hw->m_niOutputCnt.at(local);
+                        if (hw->m_inputFailCntList.size() > static_cast<size_t>(local)) {
+                            const auto& row = hw->m_inputFailCntList.at(local);
+                            if (row.size() > CC_DIRECTION) fail_cc = row.at(CC_DIRECTION);
+                            if (row.size() > CW_DIRECTION) fail_cw = row.at(CW_DIRECTION);
+                            inj_f = fail_cc + fail_cw;
+                        }
+                        if (hw->m_outputFailCntList.size() > static_cast<size_t>(local))
+                            for (auto v : hw->m_outputFailCntList.at(local)) ej_f += v;
                         TNetworkInterfaceBase* ni = nullptr;
-                        if (hw->m_linkNi.size() > UP_DIRECTION) ni = hw->m_linkNi.at(UP_DIRECTION);
-                        if (!ni && cs->m_niList.size() > UP_DIRECTION) ni = cs->m_niList.at(UP_DIRECTION);
+                        if (hw->m_linkNi.size() > static_cast<size_t>(local))
+                            ni = hw->m_linkNi.at(local);
+                        if (!ni && cs->m_niList.size() > static_cast<size_t>(local))
+                            ni = cs->m_niList.at(local);
                         if (ni) {
                             for (auto v : ni->m_injectAttemptCnt) att += v;
                             for (size_t d = 0; d < ni->m_injectFailCntAll.size(); ++d) {
@@ -298,7 +327,8 @@ void Soc::dump_ring_counts() {
                         detail << role << ',' << (core < 0 ? -1 : core) << ',' << ep->encoded_port << ','
                                << ep->raw_port << ',' << ring_id << ',' << ch << ',' << net->m_subChannel
                                << ',' << inj_s << ',' << att << ',' << inj_f << ',' << fcb << ','
-                               << ej_s << ',' << ej_f << '\n';
+                               << ej_s << ',' << ej_f << ',' << fail_cc << ',' << fail_cw << ','
+                               << local_name << '\n';
                         if (core >= 0 && core < 10) {
                             cores[core].inject_succ += inj_s;
                             cores[core].inject_attempt += att;
@@ -351,7 +381,9 @@ void Soc::dump_die_ring_summary() {
     for (auto& die : dies) {
         if (!die->ring) continue;
         for (auto& ep : die->endpoints) {
-            if (ep->role != EndpointRole::Aic && ep->role != EndpointRole::Ha) continue;
+            if (ep->role != EndpointRole::Aic && ep->role != EndpointRole::Ha &&
+                ep->role != EndpointRole::Dio)
+                continue;
             Key key;
             key.die = die->die_id;
             if (ep->role == EndpointRole::Aic && ep->raw_port < 20) {
@@ -360,6 +392,9 @@ void Soc::dump_die_ring_summary() {
             } else if (ep->role == EndpointRole::Ha && ep->raw_port >= 0x200 && ep->raw_port < 0x260) {
                 key.role = "ha";
                 key.core = ep->raw_port - 0x200;
+            } else if (ep->role == EndpointRole::Dio) {
+                key.role = "dio";
+                key.core = ep->raw_port;
             } else {
                 continue;
             }
