@@ -8,8 +8,9 @@
     "cc_scheme": "none",
     "itag_threshold": 8
   },
-  "notes": [
+    "notes": [
     "Existing library switch: port TOML itagThreshold, already written by gen_config.py (docs/topology.md / noc_setup.md = 64).",
-    "run_soc.py --itag-threshold 8. Does not change itagPolicy (stays fixed)."
+    "run_soc.py --itag-threshold 8. Does not change itagPolicy (stays fixed).",
+    "假设 H-ITAG-SWEEP: 8/16/32 are a power-of-two scan below the documented 64; no hardware table lists these three."
   ]
 }

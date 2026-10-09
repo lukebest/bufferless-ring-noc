@@ -69,14 +69,14 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 
 | Parameter | Sim value | In-repo source | Kind |
 |---|---|---|---|
-| Envelope read outstanding | 512 | `TrafficGen.h:145-148` (128×4); `docs/hardware_setup.md:60` | doc |
-| Envelope write outstanding | 256 | `TrafficGen.h:148` (64×4); `docs/hardware_setup.md:61` | doc |
+| Envelope read outstanding | 512 | `TrafficGen.h:145-148` (`128×4`); `docs/hardware_setup.md:60` | **推导** (`128+128+128+128`) |
+| Envelope write outstanding | 256 | `TrafficGen.h:148` (`64×4`); `docs/hardware_setup.md:61` | **推导** (`64+64+64+64`) |
 | Smoke outstanding | 16 | `catalog.json:41-42` `outstanding.smoke`; `generate.py:91` | code (M-5 README smoke; not envelope) |
 | HA request trackers | 512 | `Endpoint.h:26` `kHaTrackers`; `docs/hardware_setup.md:163` `p_req_mem_size` | doc |
 | HA RX depths req/rsp/snp/dat | 10 / 13 / 10 / 13 | `Endpoint.h:132-136`; `docs/hardware_setup.md:149-152` | doc |
 | HA TX depths req/rsp/snp/dat | 17 / 16 / 16 / 20 | `Endpoint.h:148-151`; `docs/hardware_setup.md:153-156` | doc |
 | Non-HA TX queue cap | 64 / channel | `Endpoint.h:283` `tx_depth_` default | code (no doc) |
-| AIC/COC RX credit depth | 4 | `Endpoint.h:28` `kTerminalRx`; comment: esl_wrapper contract, no AIC RX in docs | code |
+| AIC/COC RX credit depth | 4 | `Endpoint.h:28` `kTerminalRx` only. Comment: “esl_wrapper contract; no AIC RX depth in the docs.” No `hardware_setup` / `noc_setup` row. | **推断** (code constant, no hardware doc) |
 | 3DIO RX/TX buffer (endpoint) | 5 | `Endpoint.h:27` `kDioBuffer`; `Mux3dio.h:23`; `run_soc.py:224`; `docs/noc_setup.md:414` | doc |
 
 ## 5. Bandwidth (token bucket, not a wire)
@@ -86,7 +86,7 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 | AIC rd/wr | 600 B/ns (= 600 GB/s / port) | `Endpoint.h:24`; `docs/hardware_setup.md:58-59` | doc |
 | HA rd/wr | 134 B/ns | `Endpoint.h:25`; `docs/hardware_setup.md:106` | doc |
 | BW burst cap | 4 device clocks × rate | `Endpoint.h:166-168` | inference (not in docs) |
-| HBM access latency | 0 | `Endpoint.h:290` comment; `gen_config.py:49` ASSUMPTIONS[15] | inference (no document) |
+| HBM access latency | 0 | `gen_config.py:49` ASSUMPTIONS[15] “HBM access latency is 0 because no document gives it.” `Endpoint.h:290` comment matches. | **推断** (no hardware doc) |
 
 ## 6. Rings, CS counts, routing
 
@@ -106,11 +106,11 @@ and the `lib_all_on` / `sub_rr` / `iar_false` configs were added later.
 
 | Parameter | Sim value | In-repo source | Kind |
 |---|---|---|---|
-| Top link latency | 2 | `gen_config.py:381` | inference (`gen_config.py:46`) |
-| Top link weight | 1, except 0 on CS 9–10, 10–11, 20–0 | `gen_config.py:382-384` | inference |
+| Top link latency | 2 | Writer `gen_config.py:381` `lats = [2]*TOP_CS`. Named rule `gen_config.py:45` ASSUMPTIONS[12]. No topology.md top-link table. | **推断** |
+| Top link weight | 1, except 0 on CS 9–10, 10–11, 20–0 | `gen_config.py:382-384`; rule `gen_config.py:45` | **推断** |
 | Bottom ring 0 documented links | 3/6, 4/7, 3/6, wrap 3/50 | `gen_config.py:491-501`; `docs/topology.md:274-278` | doc |
-| Other bottom H | lat 3, weight 6; weight 50 on CS12–13 and CS24–0 of 25-CS rings | `gen_config.py:502-509`; `gen_config.py:46` | inference |
-| Bottom V | lat 4, weight 8 | `gen_config.py:510-514`; `gen_config.py:46` | inference |
+| Other bottom H | lat 3, weight 6; weight 50 on CS12–13 and CS24–0 of 25-CS rings | Writer `gen_config.py:502-509`; rule `gen_config.py:45` ASSUMPTIONS[12] | **推断** |
+| Bottom V | lat 4, weight 8 | Writer `gen_config.py:510-514`; rule `gen_config.py:45` | **推断** |
 | Even-sum bump | ±1 on one H/V link if sum odd (`TRingConfig` assert) | `gen_config.py:261-273,46` | inference |
 | 3DIO link width | 32 B/cycle | `Mux3dio.h:29` `bytes_per_cycle`; comment `Mux3dio.h:22` cites `docs/topology.md` §4.1 “typically 32B” | doc |
 | 3DIO beat cycles | `ceil(64/32)=2` | `Mux3dio.h:53-54` | inference |
@@ -224,12 +224,14 @@ sim uses them.
 | `m_tgtCs` / `m_tgtport` | `uint64_t` → CS_NUM ≤ 64 | `src/TRingConfig.cpp:77` (locked) | code (library assert) |
 | Port ID | 32-bit `die<<16\|port` | `TDaw.h++:3` | doc |
 | CHI txn id | `uint32_t flit_txnid` | `tests/esl_wrapper/compat/chi_common.h:95` | code (adapter) |
+| Snp / Dat flit bit-width | **not expressed** | no field. Ring model: one flit occupies one slot; channels are slot-homogeneous. CRRF “Snp slot ≥ Dat beat” cannot be stated. | **推断 / 不签** |
+| Baseline Snp traffic | **0** | every smoke `summary.json` `traffic.snp=0`; `try_send_snp` is 3DIO forward only (`Mux3dio.h:145,149`). This round’s knobs (srcfc / itag / issue-order / uturn / dat_mcast / leaf / sub_rr / iar) do not inject or route a Snp workload. | code |
 
 ## 14. Not modeled (explicit)
 
 | Item | Status | Source |
 |---|---|---|
-| HBM DRAM timing | 0 extra delay | `gen_config.py:49` |
+| HBM DRAM timing | 0 extra delay（**推断**，无文档） | `gen_config.py:49` |
 | L2 / weight cache | absent | `workloads/p0198-llm-noc/README.md` Scope |
 | Bottom 128 B flit | ignored; 64 B used | `gen_config.py:618` |
 | `resource_pool_size` / `interleave_size` | parsed, unused | `Mux3dio.h:27-28` |

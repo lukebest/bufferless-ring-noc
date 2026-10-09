@@ -2,7 +2,7 @@
 """P-0198 LLM-NoC traffic generator for tests/soc_sim.
 
 Emits sourced, seeded run_soc.py jobs. Does not rank mechanisms.
-CRRF is a real switch and is explicitly unavailable in this tree.
+CRRF is closed (see configs/baseline_crrf.json). No Snp KILL work.
 """
 from __future__ import annotations
 
@@ -29,6 +29,17 @@ BASELINES = {
     path.stem.replace("baseline_", ""): json.loads(path.read_text())
     for path in sorted((HERE / "configs").glob("baseline_*.json"))
 }
+
+INFERENCE_CLASSES = (
+    "kv_decode",
+    "p2p_act",
+    "weight_reread",
+    "tp_allreduce",
+    "tp_allgather",
+    "tp_reducescatter",
+    "moe_alltoall",
+    "mix_15_1",
+)
 
 SMOKE_CLASSES = (
     "kv_decode",
@@ -87,19 +98,20 @@ def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None =
         "bbox": "smoke",
         "top_dies": 2,
         "stages": ["C"],
-        "cycles": 80000,
+        "cycles": 80000,  # 假设 H-SMOKE-CYCLES
         "outstanding": int(CATALOG["outstanding"]["smoke"]["value"]),
-        "txns_per_pair": 1,
+        "txns_per_pair": 1,  # 假设 H-SMOKE-BBOX
         "bytes_per_txn": int(CATALOG["chi_txn_bytes"]["value"]),
         "inject_seed": seed,
         "op": spec["op"],
         "traffic_pattern": spec["pattern"],
         "collective_chunks": 1,
         "output": str(output_root / label),
-        "crrf_note": None,
+        "closed_note": None,
     }
-    if not knobs.get("available", True):
-        common["crrf_note"] = knobs.get("reason")
+    if knobs.get("closed") or not knobs.get("available", True):
+        common["available"] = False
+        common["closed_note"] = knobs.get("reason")
         common["run_soc"] = None
         return common
     run = dict(knobs["run_soc"])
@@ -123,11 +135,13 @@ def smoke_job(name: str, baseline_id: str, output_root: Path, seed: int | None =
     elif name == "p2p_act":
         common["collective_chunks"] = 32
     elif name == "tp_allgather":
-        common["collective_chunks"] = 4  # allgather is O(ranks^2); keep tiny
+        # 假设 H-AG-CHUNKS-4: derived 16384/512=32; smoke keeps 4 because O(N²).
+        common["collective_chunks"] = 4
     elif name == "tp_reducescatter":
         common["collective_chunks"] = 32
     elif name == "moe_alltoall":
-        common["collective_chunks"] = 1  # alltoall is O(ranks^2)
+        # 假设 H-MOE-CHUNKS-1: derived 8192/512=16; smoke keeps 1 because O(N²).
+        common["collective_chunks"] = 1
     common["run_soc"] = run
     return common
 
@@ -222,8 +236,12 @@ def percentile(xs, p):
     return xs[i]
 
 
+# tests/soc_sim/platform/Endpoint.h:18 kSimStepNs. Time base only.
+SIM_STEP_NS = 0.2
+
+
 def p99_txn_ns(run_dir: Path):
-    """p99 txn completion latency (accepted→done), ns. 0.2 ns/cycle."""
+    """p99 txn completion latency (accepted→done), ns. Endpoint.h kSimStepNs."""
     path = run_dir / "C" / "out" / "events.csv"
     if not path.exists():
         return None
@@ -233,9 +251,9 @@ def p99_txn_ns(run_dir: Path):
             ev = row.get("event")
             try:
                 if ev == "dat":
-                    lats.append(float(row.get("dat_lat") or 0) * 0.2)
+                    lats.append(float(row.get("dat_lat") or 0) * SIM_STEP_NS)
                 elif ev == "rsp":
-                    lats.append(float(row.get("rsp_lat") or 0) * 0.2)
+                    lats.append(float(row.get("rsp_lat") or 0) * SIM_STEP_NS)
             except (TypeError, ValueError):
                 continue
     return percentile(lats, 99)
@@ -345,9 +363,7 @@ def run_job(job: dict) -> dict:
             "completed_txns": None,
             "expected_txns": None,
             "collapsed_smoke": None,
-            "crrf_note": job.get("crrf_note") or BASELINES["crrf"]["reason"],
-            "evaluated_today": BASELINES["crrf"]["evaluated_today"],
-            "structural_hook_needed": BASELINES["crrf"]["structural_hook_needed"],
+            "closed_note": job.get("closed_note") or (BASELINES.get("crrf") or {}).get("reason"),
             "p99_txn_ns": None,
             "eject_fail_inflight_snapshot": None,
             "eject_fail_lifetime_aic_coc_up": None,
@@ -431,8 +447,12 @@ def main() -> int:
     if args.check:
         return check_formulas()
     if args.list:
+        live = [k for k, v in BASELINES.items() if v.get("available", True) and not v.get("closed")]
+        closed = [k for k, v in BASELINES.items() if v.get("closed")]
         print("classes:", ", ".join(CATALOG["classes"]))
-        print("baselines:", ", ".join(BASELINES))
+        print("baselines:", ", ".join(live))
+        if closed:
+            print("closed:", ", ".join(closed), "— CRRF is closed; no further effort.")
         print("one-command:", one_command_help())
         print("arms-smoke:", arms_command_help())
         return 0
@@ -498,7 +518,7 @@ def main() -> int:
             f"collapsed_smoke={row.get('collapsed_smoke')} rc={row.get('returncode')}",
             flush=True,
         )
-    # CRRF rows are unavailable (rc 2) and must not fail the smoke of (a)/(b).
+    # Closed / unavailable rows (rc 2) must not fail the smoke of live arms.
     hard = [r for r in results if r.get("available") and r.get("returncode") not in (0,)]
     return 1 if hard else 0
 

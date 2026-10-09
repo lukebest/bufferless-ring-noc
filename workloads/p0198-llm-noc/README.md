@@ -15,7 +15,8 @@ python3 workloads/p0198-llm-noc/generate.py --check
 python3 workloads/p0198-llm-noc/generate.py --smoke --run --baselines none,srcfc
 ```
 
-`--baselines none,srcfc,crrf` 会多一行 **CRRF unavailable**（不假装跑通）。  
+**CRRF is closed** for this baseline (no Snp traffic; mix_15_1 is sequential allreduce cell-chunks, not Dat:Snp; no bind-epoch). No further effort.
+
 对照臂（Dat 多播 / i-tag 8·16·32 / 发行序 / UturnConnect）见下表；一键：
 
 ```bash
@@ -26,7 +27,12 @@ python3 workloads/p0198-llm-noc/generate.py --smoke --run \
 
 产物：`out/p0198_llm_noc/smoke_results.json`。这些是 **smoke-only**，不是 12+2 信封，也不能当崩塌曲线。**不排序机制。**
 
-`run_soc.py` 每次编译都跑 `verify_originals()`。本 PR **不改** `include/`、`src/`、RTL。`tests/soc_sim/platform/` 的改动在单独 commit；`gen_config.py` / `run_soc.py` 只暴露库里已有的 `itagThreshold` / `UturnConnect`。
+`run_soc.py` 每次编译都跑 `verify_originals()`。本 PR **不改** `include/`、`src/`、RTL。
+
+**范围（显式）：**
+- `tests/soc_sim/platform/Endpoint.h` — Dat 多播标志；`reset_route` 不再清 `CHIControl`（根因：3DIO 重注入清 ctrl，丢 multicast 元数据）。`sub_rr` 默认 off。
+- `tests/soc_sim/platform/TrafficGen.h` — 发行序 longest/shortest（HA raw）。
+- `tests/soc_sim/gen_config.py` / `run_soc.py` — **platform 外、仅透传已有库开关，默认值不变**：`--itag-threshold`（默认 64）、`--uturn-connect`（默认 off）、后来的 `--leaf-tag`（默认 on）、`--insert-after-removal`（默认 on）。none 臂行为与改前一致。
 
 ## 开关（库旋钮或 platform；不改 ring model）
 
@@ -34,9 +40,9 @@ python3 workloads/p0198-llm-noc/generate.py --smoke --run \
 |---|---|---|---|
 | `none` | 无拥塞控制；itag 64；arrival | `--flow-control off --cc-scheme none` | 是。`docs/flowcontrol_setup.md` §10：`flowCtrl_En false`。**itag=64 与 arrival 的参照臂** |
 | `srcfc` | 源端流控 | `--flow-control on --fc-profile hardware --cc-scheme none` | 是。§6.1 硬件表写到 top die Req 环 |
-| `crrf` | M-5 CRRF | `--baseline crrf` | **否**。见下，勿当作已实现 |
-| `dat_mcast` | 库内 Dat 多播（broadcast / allgather 扇出） | `SOC_SIM_DAT_MULTICAST=1`（`platform/Endpoint.h`） | 是。`TBridge.cpp:527` `m_isCoalesceSucc`。HA 合并同地址、同目的 die 的读 Dat。跨 die AIC 不合组 |
-| `itag_8` / `itag_16` / `itag_32` | i-tag 阈值扫描 | `--itag-threshold 8\|16\|32` | 是。库开关，参照仍是 64（`none`/`srcfc`） |
+| `crrf` | — | — | **closed**。一句话：本 baseline 不做 CRRF / 15:1 Snp KILL。 |
+| `dat_mcast` | 库内 Dat 多播（broadcast / allgather 扇出） | `SOC_SIM_DAT_MULTICAST=1`（`platform/Endpoint.h`） | 是。修后 p2p 640/640、allgather 1680/1680。根因：3DIO `reset_route` 曾清 `ctrl`，multicast 元数据在跨 die 时丢失（不是 cycle cap / 死锁） |
+| `itag_8` / `itag_16` / `itag_32` | i-tag 阈值扫描 | `--itag-threshold 8\|16\|32` | 是。库开关，参照仍是 64。扫描点是 **假设** `H-ITAG-SWEEP`（文档只写 64） |
 | `issue_arrival` | 发行序 arrival / FCFS | `SOC_SIM_ISSUE_ORDER=arrival` | 是。与 `none` 同序；显式对照 |
 | `issue_longest` | 发行序最长弧先发（LPT） | `SOC_SIM_ISSUE_ORDER=longest` | 是。`platform/TrafficGen.h` 按 HA raw 降序。假设 `H-ISSUE-HOPS-RAW` |
 | `issue_shortest` | 发行序最短弧先发（SPT） | `SOC_SIM_ISSUE_ORDER=shortest` | 是。同上，升序 |
@@ -52,11 +58,7 @@ python3 workloads/p0198-llm-noc/generate.py --smoke --run \
 
 `srcfc` 用的是文档里的环上源端流控（`TRingConfig` 令牌桶），**不是** `collapse_batch.py` 里实验性的 `--cc-scheme srcfc --fc-profile experiment_srcfc`。
 
-### 为何 CRRF 标 unavailable
-
-M-5（ArchTeam `sims/P-0198/M-5`）把 Dat 环槽按 duty `{rebind-off, 3:1, 7:1, 15:1}` 绑到 Snp 环上：五态 FSM `IDLE / ARM_DRAIN / DRAIN / FLIP / STEADY`、SYNC drain / `epoch_committed`、ghost Dat 仍报 channel-id=Dat、越 accept-set 则 NACK 重注。
-
-soc_sim 里 Dat 与 Snp 是两棵独立 `TNetwork`（仓库 `README.md` 对象层次；`sub_channel_cnt` req 1 / rsp 2 / snp 1 / dat 2）。`TRingConfig` / `CongestionCtrl` / `gen_config.py` **没有** bind-epoch 或 Dat 占 Snp `m_sendFlit` 的旋钮。要落地必须改锁定的 ChiRingFabric（`src/TCsHighWay.cpp`、`src/TNetwork.cpp`、`src/TRing.cpp`、`include/chi_ring_common.h`）。本 PR 不改这些文件，也不重算 `provenance/` 哈希。CRRF 今天只在 ArchTeam SimPy 树评估。
+**CRRF is closed.** No Snp generator, no 15:1 KILL work, no bind-epoch. `mix_15_1` is sequential allreduce cell-chunks and does not produce Snp.
 
 ## 映射到 DV200（先读再看表）
 
@@ -67,7 +69,7 @@ soc_sim 里 Dat 与 Snp 是两棵独立 `TNetwork`（仓库 `README.md` 对象�
 | 端点 | 12 top + 2 bottom 信封；每 top 10 个 AIC core（even+odd port），每 bottom 96 HA | sourced（`TDaw.h++` / `soc.cpp`） |
 | 集合 rank | `10 × top_dies` 个 AIC core，**不是** 12 die，也不是 `Core_num=24` | 假设 `H-RANK-AIC` |
 | 集合路径 | AIC → HA 写，再 AIC ← HA 读。**没有** AIC↔AIC P2P | sourced 实现；相对 GPU 是 假设 `H-HA-MEDIATED` |
-| 注入 | 闭环 outstanding。信封读 512 / 写 256（§1.3）；smoke 16（M-5 README） | sourced 上限；不用 GPU GB/s（`H-INJECT-CLOSED-LOOP`） |
+| 注入 | 闭环 outstanding。信封读 **512 = 128×4**、写 **256 = 64×4**（§1.3 四口求和，**推导**）；smoke 16（M-5 README） | 信封 推导；smoke sourced；不用 GPU GB/s（`H-INJECT-CLOSED-LOOP`） |
 | 公式 `ceil(B/512)` | GPU 侧字节 → CHI txn 数 | 推导 |
 
 `hardware_setup.md` §1.1 写 24 AIC/die，但 `gen_config.py` ASSUMPTIONS 与 `program_traffic` 只用 ConnectDev 的 10×2 端口。
@@ -80,14 +82,14 @@ Decode 步长 **B=1、新 token S=1**：假设 `H-DECODE-B1S1`。
 
 | 类 | 消息尺寸 | 注入 | 源→目的（DV200） | 大:小 | 来源 |
 |---|---|---|---|---|---|
-| **KV 搬运** `kv_decode` | **推导** 每 token KV `2×80×8×128×2 = 327680 B`（≈640×512 B txn）。信封扫描长度取 4096（Llama 2 Table 1 的 4k，**假设** `H-KV-SCAN-S` 把它当作已缓存前缀，不是测得平均前缀）。smoke 用 16 token（vLLM 常见 block）。分布：齐次 512 B CHI，不是 GPU 变长包。 | 闭环 outstanding。信封读 512。**不是** 从 NCCL/MLPerf 抄 GB/s。 | AIC → 本底 96 HA（KV 在 HBM）。每核扇出 1:96。返回 HA→3DIO→AIC（`summary.json` `return_path`）。读已有 KV；新 token 写入本 PR 未另开 write 作业（soc_sim 一次 run 一个 `op`）。 | 齐次 512 B | Kwon et al. PagedAttention (SOSP 2023, [arXiv:2309.06180](https://arxiv.org/abs/2309.06180)) §2–3 KV 布局；`llama/model.py` `cache_k/v`；尺寸公式见 `catalog.json` `formulas.kv_bytes_per_token` |
-| **P2P / 分片** `p2p_act` | **推导** 激活 `[B,S,H]`：`1×1×8192×2 = 16384 B` = 32×512 B。 | 闭环 | **假设** `H-P2P-AS-BROADCAST`：用已有 `broadcast`（root 写 HA，其余 rank 读）。扇出 1:(N−1)。**未表达**：真 1-to-1 AIC↔AIC。Megatron/GPipe 的相邻 stage 单播被放大成 1-to-all。 | 齐次；与 15:1 混合点分开扫 | Megatron-LM [arXiv:1909.08053](https://arxiv.org/abs/1909.08053) Fig. 2–3 残差激活形状；NCCL `ncclSend`/`ncclRecv`（[Demystifying NCCL](https://arxiv.org/abs/2507.04786) §II-A3）在 soc_sim **无对应图案** |
+| **KV 搬运** `kv_decode` | **推导** 每 token KV `2×80×8×128×2 = 327680 B`（=640×512 B txn）。信封扫描长度取 4096（**假设** `H-KV-SCAN-S`）。**smoke 实际发出的不是 16 token**：`uniform` + `txns_per_pair=1` → 10×2×96 = **1920 txn ≈ 3 token**（**假设** `H-KV-SMOKE-SCALE`）。vLLM block=16 未实现。 | 闭环 outstanding。信封读 512（**推导** 128×4）。**不是** 从 NCCL/MLPerf 抄 GB/s。 | AIC → 本底 96 HA（KV 在 HBM）。每核扇出 1:96。返回 HA→3DIO→AIC。 | 齐次 512 B | Kwon et al. PagedAttention (SOSP 2023, [arXiv:2309.06180](https://arxiv.org/abs/2309.06180)) §2–3 KV 布局；`llama/model.py` `cache_k/v`；`catalog.json` `formulas.kv_bytes_per_token` |
+| **P2P / 分片** `p2p_act` | **推导** 激活 `[B,S,H]`：`1×1×8192×2 = 16384 B` = 32×512 B。 | 闭环 | **假设** `H-P2P-AS-BROADCAST`：用已有 `broadcast`（root 写 HA，其余 rank 读）。扇出 1:(N−1)。偏差：相对相邻-stage 单播约 **10× txn** + **单 HA 热点**（cell 0 → 一个 HA）。**禁止**当 p2p 时延/带宽。**未表达**：真 1-to-1 AIC↔AIC。 | 齐次 | Megatron-LM [arXiv:1909.08053](https://arxiv.org/abs/1909.08053) Fig. 2–3；NCCL sendrecv 在 soc_sim **无对应图案** |
 | **权值重读** `weight_reread` | **推导** `70e9 × 2 B = 1.4e11 B`。smoke 缩成 `txns_per_pair=1` 的均匀读，**不是** 每 token 140 GB。 | 闭环读 512 | AIC → 96 HA，与 README 均匀读同拓扑。 | 齐次 512 B | Llama 2 Table 1 70B；fp16 见上。**假设** `H-WEIGHT-REREAD`：每 token 从 HBM 重读（140 GB ≫ `Cache_size` 192 MB/die，§1.1） |
 | **TP AllReduce** `tp_allreduce` | **推导** 每层残差一次 AR：`1×1×8192×2 = 16384 B`（32 chunk）。Megatron 每层前向 **两次** AR（attn + MLP，Fig. 3）；本行是 **一次** 残差。层数倍增未打进单次 makespan。 | 闭环 | TrafficGen `allreduce`：各 rank 写自己的 cell → root 读 → root 写 → 其余读。扇入 N:1 再扇出 1:(N−1)，全部经 HA。 | 齐次 512 B cell；大消息用 `collective_chunks` | Megatron-LM Fig. 3；NCCL `ncclAllReduce` [docs](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/api/colls.html)；实现 `TrafficGen.h` `allreduce` |
-| **TP AllGather 半边** `tp_allgather` | 与上相同的 `[B,S,H]` 字节（序列并行把 AR 拆成 AG+RS） | 闭环 | 各 rank 写 shard，**每个** rank 读所有 shard。扇出 N:N。`allgather` 已是 O(N²)，smoke 用 `chunks=4`。 | 齐次 | Korthikanti et al. 2022 [arXiv:2205.05198](https://arxiv.org/abs/2205.05198)（SP：AG before / RS after）；`TrafficGen.h` `allgather` |
-| **TP ReduceScatter 半边** `tp_reducescatter` | 同上 16384 B | 闭环 | **假设** `H-RS-AS-REDUCE`：映射为已有 `reduce`（多写、root 读）。**未表达**：按 rank 切开的 RS 读扇出。 | 齐次 | Korthikanti 2022；NCCL `ncclReduceScatter`（count = per-rank 块）。soc_sim 无 RS 图案 |
-| **MoE All-to-All** `moe_alltoall` | **推导** MoNTA：`I = B·S·H·BPE = 1·1·4096·2 = 8192 B` / 一次 AllToAll。Dispatch+combine = **两次** A2A（DeepSpeed-MoE / Speculative MoE）。**假设** `H-MOE-K-VOLUME`：主数字不乘 Mixtral top-2。 | 闭环 | TrafficGen `alltoall`：每 src 为每 dst 写 cell，每 dst 从每 src 读。N:N 经 HA。Mixtral 8 expert **不等于** 10 core/die（`H-RANK-AIC`）。 | 齐次；8192/512=16 chunk。smoke 用 `chunks=1`（O(N²)） | Mixtral Table 1 [arXiv:2401.04088](https://arxiv.org/abs/2401.04088)；MoNTA [arXiv:2411.00662](https://arxiv.org/abs/2411.00662) `I=b*s*h*BPE`；Speculative MoE [arXiv:2503.04398](https://arxiv.org/abs/2503.04398) 两次 all2all |
-| **15:1 混合** `mix_15_1` | 大 **7680 B** = 15×512；小 **512 B**。**推导** 自 CHI 512 B × 15。8192 B 是本仓库 `collapse_settings.json` 里 broadcast/allreduce 的文档尺寸，本混合点用 15×512 以严格等于 15:1。 | 闭环；**顺序两次** `run_soc`（`H-NO-SIMULTANEOUS-MIX`） | 与 `tp_allreduce` 相同 | **15:1**（cell 尺寸）。**假设** `H-MIX-15-1`：不是论文测得的包长直方图；15 同时对齐 M-5 Dat:Snp 15:1 扫描粒度 | `collapse_settings.json` 8192 B；`hardware_setup` 512 B；M-5 duty 15:1 |
+| **TP AllGather 半边** `tp_allgather` | 与上相同的 `[B,S,H]` 字节。推导 chunk = 32；smoke 用 **4**（**假设** `H-AG-CHUNKS-4`：O(N²) 保 tiny，实际 2 KB/rank 不是 16 KB） | 闭环 | 各 rank 写 shard，**每个** rank 读所有 shard。扇出 N:N。 | 齐次 | Korthikanti et al. 2022 [arXiv:2205.05198](https://arxiv.org/abs/2205.05198)；`TrafficGen.h` `allgather` |
+| **TP ReduceScatter 半边** `tp_reducescatter` | 同上 16384 B | 闭环 | **假设** `H-RS-AS-REDUCE`：映射为已有 `reduce`（多写、root 读）。偏差：全部读落到 root AIC（eject 热点 + outstanding=16 串行），makespan 偏悲观。**禁止**当 SP RS 时延。**未表达**：按 rank 切开的 RS。 | 齐次 | Korthikanti 2022；soc_sim 无 RS 图案 |
+| **MoE All-to-All** `moe_alltoall` | **推导** MoNTA：`I = 1·1·4096·2 = 8192 B`（16 chunk）。smoke 用 **chunks=1**（**假设** `H-MOE-CHUNKS-1`：O(N²) 保 tiny）。**假设** `H-MOE-K-VOLUME`：主数字不乘 Mixtral top-2。 | 闭环 | TrafficGen `alltoall`：N:N 经 HA。Mixtral 8 expert **不等于** 10 core/die。 | 齐次；推导 16 chunk，smoke 1 | Mixtral Table 1；MoNTA `I=b*s*h*BPE` |
+| **AllReduce cell-chunk 15:1** `mix_15_1` | 大 **7680 B** = 15×512；小 **512 B**。**推导**。8192 B 是 MoE `I` / `collapse_settings` 的另一尺寸，**不是**本行大包。 | 闭环；**顺序两次** `run_soc`（`H-NO-SIMULTANEOUS-MIX`）。两次 run 无争用。 | 与 `tp_allreduce` 相同 | **15:1 cell-chunk 数**，不是包长比，**不是** Dat:Snp。**不可用于 CRRF 15:1 KILL**（`H-MIX-15-1`） | `hardware_setup` 512 B × 15 |
 
 NCCL 协议（Simple / LL / LL128）见 Hu et al. *Demystifying NCCL* Table I（[arXiv:2507.04786](https://arxiv.org/abs/2507.04786)）。协议阈值随拓扑变化，**没有**写成 DV200 注入率。
 
@@ -109,15 +111,15 @@ Prefill 重流量（长序列、大 AllReduce）按 `workloads/README.md` 也是
 | 项 | smoke 值 | 标签 |
 |---|---|---|
 | `--top-dies` | 2 | 假设 `H-SMOKE-BBOX`（信封是 12） |
-| `--outstanding` | 16 | sourced：M-5 smoke |
-| `--txns-per-pair` | 1 | smoke 缩尺 |
-| `--cycles` | 80000 | 假设：够 2-die 闭环小作业结束；`all_done` 会提前停 |
+| `--outstanding` | 16 | sourced：M-5 smoke（本仓无法核外部 README） |
+| `--txns-per-pair` | 1 | **假设** `H-SMOKE-BBOX`（缩尺，不是硬件字段） |
+| `--cycles` | 80000 | **假设** `H-SMOKE-CYCLES`：够 2-die 闭环小作业结束；`all_done` 提前停。不是 cycle-cap「修」dat_mcast |
 | `--inject-seed` | 20260903 | sourced：M-5 |
 | `collapsed_smoke` | `done < expected` 或 abort | 假设 `H-SMOKE-COLLAPSE`（≠ `collapse_batch` 的 0.85×peak） |
 
 Makespan = `max(last_done_ns) − min(first_issue_ns)`，与 `makespan_report.py` `global_makespan` 相同（`group_summary.csv`）。
 
-尾延迟：`p99_txn_ns` = `events.csv` 里 txn 完成（read=`dat_lat`，write=`rsp_lat`）的 p99，再 ×0.2 ns/cycle。按流量类一行。`p99_group_max_ns` 是 `group_summary.csv` 各组 `lat_p99` 的最大值。
+尾延迟：`p99_txn_ns` = `events.csv` 里 txn 完成（read=`dat_lat`，write=`rsp_lat`）的 p99，再 × `Endpoint.h:18` `kSimStepNs`（0.2 ns/cycle）。按流量类一行。`p99_group_max_ns` 是 `group_summary.csv` 各组 `lat_p99` 的最大值。
 
 `eject_fail_inflight_snapshot`：`ring_occ.csv` 结束时仍在 highway 上的 flit 的 `eject_failed_times` 之和（快照，不是寿命）。  
 `eject_fail_lifetime_aic_coc_up`：`core_ring_counts.csv` 的 `eject_fail`（AIC/COC UP 口 `m_outputFailCntList` 寿命计数）。
@@ -126,10 +128,10 @@ Makespan = `max(last_done_ns) − min(first_issue_ns)`，与 `makespan_report.py
 
 | 现象 | 状态 |
 |---|---|
-| M-5 CRRF Dat:Snp rebind | 开关在，**unavailable**。SimPy：ArchTeam `sims/P-0198/M-5` |
-| 真 AIC↔AIC P2P / NCCL sendrecv | 无图案；P2P 行用 broadcast 代理 |
-| ReduceScatter 按 rank 切分 | 无图案；用 `reduce` 代理 |
-| 同一 run 里 8192 B 与 512 B 同时注入 | `bytes_per_txn` 全局；15:1 是顺序作业 |
+| M-5 CRRF Dat:Snp rebind / 15:1 Snp KILL | **closed**。本树无 Snp 流量，也不做这件事。 |
+| 真 AIC↔AIC P2P / NCCL sendrecv | 无图案；P2P 行用 broadcast 代理（约 10× + 单 HA 热点） |
+| ReduceScatter 按 rank 切分 | 无图案；用 `reduce` 代理（root eject 热点） |
+| 同一 run 里 7680 B 与 512 B 同时注入 | `bytes_per_txn` 全局；mix_15_1 是顺序作业 |
 | 开环崩塌曲线 | 不在 smoke 范围；见 `tests/soc_sim/collapse_settings.json` |
 | 权重缓存命中 / HBM 时序 / 一致性 | 超出 soc_sim（README Scope） |
 | 设备口上的 UturnConnect | **不做**。库要求 U-turn CS 不挂设备；本臂只写空闲 CS |
@@ -143,12 +145,12 @@ Makespan = `max(last_done_ns) − min(first_issue_ns)`，与 `makespan_report.py
 | `generate.py` | 生成 / 跑 smoke / `--check` |
 | `configs/baseline_*.json` | 对照臂开关 |
 | `../../tests/soc_sim/run_soc.py` | 唯一执行器 |
-| `../../tests/soc_sim/gen_config.py` | `--itag-threshold` / `--uturn-connect`（库开关） |
+| `../../tests/soc_sim/gen_config.py` | 透传 `--itag-threshold` / `--uturn-connect` / `--leaf-tag` / `--insert-after-removal`（默认不变） |
 | `../../tests/soc_sim/platform/TrafficGen.h` | 发行序（单独 commit） |
-| `../../tests/soc_sim/platform/Endpoint.h` | Dat 多播激活（单独 commit） |
+| `../../tests/soc_sim/platform/Endpoint.h` | Dat 多播 + `reset_route` 保留 ctrl（单独 commit） |
 
 ```bash
 python3 workloads/p0198-llm-noc/generate.py --list
-python3 workloads/p0198-llm-noc/generate.py --smoke --emit-cmd --baselines none,srcfc,crrf
+python3 workloads/p0198-llm-noc/generate.py --smoke --emit-cmd --baselines none,srcfc
 python3 workloads/p0198-llm-noc/generate.py --smoke --emit-cmd --baselines dat_mcast,itag_8,issue_longest,uturn --class p2p_act
 ```

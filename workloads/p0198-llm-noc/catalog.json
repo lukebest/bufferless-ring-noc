@@ -30,13 +30,15 @@
   "outstanding": {
     "envelope_read": {
       "value": 512,
-      "tag": "sourced",
-      "source": "docs/hardware_setup.md §1.3 Rd Outstanding 128 128 128 128; TrafficGen.h outstanding_limit() read 512."
+      "tag": "推导",
+      "formula": "128 + 128 + 128 + 128 = 512",
+      "source": "docs/hardware_setup.md §1.3 Rd Outstanding 128 128 128 128 (four ports). TrafficGen.h:145-148 outstanding_limit() sums those four ports when max_outstanding is 0."
     },
     "envelope_write": {
       "value": 256,
-      "tag": "sourced",
-      "source": "docs/hardware_setup.md §1.3 Wr Outstanding 64 64 64 64; TrafficGen.h outstanding_limit() write 256."
+      "tag": "推导",
+      "formula": "64 + 64 + 64 + 64 = 256",
+      "source": "docs/hardware_setup.md §1.3 Wr Outstanding 64 64 64 64 (four ports). TrafficGen.h:145-148 outstanding_limit() write path."
     },
     "smoke": {
       "value": 16,
@@ -92,8 +94,13 @@
     },
     {
       "id": "H-KV-SCAN-S",
-      "text": "信封公式用 Llama 2 上下文 4096 作为已缓存 token 数；smoke 用 vLLM block=16。",
-      "rationale": "4096 来自 Llama 2 Table 1 的 context length，不是测得的平均前缀。16 来自 vLLM 常见 --block-size（PagedAttention 按块分配）；smoke 不能搬 4096*327680 B。"
+      "text": "信封公式用 Llama 2 上下文 4096 作为已缓存 token 数。smoke 并不发 4096 或 16 token。",
+      "rationale": "4096 来自 Llama 2 Table 1 的 context length，不是测得的平均前缀。完整 4096×327680 B 不是 smoke。"
+    },
+    {
+      "id": "H-KV-SMOKE-SCALE",
+      "text": "smoke kv_decode 是 uniform、txns_per_pair=1：10 core × 2 die × 96 HA = 1920 txn ≈ 3 token KV（1920/640），不是 16 token。",
+      "rationale": "generate.py 没有按 token 循环发 KV。1920 是 H-RANK-AIC × smoke top_dies × HA 数 × txns_per_pair。vLLM block=16 未实现。"
     },
     {
       "id": "H-RANK-AIC",
@@ -108,12 +115,12 @@
     {
       "id": "H-P2P-AS-BROADCAST",
       "text": "流水线/分片 P2P 用已有 broadcast 近似（1 写 + N-1 读）。",
-      "rationale": "soc_sim 没有 1-to-1 sendrecv。broadcast 是现有图案里唯一的一源多目。真正的相邻 stage 单播未表达。"
+      "rationale": "soc_sim 没有 1-to-1 sendrecv。broadcast 是现有图案里唯一的一源多目。偏差：相对相邻-stage 单播约 10× txn（20 rank：32 写+19×32 读=640 vs 32+32=64），且 cell 0 全集中到一个 HA。高估环负载 / eject / HA 热点，对 dat_mcast 有利。p2p_act 结果禁止当 p2p 时延或带宽。"
     },
     {
       "id": "H-RS-AS-REDUCE",
       "text": "ReduceScatter 半边映射为已有 reduce（多写、root 读），不是按 rank 切分的 RS。",
-      "rationale": "TrafficGen 无 reducescatter。Korthikanti 2022 的 RS 读扇出与 reduce 不同；此映射只保留多源写 + 汇聚读。"
+      "rationale": "TrafficGen 无 reducescatter。偏差：N×32 次读全集中到 root 一个 AIC（eject 热点 + outstanding=16 串行），makespan 偏悲观，整环并行度被低估。tp_reducescatter 结果禁止当 SP RS 时延。"
     },
     {
       "id": "H-WEIGHT-REREAD",
@@ -122,8 +129,8 @@
     },
     {
       "id": "H-MIX-15-1",
-      "text": "15:1 是本卡要求的大:小混合扫描点，不是论文测得的 LLM 包长直方图。",
-      "rationale": "公开 NCCL/LLM 表征没有给出 15:1 包计数。大小取本仓库已文档化的 8192 B 与 512 B；15 同时对齐 M-5 Dat:Snp 15:1 allergy arm 的扫描粒度，避免机制只拟合单一包长。"
+      "text": "mix_15_1 是同一 allreduce 的 cell-chunk 数之比 15:1（大 15×512=7680 B，小 512 B），不是包长直方图，也不是 M-5 Dat:Snp duty。",
+      "rationale": "公开 NCCL/LLM 表征没有 15:1 包计数。7680=15×512 是为了 chunk 比严格等于 15:1。8192 B 是 MoE I 和 collapse_settings 的另一尺寸，不是本行的大包。不可用于 CRRF 15:1 KILL（无 Snp 流量；两次作业顺序执行）。"
     },
     {
       "id": "H-INJECT-CLOSED-LOOP",
@@ -133,7 +140,12 @@
     {
       "id": "H-SMOKE-BBOX",
       "text": "smoke 用 --top-dies 2、outstanding 16、txns_per_pair 1；不是 12+2 信封。",
-      "rationale": "12-die × 96 HA × alltoall 的信封事务量不是 smoke。结果必须标 smoke-only。"
+      "rationale": "12-die × 96 HA × alltoall 的信封事务量不是 smoke。结果必须标 smoke-only。txns_per_pair=1 是缩尺 假设，不是硬件字段。"
+    },
+    {
+      "id": "H-SMOKE-CYCLES",
+      "text": "smoke 周期上限 80000；all_done 会提前停。",
+      "rationale": "没有文档给出 cycle budget。80000 只为了让 2-die 闭环小作业跑完。修前 dat_mcast 未完成不是因为这个上限（放大到 800000 仍停在同一 done）。"
     },
     {
       "id": "H-SMOKE-COLLAPSE",
@@ -147,8 +159,23 @@
     },
     {
       "id": "H-NO-SIMULTANEOUS-MIX",
-      "text": "同一 soc_sim 进程只有一个 bytes_per_txn；15:1 混合是顺序两次作业。",
-      "rationale": "TrafficGen 全局 bytes_per_txn。同时发 8192 B 与 512 B 需要再改 platform/TrafficGen.h；本卡 15:1 仍用顺序两次作业。"
+      "text": "同一 soc_sim 进程只有一个 bytes_per_txn；mix_15_1 是顺序两次 allreduce 作业（chunks=15 然后 chunks=1）。",
+      "rationale": "TrafficGen 全局 bytes_per_txn。两次独立 run 之间没有争用，不能证明 Snp KILL 或 survive。本树 TrafficGen 也不产生 Snp（summary.traffic.snp=0）。"
+    },
+    {
+      "id": "H-AG-CHUNKS-4",
+      "text": "smoke tp_allgather 用 collective_chunks=4，不是推导值 16384/512=32。",
+      "rationale": "allgather 是 O(ranks²)。20 rank × 32 chunk 对 smoke bbox 过重。4 chunk = 2 KB/rank，只为冒烟完成性，不是 16 KB 残差。"
+    },
+    {
+      "id": "H-MOE-CHUNKS-1",
+      "text": "smoke moe_alltoall 用 collective_chunks=1，不是推导值 8192/512=16。",
+      "rationale": "alltoall 是 O(ranks²)。1 chunk 只为冒烟完成性，不是完整 MoE cell。"
+    },
+    {
+      "id": "H-ITAG-SWEEP",
+      "text": "i-tag 扫描点 8/16/32 是文档参照 64 以下的 2 的幂抽样，不是硬件表列出的工作点。",
+      "rationale": "docs/topology.md:402 / noc_setup.md:370 只写 itagThreshold=64。8/16/32 没有独立出处；选它们是为了在参照以下看阈值是否动 makespan。"
     },
     {
       "id": "H-ISSUE-HOPS-RAW",
@@ -171,7 +198,7 @@
       "message_tag": "推导",
       "inject": "closed-loop outstanding (envelope rd 512 / smoke 16)",
       "src_dst": "AIC cores → all 96 HA on the attached bottom (KV in HBM). Fan-out 1:96 per core. Return DAT/RSP HA→3DIO→AIC.",
-      "mix": "homogeneous 512 B CHI txns (ceil(327680/512)=640 txns per token of KV)",
+      "mix": "homogeneous 512 B CHI txns. Envelope: ceil(327680/512)=640 txn/token. Smoke (H-KV-SMOKE-SCALE): uniform txns_per_pair=1 → 1920 txn ≈ 3 token, not 16.",
       "soc_sim_expressible": true
     },
     "p2p_act": {
@@ -250,15 +277,15 @@
     },
     "mix_15_1": {
       "family": "inference",
-      "title": "大:小包 15:1 混合（AllReduce）",
+      "title": "AllReduce cell-chunk 15:1（顺序两次作业）",
       "pattern": "allreduce",
       "op": "read",
       "message_bytes_large": 7680,
       "message_bytes_small": 512,
       "message_tag": "推导",
-      "inject": "closed-loop; sequential jobs (H-NO-SIMULTANEOUS-MIX)",
+      "inject": "closed-loop; sequential jobs (H-NO-SIMULTANEOUS-MIX). Not Dat:Snp. Not usable for CRRF 15:1 KILL.",
       "src_dst": "same HA-mediated allreduce as tp_allreduce",
-      "mix": "15:1 by cell size: large collective_chunks=15 (15×512 B), small chunks=1",
+      "mix": "15:1 by allreduce cell-chunk count: large collective_chunks=15 (7680 B), small chunks=1 (512 B). 8192 B is MoE I, not this large cell.",
       "soc_sim_expressible": "sequential"
     },
     "counter_uniform_read": {

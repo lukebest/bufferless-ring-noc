@@ -10,6 +10,7 @@
   },
   "notes": [
     "Existing library switch: port TOML itagThreshold. Reference arm is none/srcfc at 64.",
-    "run_soc.py --itag-threshold 32."
+    "run_soc.py --itag-threshold 32.",
+    "假设 H-ITAG-SWEEP: 8/16/32 are a power-of-two scan below the documented 64; no hardware table lists these three."
   ]
 }
