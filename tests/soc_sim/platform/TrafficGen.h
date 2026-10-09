@@ -1,8 +1,11 @@
 #pragma once
 #include "CongestionCtrl.h"
 #include "Endpoint.h"
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -11,6 +14,18 @@
 #include <vector>
 
 namespace soc_sim {
+
+inline std::string issue_order_from_env() {
+    const char* env = std::getenv("SOC_SIM_ISSUE_ORDER");
+    if (!env || !*env) return "arrival";
+    if (!std::strcmp(env, "longest") || !std::strcmp(env, "longest-first") ||
+        !std::strcmp(env, "lpt"))
+        return "longest";
+    if (!std::strcmp(env, "shortest") || !std::strcmp(env, "shortest-first") ||
+        !std::strcmp(env, "spt"))
+        return "shortest";
+    return "arrival";
+}
 
 enum class TrafficOp { Read, Write };
 
@@ -82,6 +97,9 @@ class TrafficGen {
     uint32_t collective_phases = 0;
     uint64_t expected_txns = 0;
     uint64_t expected_bytes = 0;
+    // Platform issue-order arm (M-20 / Jackson LPT-SPT). arrival = plan order.
+    // Read once from SOC_SIM_ISSUE_ORDER so soc_main.cpp stays untouched.
+    std::string issue_order = issue_order_from_env();
 
     struct HaTarget {
         uint32_t encoded = 0;
@@ -150,6 +168,36 @@ class TrafficGen {
     }
 
     bool collective() const { return traffic_pattern != "uniform"; }
+
+    // H-ISSUE-HOPS-RAW: HA raw port is a stable hop-length proxy. TrafficGen
+    // cannot query the ring router map without leaving platform/.
+    static int hop_proxy(const HaTarget& target) { return static_cast<int>(target.raw); }
+
+    void sort_uniform_targets(Core& core) {
+        if (issue_order != "longest" && issue_order != "shortest") return;
+        const bool longest = issue_order == "longest";
+        auto cmp = [&](const HaTarget& a, const HaTarget& b) {
+            if (a.raw != b.raw) return longest ? a.raw > b.raw : a.raw < b.raw;
+            return a.encoded < b.encoded;
+        };
+        for (int i = 0; i < 2; ++i)
+            std::stable_sort(core.targets[i].begin(), core.targets[i].end(), cmp);
+    }
+
+    void apply_issue_order() {
+        if (issue_order != "longest" && issue_order != "shortest") return;
+        const bool longest = issue_order == "longest";
+        auto cmp = [&](const Core::PlannedTxn& a, const Core::PlannedTxn& b) {
+            const int ha = hop_proxy(a.target);
+            const int hb = hop_proxy(b.target);
+            if (ha != hb) return longest ? ha > hb : ha < hb;
+            if (a.address != b.address) return a.address < b.address;
+            return a.peer < b.peer;
+        };
+        for (auto& core : cores)
+            for (auto& phase : core.plans)
+                std::stable_sort(phase.begin(), phase.end(), cmp);
+    }
 
     void build_collective(const std::string& pattern, uint32_t root) {
         traffic_pattern = pattern;
@@ -226,6 +274,7 @@ class TrafficGen {
         expected *= chunks;
         if (expected_txns != expected)
             throw std::runtime_error("collective planner transaction-count mismatch");
+        apply_issue_order();
     }
 
     bool all_done() const {
@@ -348,7 +397,14 @@ class TrafficGen {
         return u < prob;
     }
 
+    bool issue_order_applied_ = false;
+
     void issue(Core& core, uint64_t cycle) {
+        if (!issue_order_applied_) {
+            issue_order_applied_ = true;
+            if (!collective())
+                for (auto& item : cores) sort_uniform_targets(item);
+        }
         uint32_t issued_now = 0;
         const uint32_t limit = outstanding_limit();
         if (open_loop) {

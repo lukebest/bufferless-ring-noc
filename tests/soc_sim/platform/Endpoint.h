@@ -5,9 +5,11 @@
 #include "TDaw.h++"
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace soc_sim {
@@ -25,6 +27,12 @@ inline constexpr uint32_t kHaTrackers = 512;            // hardware_setup 2.7 p_
 inline constexpr uint32_t kDioBuffer = 5;               // noc_setup mux3dio rx/tx buffer
 inline constexpr uint32_t kTerminalRx = 4;              // esl_wrapper contract; no AIC RX depth in the docs
 inline constexpr uint32_t kBeatBytes = 64;              // top ai_flit_min_size
+
+inline bool dat_multicast_from_env() {
+    const char* env = std::getenv("SOC_SIM_DAT_MULTICAST");
+    return env && env[0] && env[0] != '0' && env[0] != 'f' && env[0] != 'F' &&
+           env[0] != 'n' && env[0] != 'N';
+}
 
 enum class EndpointRole { Aic, Coc, Ha, Dio, Sllc, Stars, Other };
 
@@ -105,6 +113,10 @@ class Endpoint : public chi_public_modules::ChiModule {
     uint64_t dbid_adjustments = 0;
     uint64_t dbid_last_adjust_grants = 0;
     uint64_t dbid_last_adjust_wait = 0;
+    // Library Dat multicast (TBridge.cpp m_isCoalesceSucc). Off unless
+    // SOC_SIM_DAT_MULTICAST is set; soc_main.cpp is not edited.
+    bool dat_multicast = dat_multicast_from_env();
+    uint64_t multicast_dat_beats = 0;
 
     Endpoint(std::string name, EndpointRole r, uint32_t die, uint32_t raw, uint32_t encoded,
              const std::vector<uint32_t>& subs)
@@ -640,9 +652,26 @@ class Endpoint : public chi_public_modules::ChiModule {
         if (role == EndpointRole::Ha) promote_held();
     }
 
+    static uint32_t encoded_die(uint32_t port) { return port >> 16; }
+
+    void fill_dat_multicast(chi_interface::CHIDatInfo& dat,
+                            const std::vector<PendingReply*>& group) {
+        dat.ctrl.m_isCoalesceSucc = true;
+        dat.ctrl.m_broadcastGrpNum = 1;
+        dat.ctrl.m_broadcastTgtList.assign(1, {});
+        dat.ctrl.m_broadcastTxnList.assign(1, {});
+        dat.ctrl.m_broadcastTimestampList.assign(1, {});
+        for (const auto* member : group) {
+            dat.ctrl.m_broadcastTgtList[0].push_back(member->req.flit_srcid);
+            dat.ctrl.m_broadcastTxnList[0].push_back(member->req.flit_txnid);
+            dat.ctrl.m_broadcastTimestampList[0].push_back(nullptr);
+        }
+    }
+
     void service_replies() {
         if (role != EndpointRole::Ha && role != EndpointRole::Coc) return;
         std::deque<PendingReply> keep;
+        std::unordered_set<uint32_t> mcast_spent;
         while (!replies_.empty()) {
             auto reply = replies_.front();
             replies_.pop_front();
@@ -668,7 +697,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                     reply.send_rsp = false;
                 }
             }
-            if (!stalled && reply.dat_beats) {
+            if (!stalled && reply.dat_beats && !mcast_spent.count(reply.req.flit_txnid)) {
                 const int sub = pick_sub(chi_interface::Dat_CHANNEL);
                 if (sub < 0 || !take_rd(kBeatBytes)) {
                     stalled = true;
@@ -679,6 +708,25 @@ class Endpoint : public chi_public_modules::ChiModule {
                     dat.flit_txnid = reply.req.flit_txnid;
                     dat.flit_addr = reply.req.flit_addr;
                     reset_route(dat);
+                    std::vector<PendingReply*> group{&reply};
+                    if (dat_multicast && role == EndpointRole::Ha && !reply.send_rsp) {
+                        const uint32_t dest_die = encoded_die(reply.req.flit_srcid);
+                        for (auto& other : replies_) {
+                            if (other.ready_ns > g_soc_time || other.send_rsp || !other.dat_beats)
+                                continue;
+                            if (other.req.flit_addr != reply.req.flit_addr) continue;
+                            if (encoded_die(other.req.flit_srcid) != dest_die) continue;
+                            group.push_back(&other);
+                        }
+                    }
+                    if (group.size() >= 2) {
+                        fill_dat_multicast(dat, group);
+                        for (size_t i = 1; i < group.size(); ++i) {
+                            --group[i]->dat_beats;
+                            mcast_spent.insert(group[i]->req.flit_txnid);
+                        }
+                        ++multicast_dat_beats;
+                    }
                     send_dat_on(dat, sub);
                     ++tx_dat;
                     --reply.dat_beats;
