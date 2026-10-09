@@ -1,0 +1,15 @@
+{
+  "id": "srcfc",
+  "label": "source-side flow control",
+  "available": true,
+  "run_soc": {
+    "flow_control": "on",
+    "fc_profile": "hardware",
+    "cc_scheme": "none"
+  },
+  "notes": [
+    "Turns on the documented in-ring source-side FC: gen_config.py writes flowCtrl_En true on top-die Req rings 0/1 using the hardware table in docs/flowcontrol_setup.md §6.1 (rate 72, credit 4, window 64, timeout 128, spread 8, level 8 16 24 32 40 48 56, Static_CS 0x55555 0).",
+    "This is TRingConfig → TNetwork::initCsAndPorts → NI token-bucket gating (flowcontrol_setup.md §2), not the experimental harness --cc-scheme srcfc / experiment_srcfc overlay used in collapse_batch.py Pareto sweeps.",
+    "FlowControlUnit global ring enable stays off (flowcontrol_setup.md §10)."
+  ]
+}

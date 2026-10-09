@@ -1,0 +1,14 @@
+{
+  "id": "none",
+  "label": "no congestion control",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none"
+  },
+  "notes": [
+    "Matches docs/flowcontrol_setup.md §10: top-die flowCtrl_En false; bottom has no flowCtrl lines (default false).",
+    "Harness CongestionCtrl is not attached (cc_scheme=none)."
+  ]
+}

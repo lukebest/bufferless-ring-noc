@@ -1,0 +1,16 @@
+{
+  "id": "crrf",
+  "label": "M-5 Channel–Ring Rebind Fabric",
+  "available": false,
+  "run_soc": null,
+  "duty_arms": ["rebind-off", "3:1", "7:1", "15:1"],
+  "evaluated_today": "https://github.com/lukebest/ArchTeam/tree/main/sims/P-0198/M-5",
+  "reason": "CRRF cannot be expressed with existing soc_sim / gen_config knobs. Dat and Snp are independent TNetwork trees (README.md object hierarchy; sub_channel_cnt req 1 / rsp 2 / snp 1 / dat 2). No bind-epoch, ghost-Dat, or Dat-on-Snp highway steal exists in TRingConfig, TCsHighWay, or CongestionCtrl.",
+  "structural_hook_needed": [
+    "A shared bind/epoch object for the Dat and Snp TNetwork instances of the same physical ring, with the five-state FSM IDLE / ARM_DRAIN / DRAIN / FLIP / STEADY from the M-5 README (ArchTeam sims/P-0198/M-5).",
+    "Highway-slot steal: during a Dat epoch, ghost Dat flits occupy the Snp network's single-direction m_sendFlit while keeping header channel-id = Dat; RBRG decodes by bind+tag and must never reinterpret Dat as Snp.",
+    "SYNC token carries epoch / DRAIN / epoch_committed only (not a traffic oracle). DRAIN marker double-return; skew accept set {local, local-1} (mod 4); out-of-accept-set NACK + depth-1 hold + Dat re-inject charged to that txn.",
+    "Those hooks live in locked ChiRingFabric sources (src/TCsHighWay.cpp, src/TNetwork.cpp, src/TRing.cpp, include/chi_ring_common.h). This PR does not edit them and does not re-hash provenance/esl-2026-09-15.json."
+  ],
+  "switch": "--baseline crrf"
+}

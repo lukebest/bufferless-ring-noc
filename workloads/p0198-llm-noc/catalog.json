@@ -1,0 +1,279 @@
+{
+  "card": "P-0198",
+  "seed": {
+    "value": 20260903,
+    "tag": "sourced",
+    "source": "M-5 CRRF README (ArchTeam sims/P-0198/M-5): seed 20260903. Reused so this tree and the SimPy tree share one seed; not an LLM-traffic measurement."
+  },
+  "chi_txn_bytes": {
+    "value": 512,
+    "tag": "sourced",
+    "source": "docs/hardware_setup.md §1.3 AI Core 'Req Size | 512 bytes'; README.md baseline '512 B requests'; TrafficGen.h bytes_per_txn default 512."
+  },
+  "beat_bytes": {
+    "value": 64,
+    "tag": "sourced",
+    "source": "tests/soc_sim/platform/Endpoint.h kBeatBytes = 64 // top ai_flit_min_size; gen_config.py assumptions 'beat 64 (top) vs 128 (bottom); using 64'."
+  },
+  "endpoints": {
+    "top_dies_envelope": 12,
+    "bottom_dies_envelope": 2,
+    "aic_ports_per_top": 20,
+    "aic_cores_per_top": 10,
+    "ha_per_bottom": 96,
+    "source": "README.md DV200 12 top + 2 bottom; tests/soc_sim/platform/TDaw.h++ kSocTopDieCount=12 kHaCount=96; soc.cpp program_traffic: 10 AIC cores (even+odd ports) per top die, each targeting all 96 HAs on its bottom.",
+    "core_num_conflict": {
+      "tag": "sourced",
+      "text": "docs/hardware_setup.md §1.1 Core_num=24 per die; gen_config.py ASSUMPTIONS: ConnectDev table has 10 AIC x 2 ports and is what program_traffic uses. Collective ranks = 10 * top_dies, not 24 * top_dies and not 12 dies."
+    }
+  },
+  "outstanding": {
+    "envelope_read": {
+      "value": 512,
+      "tag": "sourced",
+      "source": "docs/hardware_setup.md §1.3 Rd Outstanding 128 128 128 128; TrafficGen.h outstanding_limit() read 512."
+    },
+    "envelope_write": {
+      "value": 256,
+      "tag": "sourced",
+      "source": "docs/hardware_setup.md §1.3 Wr Outstanding 64 64 64 64; TrafficGen.h outstanding_limit() write 256."
+    },
+    "smoke": {
+      "value": 16,
+      "tag": "sourced",
+      "source": "M-5 CRRF README black-box: outstanding smoke=16 (not envelope rd 512 / wr 256)."
+    }
+  },
+  "model_llama2_70b": {
+    "params_b": {"value": 70, "tag": "sourced", "source": "Llama 2 paper Table 1 (arXiv:2307.09288); meta-llama/llama MODEL_CARD.md architecture table."},
+    "context_tokens": {"value": 4096, "tag": "sourced", "source": "Llama 2 paper Table 1 / MODEL_CARD.md: 70B context length 4k."},
+    "gqa": {"value": true, "tag": "sourced", "source": "Llama 2 paper Table 1: 70B uses GQA."},
+    "dim": {"value": 8192, "tag": "sourced", "source": "LLaMA paper Table 2 65B dim=8192 (arXiv:2302.13971); official 70B params.json values reproduced when converting Meta weights (meta-llama/llama#423 config: hidden_size 8192)."},
+    "n_layers": {"value": 80, "tag": "sourced", "source": "LLaMA paper Table 2 65B n_layers=80; meta-llama/llama#423 config num_hidden_layers 80; meta-llama/llama#1111 (80 layers, dim 8192)."},
+    "n_heads": {"value": 64, "tag": "sourced", "source": "LLaMA paper Table 2 65B n_heads=64; meta-llama/llama#423 config num_attention_heads 64."},
+    "n_kv_heads": {"value": 8, "tag": "sourced", "source": "meta-llama/llama#423 HuggingFace config produced from official 70B weights: num_key_value_heads 8; meta-llama/llama#1111 GQA discussion (kv_heads/attn_heads)."},
+    "head_dim": {"value": 128, "tag": "推导", "formula": "dim / n_heads = 8192 / 64 = 128", "source": "meta-llama/llama llama/model.py: head_dim = args.dim // args.n_heads."},
+    "dtype_bytes": {"value": 2, "tag": "sourced", "source": "meta-llama/llama generation.py sets torch.cuda.HalfTensor when loading; #423 config torch_dtype float16."}
+  },
+  "model_mixtral_8x7b": {
+    "dim": {"value": 4096, "tag": "sourced", "source": "Mixtral of Experts Table 1 (arXiv:2401.04088): dim 4096."},
+    "n_layers": {"value": 32, "tag": "sourced", "source": "Mixtral Table 1: n_layers 32."},
+    "n_experts": {"value": 8, "tag": "sourced", "source": "Mixtral Table 1: num_experts 8."},
+    "top_k": {"value": 2, "tag": "sourced", "source": "Mixtral Table 1: top_k_experts 2."},
+    "dtype_bytes": {"value": 2, "tag": "假设", "rationale": "Mixtral paper does not pin serving dtype; use fp16=2 B to match Llama-2 serving path in meta-llama/llama generation.py (HalfTensor)."}
+  },
+  "formulas": {
+    "kv_bytes_per_token": {
+      "tag": "推导",
+      "formula": "2 * n_layers * n_kv_heads * head_dim * dtype_bytes = 2 * 80 * 8 * 128 * 2 = 327680",
+      "source": "PagedAttention / vLLM KV layout (Kwon et al., SOSP 2023, arXiv:2309.06180) §2–3: per-token K and V across layers; GQA uses n_kv_heads not n_heads. Same product as meta-llama/llama model.py cache_k/cache_v shape (batch, seq, n_local_kv_heads, head_dim) times 2 * n_layers * dtype."
+    },
+    "chi_txns": {
+      "tag": "推导",
+      "formula": "ceil(bytes / 512)",
+      "source": "CHI request size 512 B (hardware_setup.md §1.3). Mapping GPU-cluster bytes onto DV200 on-chip txns."
+    },
+    "tp_activation_bytes": {
+      "tag": "推导",
+      "formula": "B * S * H * dtype_bytes",
+      "source": "Megatron-LM (Shoeybi et al., arXiv:1909.08053) §3 / Fig. 2–3: TP AllReduce residual is the full hidden activation [B,S,H]. Decode 假设 B=1, S=1 (one new token)."
+    },
+    "moe_alltoall_bytes": {
+      "tag": "推导",
+      "formula": "I = B * S * H * BPE  (MoNTA, arXiv:2411.00662, AllToAll volume I=b*s*h*BPE)",
+      "source": "One dispatch AllToAll and one combine AllToAll per MoE layer (DeepSpeed-MoE / Speculative MoE arXiv:2503.04398 §1: two all2all collectives)."
+    }
+  },
+  "assumptions": [
+    {
+      "id": "H-DECODE-B1S1",
+      "text": "推理 decode 每步 B=1、新 token S=1。",
+      "rationale": "自回归 decode 的定义（Llama generate() 逐步 cur_pos）；并发 batch>1 会线性放大字节，本卡主评测取单序列以免引入未引并发度。"
+    },
+    {
+      "id": "H-KV-SCAN-S",
+      "text": "信封公式用 Llama 2 上下文 4096 作为已缓存 token 数；smoke 用 vLLM block=16。",
+      "rationale": "4096 来自 Llama 2 Table 1 的 context length，不是测得的平均前缀。16 来自 vLLM 常见 --block-size（PagedAttention 按块分配）；smoke 不能搬 4096*327680 B。"
+    },
+    {
+      "id": "H-RANK-AIC",
+      "text": "集合通信 rank = AIC core（10/die），不是 12 颗 top die，也不是 Core_num=24。",
+      "rationale": "TrafficGen 只按 program_traffic 的 10 核建 rank。GPU 上的 TP/EP 世界大小不能自动等于 die 数。"
+    },
+    {
+      "id": "H-HA-MEDIATED",
+      "text": "soc_sim 集合是 AIC→HA 写再 AIC←HA 读，不是 AIC↔AIC P2P。",
+      "rationale": "TrafficGen.h build_collective 只选 HA 目标。NVLink P2P / NCCL sendrecv 不能原样搬到 DV200。"
+    },
+    {
+      "id": "H-P2P-AS-BROADCAST",
+      "text": "流水线/分片 P2P 用已有 broadcast 近似（1 写 + N-1 读）。",
+      "rationale": "soc_sim 没有 1-to-1 sendrecv。broadcast 是现有图案里唯一的一源多目。真正的相邻 stage 单播未表达。"
+    },
+    {
+      "id": "H-RS-AS-REDUCE",
+      "text": "ReduceScatter 半边映射为已有 reduce（多写、root 读），不是按 rank 切分的 RS。",
+      "rationale": "TrafficGen 无 reducescatter。Korthikanti 2022 的 RS 读扇出与 reduce 不同；此映射只保留多源写 + 汇聚读。"
+    },
+    {
+      "id": "H-WEIGHT-REREAD",
+      "text": "每个 decode token 从 HA/HBM 重读全部权值（无命中片上权重缓存）。",
+      "rationale": "70B×2 B = 140 GB ≫ hardware_setup.md §1.1 Cache_size 192 MB/die，soc_sim 也没有权重缓存模型。"
+    },
+    {
+      "id": "H-MIX-15-1",
+      "text": "15:1 是本卡要求的大:小混合扫描点，不是论文测得的 LLM 包长直方图。",
+      "rationale": "公开 NCCL/LLM 表征没有给出 15:1 包计数。大小取本仓库已文档化的 8192 B 与 512 B；15 同时对齐 M-5 Dat:Snp 15:1 allergy arm 的扫描粒度，避免机制只拟合单一包长。"
+    },
+    {
+      "id": "H-INJECT-CLOSED-LOOP",
+      "text": "注入率用闭环 outstanding，不用 GPU 集群 GB/s。",
+      "rationale": "NCCL/MLPerf 带宽不能自动变成环上 inject_prob。soc_sim 闭环按 outstanding 回填；开环 inject_prob 只用于反例/负载曲线。"
+    },
+    {
+      "id": "H-SMOKE-BBOX",
+      "text": "smoke 用 --top-dies 2、outstanding 16、txns_per_pair 1；不是 12+2 信封。",
+      "rationale": "12-die × 96 HA × alltoall 的信封事务量不是 smoke。结果必须标 smoke-only。"
+    },
+    {
+      "id": "H-SMOKE-COLLAPSE",
+      "text": "单次闭环 smoke 的 collapsed 定义为 done<expected 或 abort，不是 collapse_batch 的开环 goodput≤0.85×peak。",
+      "rationale": "崩塌标定需要一条 offered 曲线（collapse_batch.py）。单点闭环只能报告是否跑完。"
+    },
+    {
+      "id": "H-MOE-K-VOLUME",
+      "text": "MoE All-to-All 主数字用 MoNTA 的 I=B·S·H·BPE，不把 top-k 再乘进 I。",
+      "rationale": "Mixtral top-2 会复制 token；Speculative MoE 把 k 写进 2BSk(1-α)/G。主表用 MoNTA 原文公式，k 倍增另行列为可选 假设。"
+    },
+    {
+      "id": "H-NO-SIMULTANEOUS-MIX",
+      "text": "同一 soc_sim 进程只有一个 bytes_per_txn；15:1 混合是顺序两次作业。",
+      "rationale": "TrafficGen 全局 bytes_per_txn。同时发 8192 B 与 512 B 需要改 platform/TrafficGen.h；本 PR 不改模拟器结构。"
+    }
+  ],
+  "classes": {
+    "kv_decode": {
+      "family": "inference",
+      "title": "Decode 阶段 KV-cache 搬运",
+      "pattern": "uniform",
+      "op": "read",
+      "message_bytes": 327680,
+      "message_tag": "推导",
+      "inject": "closed-loop outstanding (envelope rd 512 / smoke 16)",
+      "src_dst": "AIC cores → all 96 HA on the attached bottom (KV in HBM). Fan-out 1:96 per core. Return DAT/RSP HA→3DIO→AIC.",
+      "mix": "homogeneous 512 B CHI txns (ceil(327680/512)=640 txns per token of KV)",
+      "soc_sim_expressible": true
+    },
+    "p2p_act": {
+      "family": "inference",
+      "title": "P2P / 激活分片搬运",
+      "pattern": "broadcast",
+      "op": "read",
+      "message_bytes": 16384,
+      "message_tag": "推导",
+      "inject": "closed-loop outstanding",
+      "src_dst": "root AIC writes activation cell to HA; other ranks read. 假设 H-P2P-AS-BROADCAST / H-HA-MEDIATED. Fan-out 1:(N-1).",
+      "mix": "homogeneous; 16384/512=32 chunks",
+      "soc_sim_expressible": "proxy",
+      "unexpressed": "true AIC↔AIC 1-to-1 sendrecv"
+    },
+    "weight_reread": {
+      "family": "inference",
+      "title": "权值（重）读",
+      "pattern": "uniform",
+      "op": "read",
+      "message_bytes": 140000000000,
+      "message_tag": "推导",
+      "inject": "closed-loop outstanding rd 512",
+      "src_dst": "AIC → 96 HA (weights in HBM). Same uniform-read topology as README baseline.",
+      "mix": "homogeneous 512 B",
+      "soc_sim_expressible": true
+    },
+    "tp_allreduce": {
+      "family": "inference",
+      "title": "张量并行 AllReduce（decode 残差）",
+      "pattern": "allreduce",
+      "op": "read",
+      "message_bytes": 16384,
+      "message_tag": "推导",
+      "inject": "closed-loop outstanding",
+      "src_dst": "N AIC ranks; TrafficGen allreduce = write-own + root-read + root-write + others-read via HA. Fan-in N:1 then fan-out 1:(N-1).",
+      "mix": "homogeneous; 32 × 512 B chunks per residual AllReduce",
+      "soc_sim_expressible": true
+    },
+    "tp_allgather": {
+      "family": "inference",
+      "title": "TP / 序列并行 AllGather 半边",
+      "pattern": "allgather",
+      "op": "read",
+      "message_bytes": 16384,
+      "message_tag": "推导",
+      "inject": "closed-loop outstanding",
+      "src_dst": "each rank writes its shard; every rank reads every shard (TrafficGen allgather). Fan-out N:N via HA.",
+      "mix": "homogeneous",
+      "soc_sim_expressible": true
+    },
+    "tp_reducescatter": {
+      "family": "inference",
+      "title": "TP / 序列并行 ReduceScatter 半边",
+      "pattern": "reduce",
+      "op": "read",
+      "message_bytes": 16384,
+      "message_tag": "推导",
+      "inject": "closed-loop outstanding",
+      "src_dst": "假设 H-RS-AS-REDUCE: mapped to reduce (N writes, root reads). True per-rank scatter not expressed.",
+      "mix": "homogeneous",
+      "soc_sim_expressible": "proxy",
+      "unexpressed": "ReduceScatter dest sharding"
+    },
+    "moe_alltoall": {
+      "family": "inference",
+      "title": "MoE All-to-All dispatch/combine",
+      "pattern": "alltoall",
+      "op": "read",
+      "message_bytes": 8192,
+      "message_tag": "推导",
+      "inject": "closed-loop outstanding",
+      "src_dst": "every AIC rank writes a cell per dest and reads a cell per src (TrafficGen alltoall). Fan-in/out N:N via HA. Mixtral 8 experts do not equal 10 cores/die.",
+      "mix": "homogeneous; 8192/512=16 chunks per AllToAll cell at B=S=1, H=4096, fp16",
+      "soc_sim_expressible": true
+    },
+    "mix_15_1": {
+      "family": "inference",
+      "title": "大:小包 15:1 混合（AllReduce）",
+      "pattern": "allreduce",
+      "op": "read",
+      "message_bytes_large": 7680,
+      "message_bytes_small": 512,
+      "message_tag": "推导",
+      "inject": "closed-loop; sequential jobs (H-NO-SIMULTANEOUS-MIX)",
+      "src_dst": "same HA-mediated allreduce as tp_allreduce",
+      "mix": "15:1 by cell size: large collective_chunks=15 (15×512 B), small chunks=1",
+      "soc_sim_expressible": "sequential"
+    },
+    "counter_uniform_read": {
+      "family": "counterexample",
+      "title": "纯均匀读（反例）",
+      "pattern": "uniform",
+      "op": "read",
+      "message_bytes": 512,
+      "message_tag": "sourced",
+      "inject": "closed-loop; envelope twin is README 46080 txns / 4403.2 ns",
+      "src_dst": "AIC → 96 HA uniform. 与 KV/权值同拓扑，无集合扇入。",
+      "mix": "homogeneous 512 B",
+      "soc_sim_expressible": true
+    },
+    "counter_tiny_collective": {
+      "family": "counterexample",
+      "title": "小消息时延型 AllReduce（反例）",
+      "pattern": "allreduce",
+      "op": "read",
+      "message_bytes": 512,
+      "message_tag": "sourced",
+      "inject": "closed-loop, collective_chunks=1 (one 512 B cell)",
+      "src_dst": "same allreduce ranks as tp_allreduce but one CHI txn per cell — latency-bound, not bandwidth-bound.",
+      "mix": "homogeneous tiny",
+      "soc_sim_expressible": true
+    }
+  }
+}
