@@ -21,7 +21,7 @@
 
 `rsv_up_plus_down` **不在** r2 `TOP_3DIO_CANDIDATES` 表里。本回合定义并开机：`0x50–0x52` UP 1×2 挂 reserved CS 9/10/20（`noc_setup.md:90`）+ `0x53–0x57` DOWN 1×2 挂 AIC CS 0,2,4,6,8（`:123-124`）。`reserved_up_1x2` 单独崩在 `TBridge.cpp:502`。
 
-SHA of this report: see git tip on this branch.
+SHA of this report: `e1add1baf3a8941cd0b22b8b781ec9d8675cddd6`.
 
 ## 闸门（os=512 · 船长 16:20 CST）
 
