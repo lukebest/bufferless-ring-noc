@@ -127,11 +127,11 @@ def itag_kwargs(policy, max_tags, age_boost, window, uarch=False):
     return fields
 
 
-def write_port_tomls(cfg: Path, itag=None):
+def write_port_tomls(cfg: Path, itag=None, itag_threshold=64):
     itag = itag or {}
     # Share buffer is forwarded only when doubleSplitEn is set and singleSplitEn is off.
     write(cfg / "port_aic.toml", toml_base(
-        insertAfterRemoval=True, itagThreshold=64, shareBufferEn=True,
+        insertAfterRemoval=True, itagThreshold=itag_threshold, shareBufferEn=True,
         singleSplitEn=False, doubleSplitEn=False,
         inLatency=0, outLatency=1, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         **itag,
@@ -195,7 +195,7 @@ def write_port_tomls(cfg: Path, itag=None):
     # topology.md section 8. Both split modes off.
     dio_wrr = wrr(list(range(0, 28, 2)))
     write(cfg / "port_3dio.toml", toml_base(
-        insertAfterRemoval=True, itagThreshold=64, shareBufferEn=True,
+        insertAfterRemoval=True, itagThreshold=itag_threshold, shareBufferEn=True,
         singleSplitEn=False, doubleSplitEn=False, splitBufferDepth=0,
         inLatency=2, outLatency=2, dualRingRRFlag=True,
         ejectCbusyEn=False, bufCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
@@ -297,9 +297,43 @@ class Occupancy:
         return (ring, cs, "UP") in self.used
 
 
-def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None):
+def occupied_cs_from_manyring(text: str):
+    """CS that already host a ConnectDev or ConnectPoint. U-turn CS cannot."""
+    occupied = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        if parts[0] == "ConnectPoint" and len(parts) >= 6:
+            occupied.setdefault(int(parts[1], 0), set()).add(int(parts[2], 0))
+            occupied.setdefault(int(parts[4], 0), set()).add(int(parts[5], 0))
+        elif parts[0] == "ConnectDev" and len(parts) >= 6:
+            i = 3
+            while i + 2 < len(parts):
+                try:
+                    ring = int(parts[i], 0)
+                    cs = int(parts[i + 1], 0)
+                    side = parts[i + 2]
+                except ValueError:
+                    break
+                if side not in ("UP", "DOWN"):
+                    break
+                occupied.setdefault(ring, set()).add(cs)
+                i += 3
+    return occupied
+
+
+def uturn_connect_line(n, occupied):
+    free = [i for i in range(n) if i not in occupied]
+    if not free:
+        return None
+    return "UturnConnect " + " ".join(f"CS {i}" for i in free)
+
+
+def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None,
+                 itag_threshold=64, uturn=False):
     cfg = out / "parameter_AI_top" / "ring_cfg"
-    write_port_tomls(cfg, itag)
+    write_port_tomls(cfg, itag, itag_threshold=itag_threshold)
     fc_table = fc_table or FC
     aic = str(cfg / "port_aic.toml")
     coc = str(cfg / "port_coc.toml")
@@ -346,10 +380,14 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
     weights = [1] * TOP_CS
     for a, b in ((9, 10), (10, 11), (20, 0)):
         weights[a] = 0
+    occupied_top = set(cs for _, cs in aic_map.values()) | set(cs for _, cs in coc_map.values())
+    uturn_top = uturn_connect_line(TOP_CS, occupied_top) if uturn else None
     for ring in (0, 1):
-        write(cfg / f"Network_parameter{ring}.csv",
-              "\n".join([f"CS_NUM {TOP_CS}", f"Node_list  {node_list(TOP_CS)}", "Topology FullRing"] +
-                        link_lines(TOP_CS, lats, weights)))
+        ring_body = [f"CS_NUM {TOP_CS}", f"Node_list  {node_list(TOP_CS)}", "Topology FullRing"]
+        ring_body += link_lines(TOP_CS, lats, weights)
+        if uturn_top:
+            ring_body.append(uturn_top)
+        write(cfg / f"Network_parameter{ring}.csv", "\n".join(ring_body))
         write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req, fc_table)))
         # noc_setup.md 3.2 Dat leaf tags. Not a flow-control enable.
         dat_lines = [
@@ -373,16 +411,22 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
                 dat_lines.append("etagUarch true")
         write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat_lines))
     return {"aic": sorted(aic_map), "coc": sorted(coc_map), "3dio": dio_ports,
-            "flowCtrl_En_req": flow_req}
+            "flowCtrl_En_req": flow_req,
+            "itag_threshold": itag_threshold,
+            "uturn_connect": bool(uturn_top),
+            "uturn_cs": [i for i in range(TOP_CS) if i not in occupied_top] if uturn else []}
 
 
 REAL_BOTTOM_TOMLS = ("port_ha.toml", "port_ha_special_routing.toml", "port_3dio.toml",
                      "port_ChangeRing_cc.toml", "port_ChangeRing_cw.toml")
 
 
-def copy_real_bottom_tomls(cfg: Path, itag=None):
+def copy_real_bottom_tomls(cfg: Path, itag=None, itag_threshold=64):
     for name in REAL_BOTTOM_TOMLS:
         text = (DOCS / name).read_text()
+        if itag_threshold != 64:
+            text = text.replace("itagThreshold = 64", f"itagThreshold = {itag_threshold}")
+            text = text.replace("itagThreshold=64", f"itagThreshold={itag_threshold}")
         if itag and name != "port_ChangeRing_cc.toml" and name != "port_ChangeRing_cw.toml":
             def cell(v):
                 if isinstance(v, bool):
@@ -415,11 +459,13 @@ def write_real_bottom_manyring(cfg: Path):
     return counts
 
 
-def generate_bottom(out: Path, itag=None, etag=None):
+def generate_bottom(out: Path, itag=None, etag=None, itag_threshold=64, uturn=False):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
-    write_port_tomls(cfg, itag)
-    copy_real_bottom_tomls(cfg, itag)
+    write_port_tomls(cfg, itag, itag_threshold=itag_threshold)
+    copy_real_bottom_tomls(cfg, itag, itag_threshold=itag_threshold)
     stats = write_real_bottom_manyring(cfg)
+    occupied = occupied_cs_from_manyring((cfg / "manyring.csv").read_text())
+    uturn_rings = {}
     # noc_setup.md 4.2 common. No etagReserveCycle on the bottom die.
     write(cfg / "Network_parameter_common.csv",
           "reservedChangeRingSlot false\nreservedChangeRingSlotNum 2\nflowCtrl_En false\n")
@@ -458,8 +504,16 @@ def generate_bottom(out: Path, itag=None, etag=None):
             ]
             if etag.get("uarch"):
                 ring_lines.append("etagUarch true")
+        if uturn:
+            u = uturn_connect_line(n, occupied.get(ring, set()))
+            if u:
+                ring_lines.append(u)
+                uturn_rings[ring] = [i for i in range(n) if i not in occupied.get(ring, set())]
         write(cfg / f"Network_parameter{ring}.csv", "\n".join(ring_lines))
 
+    stats["itag_threshold"] = itag_threshold
+    stats["uturn_connect"] = bool(uturn_rings)
+    stats["uturn_cs"] = uturn_rings
     return stats
 
 
@@ -480,7 +534,13 @@ def main():
     parser.add_argument("--etag-scope", choices=("all", "top", "bottom"), default="all",
                         help="dies whose ring parameters get e-tag flow control")
     parser.add_argument("--etag-uarch", action="store_true")
+    parser.add_argument("--itag-threshold", type=int, default=64,
+                        help="port TOML itagThreshold; library default / DV200 reference is 64")
+    parser.add_argument("--uturn-connect", action="store_true",
+                        help="write UturnConnect on CS with no ConnectDev/ConnectPoint")
     args = parser.parse_args()
+    if args.itag_threshold < 1:
+        parser.error("--itag-threshold must be >= 1")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     experiment = args.fc_profile == "experiment_srcfc"
@@ -492,14 +552,18 @@ def main():
     top_etag = etag if args.etag_scope in ("all", "top") else None
     bot_etag = etag if args.etag_scope in ("all", "bottom") else None
     top = generate_top(out, flow_req, fc_table, experiment,
-                       itag if args.itag_scope in ("all", "top") else {}, top_etag)
-    bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag)
+                       itag if args.itag_scope in ("all", "top") else {}, top_etag,
+                       itag_threshold=args.itag_threshold, uturn=args.uturn_connect)
+    bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag,
+                          itag_threshold=args.itag_threshold, uturn=args.uturn_connect)
     record = {
         "source_documents": ["topology.md", "noc_setup.md", "flowcontrol_setup.md", "hardware_setup.md"],
         "assumptions": ASSUMPTIONS,
         "flow_control": args.flow_control,
         "fc_profile": args.fc_profile,
         "itag_policy": args.itag_policy,
+        "itag_threshold": args.itag_threshold,
+        "uturn_connect": args.uturn_connect,
         "itag_scope": args.itag_scope,
         "etag_scope": args.etag_scope,
         "etag_fc": args.etag_fc,

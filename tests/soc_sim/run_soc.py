@@ -196,7 +196,7 @@ def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
                     itag_max_tags=1, itag_age_boost=4, itag_window=64,
                     etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False,
-                    itag_scope="all", etag_scope="all"):
+                    itag_scope="all", etag_scope="all", itag_threshold=64, uturn_connect=False):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
@@ -208,13 +208,16 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                "--itag-window", str(itag_window),
                "--itag-scope", itag_scope,
                "--etag-scope", etag_scope,
-               "--etag-max-slots", str(etag_max_slots)]
+               "--etag-max-slots", str(etag_max_slots),
+               "--itag-threshold", str(itag_threshold)]
     if etag_fc:
         command.append("--etag-fc")
     if itag_uarch:
         command.append("--itag-uarch")
     if etag_uarch:
         command.append("--etag-uarch")
+    if uturn_connect:
+        command.append("--uturn-connect")
     if subprocess.call(command):
         raise RuntimeError("gen_config.py failed")
     mux = {
@@ -300,6 +303,10 @@ def main():
     parser.add_argument("--itag-max-tags", type=int, default=1)
     parser.add_argument("--itag-age-boost", type=int, default=4)
     parser.add_argument("--itag-window", type=int, default=64)
+    parser.add_argument("--itag-threshold", type=int, default=64,
+                        help="port TOML itagThreshold; DV200 reference is 64")
+    parser.add_argument("--uturn-connect", action="store_true",
+                        help="enable library UturnConnect on unused CS")
     parser.add_argument("--etag-fc", action="store_true")
     parser.add_argument("--etag-max-slots", type=int, default=1)
     parser.add_argument("--op", choices=("read", "write"), default="read")
@@ -433,7 +440,9 @@ def main():
                     itag_age_boost=args.itag_age_boost,
                     itag_window=args.itag_window,
                     etag_fc=args.etag_fc,
-                    etag_max_slots=args.etag_max_slots)
+                    etag_max_slots=args.etag_max_slots,
+                    itag_threshold=args.itag_threshold,
+                    uturn_connect=args.uturn_connect)
     shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
     results = []
     for stage in args.stages:
