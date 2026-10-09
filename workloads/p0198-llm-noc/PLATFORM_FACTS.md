@@ -1,6 +1,6 @@
 # P-0198 / P-0221 platform facts
 
-Pinned to `cursor/p0198-llm-noc-baseline-aa90` at **af01e3d04fa475a256f66133b84c1b7e19bc6ec8**. Line
+Pinned to `cursor/p0198-llm-noc-baseline-aa90` at **b46b71d5e0439931c0005def2e1d584f3558c096**. Line
 numbers match that tree. Differences from `89f9c88` are called out.
 This pin supersedes `5c0c429` / `905f57d`.
 
