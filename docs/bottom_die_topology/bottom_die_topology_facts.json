@@ -1,0 +1,5732 @@
+{
+ "rings": [
+  {
+   "id": 0,
+   "type": "H",
+   "cs_num": 25,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 16,
+   "connected_rings": [
+    12,
+    14,
+    16,
+    18,
+    21,
+    23,
+    25,
+    27
+   ]
+  },
+  {
+   "id": 1,
+   "type": "H",
+   "cs_num": 25,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 16,
+   "connected_rings": [
+    13,
+    15,
+    17,
+    19,
+    20,
+    22,
+    24,
+    26
+   ]
+  },
+  {
+   "id": 2,
+   "type": "H",
+   "cs_num": 24,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 16,
+   "connected_rings": [
+    13,
+    15,
+    17,
+    19,
+    20,
+    22,
+    24,
+    26
+   ]
+  },
+  {
+   "id": 3,
+   "type": "H",
+   "cs_num": 24,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 16,
+   "connected_rings": [
+    12,
+    14,
+    16,
+    18,
+    21,
+    23,
+    25,
+    27
+   ]
+  },
+  {
+   "id": 4,
+   "type": "H",
+   "cs_num": 25,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 16,
+   "connected_rings": [
+    12,
+    14,
+    16,
+    18,
+    21,
+    23,
+    25,
+    27
+   ]
+  },
+  {
+   "id": 5,
+   "type": "H",
+   "cs_num": 25,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 16,
+   "connected_rings": [
+    13,
+    15,
+    17,
+    19,
+    20,
+    22,
+    24,
+    26
+   ]
+  },
+  {
+   "id": 6,
+   "type": "H",
+   "cs_num": 24,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 16,
+   "connected_rings": [
+    13,
+    15,
+    17,
+    19,
+    20,
+    22,
+    24,
+    26
+   ]
+  },
+  {
+   "id": 7,
+   "type": "H",
+   "cs_num": 24,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 16,
+   "connected_rings": [
+    12,
+    14,
+    16,
+    18,
+    21,
+    23,
+    25,
+    27
+   ]
+  },
+  {
+   "id": 8,
+   "type": "H",
+   "cs_num": 24,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 16,
+   "connected_rings": [
+    12,
+    14,
+    16,
+    18,
+    21,
+    23,
+    25,
+    27
+   ]
+  },
+  {
+   "id": 9,
+   "type": "H",
+   "cs_num": 24,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 16,
+   "connected_rings": [
+    13,
+    15,
+    17,
+    19,
+    20,
+    22,
+    24,
+    26
+   ]
+  },
+  {
+   "id": 10,
+   "type": "H",
+   "cs_num": 25,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 16,
+   "connected_rings": [
+    13,
+    15,
+    17,
+    19,
+    20,
+    22,
+    24,
+    26
+   ]
+  },
+  {
+   "id": 11,
+   "type": "H",
+   "cs_num": 25,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 16,
+   "connected_rings": [
+    12,
+    14,
+    16,
+    18,
+    21,
+    23,
+    25,
+    27
+   ]
+  },
+  {
+   "id": 12,
+   "type": "V",
+   "cs_num": 37,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 12,
+   "connected_rings": [
+    0,
+    3,
+    4,
+    7,
+    8,
+    11
+   ]
+  },
+  {
+   "id": 13,
+   "type": "V",
+   "cs_num": 37,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 12,
+   "connected_rings": [
+    1,
+    2,
+    5,
+    6,
+    9,
+    10
+   ]
+  },
+  {
+   "id": 14,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 12,
+   "connected_rings": [
+    0,
+    3,
+    4,
+    7,
+    8,
+    11
+   ]
+  },
+  {
+   "id": 15,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 12,
+   "connected_rings": [
+    1,
+    2,
+    5,
+    6,
+    9,
+    10
+   ]
+  },
+  {
+   "id": 16,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 12,
+   "connected_rings": [
+    0,
+    3,
+    4,
+    7,
+    8,
+    11
+   ]
+  },
+  {
+   "id": 17,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 12,
+   "connected_rings": [
+    1,
+    2,
+    5,
+    6,
+    9,
+    10
+   ]
+  },
+  {
+   "id": 18,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 12,
+   "connected_rings": [
+    0,
+    3,
+    4,
+    7,
+    8,
+    11
+   ]
+  },
+  {
+   "id": 19,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 12,
+   "connected_rings": [
+    1,
+    2,
+    5,
+    6,
+    9,
+    10
+   ]
+  },
+  {
+   "id": 20,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 12,
+   "connected_rings": [
+    1,
+    2,
+    5,
+    6,
+    9,
+    10
+   ]
+  },
+  {
+   "id": 21,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 12,
+   "connected_rings": [
+    0,
+    3,
+    4,
+    7,
+    8,
+    11
+   ]
+  },
+  {
+   "id": 22,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 12,
+   "connected_rings": [
+    1,
+    2,
+    5,
+    6,
+    9,
+    10
+   ]
+  },
+  {
+   "id": 23,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 12,
+   "connected_rings": [
+    0,
+    3,
+    4,
+    7,
+    8,
+    11
+   ]
+  },
+  {
+   "id": 24,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 12,
+   "connected_rings": [
+    1,
+    2,
+    5,
+    6,
+    9,
+    10
+   ]
+  },
+  {
+   "id": 25,
+   "type": "V",
+   "cs_num": 33,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 12,
+   "connected_rings": [
+    0,
+    3,
+    4,
+    7,
+    8,
+    11
+   ]
+  },
+  {
+   "id": 26,
+   "type": "V",
+   "cs_num": 38,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "B",
+   "rbrg_count": 12,
+   "connected_rings": [
+    1,
+    2,
+    5,
+    6,
+    9,
+    10
+   ]
+  },
+  {
+   "id": 27,
+   "type": "V",
+   "cs_num": 38,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "plane": "A",
+   "rbrg_count": 12,
+   "connected_rings": [
+    0,
+    3,
+    4,
+    7,
+    8,
+    11
+   ]
+  }
+ ],
+ "rbrg": [
+  {
+   "h_ring": 0,
+   "h_cs": 0,
+   "v_ring": 12,
+   "v_cs": 16,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 23,
+   "v_ring": 12,
+   "v_cs": 19,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 22,
+   "v_ring": 14,
+   "v_cs": 14,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 2,
+   "v_ring": 14,
+   "v_cs": 17,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 3,
+   "v_ring": 16,
+   "v_cs": 14,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 20,
+   "v_ring": 16,
+   "v_cs": 17,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 19,
+   "v_ring": 18,
+   "v_cs": 14,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 5,
+   "v_ring": 18,
+   "v_cs": 17,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 7,
+   "v_ring": 21,
+   "v_cs": 18,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 18,
+   "v_ring": 21,
+   "v_cs": 15,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 16,
+   "v_ring": 23,
+   "v_cs": 18,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 8,
+   "v_ring": 23,
+   "v_cs": 15,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 10,
+   "v_ring": 25,
+   "v_cs": 18,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 15,
+   "v_ring": 25,
+   "v_cs": 15,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 13,
+   "v_ring": 27,
+   "v_cs": 20,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 0,
+   "h_cs": 11,
+   "v_ring": 27,
+   "v_cs": 17,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 0,
+   "v_ring": 13,
+   "v_cs": 16,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 23,
+   "v_ring": 13,
+   "v_cs": 19,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 22,
+   "v_ring": 15,
+   "v_cs": 14,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 2,
+   "v_ring": 15,
+   "v_cs": 17,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 3,
+   "v_ring": 17,
+   "v_cs": 14,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 20,
+   "v_ring": 17,
+   "v_cs": 17,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 19,
+   "v_ring": 19,
+   "v_cs": 14,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 5,
+   "v_ring": 19,
+   "v_cs": 17,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 7,
+   "v_ring": 20,
+   "v_cs": 18,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 18,
+   "v_ring": 20,
+   "v_cs": 15,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 16,
+   "v_ring": 22,
+   "v_cs": 18,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 8,
+   "v_ring": 22,
+   "v_cs": 15,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 10,
+   "v_ring": 24,
+   "v_cs": 18,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 15,
+   "v_ring": 24,
+   "v_cs": 15,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 13,
+   "v_ring": 26,
+   "v_cs": 20,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 1,
+   "h_cs": 11,
+   "v_ring": 26,
+   "v_cs": 17,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 1,
+   "v_ring": 13,
+   "v_cs": 14,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 23,
+   "v_ring": 13,
+   "v_cs": 21,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 21,
+   "v_ring": 15,
+   "v_cs": 12,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 2,
+   "v_ring": 15,
+   "v_cs": 19,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 4,
+   "v_ring": 17,
+   "v_cs": 12,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 20,
+   "v_ring": 17,
+   "v_cs": 19,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 18,
+   "v_ring": 19,
+   "v_cs": 12,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 5,
+   "v_ring": 19,
+   "v_cs": 19,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 6,
+   "v_ring": 20,
+   "v_cs": 20,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 17,
+   "v_ring": 20,
+   "v_cs": 13,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 16,
+   "v_ring": 22,
+   "v_cs": 20,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 8,
+   "v_ring": 22,
+   "v_cs": 13,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 9,
+   "v_ring": 24,
+   "v_cs": 20,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 14,
+   "v_ring": 24,
+   "v_cs": 13,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 13,
+   "v_ring": 26,
+   "v_cs": 22,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 2,
+   "h_cs": 11,
+   "v_ring": 26,
+   "v_cs": 15,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 1,
+   "v_ring": 12,
+   "v_cs": 14,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 23,
+   "v_ring": 12,
+   "v_cs": 21,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 21,
+   "v_ring": 14,
+   "v_cs": 12,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 2,
+   "v_ring": 14,
+   "v_cs": 19,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 4,
+   "v_ring": 16,
+   "v_cs": 12,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 20,
+   "v_ring": 16,
+   "v_cs": 19,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 18,
+   "v_ring": 18,
+   "v_cs": 12,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 5,
+   "v_ring": 18,
+   "v_cs": 19,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 6,
+   "v_ring": 21,
+   "v_cs": 20,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 17,
+   "v_ring": 21,
+   "v_cs": 13,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 16,
+   "v_ring": 23,
+   "v_cs": 20,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 8,
+   "v_ring": 23,
+   "v_cs": 13,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 9,
+   "v_ring": 25,
+   "v_cs": 20,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 14,
+   "v_ring": 25,
+   "v_cs": 13,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 13,
+   "v_ring": 27,
+   "v_cs": 22,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 3,
+   "h_cs": 11,
+   "v_ring": 27,
+   "v_cs": 15,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 0,
+   "v_ring": 12,
+   "v_cs": 10,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 23,
+   "v_ring": 12,
+   "v_cs": 26,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 22,
+   "v_ring": 14,
+   "v_cs": 9,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 2,
+   "v_ring": 14,
+   "v_cs": 23,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 3,
+   "v_ring": 16,
+   "v_cs": 9,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 20,
+   "v_ring": 16,
+   "v_cs": 23,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 19,
+   "v_ring": 18,
+   "v_cs": 9,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 5,
+   "v_ring": 18,
+   "v_cs": 23,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 7,
+   "v_ring": 21,
+   "v_cs": 23,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 18,
+   "v_ring": 21,
+   "v_cs": 9,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 16,
+   "v_ring": 23,
+   "v_cs": 23,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 8,
+   "v_ring": 23,
+   "v_cs": 9,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 10,
+   "v_ring": 25,
+   "v_cs": 23,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 15,
+   "v_ring": 25,
+   "v_cs": 9,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 13,
+   "v_ring": 27,
+   "v_cs": 26,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 4,
+   "h_cs": 11,
+   "v_ring": 27,
+   "v_cs": 10,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 0,
+   "v_ring": 13,
+   "v_cs": 10,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 23,
+   "v_ring": 13,
+   "v_cs": 26,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 22,
+   "v_ring": 15,
+   "v_cs": 9,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 2,
+   "v_ring": 15,
+   "v_cs": 23,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 3,
+   "v_ring": 17,
+   "v_cs": 9,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 20,
+   "v_ring": 17,
+   "v_cs": 23,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 19,
+   "v_ring": 19,
+   "v_cs": 9,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 5,
+   "v_ring": 19,
+   "v_cs": 23,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 7,
+   "v_ring": 20,
+   "v_cs": 23,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 18,
+   "v_ring": 20,
+   "v_cs": 9,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 16,
+   "v_ring": 22,
+   "v_cs": 23,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 8,
+   "v_ring": 22,
+   "v_cs": 9,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 10,
+   "v_ring": 24,
+   "v_cs": 23,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 15,
+   "v_ring": 24,
+   "v_cs": 9,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 13,
+   "v_ring": 26,
+   "v_cs": 26,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 5,
+   "h_cs": 11,
+   "v_ring": 26,
+   "v_cs": 10,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 1,
+   "v_ring": 13,
+   "v_cs": 8,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 23,
+   "v_ring": 13,
+   "v_cs": 28,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 21,
+   "v_ring": 15,
+   "v_cs": 7,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 2,
+   "v_ring": 15,
+   "v_cs": 25,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 4,
+   "v_ring": 17,
+   "v_cs": 7,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 20,
+   "v_ring": 17,
+   "v_cs": 25,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 18,
+   "v_ring": 19,
+   "v_cs": 7,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 5,
+   "v_ring": 19,
+   "v_cs": 25,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 6,
+   "v_ring": 20,
+   "v_cs": 25,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 17,
+   "v_ring": 20,
+   "v_cs": 7,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 16,
+   "v_ring": 22,
+   "v_cs": 25,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 8,
+   "v_ring": 22,
+   "v_cs": 7,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 9,
+   "v_ring": 24,
+   "v_cs": 25,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 14,
+   "v_ring": 24,
+   "v_cs": 7,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 13,
+   "v_ring": 26,
+   "v_cs": 28,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 6,
+   "h_cs": 11,
+   "v_ring": 26,
+   "v_cs": 8,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 1,
+   "v_ring": 12,
+   "v_cs": 8,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 23,
+   "v_ring": 12,
+   "v_cs": 28,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 21,
+   "v_ring": 14,
+   "v_cs": 7,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 2,
+   "v_ring": 14,
+   "v_cs": 25,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 4,
+   "v_ring": 16,
+   "v_cs": 7,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 20,
+   "v_ring": 16,
+   "v_cs": 25,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 18,
+   "v_ring": 18,
+   "v_cs": 7,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 5,
+   "v_ring": 18,
+   "v_cs": 25,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 6,
+   "v_ring": 21,
+   "v_cs": 25,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 17,
+   "v_ring": 21,
+   "v_cs": 7,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 16,
+   "v_ring": 23,
+   "v_cs": 25,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 8,
+   "v_ring": 23,
+   "v_cs": 7,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 9,
+   "v_ring": 25,
+   "v_cs": 25,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 14,
+   "v_ring": 25,
+   "v_cs": 7,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 13,
+   "v_ring": 27,
+   "v_cs": 28,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 7,
+   "h_cs": 11,
+   "v_ring": 27,
+   "v_cs": 8,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 0,
+   "v_ring": 12,
+   "v_cs": 3,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 22,
+   "v_ring": 12,
+   "v_cs": 32,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 21,
+   "v_ring": 14,
+   "v_cs": 3,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 2,
+   "v_ring": 14,
+   "v_cs": 28,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 3,
+   "v_ring": 16,
+   "v_cs": 3,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 19,
+   "v_ring": 16,
+   "v_cs": 28,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 18,
+   "v_ring": 18,
+   "v_cs": 3,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 5,
+   "v_ring": 18,
+   "v_cs": 28,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 6,
+   "v_ring": 21,
+   "v_cs": 29,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 17,
+   "v_ring": 21,
+   "v_cs": 4,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 15,
+   "v_ring": 23,
+   "v_cs": 29,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 7,
+   "v_ring": 23,
+   "v_cs": 4,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 9,
+   "v_ring": 25,
+   "v_cs": 29,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 14,
+   "v_ring": 25,
+   "v_cs": 4,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 12,
+   "v_ring": 27,
+   "v_cs": 33,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 8,
+   "h_cs": 10,
+   "v_ring": 27,
+   "v_cs": 4,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 0,
+   "v_ring": 13,
+   "v_cs": 3,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 22,
+   "v_ring": 13,
+   "v_cs": 32,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 21,
+   "v_ring": 15,
+   "v_cs": 3,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 2,
+   "v_ring": 15,
+   "v_cs": 28,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 3,
+   "v_ring": 17,
+   "v_cs": 3,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 19,
+   "v_ring": 17,
+   "v_cs": 28,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 18,
+   "v_ring": 19,
+   "v_cs": 3,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 5,
+   "v_ring": 19,
+   "v_cs": 28,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 6,
+   "v_ring": 20,
+   "v_cs": 29,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 17,
+   "v_ring": 20,
+   "v_cs": 4,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 15,
+   "v_ring": 22,
+   "v_cs": 29,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 7,
+   "v_ring": 22,
+   "v_cs": 4,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 9,
+   "v_ring": 24,
+   "v_cs": 29,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 14,
+   "v_ring": 24,
+   "v_cs": 4,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 12,
+   "v_ring": 26,
+   "v_cs": 33,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 9,
+   "h_cs": 10,
+   "v_ring": 26,
+   "v_cs": 4,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 1,
+   "v_ring": 13,
+   "v_cs": 1,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 24,
+   "v_ring": 13,
+   "v_cs": 34,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 22,
+   "v_ring": 15,
+   "v_cs": 1,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 2,
+   "v_ring": 15,
+   "v_cs": 30,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 4,
+   "v_ring": 17,
+   "v_cs": 1,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 21,
+   "v_ring": 17,
+   "v_cs": 30,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 19,
+   "v_ring": 19,
+   "v_cs": 1,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 5,
+   "v_ring": 19,
+   "v_cs": 30,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 7,
+   "v_ring": 20,
+   "v_cs": 31,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 18,
+   "v_ring": 20,
+   "v_cs": 2,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 17,
+   "v_ring": 22,
+   "v_cs": 31,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 9,
+   "v_ring": 22,
+   "v_cs": 2,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 10,
+   "v_ring": 24,
+   "v_cs": 31,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 15,
+   "v_ring": 24,
+   "v_cs": 2,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 14,
+   "v_ring": 26,
+   "v_cs": 35,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 10,
+   "h_cs": 12,
+   "v_ring": 26,
+   "v_cs": 2,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 1,
+   "v_ring": 12,
+   "v_cs": 1,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 24,
+   "v_ring": 12,
+   "v_cs": 34,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 22,
+   "v_ring": 14,
+   "v_cs": 1,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 2,
+   "v_ring": 14,
+   "v_cs": 30,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 4,
+   "v_ring": 16,
+   "v_cs": 1,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 21,
+   "v_ring": 16,
+   "v_cs": 30,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 19,
+   "v_ring": 18,
+   "v_cs": 1,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 5,
+   "v_ring": 18,
+   "v_cs": 30,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 7,
+   "v_ring": 21,
+   "v_cs": 31,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 18,
+   "v_ring": 21,
+   "v_cs": 2,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 17,
+   "v_ring": 23,
+   "v_cs": 31,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 9,
+   "v_ring": 23,
+   "v_cs": 2,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 10,
+   "v_ring": 25,
+   "v_cs": 31,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 15,
+   "v_ring": 25,
+   "v_cs": 2,
+   "cfg": "cw"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 14,
+   "v_ring": 27,
+   "v_cs": 35,
+   "cfg": "cc"
+  },
+  {
+   "h_ring": 11,
+   "h_cs": 12,
+   "v_ring": 27,
+   "v_cs": 2,
+   "cfg": "cw"
+  }
+ ],
+ "devices": [
+  {
+   "type": "3DIO",
+   "port": "0x100",
+   "attach": [
+    {
+     "ring": 0,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 1,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 0 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x102",
+   "attach": [
+    {
+     "ring": 0,
+     "cs": 1,
+     "side": "UP"
+    },
+    {
+     "ring": 1,
+     "cs": 1,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 1 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x104",
+   "attach": [
+    {
+     "ring": 0,
+     "cs": 21,
+     "side": "UP"
+    },
+    {
+     "ring": 1,
+     "cs": 21,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 2 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x106",
+   "attach": [
+    {
+     "ring": 0,
+     "cs": 4,
+     "side": "UP"
+    },
+    {
+     "ring": 1,
+     "cs": 4,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 3 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x108",
+   "attach": [
+    {
+     "ring": 2,
+     "cs": 19,
+     "side": "UP"
+    },
+    {
+     "ring": 3,
+     "cs": 19,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 4 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x10a",
+   "attach": [
+    {
+     "ring": 2,
+     "cs": 3,
+     "side": "UP"
+    },
+    {
+     "ring": 3,
+     "cs": 3,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 5 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x10c",
+   "attach": [
+    {
+     "ring": 2,
+     "cs": 22,
+     "side": "UP"
+    },
+    {
+     "ring": 3,
+     "cs": 22,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 6 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x10e",
+   "attach": [
+    {
+     "ring": 2,
+     "cs": 0,
+     "side": "UP"
+    },
+    {
+     "ring": 3,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 7 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x101",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 15,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 15,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 0 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x103",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 13,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 13,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 1 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x105",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 13,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 13,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 2 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x107",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 13,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 13,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 3 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x109",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 18,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 18,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 4 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x10b",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 18,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 18,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 5 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x10d",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 18,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 18,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 6 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x10f",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 20,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 20,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 7 -> top die T1"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x110",
+   "attach": [
+    {
+     "ring": 4,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 5,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 8 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x112",
+   "attach": [
+    {
+     "ring": 4,
+     "cs": 1,
+     "side": "UP"
+    },
+    {
+     "ring": 5,
+     "cs": 1,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 9 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x114",
+   "attach": [
+    {
+     "ring": 4,
+     "cs": 21,
+     "side": "UP"
+    },
+    {
+     "ring": 5,
+     "cs": 21,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 10 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x116",
+   "attach": [
+    {
+     "ring": 4,
+     "cs": 4,
+     "side": "UP"
+    },
+    {
+     "ring": 5,
+     "cs": 4,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 11 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x118",
+   "attach": [
+    {
+     "ring": 6,
+     "cs": 19,
+     "side": "UP"
+    },
+    {
+     "ring": 7,
+     "cs": 19,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 12 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x11a",
+   "attach": [
+    {
+     "ring": 6,
+     "cs": 3,
+     "side": "UP"
+    },
+    {
+     "ring": 7,
+     "cs": 3,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 13 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x11c",
+   "attach": [
+    {
+     "ring": 6,
+     "cs": 22,
+     "side": "UP"
+    },
+    {
+     "ring": 7,
+     "cs": 22,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 14 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x11e",
+   "attach": [
+    {
+     "ring": 6,
+     "cs": 0,
+     "side": "UP"
+    },
+    {
+     "ring": 7,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 15 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x111",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 9,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 9,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 8 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x113",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 8,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 8,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 9 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x115",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 8,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 8,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 10 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x117",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 8,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 8,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 11 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x119",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 12 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x11b",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 13 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x11d",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 14 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x11f",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 27,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 27,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 15 -> top die T2"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x120",
+   "attach": [
+    {
+     "ring": 8,
+     "cs": 23,
+     "side": "UP"
+    },
+    {
+     "ring": 9,
+     "cs": 23,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 16 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x122",
+   "attach": [
+    {
+     "ring": 8,
+     "cs": 1,
+     "side": "UP"
+    },
+    {
+     "ring": 9,
+     "cs": 1,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 17 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x124",
+   "attach": [
+    {
+     "ring": 8,
+     "cs": 20,
+     "side": "UP"
+    },
+    {
+     "ring": 9,
+     "cs": 20,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 18 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x126",
+   "attach": [
+    {
+     "ring": 8,
+     "cs": 4,
+     "side": "UP"
+    },
+    {
+     "ring": 9,
+     "cs": 4,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 19 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x128",
+   "attach": [
+    {
+     "ring": 10,
+     "cs": 20,
+     "side": "UP"
+    },
+    {
+     "ring": 11,
+     "cs": 20,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 20 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x12a",
+   "attach": [
+    {
+     "ring": 10,
+     "cs": 3,
+     "side": "UP"
+    },
+    {
+     "ring": 11,
+     "cs": 3,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 21 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x12c",
+   "attach": [
+    {
+     "ring": 10,
+     "cs": 23,
+     "side": "UP"
+    },
+    {
+     "ring": 11,
+     "cs": 23,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 22 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x12e",
+   "attach": [
+    {
+     "ring": 10,
+     "cs": 0,
+     "side": "UP"
+    },
+    {
+     "ring": 11,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 23 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x121",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 2,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 2,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 16 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x123",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 2,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 2,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 17 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x125",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 2,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 2,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 18 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x127",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 2,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 2,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 19 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x129",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 29,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 29,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 20 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x12b",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 29,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 29,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 21 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x12d",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 29,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 29,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 22 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x12f",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 33,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 33,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 23 -> top die T3"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x130",
+   "attach": [
+    {
+     "ring": 2,
+     "cs": 12,
+     "side": "UP"
+    },
+    {
+     "ring": 3,
+     "cs": 12,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 24 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x132",
+   "attach": [
+    {
+     "ring": 2,
+     "cs": 10,
+     "side": "UP"
+    },
+    {
+     "ring": 3,
+     "cs": 10,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 25 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x134",
+   "attach": [
+    {
+     "ring": 2,
+     "cs": 15,
+     "side": "UP"
+    },
+    {
+     "ring": 3,
+     "cs": 15,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 26 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x136",
+   "attach": [
+    {
+     "ring": 2,
+     "cs": 7,
+     "side": "UP"
+    },
+    {
+     "ring": 3,
+     "cs": 7,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 27 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x138",
+   "attach": [
+    {
+     "ring": 0,
+     "cs": 17,
+     "side": "UP"
+    },
+    {
+     "ring": 1,
+     "cs": 17,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 28 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x13a",
+   "attach": [
+    {
+     "ring": 0,
+     "cs": 9,
+     "side": "UP"
+    },
+    {
+     "ring": 1,
+     "cs": 9,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 29 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x13c",
+   "attach": [
+    {
+     "ring": 0,
+     "cs": 14,
+     "side": "UP"
+    },
+    {
+     "ring": 1,
+     "cs": 14,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 30 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x13e",
+   "attach": [
+    {
+     "ring": 0,
+     "cs": 12,
+     "side": "UP"
+    },
+    {
+     "ring": 1,
+     "cs": 12,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 31 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x131",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 16,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 16,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 24 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x133",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 14,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 14,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 25 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x135",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 14,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 14,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 26 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x137",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 14,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 14,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 27 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x139",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 19,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 19,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 28 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x13b",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 19,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 19,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 29 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x13d",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 19,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 19,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 30 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x13f",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 21,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 21,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 31 -> top die T4"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x140",
+   "attach": [
+    {
+     "ring": 6,
+     "cs": 12,
+     "side": "UP"
+    },
+    {
+     "ring": 7,
+     "cs": 12,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 32 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x142",
+   "attach": [
+    {
+     "ring": 6,
+     "cs": 10,
+     "side": "UP"
+    },
+    {
+     "ring": 7,
+     "cs": 10,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 33 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x144",
+   "attach": [
+    {
+     "ring": 6,
+     "cs": 15,
+     "side": "UP"
+    },
+    {
+     "ring": 7,
+     "cs": 15,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 34 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x146",
+   "attach": [
+    {
+     "ring": 6,
+     "cs": 7,
+     "side": "UP"
+    },
+    {
+     "ring": 7,
+     "cs": 7,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 35 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x148",
+   "attach": [
+    {
+     "ring": 4,
+     "cs": 17,
+     "side": "UP"
+    },
+    {
+     "ring": 5,
+     "cs": 17,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 36 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x14a",
+   "attach": [
+    {
+     "ring": 4,
+     "cs": 9,
+     "side": "UP"
+    },
+    {
+     "ring": 5,
+     "cs": 9,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 37 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x14c",
+   "attach": [
+    {
+     "ring": 4,
+     "cs": 14,
+     "side": "UP"
+    },
+    {
+     "ring": 5,
+     "cs": 14,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 38 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x14e",
+   "attach": [
+    {
+     "ring": 4,
+     "cs": 12,
+     "side": "UP"
+    },
+    {
+     "ring": 5,
+     "cs": 12,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 39 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x141",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 9,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 9,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 32 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x143",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 8,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 8,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 33 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x145",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 8,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 8,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 34 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x147",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 8,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 8,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 35 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x149",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 36 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x14b",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 37 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x14d",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 38 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x14f",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 27,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 27,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 39 -> top die T5"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x150",
+   "attach": [
+    {
+     "ring": 10,
+     "cs": 13,
+     "side": "UP"
+    },
+    {
+     "ring": 11,
+     "cs": 13,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 40 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x152",
+   "attach": [
+    {
+     "ring": 10,
+     "cs": 11,
+     "side": "UP"
+    },
+    {
+     "ring": 11,
+     "cs": 11,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 41 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x154",
+   "attach": [
+    {
+     "ring": 10,
+     "cs": 16,
+     "side": "UP"
+    },
+    {
+     "ring": 11,
+     "cs": 16,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 42 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x156",
+   "attach": [
+    {
+     "ring": 10,
+     "cs": 8,
+     "side": "UP"
+    },
+    {
+     "ring": 11,
+     "cs": 8,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 43 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x158",
+   "attach": [
+    {
+     "ring": 8,
+     "cs": 16,
+     "side": "UP"
+    },
+    {
+     "ring": 9,
+     "cs": 16,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 44 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x15a",
+   "attach": [
+    {
+     "ring": 8,
+     "cs": 8,
+     "side": "UP"
+    },
+    {
+     "ring": 9,
+     "cs": 8,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 45 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x15c",
+   "attach": [
+    {
+     "ring": 8,
+     "cs": 13,
+     "side": "UP"
+    },
+    {
+     "ring": 9,
+     "cs": 13,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 46 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x15e",
+   "attach": [
+    {
+     "ring": 8,
+     "cs": 11,
+     "side": "UP"
+    },
+    {
+     "ring": 9,
+     "cs": 11,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 47 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x151",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 3,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 3,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 40 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x153",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 3,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 3,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 41 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x155",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 3,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 3,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 42 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x157",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 3,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 3,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 43 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x159",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 30,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 30,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 44 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x15b",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 30,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 30,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 45 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x15d",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 30,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 30,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 46 -> top die T6"
+  },
+  {
+   "type": "3DIO",
+   "port": "0x15f",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 34,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 34,
+     "side": "UP"
+    }
+   ],
+   "note": "idx 47 -> top die T6"
+  },
+  {
+   "type": "HA",
+   "port": "0x200",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 5,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 5,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x201",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 6,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 6,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x202",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 7,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 7,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x203",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 12,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 12,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x204",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 13,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 13,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x205",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 17,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 17,
+     "side": "UP"
+    }
+   ],
+   "note": "port_ha_special_routing.toml"
+  },
+  {
+   "type": "HA",
+   "port": "0x206",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 35,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 35,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x207",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 31,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 31,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x208",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 30,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 30,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x209",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 25,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 25,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x20a",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x20b",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 23,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 23,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x20c",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 4,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 4,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x20d",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 5,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 5,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x20e",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 6,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 6,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x20f",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 10,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 10,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x210",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 11,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 11,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x211",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 15,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 15,
+     "side": "UP"
+    }
+   ],
+   "note": "port_ha_special_routing.toml"
+  },
+  {
+   "type": "HA",
+   "port": "0x212",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 31,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 31,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x213",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 27,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 27,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x214",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 26,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 26,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x215",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 22,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 22,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x216",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 21,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 21,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x217",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 20,
+     "side": "UP"
+    },
+    {
+     "ring": 15,
+     "cs": 20,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x218",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 4,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 4,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x219",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 5,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 5,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x21a",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 6,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 6,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x21b",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 10,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 10,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x21c",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 11,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 11,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x21d",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 15,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 15,
+     "side": "UP"
+    }
+   ],
+   "note": "port_ha_special_routing.toml"
+  },
+  {
+   "type": "HA",
+   "port": "0x21e",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 31,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 31,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x21f",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 27,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 27,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x220",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 26,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 26,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x221",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 22,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 22,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x222",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 21,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 21,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x223",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 20,
+     "side": "UP"
+    },
+    {
+     "ring": 17,
+     "cs": 20,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x224",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 4,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 4,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x225",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 5,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 5,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x226",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 6,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 6,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x227",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 10,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 10,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x228",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 11,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 11,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x229",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 15,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 15,
+     "side": "UP"
+    }
+   ],
+   "note": "port_ha_special_routing.toml"
+  },
+  {
+   "type": "HA",
+   "port": "0x22a",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 31,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 31,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x22b",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 27,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 27,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x22c",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 26,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 26,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x22d",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 22,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 22,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x22e",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 21,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 21,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x22f",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 20,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 20,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x230",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 1,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 1,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x231",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 5,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 5,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x232",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 6,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 6,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x233",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 10,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 10,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x234",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 11,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 11,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x235",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 12,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 12,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x236",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 28,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 28,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x237",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 27,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 27,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x238",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 26,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 26,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x239",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 22,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 22,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x23a",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 21,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 21,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x23b",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 17,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 17,
+     "side": "UP"
+    }
+   ],
+   "note": "port_ha_special_routing.toml"
+  },
+  {
+   "type": "HA",
+   "port": "0x23c",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 1,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 1,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x23d",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 5,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 5,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x23e",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 6,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 6,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x23f",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 10,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 10,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x240",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 11,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 11,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x241",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 12,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 12,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x242",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 28,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 28,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x243",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 27,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 27,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x244",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 26,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 26,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x245",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 22,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 22,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x246",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 21,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 21,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x247",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 17,
+     "side": "UP"
+    },
+    {
+     "ring": 23,
+     "cs": 17,
+     "side": "UP"
+    }
+   ],
+   "note": "port_ha_special_routing.toml"
+  },
+  {
+   "type": "HA",
+   "port": "0x248",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 1,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 1,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x249",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 5,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 5,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x24a",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 6,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 6,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x24b",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 10,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 10,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x24c",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 11,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 11,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x24d",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 12,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 12,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x24e",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 28,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 28,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x24f",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 27,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 27,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x250",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 26,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 26,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x251",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 22,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 22,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x252",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 21,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 21,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x253",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 17,
+     "side": "UP"
+    },
+    {
+     "ring": 25,
+     "cs": 17,
+     "side": "UP"
+    }
+   ],
+   "note": "port_ha_special_routing.toml"
+  },
+  {
+   "type": "HA",
+   "port": "0x254",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 1,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 1,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x255",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 5,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 5,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x256",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 6,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 6,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x257",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 11,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 11,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x258",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 12,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 12,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x259",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 13,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 13,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x25a",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 31,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 31,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x25b",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 30,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 30,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x25c",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 29,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 29,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x25d",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 24,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 24,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x25e",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 23,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 23,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "HA",
+   "port": "0x25f",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 19,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 19,
+     "side": "UP"
+    }
+   ],
+   "note": "port_ha_special_routing.toml"
+  },
+  {
+   "type": "STARS",
+   "port": "0x280",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 4,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 4,
+     "side": "UP"
+    }
+   ],
+   "note": ""
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x00",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "PG"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x01",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 36,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 31"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x02",
+   "attach": [
+    {
+     "ring": 13,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 30"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x03",
+   "attach": [
+    {
+     "ring": 13,
+     "cs": 36,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 29"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x04",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 27"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x05",
+   "attach": [
+    {
+     "ring": 14,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 26"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x06",
+   "attach": [
+    {
+     "ring": 15,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 25"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x07",
+   "attach": [
+    {
+     "ring": 15,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 24"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x08",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "PG"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x09",
+   "attach": [
+    {
+     "ring": 16,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 23"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x0a",
+   "attach": [
+    {
+     "ring": 17,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 22"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x0b",
+   "attach": [
+    {
+     "ring": 17,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 21"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x0c",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 19"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x0d",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 18"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x0e",
+   "attach": [
+    {
+     "ring": 19,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 17"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x0f",
+   "attach": [
+    {
+     "ring": 19,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 16"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x10",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "PG"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x11",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 15"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x12",
+   "attach": [
+    {
+     "ring": 21,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 14"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x13",
+   "attach": [
+    {
+     "ring": 21,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 13"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x14",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 11"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x15",
+   "attach": [
+    {
+     "ring": 22,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 10"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x16",
+   "attach": [
+    {
+     "ring": 23,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 9"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x17",
+   "attach": [
+    {
+     "ring": 23,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 8"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x18",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "PG"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x19",
+   "attach": [
+    {
+     "ring": 24,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 7"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x1a",
+   "attach": [
+    {
+     "ring": 25,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 6"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x1b",
+   "attach": [
+    {
+     "ring": 25,
+     "cs": 32,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 5"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x1c",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 3"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x1d",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 37,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 2"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x1e",
+   "attach": [
+    {
+     "ring": 27,
+     "cs": 0,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 1"
+  },
+  {
+   "type": "D2D_SLLC",
+   "port": "0x1f",
+   "attach": [
+    {
+     "ring": 27,
+     "cs": 37,
+     "side": "UP"
+    }
+   ],
+   "note": "-> die7 sllc 0"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x20",
+   "attach": [
+    {
+     "ring": 12,
+     "cs": 18,
+     "side": "UP"
+    },
+    {
+     "ring": 13,
+     "cs": 18,
+     "side": "UP"
+    }
+   ],
+   "note": "-> IO die 14"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x21",
+   "attach": [
+    {
+     "ring": 13,
+     "cs": 18,
+     "side": "DOWN"
+    },
+    {
+     "ring": 14,
+     "cs": 16,
+     "side": "UP"
+    }
+   ],
+   "note": "-> IO die 14"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x22",
+   "attach": [
+    {
+     "ring": 15,
+     "cs": 16,
+     "side": "UP"
+    },
+    {
+     "ring": 16,
+     "cs": 16,
+     "side": "UP"
+    }
+   ],
+   "note": "-> IO die 14"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x23",
+   "attach": [
+    {
+     "ring": 17,
+     "cs": 16,
+     "side": "UP"
+    },
+    {
+     "ring": 18,
+     "cs": 16,
+     "side": "DOWN"
+    }
+   ],
+   "note": "-> IO die 14"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x24",
+   "attach": [
+    {
+     "ring": 18,
+     "cs": 16,
+     "side": "UP"
+    },
+    {
+     "ring": 19,
+     "cs": 16,
+     "side": "UP"
+    }
+   ],
+   "note": "-> IO die 14"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x25",
+   "attach": [
+    {
+     "ring": 20,
+     "cs": 16,
+     "side": "UP"
+    },
+    {
+     "ring": 21,
+     "cs": 16,
+     "side": "UP"
+    }
+   ],
+   "note": "-> IO die 14"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x26",
+   "attach": [
+    {
+     "ring": 21,
+     "cs": 16,
+     "side": "DOWN"
+    },
+    {
+     "ring": 22,
+     "cs": 16,
+     "side": "UP"
+    }
+   ],
+   "note": "-> IO die 14"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x27",
+   "attach": [
+    {
+     "ring": 23,
+     "cs": 16,
+     "side": "UP"
+    },
+    {
+     "ring": 24,
+     "cs": 16,
+     "side": "UP"
+    }
+   ],
+   "note": "-> IO die 14"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x28",
+   "attach": [
+    {
+     "ring": 25,
+     "cs": 16,
+     "side": "UP"
+    },
+    {
+     "ring": 26,
+     "cs": 18,
+     "side": "DOWN"
+    }
+   ],
+   "note": "-> IO die 14"
+  },
+  {
+   "type": "D2U_SLLC",
+   "port": "0x29",
+   "attach": [
+    {
+     "ring": 26,
+     "cs": 18,
+     "side": "UP"
+    },
+    {
+     "ring": 27,
+     "cs": 18,
+     "side": "UP"
+    }
+   ],
+   "note": "-> IO die 14"
+  }
+ ],
+ "planes": {
+  "A": [
+   0,
+   3,
+   4,
+   7,
+   8,
+   11,
+   12,
+   14,
+   16,
+   18,
+   21,
+   23,
+   25,
+   27
+  ],
+  "B": [
+   1,
+   2,
+   5,
+   6,
+   9,
+   10,
+   13,
+   15,
+   17,
+   19,
+   20,
+   22,
+   24,
+   26
+  ]
+ },
+ "drawn_counts": {
+  "cs_dots": 840,
+  "rbrg_markers": 192,
+  "device_markers_by_type": {
+   "HA": 192,
+   "3DIO": 192,
+   "D2D_SLLC": 32,
+   "D2U_SLLC": 20,
+   "STARS": 2
+  }
+ }
+}
