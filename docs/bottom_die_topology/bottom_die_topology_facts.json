@@ -6,8 +6,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter0.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter0.csv: Topology + closed Link chain CS 24 -> CS 0",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -27,8 +27,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter1.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter1.csv: Topology + closed Link chain CS 24 -> CS 0",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -48,8 +48,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter2.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter2.csv: Topology + closed Link chain CS 23 -> CS 0",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -69,8 +69,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter3.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter3.csv: Topology + closed Link chain CS 23 -> CS 0",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -90,8 +90,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter4.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter4.csv: Topology + closed Link chain CS 24 -> CS 0",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -111,8 +111,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter5.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter5.csv: Topology + closed Link chain CS 24 -> CS 0",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -132,8 +132,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter6.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter6.csv: Topology + closed Link chain CS 23 -> CS 0",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -153,8 +153,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter7.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter7.csv: Topology + closed Link chain CS 23 -> CS 0",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -174,8 +174,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter8.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter8.csv: Topology + closed Link chain CS 23 -> CS 0",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -195,8 +195,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter9.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter9.csv: Topology + closed Link chain CS 23 -> CS 0",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -216,8 +216,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter10.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter10.csv: Topology + closed Link chain CS 24 -> CS 0",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -237,8 +237,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter11.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter11.csv: Topology + closed Link chain CS 24 -> CS 0",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -258,8 +258,8 @@
    "cs_num": 37,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter12.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter12.csv: Topology + closed Link chain CS 36 -> CS 0",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -277,8 +277,8 @@
    "cs_num": 37,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter13.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter13.csv: Topology + closed Link chain CS 36 -> CS 0",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -296,8 +296,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter14.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter14.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -315,8 +315,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter15.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter15.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -334,8 +334,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter16.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter16.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -353,8 +353,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter17.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter17.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -372,8 +372,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter18.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter18.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -391,8 +391,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter19.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter19.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -410,8 +410,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter20.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter20.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -429,8 +429,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter21.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter21.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -448,8 +448,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter22.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter22.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -467,8 +467,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter23.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter23.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -486,8 +486,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter24.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter24.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -505,8 +505,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter25.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter25.csv: Topology + closed Link chain CS 32 -> CS 0",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -524,8 +524,8 @@
    "cs_num": 38,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter26.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter26.csv: Topology + closed Link chain CS 37 -> CS 0",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -543,8 +543,8 @@
    "cs_num": 38,
    "topology": "FullRing",
    "bidirectional": true,
-   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
-   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+   "cs_num_source": "docs/Network_parameter27.csv (+_Req/_Snp)",
+   "topology_source": "docs/Network_parameter27.csv: Topology + closed Link chain CS 37 -> CS 0",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -5790,15 +5790,16 @@
    "docs/bottom_manyring.csv: ring count, Hring_cnt, ConnectPoint (RBRG ends, cc/cw), ConnectDev (ports, ring/CS/side)",
    "docs/port_ChangeRing_cc.toml / port_ChangeRing_cw.toml",
    "docs/bottom_daw.cfg: D2D -> die7 link map, PG list, D2U -> IO die 14, 3DIO -> top die",
-   "planes A/B: computed from csv ConnectPoint"
+   "planes A/B: computed from csv ConnectPoint",
+   "docs/Network_parameter0..27.csv (+_Req/_Snp, all three agree): CS_NUM, Node_list, Topology FullRing, Link chain CS i -> i+1 incl. wrap CS N-1 -> CS0",
+   "FullRing = bidirectional: src/TRingConfig.cpp (wrap link only legal for FullRing, links stored both ways), src/TNetwork.cpp (FullRing: every CS has CC and CW neighbours)"
   ],
   "cross_checked": [
-   "cs_num: max used CS == N-1 on every ring; RBRG mirror pairs |cs_a+cs_b-(N-1)| <= 2; D2U at floor((N-1)/2)",
-   "3DIO port = 0x100+2*idx (+1 = V side), inferred: all 432 V-side selections in daw.cfg lie on the requester's VRing pair"
+   "3DIO port = 0x100+2*idx (+1 = V side), inferred: all 432 V-side selections in daw.cfg lie on the requester's VRing pair",
+   "noc_setup.md 4.2 CS counts match Network_parameter*.csv on all 28 rings"
   ],
-  "md_pending": [
-   "topology FullRing / wrap link CS N-1 -> CS0 for every ring: csv cannot distinguish FullRing from folded HalfRing",
-   "out/*/config/parameter_AI_bottom/ring_cfg/Network_parameter*.csv are not evidence: tests/soc_sim/gen_config.py writes them with 'Topology FullRing' hard-coded and inferred link latencies"
+  "not_evidence": [
+   "out/*/config/parameter_AI_bottom/ring_cfg/Network_parameter*.csv: written by tests/soc_sim/gen_config.py with 'Topology FullRing' hard-coded and inferred link latencies"
   ],
   "inferred_schematic": [
    "folded-loop geometry and lane split",
@@ -5808,7 +5809,7 @@
   ],
   "md_errors_found": [
    "topology.md: 3DIO 48 ports / 0x130-0x15f empty (csv: 96 ports, all mounted)",
-   "topology.md: every ring 25 CS (csv/noc_setup: 24/25/33/37/38)",
+   "topology.md: every ring 25 CS (Network_parameter*.csv: 24/25/33/37/38)",
    "topology.md: D2U = Die-to-Upper top die (daw.cfg: IO die 14)",
    "noc_setup.md: 3DIO count 64 (csv: 96)"
   ]

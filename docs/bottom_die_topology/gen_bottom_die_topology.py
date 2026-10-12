@@ -4,10 +4,10 @@
 Inputs (read only):
   docs/bottom_manyring.csv  rings / RBRG (ConnectPoint) / devices (ConnectDev)
   docs/bottom_daw.cfg       D2D link map, PG list, 3DIO top die (raw config, treated as real)
-  tests/soc_sim/gen_config.py  H_CS / V_CS ring CS counts (docs/noc_setup.md 4.2)
+  docs/Network_parameter<N>.csv[_Req|_Snp]  CS_NUM, Node_list, Topology, Link chain per ring
 
-Provenance: CS_NUM comes from md but is cross-checked against the csv; "FullRing" for
-every ring comes from md only and stays marked '*' until Network_parameter*.csv is available.
+Provenance: CS_NUM and Topology come from the real Network_parameter files; the three
+variants of each ring must agree and the Link chain must close (CS N-1 -> CS0).
 
 Outputs (this directory):
   bottom_die_noc_topology.svg/.png   Figure 1  geometric topology + all mount points
@@ -28,11 +28,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 DOCS = REPO / "docs"
-sys.path.insert(0, str(REPO / "tests" / "soc_sim"))
-from gen_config import H_CS, V_CS  # noqa: E402
 
 FONT = "Noto Sans CJK SC, Noto Sans CJK TC, sans-serif"
-CSN = {**H_CS, **V_CS}
 H_RINGS = list(range(12))
 V_RINGS = list(range(12, 28))
 DEV_TYPES = ["HA", "3DIO", "D2D_SLLC", "D2U_SLLC", "STARS"]
@@ -45,6 +42,42 @@ def fail(msg):
 def check(cond, msg):
     if not cond:
         fail(msg)
+
+
+LINK_RE = re.compile(r"Link\s*\(\s*CS\s+(\d+)\s+(\d+)\s*\)\s*\(\s*CS\s+(\d+)\s+(\d+)\s*\)\s+\d+\s+\d+")
+
+
+def parse_network_parameters():
+    csn, topo = {}, {}
+    for ring in range(28):
+        seen = set()
+        for suf in ("", "_Req", "_Snp"):
+            p = DOCS / f"Network_parameter{ring}.csv{suf}"
+            n = t = nodes = None
+            chain = []
+            for line in p.read_text().splitlines():
+                body = line.split("#", 1)[0].strip()
+                if body.startswith("CS_NUM"):
+                    n = int(body.split()[1])
+                elif body.startswith("Node_list"):
+                    nodes = [int(x) for x in body.split()[1:]]
+                elif body.startswith("Topology"):
+                    t = body.split()[1]
+                elif body.startswith("Link"):
+                    m = LINK_RE.fullmatch(body)
+                    check(m, f"{p.name}: bad Link line {body!r}")
+                    chain.append(tuple(int(x) for x in m.groups()))
+            check(t in ("FullRing", "HalfRing"), f"{p.name}: Topology {t}")
+            check(nodes == list(range(n)), f"{p.name}: Node_list is not 0..{n - 1}")
+            hops = n if t == "FullRing" else n - 1
+            check(chain == [(i, 1, (i + 1) % n, 0) for i in range(hops)], f"{p.name}: Link chain does not match {t}")
+            seen.add((n, t))
+        check(len(seen) == 1, f"ring {ring}: base/_Req/_Snp disagree {seen}")
+        csn[ring], topo[ring] = seen.pop()
+    return csn, topo
+
+
+CSN, TOPO = parse_network_parameters()
 
 
 # ----------------------------------------------------------------------------
@@ -157,8 +190,10 @@ def analyse(rbrg, devices, pg, links, io_links, tdio):
     # --- rings
     check(sum(CSN[r] for r in range(28)) == 840, "total CS != 840")
     check(set(CSN) == set(range(28)), "CS dict keys")
+    check(all(t == "FullRing" for t in TOPO.values()), f"non-FullRing rings: {TOPO}")
     log.append("rings: 28 = 12 HRing (id<12, TMultiRing::isHRing) + 16 VRing; all Topology FullRing "
-               "(closed loop, CC+CW at every CS => bidirectional); HalfRing count = 0")
+               "(Network_parameter*.csv: closed Link chain incl. CS N-1 -> CS0; CC+CW at every CS => bidirectional); "
+               "HalfRing count = 0")
     by_cs = collections.defaultdict(list)
     for r in range(28):
         by_cs[CSN[r]].append(r)
@@ -673,7 +708,7 @@ def fig1(rbrg, devices, facts, geo, pg, links, tdio, log_counts):
     # ---------------- ring labels (placed first so device labels avoid them)
     def ring_label_lines(ring):
         typ = "H" if ring in H_RINGS else "V"
-        return [f"{typ}{ring} · {CSN[ring]}CS · FullRing*(双向)"], PLANE_COL[(plane_of[ring], typ)]
+        return [f"{typ}{ring} · {CSN[ring]}CS · FullRing(双向)"], PLANE_COL[(plane_of[ring], typ)]
 
     for ring in H_RINGS:
         ya, yb = geo.yl[(ring, "A")], geo.yl[(ring, "B")]
@@ -689,7 +724,7 @@ def fig1(rbrg, devices, facts, geo, pg, links, tdio, log_counts):
         cx = (xa + xb) / 2
         (line,), col = ring_label_lines(ring)
         l1 = f"V{ring} · {CSN[ring]}CS · 平面{plane_of[ring]}"
-        l2 = "FullRing*(双向)"
+        l2 = "FullRing(双向)"
         R = (xb - xa) / 2
         svg.text("labels", cx, geo.y_top - R - 30, l1, fs=14, anchor="middle", fill=col, weight="bold", halo=True)
         svg.text("labels", cx, geo.y_top - R - 12, l2, fs=14, anchor="middle", fill=col, weight="bold", halo=True)
@@ -773,8 +808,8 @@ def draw_header(svg, rbrg, devices, facts, geo, pg, links):
     ha_all = sorted({c for s in ha_cs.values() for c in s})
     lines = [
         ("Summary / 汇总", True),
-        (f"28 rings = 12 HRing (H0–H11) + 16 VRing (V12–V27); Topology: 全部 FullRing* (闭环, 每 CS 同时有 CC+CW 邻居 ⇒ 双向), 无 HalfRing*", False),
-        (f"CS 数 [md 来源, 已用 csv 交叉验证]: {cs_txt}; 合计 840 CS", False),
+        (f"28 rings = 12 HRing (H0–H11) + 16 VRing (V12–V27); Topology: 全部 FullRing (闭环, 每 CS 同时有 CC+CW 邻居 ⇒ 双向), 无 HalfRing", False),
+        (f"CS 数 [Network_parameter*.csv]: {cs_txt}; 合计 840 CS", False),
         ("RBRG 192 (每条 ConnectPoint = 1 个 H↔V 双向桥, 均 UP–UP): 每 HRing 16 个→8 个不同 VRing (每个 H-V 对 1 cc + 1 cw); 每 VRing 12 个←6 个 HRing", False),
         (f"Plane A = H{hexs(sorted(r for r in planes['A'] if r in H_RINGS))} + V{hexs(sorted(r for r in planes['A'] if r in V_RINGS))}", False),
         (f"Plane B = H{hexs(sorted(r for r in planes['B'] if r in H_RINGS))} + V{hexs(sorted(r for r in planes['B'] if r in V_RINGS))}"
@@ -787,9 +822,9 @@ def draw_header(svg, rbrg, devices, facts, geo, pg, links):
         ("数据来源分级 / Provenance", True),
         ("[真实] bottom_manyring.csv: ring 数/Hring_cnt, 192 RBRG 端点与 cc/cw, 全部设备端口与挂接 ring/CS/UP-DOWN, 平面 A/B (由 csv 计算) · "
          "port_ChangeRing_cc/cw.toml · bottom_daw.cfg: D2D→die7 映射, PG 列表, D2U→IO die14, 3DIO→顶die T1..T6", False),
-        ("[md/推断, 已交叉验证] CS_NUM (noc_setup.md 4.2): 每环最大使用 CS = N-1; RBRG 镜像对 cs_a+cs_b 与 N-1 相差 ≤2; D2U 均在 ⌊(N-1)/2⌋ · "
-         "3DIO port=0x100+2·idx(+1=V侧): daw.cfg 432 条 V 侧选口全部落在本 VRing 对", False),
-        ("[md, 待确认 *] 全部 FullRing / wrap 链路 CS N-1→CS0: csv 只能证明折叠两 lane, 无法区分 FullRing 与折叠 HalfRing, 待 Network_parameter*.csv", False),
+        ("[真实] Network_parameter0..27.csv (+_Req/_Snp 一致): CS_NUM, Topology FullRing, Link 链 CS i→i+1 含 wrap CS N-1→CS0; "
+         "双向语义见 TRingConfig.cpp (FullRing 才允许首尾链路, 链路双向登记) 与 TNetwork.cpp (FullRing 每 CS 有 CC+CW 邻居)", False),
+        ("[推断, 已交叉验证] 3DIO port=0x100+2·idx(+1=V侧): daw.cfg 432 条 V 侧选口全部落在本 VRing 对", False),
         ("[推断/示意] 折叠闭环几何与 lane 划分, H 行/V 列排布顺序, D2D 在闭合端 (源码 generateVringDetourRouter 用 H8–H11 \"closest to D2D\" 佐证); 非物理 floorplan", False),
     ]
     y = 140
@@ -810,13 +845,13 @@ def draw_header(svg, rbrg, devices, facts, geo, pg, links):
     # legend box on the right half
     lx, ly = 2750, 112
     lw = W - lx - 40
-    svg.rect("header", lx - 14, ly - 18, lw + 14, 480, "#ffffff", "#9aa5b1", 1.2)
+    svg.rect("header", lx - 14, ly - 18, lw + 14, 452, "#ffffff", "#9aa5b1", 1.2)
     svg.text("header", lx, ly + 8, "Legend / 图例", fs=19, weight="bold")
     yy = ly + 44
     for label, plane, typ in (("Plane A · HRing", "A", "H"), ("Plane A · VRing", "A", "V"),
                               ("Plane B · HRing", "B", "H"), ("Plane B · VRing", "B", "V")):
         svg.line("header", lx, yy - 4, lx + 54, yy - 4, PLANE_COL[(plane, typ)], 4)
-        svg.text("header", lx + 66, yy, label + " (FullRing* 双向)", fs=15)
+        svg.text("header", lx + 66, yy, label + " (FullRing 双向)", fs=15)
         yy += 24
     svg.rect("header", lx + 18, yy - 12, 9, 9, RBRG_COL["cc"], "#fff")
     svg.text("header", lx + 66, yy, "RBRG cc (port_ChangeRing_cc)  — 位于 H lane 与 V lane 交点", fs=15)
@@ -837,9 +872,7 @@ def draw_header(svg, rbrg, devices, facts, geo, pg, links):
     yy += 26
     svg.text("header", lx, yy, "双线+箭头: 外线箭头 = CW 通路 (CS i→i+1), 内线 = CC 通路 (CS i→i−1)  [TNetwork.cpp setNeighbourCS(cc,cw)]", fs=15)
     yy += 24
-    svg.text("header", lx, yy, "HalfRing (单向): 开链, 两端 U-turn 折叠, 一周期延迟=2*chain+2 — md 称底die不存在*", fs=15, fill="#a00")
-    yy += 24
-    svg.text("header", lx, yy, "* = 仅 md 来源 (noc_setup.md / topology.md), 待 Network_parameter*.csv 确认", fs=15, fill="#a00", weight="bold")
+    svg.text("header", lx, yy, "HalfRing (单向): 开链, 两端 U-turn 折叠, 一周期延迟=2*chain+2 — 底die 28 环中 0 个 (Network_parameter*.csv)", fs=15, fill="#a00")
     yy += 24
     svg.text("header", lx, yy, "H 行(上→下): H10/11, H8/9, H6/7, H4/5, H2/3, H0/1;  V 列(左→右): V12/13 … V26/27;  CS0 端在顶/左端", fs=15)
 
@@ -881,7 +914,7 @@ def fig2(rbrg, devices, facts, pg, links, tdio):
     svg.rect("bg", 0, 0, W, H, "#ffffff")
     svg.text("t", 40, 56, "底die (Bottom die 0) 挂载表 — 来源 docs/bottom_manyring.csv (ConnectPoint / ConnectDev)", fs=36, weight="bold")
     svg.text("t", 40, 90, "Figure 2 · 每个 (ring, CS) 上的全部挂载; RBRG 写对端环 + cc/cw; 设备写 port (D = DOWN 侧); 灰格 = 超出该环 CS_NUM  ·  "
-             "挂载/对端 = csv/daw.cfg 真实数据; CS_NUM = md 已交叉验证; FullRing* = 仅 md, 待 Network_parameter*.csv 确认", fs=17, fill="#444")
+             "挂载/对端 = csv/daw.cfg 真实数据; CS_NUM / FullRing = Network_parameter*.csv 真实数据", fs=17, fill="#444")
     # legend
     lx, ly = 40, 112
     items = [("RBRG cc", RBRG_CELL["cc"][0], "#fff"), ("RBRG cw", RBRG_CELL["cw"][0], "#000")] + \
@@ -910,7 +943,7 @@ def fig2(rbrg, devices, facts, pg, links, tdio):
         svg.rect("t", x0, y, HDRW - 6, ROWH, "#ffffff", pcol, 1.6)
         svg.rect("t", x0, y, 8, ROWH, pcol, "none")
         svg.text("t", x0 + 18, y + ROWH / 2 + 5,
-                 f"{typ}{ring}  ·  {CSN[ring]}CS  ·  FullRing* 双向  ·  平面{plane_of[ring]}  ·  RBRG {per_ring[ring]}",
+                 f"{typ}{ring}  ·  {CSN[ring]}CS  ·  FullRing 双向  ·  平面{plane_of[ring]}  ·  RBRG {per_ring[ring]}",
                  fs=15, weight="bold", fill=pcol)
         for c in range(NCOL):
             cx = x0 + HDRW + c * COLW
@@ -1012,9 +1045,9 @@ def build_json(rbrg, devices, facts, drawn, pg, links, tdio):
         hv[b["v_ring"]].add(b["h_ring"])
         cnt[b["h_ring"]] += 1
         cnt[b["v_ring"]] += 1
-    rings = [dict(id=r, type="H" if r in H_RINGS else "V", cs_num=CSN[r], topology="FullRing", bidirectional=True,
-                  cs_num_source="md (noc_setup.md 4.2), cross-checked against csv",
-                  topology_source="md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
+    rings = [dict(id=r, type="H" if r in H_RINGS else "V", cs_num=CSN[r], topology=TOPO[r], bidirectional=TOPO[r] == "FullRing",
+                  cs_num_source=f"docs/Network_parameter{r}.csv (+_Req/_Snp)",
+                  topology_source=f"docs/Network_parameter{r}.csv: Topology + closed Link chain CS {CSN[r] - 1} -> CS 0",
                   plane=plane_of[r], rbrg_count=cnt[r], connected_rings=sorted(hv[r])) for r in range(28)]
     rb = [dict(h_ring=b["h_ring"], h_cs=b["h_cs"], v_ring=b["v_ring"], v_cs=b["v_cs"], cfg=b["cfg"]) for b in rbrg]
     devs = []
@@ -1036,17 +1069,20 @@ def build_json(rbrg, devices, facts, drawn, pg, links, tdio):
         "real": ["docs/bottom_manyring.csv: ring count, Hring_cnt, ConnectPoint (RBRG ends, cc/cw), ConnectDev (ports, ring/CS/side)",
                  "docs/port_ChangeRing_cc.toml / port_ChangeRing_cw.toml",
                  "docs/bottom_daw.cfg: D2D -> die7 link map, PG list, D2U -> IO die 14, 3DIO -> top die",
-                 "planes A/B: computed from csv ConnectPoint"],
-        "cross_checked": ["cs_num: max used CS == N-1 on every ring; RBRG mirror pairs |cs_a+cs_b-(N-1)| <= 2; D2U at floor((N-1)/2)",
-                             "3DIO port = 0x100+2*idx (+1 = V side), inferred: all 432 V-side selections in daw.cfg lie on the requester's VRing pair"],
-        "md_pending": ["topology FullRing / wrap link CS N-1 -> CS0 for every ring: csv cannot distinguish FullRing from folded HalfRing",
-                       "out/*/config/parameter_AI_bottom/ring_cfg/Network_parameter*.csv are not evidence: tests/soc_sim/gen_config.py "
-                       "writes them with 'Topology FullRing' hard-coded and inferred link latencies"],
+                 "planes A/B: computed from csv ConnectPoint",
+                 "docs/Network_parameter0..27.csv (+_Req/_Snp, all three agree): CS_NUM, Node_list, Topology FullRing, "
+                 "Link chain CS i -> i+1 incl. wrap CS N-1 -> CS0",
+                 "FullRing = bidirectional: src/TRingConfig.cpp (wrap link only legal for FullRing, links stored both ways), "
+                 "src/TNetwork.cpp (FullRing: every CS has CC and CW neighbours)"],
+        "cross_checked": ["3DIO port = 0x100+2*idx (+1 = V side), inferred: all 432 V-side selections in daw.cfg lie on the requester's VRing pair",
+                          "noc_setup.md 4.2 CS counts match Network_parameter*.csv on all 28 rings"],
+        "not_evidence": ["out/*/config/parameter_AI_bottom/ring_cfg/Network_parameter*.csv: written by tests/soc_sim/gen_config.py "
+                         "with 'Topology FullRing' hard-coded and inferred link latencies"],
         "inferred_schematic": ["folded-loop geometry and lane split", "H row / V column order",
                                "D2D at closed end (supported by generateVringDetourRouter using H8-H11 'closest to the D2D_SLLC')",
                                "not a physical floorplan"],
         "md_errors_found": ["topology.md: 3DIO 48 ports / 0x130-0x15f empty (csv: 96 ports, all mounted)",
-                            "topology.md: every ring 25 CS (csv/noc_setup: 24/25/33/37/38)",
+                            "topology.md: every ring 25 CS (Network_parameter*.csv: 24/25/33/37/38)",
                             "topology.md: D2U = Die-to-Upper top die (daw.cfg: IO die 14)",
                             "noc_setup.md: 3DIO count 64 (csv: 96)"],
     }

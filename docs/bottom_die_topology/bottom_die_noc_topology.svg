@@ -3147,190 +3147,190 @@
 <text x="3735.0" y="2269.0" font-size="11" text-anchor="middle" font-weight="normal"  fill="#2e9d4a" >0x25f@19</text>
 </g>
 <g id="labels">
-<text x="288.0" y="2138.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H0 · 25CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="2138.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H0 · 25CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="2138.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H0 · 25CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="2138.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H0 · 25CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="2230.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H1 · 25CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="2230.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H1 · 25CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="2230.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H1 · 25CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="2230.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H1 · 25CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1918.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H2 · 24CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1918.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H2 · 24CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1918.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H2 · 24CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1918.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H2 · 24CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="2010.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H3 · 24CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="2010.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H3 · 24CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="2010.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H3 · 24CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="2010.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H3 · 24CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="1698.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H4 · 25CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="1698.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H4 · 25CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="1698.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H4 · 25CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="1698.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H4 · 25CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="1790.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H5 · 25CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1790.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H5 · 25CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1790.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H5 · 25CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1790.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H5 · 25CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1478.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H6 · 24CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1478.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H6 · 24CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1478.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H6 · 24CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1478.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H6 · 24CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1570.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H7 · 24CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="1570.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H7 · 24CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="1570.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H7 · 24CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="1570.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H7 · 24CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="1258.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H8 · 24CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="1258.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H8 · 24CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="1258.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H8 · 24CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="1258.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H8 · 24CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="1350.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H9 · 24CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1350.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H9 · 24CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1350.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H9 · 24CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1350.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H9 · 24CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1038.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H10 · 25CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1038.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H10 · 25CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1038.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H10 · 25CS · FullRing*(双向) 平面B</text>
-<text x="4004.0" y="1038.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H10 · 25CS · FullRing*(双向) 平面B</text>
-<text x="288.0" y="1130.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H11 · 25CS · FullRing*(双向) 平面A</text>
-<text x="288.0" y="1130.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H11 · 25CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="1130.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H11 · 25CS · FullRing*(双向) 平面A</text>
-<text x="4004.0" y="1130.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H11 · 25CS · FullRing*(双向) 平面A</text>
+<text x="288.0" y="2138.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H0 · 25CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="2138.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H0 · 25CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="2138.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H0 · 25CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="2138.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H0 · 25CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="2230.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H1 · 25CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="2230.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H1 · 25CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="2230.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H1 · 25CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="2230.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H1 · 25CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1918.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H2 · 24CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1918.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H2 · 24CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1918.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H2 · 24CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1918.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H2 · 24CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="2010.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H3 · 24CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="2010.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H3 · 24CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="2010.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H3 · 24CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="2010.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H3 · 24CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="1698.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H4 · 25CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="1698.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H4 · 25CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="1698.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H4 · 25CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="1698.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H4 · 25CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="1790.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H5 · 25CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1790.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H5 · 25CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1790.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H5 · 25CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1790.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H5 · 25CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1478.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H6 · 24CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1478.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H6 · 24CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1478.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H6 · 24CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1478.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H6 · 24CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1570.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H7 · 24CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="1570.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H7 · 24CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="1570.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H7 · 24CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="1570.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H7 · 24CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="1258.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H8 · 24CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="1258.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H8 · 24CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="1258.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H8 · 24CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="1258.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H8 · 24CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="1350.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H9 · 24CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1350.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H9 · 24CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1350.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H9 · 24CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1350.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H9 · 24CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1038.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H10 · 25CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1038.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#b3430a" >H10 · 25CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1038.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H10 · 25CS · FullRing(双向) 平面B</text>
+<text x="4004.0" y="1038.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#b3430a" >H10 · 25CS · FullRing(双向) 平面B</text>
+<text x="288.0" y="1130.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H11 · 25CS · FullRing(双向) 平面A</text>
+<text x="288.0" y="1130.0" font-size="14" text-anchor="end" font-weight="bold"  fill="#17479e" >H11 · 25CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="1130.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">H11 · 25CS · FullRing(双向) 平面A</text>
+<text x="4004.0" y="1130.0" font-size="14" text-anchor="start" font-weight="bold"  fill="#17479e" >H11 · 25CS · FullRing(双向) 平面A</text>
 <text x="520.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V12 · 37CS · 平面A</text>
 <text x="520.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V12 · 37CS · 平面A</text>
-<text x="520.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="520.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="520.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="520.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="520.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V12 · 37CS · 平面A</text>
 <text x="520.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V12 · 37CS · 平面A</text>
-<text x="520.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="520.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="520.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="520.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="720.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V13 · 37CS · 平面B</text>
 <text x="720.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V13 · 37CS · 平面B</text>
-<text x="720.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="720.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="720.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="720.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="720.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V13 · 37CS · 平面B</text>
 <text x="720.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V13 · 37CS · 平面B</text>
-<text x="720.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="720.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="720.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="720.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="956.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V14 · 33CS · 平面A</text>
 <text x="956.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V14 · 33CS · 平面A</text>
-<text x="956.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="956.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="956.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="956.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="956.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V14 · 33CS · 平面A</text>
 <text x="956.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V14 · 33CS · 平面A</text>
-<text x="956.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="956.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="956.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="956.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="1156.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V15 · 33CS · 平面B</text>
 <text x="1156.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V15 · 33CS · 平面B</text>
-<text x="1156.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="1156.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="1156.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="1156.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="1156.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V15 · 33CS · 平面B</text>
 <text x="1156.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V15 · 33CS · 平面B</text>
-<text x="1156.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="1156.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="1156.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="1156.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="1392.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V16 · 33CS · 平面A</text>
 <text x="1392.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V16 · 33CS · 平面A</text>
-<text x="1392.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="1392.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="1392.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="1392.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="1392.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V16 · 33CS · 平面A</text>
 <text x="1392.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V16 · 33CS · 平面A</text>
-<text x="1392.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="1392.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="1392.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="1392.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="1592.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V17 · 33CS · 平面B</text>
 <text x="1592.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V17 · 33CS · 平面B</text>
-<text x="1592.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="1592.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="1592.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="1592.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="1592.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V17 · 33CS · 平面B</text>
 <text x="1592.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V17 · 33CS · 平面B</text>
-<text x="1592.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="1592.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="1592.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="1592.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="1828.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V18 · 33CS · 平面A</text>
 <text x="1828.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V18 · 33CS · 平面A</text>
-<text x="1828.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="1828.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="1828.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="1828.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="1828.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V18 · 33CS · 平面A</text>
 <text x="1828.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V18 · 33CS · 平面A</text>
-<text x="1828.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="1828.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="1828.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="1828.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="2028.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V19 · 33CS · 平面B</text>
 <text x="2028.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V19 · 33CS · 平面B</text>
-<text x="2028.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2028.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="2028.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2028.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="2028.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V19 · 33CS · 平面B</text>
 <text x="2028.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V19 · 33CS · 平面B</text>
-<text x="2028.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2028.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="2028.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2028.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="2264.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V20 · 33CS · 平面B</text>
 <text x="2264.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V20 · 33CS · 平面B</text>
-<text x="2264.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2264.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="2264.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2264.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="2264.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V20 · 33CS · 平面B</text>
 <text x="2264.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V20 · 33CS · 平面B</text>
-<text x="2264.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2264.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="2264.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2264.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="2464.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V21 · 33CS · 平面A</text>
 <text x="2464.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V21 · 33CS · 平面A</text>
-<text x="2464.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2464.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="2464.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2464.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="2464.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V21 · 33CS · 平面A</text>
 <text x="2464.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V21 · 33CS · 平面A</text>
-<text x="2464.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2464.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="2464.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2464.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="2700.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V22 · 33CS · 平面B</text>
 <text x="2700.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V22 · 33CS · 平面B</text>
-<text x="2700.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2700.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="2700.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2700.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="2700.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V22 · 33CS · 平面B</text>
 <text x="2700.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V22 · 33CS · 平面B</text>
-<text x="2700.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2700.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="2700.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2700.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="2900.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V23 · 33CS · 平面A</text>
 <text x="2900.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V23 · 33CS · 平面A</text>
-<text x="2900.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2900.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="2900.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2900.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="2900.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V23 · 33CS · 平面A</text>
 <text x="2900.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V23 · 33CS · 平面A</text>
-<text x="2900.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="2900.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="2900.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="2900.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="3136.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V24 · 33CS · 平面B</text>
 <text x="3136.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V24 · 33CS · 平面B</text>
-<text x="3136.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="3136.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="3136.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="3136.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="3136.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V24 · 33CS · 平面B</text>
 <text x="3136.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V24 · 33CS · 平面B</text>
-<text x="3136.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="3136.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="3136.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="3136.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="3336.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V25 · 33CS · 平面A</text>
 <text x="3336.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V25 · 33CS · 平面A</text>
-<text x="3336.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="3336.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="3336.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="3336.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="3336.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V25 · 33CS · 平面A</text>
 <text x="3336.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V25 · 33CS · 平面A</text>
-<text x="3336.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="3336.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="3336.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="3336.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="3572.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V26 · 38CS · 平面B</text>
 <text x="3572.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V26 · 38CS · 平面B</text>
-<text x="3572.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="3572.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="3572.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="3572.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="3572.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V26 · 38CS · 平面B</text>
 <text x="3572.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >V26 · 38CS · 平面B</text>
-<text x="3572.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="3572.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing*(双向)</text>
+<text x="3572.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="3572.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#f0a030" >FullRing(双向)</text>
 <text x="3772.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V27 · 38CS · 平面A</text>
 <text x="3772.0" y="830.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V27 · 38CS · 平面A</text>
-<text x="3772.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="3772.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="3772.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="3772.0" y="848.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 <text x="3772.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">V27 · 38CS · 平面A</text>
 <text x="3772.0" y="2420.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >V27 · 38CS · 平面A</text>
-<text x="3772.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing*(双向)</text>
-<text x="3772.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing*(双向)</text>
+<text x="3772.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#fff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round">FullRing(双向)</text>
+<text x="3772.0" y="2438.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#4aa3e0" >FullRing(双向)</text>
 </g>
 <g id="header">
 <rect x="0.0" y="0.0" width="4372.0" height="640.0" fill="#f6f8fb" stroke="none" stroke-width="1" />
 <text x="40.0" y="62.0" font-size="40" text-anchor="start" font-weight="bold"  fill="#111" >底die (Bottom die 0) NoC 拓扑 — 来源 docs/bottom_manyring.csv</text>
 <text x="40.0" y="96.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#444" >几何为 逻辑几何: inferred from ConnectPoint CS symmetry, not physical floorplan  ·  每个 FullRing 画成折叠闭环 (laneA = CS0..⌊(N-1)/2⌋, laneB = 其余), 两端由 wrap 链路(CS N-1→CS0)与折返(turnaround)相连</text>
 <text x="40.0" y="140.0" font-size="19" text-anchor="start" font-weight="bold"  fill="#111" >Summary / 汇总</text>
-<text x="40.0" y="170.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >28 rings = 12 HRing (H0–H11) + 16 VRing (V12–V27); Topology: 全部 FullRing* (闭环, 每 CS 同时有 CC+CW 邻居 ⇒ 双向), 无 HalfRing*</text>
-<text x="40.0" y="195.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >CS 数 [md 来源, 已用 csv 交叉验证]: 24CS: H2,H3,H6,H7,H8,H9; 25CS: H0,H1,H4,H5,H10,H11; 33CS: V14,V15,V16,V17,V18,V19,V20,V21,V22,V23,V24,V25; 37CS: V12,V13; 38CS: V26,V27; 合计 840 CS</text>
+<text x="40.0" y="170.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >28 rings = 12 HRing (H0–H11) + 16 VRing (V12–V27); Topology: 全部 FullRing (闭环, 每 CS 同时有 CC+CW 邻居 ⇒ 双向), 无 HalfRing</text>
+<text x="40.0" y="195.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >CS 数 [Network_parameter*.csv]: 24CS: H2,H3,H6,H7,H8,H9; 25CS: H0,H1,H4,H5,H10,H11; 33CS: V14,V15,V16,V17,V18,V19,V20,V21,V22,V23,V24,V25; 37CS: V12,V13; 38CS: V26,V27; 合计 840 CS</text>
 <text x="40.0" y="220.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >RBRG 192 (每条 ConnectPoint = 1 个 H↔V 双向桥, 均 UP–UP): 每 HRing 16 个→8 个不同 VRing (每个 H-V 对 1 cc + 1 cw); 每 VRing 12 个←6 个 HRing</text>
 <text x="40.0" y="245.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >Plane A = H{0,3,4,7,8,11} + V{12,14,16,18,21,23,25,27}</text>
 <text x="40.0" y="270.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >Plane B = H{1,2,5,6,9,10} + V{13,15,17,19,20,22,24,26}  (两平面之间无 RBRG; union-find = 2 个连通分量)</text>
@@ -3339,19 +3339,19 @@
 <text x="40.0" y="345.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >所有 1x2 设备都跨 Plane A/B (脚本已断言, 例外=0); D2D(1x1) 只在单一平面</text>
 <text x="40.0" y="370.0" font-size="19" text-anchor="start" font-weight="bold"  fill="#111" >数据来源分级 / Provenance</text>
 <text x="40.0" y="400.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >[真实] bottom_manyring.csv: ring 数/Hring_cnt, 192 RBRG 端点与 cc/cw, 全部设备端口与挂接 ring/CS/UP-DOWN, 平面 A/B (由 csv 计算) · port_ChangeRing_cc/cw.toml · bottom_daw.cfg: D2D→die7 映射, PG 列表, D2U→IO die14, 3DIO→顶die T1..T6</text>
-<text x="40.0" y="425.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >[md/推断, 已交叉验证] CS_NUM (noc_setup.md 4.2): 每环最大使用 CS = N-1; RBRG 镜像对 cs_a+cs_b 与 N-1 相差 ≤2; D2U 均在 ⌊(N-1)/2⌋ · 3DIO port=0x100+2·idx(+1=V侧): daw.cfg 432 条 V 侧选口全部落在本 VRing 对</text>
-<text x="40.0" y="450.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >[md, 待确认 *] 全部 FullRing / wrap 链路 CS N-1→CS0: csv 只能证明折叠两 lane, 无法区分 FullRing 与折叠 HalfRing, 待 Network_parameter*.csv</text>
+<text x="40.0" y="425.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >[真实] Network_parameter0..27.csv (+_Req/_Snp 一致): CS_NUM, Topology FullRing, Link 链 CS i→i+1 含 wrap CS N-1→CS0; 双向语义见 TRingConfig.cpp (FullRing 才允许首尾链路, 链路双向登记) 与 TNetwork.cpp (FullRing 每 CS 有 CC+CW 邻居)</text>
+<text x="40.0" y="450.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >[推断, 已交叉验证] 3DIO port=0x100+2·idx(+1=V侧): daw.cfg 432 条 V 侧选口全部落在本 VRing 对</text>
 <text x="40.0" y="475.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#222" >[推断/示意] 折叠闭环几何与 lane 划分, H 行/V 列排布顺序, D2D 在闭合端 (源码 generateVringDetourRouter 用 H8–H11 &quot;closest to D2D&quot; 佐证); 非物理 floorplan</text>
-<rect x="2736.0" y="94.0" width="1596.0" height="480.0" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2" />
+<rect x="2736.0" y="94.0" width="1596.0" height="452.0" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2" />
 <text x="2750.0" y="120.0" font-size="19" text-anchor="start" font-weight="bold"  fill="#000" >Legend / 图例</text>
 <line x1="2750.0" y1="152.0" x2="2804.0" y2="152.0" stroke="#17479e" stroke-width="4" />
-<text x="2816.0" y="156.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >Plane A · HRing (FullRing* 双向)</text>
+<text x="2816.0" y="156.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >Plane A · HRing (FullRing 双向)</text>
 <line x1="2750.0" y1="176.0" x2="2804.0" y2="176.0" stroke="#4aa3e0" stroke-width="4" />
-<text x="2816.0" y="180.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >Plane A · VRing (FullRing* 双向)</text>
+<text x="2816.0" y="180.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >Plane A · VRing (FullRing 双向)</text>
 <line x1="2750.0" y1="200.0" x2="2804.0" y2="200.0" stroke="#b3430a" stroke-width="4" />
-<text x="2816.0" y="204.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >Plane B · HRing (FullRing* 双向)</text>
+<text x="2816.0" y="204.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >Plane B · HRing (FullRing 双向)</text>
 <line x1="2750.0" y1="224.0" x2="2804.0" y2="224.0" stroke="#f0a030" stroke-width="4" />
-<text x="2816.0" y="228.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >Plane B · VRing (FullRing* 双向)</text>
+<text x="2816.0" y="228.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >Plane B · VRing (FullRing 双向)</text>
 <rect x="2768.0" y="240.0" width="9.0" height="9.0" fill="#1c1c1c" stroke="#fff" stroke-width="1" />
 <text x="2816.0" y="252.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >RBRG cc (port_ChangeRing_cc)  — 位于 H lane 与 V lane 交点</text>
 <rect x="2768.0" y="264.0" width="9.0" height="9.0" fill="#b8b8b8" stroke="#444" stroke-width="0.8" />
@@ -3371,8 +3371,7 @@
 <line x1="2750.0" y1="455.0" x2="2804.0" y2="455.0" stroke="#555" stroke-width="1.2" />
 <text x="2816.0" y="460.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >细线 = 1x2 设备的两个 attach 点连接; 标签 port@CS (cs 相同只写一个)</text>
 <text x="2750.0" y="486.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >双线+箭头: 外线箭头 = CW 通路 (CS i→i+1), 内线 = CC 通路 (CS i→i−1)  [TNetwork.cpp setNeighbourCS(cc,cw)]</text>
-<text x="2750.0" y="510.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#a00" >HalfRing (单向): 开链, 两端 U-turn 折叠, 一周期延迟=2*chain+2 — md 称底die不存在*</text>
-<text x="2750.0" y="534.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#a00" >* = 仅 md 来源 (noc_setup.md / topology.md), 待 Network_parameter*.csv 确认</text>
-<text x="2750.0" y="558.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >H 行(上→下): H10/11, H8/9, H6/7, H4/5, H2/3, H0/1;  V 列(左→右): V12/13 … V26/27;  CS0 端在顶/左端</text>
+<text x="2750.0" y="510.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#a00" >HalfRing (单向): 开链, 两端 U-turn 折叠, 一周期延迟=2*chain+2 — 底die 28 环中 0 个 (Network_parameter*.csv)</text>
+<text x="2750.0" y="534.0" font-size="15" text-anchor="start" font-weight="normal"  fill="#000" >H 行(上→下): H10/11, H8/9, H6/7, H4/5, H2/3, H0/1;  V 列(左→右): V12/13 … V26/27;  CS0 端在顶/左端</text>
 </g>
 </svg>
