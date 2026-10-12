@@ -5783,8 +5783,1027 @@
    "D2D_SLLC": 32,
    "D2U_SLLC": 20,
    "STARS": 2
-  }
+  },
+  "device_nodes_by_type": {
+   "HA": 96,
+   "3DIO": 96,
+   "D2D_SLLC": 32,
+   "D2U_SLLC": 10,
+   "STARS": 1
+  },
+  "stubs": 822,
+  "fp3d_blocks": 48
  },
+ "three_dio_nodes": [
+  {
+   "idx": 0,
+   "top_die": 1,
+   "top_io": 0,
+   "h_port": "0x100",
+   "h_rings": [
+    0,
+    1
+   ],
+   "h_cs": 24,
+   "v_port": "0x101",
+   "v_rings": [
+    12,
+    13
+   ],
+   "v_cs": 15,
+   "floorplan_id": "io-2-0-1",
+   "band": 2,
+   "col": 0,
+   "u": 1
+  },
+  {
+   "idx": 1,
+   "top_die": 1,
+   "top_io": 1,
+   "h_port": "0x102",
+   "h_rings": [
+    0,
+    1
+   ],
+   "h_cs": 1,
+   "v_port": "0x103",
+   "v_rings": [
+    14,
+    15
+   ],
+   "v_cs": 13,
+   "floorplan_id": "io-2-1-1",
+   "band": 2,
+   "col": 1,
+   "u": 1
+  },
+  {
+   "idx": 2,
+   "top_die": 1,
+   "top_io": 2,
+   "h_port": "0x104",
+   "h_rings": [
+    0,
+    1
+   ],
+   "h_cs": 21,
+   "v_port": "0x105",
+   "v_rings": [
+    16,
+    17
+   ],
+   "v_cs": 13,
+   "floorplan_id": "io-2-2-1",
+   "band": 2,
+   "col": 2,
+   "u": 1
+  },
+  {
+   "idx": 3,
+   "top_die": 1,
+   "top_io": 3,
+   "h_port": "0x106",
+   "h_rings": [
+    0,
+    1
+   ],
+   "h_cs": 4,
+   "v_port": "0x107",
+   "v_rings": [
+    18,
+    19
+   ],
+   "v_cs": 13,
+   "floorplan_id": "io-2-3-1",
+   "band": 2,
+   "col": 3,
+   "u": 1
+  },
+  {
+   "idx": 4,
+   "top_die": 1,
+   "top_io": 4,
+   "h_port": "0x108",
+   "h_rings": [
+    2,
+    3
+   ],
+   "h_cs": 19,
+   "v_port": "0x109",
+   "v_rings": [
+    18,
+    19
+   ],
+   "v_cs": 18,
+   "floorplan_id": "io-2-3-0",
+   "band": 2,
+   "col": 3,
+   "u": 0
+  },
+  {
+   "idx": 5,
+   "top_die": 1,
+   "top_io": 5,
+   "h_port": "0x10a",
+   "h_rings": [
+    2,
+    3
+   ],
+   "h_cs": 3,
+   "v_port": "0x10b",
+   "v_rings": [
+    16,
+    17
+   ],
+   "v_cs": 18,
+   "floorplan_id": "io-2-2-0",
+   "band": 2,
+   "col": 2,
+   "u": 0
+  },
+  {
+   "idx": 6,
+   "top_die": 1,
+   "top_io": 6,
+   "h_port": "0x10c",
+   "h_rings": [
+    2,
+    3
+   ],
+   "h_cs": 22,
+   "v_port": "0x10d",
+   "v_rings": [
+    14,
+    15
+   ],
+   "v_cs": 18,
+   "floorplan_id": "io-2-1-0",
+   "band": 2,
+   "col": 1,
+   "u": 0
+  },
+  {
+   "idx": 7,
+   "top_die": 1,
+   "top_io": 7,
+   "h_port": "0x10e",
+   "h_rings": [
+    2,
+    3
+   ],
+   "h_cs": 0,
+   "v_port": "0x10f",
+   "v_rings": [
+    12,
+    13
+   ],
+   "v_cs": 20,
+   "floorplan_id": "io-2-0-0",
+   "band": 2,
+   "col": 0,
+   "u": 0
+  },
+  {
+   "idx": 8,
+   "top_die": 2,
+   "top_io": 0,
+   "h_port": "0x110",
+   "h_rings": [
+    4,
+    5
+   ],
+   "h_cs": 24,
+   "v_port": "0x111",
+   "v_rings": [
+    12,
+    13
+   ],
+   "v_cs": 9,
+   "floorplan_id": "io-1-0-1",
+   "band": 1,
+   "col": 0,
+   "u": 1
+  },
+  {
+   "idx": 9,
+   "top_die": 2,
+   "top_io": 1,
+   "h_port": "0x112",
+   "h_rings": [
+    4,
+    5
+   ],
+   "h_cs": 1,
+   "v_port": "0x113",
+   "v_rings": [
+    14,
+    15
+   ],
+   "v_cs": 8,
+   "floorplan_id": "io-1-1-1",
+   "band": 1,
+   "col": 1,
+   "u": 1
+  },
+  {
+   "idx": 10,
+   "top_die": 2,
+   "top_io": 2,
+   "h_port": "0x114",
+   "h_rings": [
+    4,
+    5
+   ],
+   "h_cs": 21,
+   "v_port": "0x115",
+   "v_rings": [
+    16,
+    17
+   ],
+   "v_cs": 8,
+   "floorplan_id": "io-1-2-1",
+   "band": 1,
+   "col": 2,
+   "u": 1
+  },
+  {
+   "idx": 11,
+   "top_die": 2,
+   "top_io": 3,
+   "h_port": "0x116",
+   "h_rings": [
+    4,
+    5
+   ],
+   "h_cs": 4,
+   "v_port": "0x117",
+   "v_rings": [
+    18,
+    19
+   ],
+   "v_cs": 8,
+   "floorplan_id": "io-1-3-1",
+   "band": 1,
+   "col": 3,
+   "u": 1
+  },
+  {
+   "idx": 12,
+   "top_die": 2,
+   "top_io": 4,
+   "h_port": "0x118",
+   "h_rings": [
+    6,
+    7
+   ],
+   "h_cs": 19,
+   "v_port": "0x119",
+   "v_rings": [
+    18,
+    19
+   ],
+   "v_cs": 24,
+   "floorplan_id": "io-1-3-0",
+   "band": 1,
+   "col": 3,
+   "u": 0
+  },
+  {
+   "idx": 13,
+   "top_die": 2,
+   "top_io": 5,
+   "h_port": "0x11a",
+   "h_rings": [
+    6,
+    7
+   ],
+   "h_cs": 3,
+   "v_port": "0x11b",
+   "v_rings": [
+    16,
+    17
+   ],
+   "v_cs": 24,
+   "floorplan_id": "io-1-2-0",
+   "band": 1,
+   "col": 2,
+   "u": 0
+  },
+  {
+   "idx": 14,
+   "top_die": 2,
+   "top_io": 6,
+   "h_port": "0x11c",
+   "h_rings": [
+    6,
+    7
+   ],
+   "h_cs": 22,
+   "v_port": "0x11d",
+   "v_rings": [
+    14,
+    15
+   ],
+   "v_cs": 24,
+   "floorplan_id": "io-1-1-0",
+   "band": 1,
+   "col": 1,
+   "u": 0
+  },
+  {
+   "idx": 15,
+   "top_die": 2,
+   "top_io": 7,
+   "h_port": "0x11e",
+   "h_rings": [
+    6,
+    7
+   ],
+   "h_cs": 0,
+   "v_port": "0x11f",
+   "v_rings": [
+    12,
+    13
+   ],
+   "v_cs": 27,
+   "floorplan_id": "io-1-0-0",
+   "band": 1,
+   "col": 0,
+   "u": 0
+  },
+  {
+   "idx": 16,
+   "top_die": 3,
+   "top_io": 0,
+   "h_port": "0x120",
+   "h_rings": [
+    8,
+    9
+   ],
+   "h_cs": 23,
+   "v_port": "0x121",
+   "v_rings": [
+    12,
+    13
+   ],
+   "v_cs": 2,
+   "floorplan_id": "io-0-0-1",
+   "band": 0,
+   "col": 0,
+   "u": 1
+  },
+  {
+   "idx": 17,
+   "top_die": 3,
+   "top_io": 1,
+   "h_port": "0x122",
+   "h_rings": [
+    8,
+    9
+   ],
+   "h_cs": 1,
+   "v_port": "0x123",
+   "v_rings": [
+    14,
+    15
+   ],
+   "v_cs": 2,
+   "floorplan_id": "io-0-1-1",
+   "band": 0,
+   "col": 1,
+   "u": 1
+  },
+  {
+   "idx": 18,
+   "top_die": 3,
+   "top_io": 2,
+   "h_port": "0x124",
+   "h_rings": [
+    8,
+    9
+   ],
+   "h_cs": 20,
+   "v_port": "0x125",
+   "v_rings": [
+    16,
+    17
+   ],
+   "v_cs": 2,
+   "floorplan_id": "io-0-2-1",
+   "band": 0,
+   "col": 2,
+   "u": 1
+  },
+  {
+   "idx": 19,
+   "top_die": 3,
+   "top_io": 3,
+   "h_port": "0x126",
+   "h_rings": [
+    8,
+    9
+   ],
+   "h_cs": 4,
+   "v_port": "0x127",
+   "v_rings": [
+    18,
+    19
+   ],
+   "v_cs": 2,
+   "floorplan_id": "io-0-3-1",
+   "band": 0,
+   "col": 3,
+   "u": 1
+  },
+  {
+   "idx": 20,
+   "top_die": 3,
+   "top_io": 4,
+   "h_port": "0x128",
+   "h_rings": [
+    10,
+    11
+   ],
+   "h_cs": 20,
+   "v_port": "0x129",
+   "v_rings": [
+    18,
+    19
+   ],
+   "v_cs": 29,
+   "floorplan_id": "io-0-3-0",
+   "band": 0,
+   "col": 3,
+   "u": 0
+  },
+  {
+   "idx": 21,
+   "top_die": 3,
+   "top_io": 5,
+   "h_port": "0x12a",
+   "h_rings": [
+    10,
+    11
+   ],
+   "h_cs": 3,
+   "v_port": "0x12b",
+   "v_rings": [
+    16,
+    17
+   ],
+   "v_cs": 29,
+   "floorplan_id": "io-0-2-0",
+   "band": 0,
+   "col": 2,
+   "u": 0
+  },
+  {
+   "idx": 22,
+   "top_die": 3,
+   "top_io": 6,
+   "h_port": "0x12c",
+   "h_rings": [
+    10,
+    11
+   ],
+   "h_cs": 23,
+   "v_port": "0x12d",
+   "v_rings": [
+    14,
+    15
+   ],
+   "v_cs": 29,
+   "floorplan_id": "io-0-1-0",
+   "band": 0,
+   "col": 1,
+   "u": 0
+  },
+  {
+   "idx": 23,
+   "top_die": 3,
+   "top_io": 7,
+   "h_port": "0x12e",
+   "h_rings": [
+    10,
+    11
+   ],
+   "h_cs": 0,
+   "v_port": "0x12f",
+   "v_rings": [
+    12,
+    13
+   ],
+   "v_cs": 33,
+   "floorplan_id": "io-0-0-0",
+   "band": 0,
+   "col": 0,
+   "u": 0
+  },
+  {
+   "idx": 24,
+   "top_die": 4,
+   "top_io": 0,
+   "h_port": "0x130",
+   "h_rings": [
+    2,
+    3
+   ],
+   "h_cs": 12,
+   "v_port": "0x131",
+   "v_rings": [
+    26,
+    27
+   ],
+   "v_cs": 16,
+   "floorplan_id": "io-2-7-0",
+   "band": 2,
+   "col": 7,
+   "u": 0
+  },
+  {
+   "idx": 25,
+   "top_die": 4,
+   "top_io": 1,
+   "h_port": "0x132",
+   "h_rings": [
+    2,
+    3
+   ],
+   "h_cs": 10,
+   "v_port": "0x133",
+   "v_rings": [
+    24,
+    25
+   ],
+   "v_cs": 14,
+   "floorplan_id": "io-2-6-0",
+   "band": 2,
+   "col": 6,
+   "u": 0
+  },
+  {
+   "idx": 26,
+   "top_die": 4,
+   "top_io": 2,
+   "h_port": "0x134",
+   "h_rings": [
+    2,
+    3
+   ],
+   "h_cs": 15,
+   "v_port": "0x135",
+   "v_rings": [
+    22,
+    23
+   ],
+   "v_cs": 14,
+   "floorplan_id": "io-2-5-0",
+   "band": 2,
+   "col": 5,
+   "u": 0
+  },
+  {
+   "idx": 27,
+   "top_die": 4,
+   "top_io": 3,
+   "h_port": "0x136",
+   "h_rings": [
+    2,
+    3
+   ],
+   "h_cs": 7,
+   "v_port": "0x137",
+   "v_rings": [
+    20,
+    21
+   ],
+   "v_cs": 14,
+   "floorplan_id": "io-2-4-0",
+   "band": 2,
+   "col": 4,
+   "u": 0
+  },
+  {
+   "idx": 28,
+   "top_die": 4,
+   "top_io": 4,
+   "h_port": "0x138",
+   "h_rings": [
+    0,
+    1
+   ],
+   "h_cs": 17,
+   "v_port": "0x139",
+   "v_rings": [
+    20,
+    21
+   ],
+   "v_cs": 19,
+   "floorplan_id": "io-2-4-1",
+   "band": 2,
+   "col": 4,
+   "u": 1
+  },
+  {
+   "idx": 29,
+   "top_die": 4,
+   "top_io": 5,
+   "h_port": "0x13a",
+   "h_rings": [
+    0,
+    1
+   ],
+   "h_cs": 9,
+   "v_port": "0x13b",
+   "v_rings": [
+    22,
+    23
+   ],
+   "v_cs": 19,
+   "floorplan_id": "io-2-5-1",
+   "band": 2,
+   "col": 5,
+   "u": 1
+  },
+  {
+   "idx": 30,
+   "top_die": 4,
+   "top_io": 6,
+   "h_port": "0x13c",
+   "h_rings": [
+    0,
+    1
+   ],
+   "h_cs": 14,
+   "v_port": "0x13d",
+   "v_rings": [
+    24,
+    25
+   ],
+   "v_cs": 19,
+   "floorplan_id": "io-2-6-1",
+   "band": 2,
+   "col": 6,
+   "u": 1
+  },
+  {
+   "idx": 31,
+   "top_die": 4,
+   "top_io": 7,
+   "h_port": "0x13e",
+   "h_rings": [
+    0,
+    1
+   ],
+   "h_cs": 12,
+   "v_port": "0x13f",
+   "v_rings": [
+    26,
+    27
+   ],
+   "v_cs": 21,
+   "floorplan_id": "io-2-7-1",
+   "band": 2,
+   "col": 7,
+   "u": 1
+  },
+  {
+   "idx": 32,
+   "top_die": 5,
+   "top_io": 0,
+   "h_port": "0x140",
+   "h_rings": [
+    6,
+    7
+   ],
+   "h_cs": 12,
+   "v_port": "0x141",
+   "v_rings": [
+    26,
+    27
+   ],
+   "v_cs": 9,
+   "floorplan_id": "io-1-7-0",
+   "band": 1,
+   "col": 7,
+   "u": 0
+  },
+  {
+   "idx": 33,
+   "top_die": 5,
+   "top_io": 1,
+   "h_port": "0x142",
+   "h_rings": [
+    6,
+    7
+   ],
+   "h_cs": 10,
+   "v_port": "0x143",
+   "v_rings": [
+    24,
+    25
+   ],
+   "v_cs": 8,
+   "floorplan_id": "io-1-6-0",
+   "band": 1,
+   "col": 6,
+   "u": 0
+  },
+  {
+   "idx": 34,
+   "top_die": 5,
+   "top_io": 2,
+   "h_port": "0x144",
+   "h_rings": [
+    6,
+    7
+   ],
+   "h_cs": 15,
+   "v_port": "0x145",
+   "v_rings": [
+    22,
+    23
+   ],
+   "v_cs": 8,
+   "floorplan_id": "io-1-5-0",
+   "band": 1,
+   "col": 5,
+   "u": 0
+  },
+  {
+   "idx": 35,
+   "top_die": 5,
+   "top_io": 3,
+   "h_port": "0x146",
+   "h_rings": [
+    6,
+    7
+   ],
+   "h_cs": 7,
+   "v_port": "0x147",
+   "v_rings": [
+    20,
+    21
+   ],
+   "v_cs": 8,
+   "floorplan_id": "io-1-4-0",
+   "band": 1,
+   "col": 4,
+   "u": 0
+  },
+  {
+   "idx": 36,
+   "top_die": 5,
+   "top_io": 4,
+   "h_port": "0x148",
+   "h_rings": [
+    4,
+    5
+   ],
+   "h_cs": 17,
+   "v_port": "0x149",
+   "v_rings": [
+    20,
+    21
+   ],
+   "v_cs": 24,
+   "floorplan_id": "io-1-4-1",
+   "band": 1,
+   "col": 4,
+   "u": 1
+  },
+  {
+   "idx": 37,
+   "top_die": 5,
+   "top_io": 5,
+   "h_port": "0x14a",
+   "h_rings": [
+    4,
+    5
+   ],
+   "h_cs": 9,
+   "v_port": "0x14b",
+   "v_rings": [
+    22,
+    23
+   ],
+   "v_cs": 24,
+   "floorplan_id": "io-1-5-1",
+   "band": 1,
+   "col": 5,
+   "u": 1
+  },
+  {
+   "idx": 38,
+   "top_die": 5,
+   "top_io": 6,
+   "h_port": "0x14c",
+   "h_rings": [
+    4,
+    5
+   ],
+   "h_cs": 14,
+   "v_port": "0x14d",
+   "v_rings": [
+    24,
+    25
+   ],
+   "v_cs": 24,
+   "floorplan_id": "io-1-6-1",
+   "band": 1,
+   "col": 6,
+   "u": 1
+  },
+  {
+   "idx": 39,
+   "top_die": 5,
+   "top_io": 7,
+   "h_port": "0x14e",
+   "h_rings": [
+    4,
+    5
+   ],
+   "h_cs": 12,
+   "v_port": "0x14f",
+   "v_rings": [
+    26,
+    27
+   ],
+   "v_cs": 27,
+   "floorplan_id": "io-1-7-1",
+   "band": 1,
+   "col": 7,
+   "u": 1
+  },
+  {
+   "idx": 40,
+   "top_die": 6,
+   "top_io": 0,
+   "h_port": "0x150",
+   "h_rings": [
+    10,
+    11
+   ],
+   "h_cs": 13,
+   "v_port": "0x151",
+   "v_rings": [
+    26,
+    27
+   ],
+   "v_cs": 3,
+   "floorplan_id": "io-0-7-0",
+   "band": 0,
+   "col": 7,
+   "u": 0
+  },
+  {
+   "idx": 41,
+   "top_die": 6,
+   "top_io": 1,
+   "h_port": "0x152",
+   "h_rings": [
+    10,
+    11
+   ],
+   "h_cs": 11,
+   "v_port": "0x153",
+   "v_rings": [
+    24,
+    25
+   ],
+   "v_cs": 3,
+   "floorplan_id": "io-0-6-0",
+   "band": 0,
+   "col": 6,
+   "u": 0
+  },
+  {
+   "idx": 42,
+   "top_die": 6,
+   "top_io": 2,
+   "h_port": "0x154",
+   "h_rings": [
+    10,
+    11
+   ],
+   "h_cs": 16,
+   "v_port": "0x155",
+   "v_rings": [
+    22,
+    23
+   ],
+   "v_cs": 3,
+   "floorplan_id": "io-0-5-0",
+   "band": 0,
+   "col": 5,
+   "u": 0
+  },
+  {
+   "idx": 43,
+   "top_die": 6,
+   "top_io": 3,
+   "h_port": "0x156",
+   "h_rings": [
+    10,
+    11
+   ],
+   "h_cs": 8,
+   "v_port": "0x157",
+   "v_rings": [
+    20,
+    21
+   ],
+   "v_cs": 3,
+   "floorplan_id": "io-0-4-0",
+   "band": 0,
+   "col": 4,
+   "u": 0
+  },
+  {
+   "idx": 44,
+   "top_die": 6,
+   "top_io": 4,
+   "h_port": "0x158",
+   "h_rings": [
+    8,
+    9
+   ],
+   "h_cs": 16,
+   "v_port": "0x159",
+   "v_rings": [
+    20,
+    21
+   ],
+   "v_cs": 30,
+   "floorplan_id": "io-0-4-1",
+   "band": 0,
+   "col": 4,
+   "u": 1
+  },
+  {
+   "idx": 45,
+   "top_die": 6,
+   "top_io": 5,
+   "h_port": "0x15a",
+   "h_rings": [
+    8,
+    9
+   ],
+   "h_cs": 8,
+   "v_port": "0x15b",
+   "v_rings": [
+    22,
+    23
+   ],
+   "v_cs": 30,
+   "floorplan_id": "io-0-5-1",
+   "band": 0,
+   "col": 5,
+   "u": 1
+  },
+  {
+   "idx": 46,
+   "top_die": 6,
+   "top_io": 6,
+   "h_port": "0x15c",
+   "h_rings": [
+    8,
+    9
+   ],
+   "h_cs": 13,
+   "v_port": "0x15d",
+   "v_rings": [
+    24,
+    25
+   ],
+   "v_cs": 30,
+   "floorplan_id": "io-0-6-1",
+   "band": 0,
+   "col": 6,
+   "u": 1
+  },
+  {
+   "idx": 47,
+   "top_die": 6,
+   "top_io": 7,
+   "h_port": "0x15e",
+   "h_rings": [
+    8,
+    9
+   ],
+   "h_cs": 11,
+   "v_port": "0x15f",
+   "v_rings": [
+    26,
+    27
+   ],
+   "v_cs": 34,
+   "floorplan_id": "io-0-7-1",
+   "band": 0,
+   "col": 7,
+   "u": 1
+  }
+ ],
  "provenance": {
   "real": [
    "docs/bottom_manyring.csv: ring count, Hring_cnt, ConnectPoint (RBRG ends, cc/cw), ConnectDev (ports, ring/CS/side)",
@@ -5796,13 +6815,14 @@
   ],
   "cross_checked": [
    "3DIO port = 0x100+2*idx (+1 = V side), inferred: all 432 V-side selections in daw.cfg lie on the requester's VRing pair",
-   "noc_setup.md 4.2 CS counts match Network_parameter*.csv on all 28 rings"
+   "noc_setup.md 4.2 CS counts match Network_parameter*.csv on all 28 rings",
+   "3DIO idx <-> dv200-overall-floorplan.svg 48 io-blocks: H pair/V pair/left-right/upper-lower all consistent (mapping inferred: floorplan has no port ids)"
   ],
   "not_evidence": [
    "out/*/config/parameter_AI_bottom/ring_cfg/Network_parameter*.csv: written by tests/soc_sim/gen_config.py with 'Topology FullRing' hard-coded and inferred link latencies"
   ],
   "inferred_schematic": [
-   "folded-loop geometry and lane split",
+   "twin-ring nesting (plane A outer / plane B inner), racetrack folding and lane split",
    "H row / V column order",
    "D2D at closed end (supported by generateVringDetourRouter using H8-H11 'closest to the D2D_SLLC')",
    "not a physical floorplan"
