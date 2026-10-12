@@ -1,0 +1,3087 @@
+====================================================================
+NETWORK PARAMETER - CONDENSED SINGLE FILE (v1)
+====================================================================
+
+本文件把 84 个 ring 配置参数文件压缩为单个自描述文本文件，另一个 AI agent
+可以仅凭本文件把 84 个文件逐字节无损恢复。
+This file packs the 84 ring-configuration parameter files into one
+self-describing text file. Another AI agent can restore the original
+84 files from it BYTE-FOR-BYTE (verified by a full byte-compare).
+
+Source directory: TOP/top_Davinci/export_dv200_12top_2bot/parameter_AI_bottom/ring_cfg/
+Covered files    : 84 = 28 rings x 3 variants per ring:
+                      Network_parameter<N>.csv        (base)
+                      Network_parameter<N>.csv_Req
+                      Network_parameter<N>.csv_Snp
+Excluded by design: Network_parameter_common.csv (not part of the 84).
+
+Every original file has the same skeleton:
+    8 header lines (WARNING / CS_NUM / Node_list / Topology),
+    CS_NUM Link lines forming a closed ring (node i -> node (i+1)%%N),
+    an optional tail comment block (rings 12-19 only).
+The three variants of a ring share the header and the tail; only the
+two latency numbers at the end of each Link line differ.
+
+--------------------------------------------------------------------
+HOW TO RESTORE (for an AI agent)
+--------------------------------------------------------------------
+1. Create an output directory (e.g. ring_cfg/restored/).
+2. The DATA section below is a list of blocks. Each block is one line
+   "[BLOCK <count>]" followed by exactly <count> content lines:
+       [HEADER <n>]  ->  file header lines (always 8 lines)
+       [BASE   <n>]  ->  Link lines of Network_parameter<N>.csv
+       [REQ    <n>]  ->  Link lines of Network_parameter<N>.csv_Req
+       [SNP    <n>]  ->  Link lines of Network_parameter<N>.csv_Snp
+       [TAIL   <n>]  ->  trailing comment lines (0 if the ring has none)
+   Blocks are grouped under "[RING <N>]" headers; parse only the lines
+   between "[BEGIN DATA]" and "[END DATA]".
+3. CRITICAL: blank lines inside a block ARE significant and are part of
+   the original bytes - keep every one of them. Never trim trailing
+   spaces from any line (e.g. the Special_Routing line ends with a
+   space after the closing parenthesis). Copy lines verbatim.
+4. Assemble one file from the three blocks of a ring as
+       bytes = "\n".join(HEADER + variant_BASE/REQ/SNP + TAIL) + "\n"
+   i.e. join the lines with a single newline and terminate the file
+   with exactly one newline (no blank line at the end).
+5. Write the three files of ring N with exactly these names:
+       Network_parameter<N>.csv
+       Network_parameter<N>.csv_Req
+       Network_parameter<N>.csv_Snp
+6. Sanity checks after restoring (all must hold):
+   - every restored file ends with a single newline,
+   - every restored file has CS_NUM Link lines (see RING SUMMARY),
+   - header and tail are identical across the 3 variants of a ring,
+   - all Link lines use the pattern "Link (CS s 1) (CS d 0) l1 l2" with
+     d == (s+1) %% CS_NUM (closed ring, last link targets CS 0).
+
+--------------------------------------------------------------------
+RING SUMMARY
+--------------------------------------------------------------------
+  ring | cs_num | tail_class | snp==req (bytes)
+  -----+--------+------------+-----------------
+     0 |     25 |          A | yes
+     1 |     25 |          A | yes
+     2 |     24 |          A | yes
+     3 |     24 |          A | yes
+     4 |     25 |          A | yes
+     5 |     25 |          A | yes
+     6 |     24 |          A | yes
+     7 |     24 |          A | yes
+     8 |     24 |          A | yes
+     9 |     24 |          A | yes
+    10 |     25 |          A | yes
+    11 |     25 |          A | yes
+    12 |     37 |          B | yes
+    13 |     37 |          B | yes
+    14 |     33 |          C | yes
+    15 |     33 |          C | yes
+    16 |     33 |          C | yes
+    17 |     33 |          C | yes
+    18 |     33 |          C | yes
+    19 |     33 |          C | yes
+    20 |     33 |          A | yes
+    21 |     33 |          A | yes
+    22 |     33 |          A | yes
+    23 |     33 |          A | yes
+    24 |     33 |          A | yes
+    25 |     33 |          A | yes
+    26 |     38 |          A | yes
+    27 |     38 |          A | yes
+
+tail_class: A = no tail;  B = 3 blank lines + #Special_Routing (rings 12-13);
+            C = 2 blank lines + #Special_Routing (rings 14-19).
+
+--------------------------------------------------------------------
+DATA
+--------------------------------------------------------------------
+[BEGIN DATA]
+[RING 0]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 25
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+
+Topology FullRing
+
+[BASE 25]
+Link (CS 0  1) (CS 1  0) 3 6
+Link (CS 1  1) (CS 2  0) 4 7
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 6
+Link (CS 4  1) (CS 5  0) 3 7
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 3 6
+Link (CS 7  1) (CS 8  0) 3 6
+Link (CS 8  1) (CS 9  0) 3 7
+Link (CS 9  1) (CS 10 0) 3 6
+Link (CS 10 1) (CS 11 0) 3 6
+Link (CS 11 1) (CS 12 0) 4 7
+Link (CS 12 1) (CS 13 0) 3 50
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 4 7
+Link (CS 15 1) (CS 16 0) 3 6
+Link (CS 16 1) (CS 17 0) 3 6
+Link (CS 17 1) (CS 18 0) 4 7
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 3 6
+Link (CS 20 1) (CS 21 0) 4 7
+Link (CS 21 1) (CS 22 0) 3 6
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 3 7
+Link (CS 24 1) (CS 0  0) 3 50
+[REQ 25]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 2 5
+Link (CS 7  1) (CS 8  0) 2 4
+Link (CS 8  1) (CS 9  0) 2 3
+Link (CS 9  1) (CS 10 0) 2 5
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 2 3
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 3 5
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 5
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 4
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 3 5
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 0  0) 2 50
+[SNP 25]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 2 5
+Link (CS 7  1) (CS 8  0) 2 4
+Link (CS 8  1) (CS 9  0) 2 3
+Link (CS 9  1) (CS 10 0) 2 5
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 2 3
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 3 5
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 5
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 4
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 3 5
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 1]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 25
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+
+Topology FullRing
+
+[BASE 25]
+Link (CS 0  1) (CS 1  0) 3 6
+Link (CS 1  1) (CS 2  0) 4 7
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 6
+Link (CS 4  1) (CS 5  0) 3 7
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 3 6
+Link (CS 7  1) (CS 8  0) 3 6
+Link (CS 8  1) (CS 9  0) 3 7
+Link (CS 9  1) (CS 10 0) 3 6
+Link (CS 10 1) (CS 11 0) 3 6
+Link (CS 11 1) (CS 12 0) 4 7
+Link (CS 12 1) (CS 13 0) 3 50
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 4 7
+Link (CS 15 1) (CS 16 0) 3 6
+Link (CS 16 1) (CS 17 0) 3 6
+Link (CS 17 1) (CS 18 0) 4 7
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 3 6
+Link (CS 20 1) (CS 21 0) 4 7
+Link (CS 21 1) (CS 22 0) 3 6
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 3 7
+Link (CS 24 1) (CS 0  0) 3 50
+[REQ 25]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 2 5
+Link (CS 7  1) (CS 8  0) 2 4
+Link (CS 8  1) (CS 9  0) 2 3
+Link (CS 9  1) (CS 10 0) 2 5
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 2 3
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 3 5
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 5
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 4
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 3 5
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 0  0) 2 50
+[SNP 25]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 2 5
+Link (CS 7  1) (CS 8  0) 2 4
+Link (CS 8  1) (CS 9  0) 2 3
+Link (CS 9  1) (CS 10 0) 2 5
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 2 3
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 3 5
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 5
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 4
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 3 5
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 2]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 24
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23
+
+Topology FullRing
+
+[BASE 24]
+Link (CS 0  1) (CS 1  0) 4 7
+Link (CS 1  1) (CS 2  0) 3 6
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 7
+Link (CS 4  1) (CS 5  0) 3 6
+Link (CS 5  1) (CS 6  0) 5 9
+Link (CS 6  1) (CS 7  0) 3 7
+Link (CS 7  1) (CS 8  0) 3 6
+Link (CS 8  1) (CS 9  0) 3 6
+Link (CS 9  1) (CS 10 0) 4 7
+Link (CS 10 1) (CS 11 0) 3 6
+Link (CS 11 1) (CS 12 0) 3 50
+Link (CS 12 1) (CS 13 0) 4 7
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 3 6
+Link (CS 15 1) (CS 16 0) 4 7
+Link (CS 16 1) (CS 17 0) 3 6
+Link (CS 17 1) (CS 18 0) 4 9
+Link (CS 18 1) (CS 19 0) 4 7
+Link (CS 19 1) (CS 20 0) 3 6
+Link (CS 20 1) (CS 21 0) 3 6
+Link (CS 21 1) (CS 22 0) 3 7
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 0  0) 3 50
+[REQ 24]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 1 3
+Link (CS 7  1) (CS 8  0) 3 5
+Link (CS 8  1) (CS 9  0) 2 4
+Link (CS 9  1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 3 5
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 2 5
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 2 3
+Link (CS 22 1) (CS 23 0) 2 5
+Link (CS 23 1) (CS 0  0) 2 50
+[SNP 24]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 1 3
+Link (CS 7  1) (CS 8  0) 3 5
+Link (CS 8  1) (CS 9  0) 2 4
+Link (CS 9  1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 3 5
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 2 5
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 2 3
+Link (CS 22 1) (CS 23 0) 2 5
+Link (CS 23 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 3]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 24
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23
+
+Topology FullRing
+
+[BASE 24]
+Link (CS 0  1) (CS 1  0) 4 7
+Link (CS 1  1) (CS 2  0) 3 6
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 7
+Link (CS 4  1) (CS 5  0) 3 6
+Link (CS 5  1) (CS 6  0) 5 9
+Link (CS 6  1) (CS 7  0) 3 7
+Link (CS 7  1) (CS 8  0) 3 6
+Link (CS 8  1) (CS 9  0) 3 6
+Link (CS 9  1) (CS 10 0) 4 7
+Link (CS 10 1) (CS 11 0) 3 6
+Link (CS 11 1) (CS 12 0) 3 50
+Link (CS 12 1) (CS 13 0) 4 7
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 3 6
+Link (CS 15 1) (CS 16 0) 4 7
+Link (CS 16 1) (CS 17 0) 3 6
+Link (CS 17 1) (CS 18 0) 4 9
+Link (CS 18 1) (CS 19 0) 4 7
+Link (CS 19 1) (CS 20 0) 3 6
+Link (CS 20 1) (CS 21 0) 3 6
+Link (CS 21 1) (CS 22 0) 3 7
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 0  0) 3 50
+[REQ 24]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 1 3
+Link (CS 7  1) (CS 8  0) 3 5
+Link (CS 8  1) (CS 9  0) 2 4
+Link (CS 9  1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 3 5
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 2 5
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 2 3
+Link (CS 22 1) (CS 23 0) 2 5
+Link (CS 23 1) (CS 0  0) 2 50
+[SNP 24]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 1 3
+Link (CS 7  1) (CS 8  0) 3 5
+Link (CS 8  1) (CS 9  0) 2 4
+Link (CS 9  1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 3 5
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 2 5
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 2 3
+Link (CS 22 1) (CS 23 0) 2 5
+Link (CS 23 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 4]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 25
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+
+Topology FullRing
+
+[BASE 25]
+Link (CS 0  1) (CS 1  0) 3 6
+Link (CS 1  1) (CS 2  0) 4 7
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 6
+Link (CS 4  1) (CS 5  0) 3 7
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 3 6
+Link (CS 7  1) (CS 8  0) 3 6
+Link (CS 8  1) (CS 9  0) 3 7
+Link (CS 9  1) (CS 10 0) 3 6
+Link (CS 10 1) (CS 11 0) 3 6
+Link (CS 11 1) (CS 12 0) 4 7
+Link (CS 12 1) (CS 13 0) 3 50
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 4 7
+Link (CS 15 1) (CS 16 0) 3 6
+Link (CS 16 1) (CS 17 0) 3 6
+Link (CS 17 1) (CS 18 0) 4 7
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 3 6
+Link (CS 20 1) (CS 21 0) 4 7
+Link (CS 21 1) (CS 22 0) 3 6
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 3 7
+Link (CS 24 1) (CS 0  0) 3 50
+[REQ 25]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 2 5
+Link (CS 7  1) (CS 8  0) 2 4
+Link (CS 8  1) (CS 9  0) 2 3
+Link (CS 9  1) (CS 10 0) 2 5
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 2 3
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 3 5
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 5
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 4
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 3 5
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 0  0) 2 50
+[SNP 25]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 2 5
+Link (CS 7  1) (CS 8  0) 2 4
+Link (CS 8  1) (CS 9  0) 2 3
+Link (CS 9  1) (CS 10 0) 2 5
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 2 3
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 3 5
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 5
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 4
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 3 5
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 5]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 25
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+
+Topology FullRing
+
+[BASE 25]
+Link (CS 0  1) (CS 1  0) 3 6
+Link (CS 1  1) (CS 2  0) 4 7
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 6
+Link (CS 4  1) (CS 5  0) 3 7
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 3 6
+Link (CS 7  1) (CS 8  0) 3 6
+Link (CS 8  1) (CS 9  0) 3 7
+Link (CS 9  1) (CS 10 0) 3 6
+Link (CS 10 1) (CS 11 0) 3 6
+Link (CS 11 1) (CS 12 0) 4 7
+Link (CS 12 1) (CS 13 0) 3 50
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 4 7
+Link (CS 15 1) (CS 16 0) 3 6
+Link (CS 16 1) (CS 17 0) 3 6
+Link (CS 17 1) (CS 18 0) 4 7
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 3 6
+Link (CS 20 1) (CS 21 0) 4 7
+Link (CS 21 1) (CS 22 0) 3 6
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 3 7
+Link (CS 24 1) (CS 0  0) 3 50
+[REQ 25]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 2 5
+Link (CS 7  1) (CS 8  0) 2 4
+Link (CS 8  1) (CS 9  0) 2 3
+Link (CS 9  1) (CS 10 0) 2 5
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 2 3
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 3 5
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 5
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 4
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 3 5
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 0  0) 2 50
+[SNP 25]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 2 3
+Link (CS 6  1) (CS 7  0) 2 5
+Link (CS 7  1) (CS 8  0) 2 4
+Link (CS 8  1) (CS 9  0) 2 3
+Link (CS 9  1) (CS 10 0) 2 5
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 2 3
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 3 5
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 5
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 4
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 3 5
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 6]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 24
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23
+
+Topology FullRing
+
+[BASE 24]
+Link (CS 0  1) (CS 1  0) 4 7
+Link (CS 1  1) (CS 2  0) 3 6
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 7
+Link (CS 4  1) (CS 5  0) 3 6
+Link (CS 5  1) (CS 6  0) 5 9
+Link (CS 6  1) (CS 7  0) 3 7
+Link (CS 7  1) (CS 8  0) 3 6
+Link (CS 8  1) (CS 9  0) 3 6
+Link (CS 9  1) (CS 10 0) 4 7
+Link (CS 10 1) (CS 11 0) 3 6
+Link (CS 11 1) (CS 12 0) 3 50
+Link (CS 12 1) (CS 13 0) 4 7
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 3 6
+Link (CS 15 1) (CS 16 0) 4 7
+Link (CS 16 1) (CS 17 0) 3 6
+Link (CS 17 1) (CS 18 0) 4 9
+Link (CS 18 1) (CS 19 0) 4 7
+Link (CS 19 1) (CS 20 0) 3 6
+Link (CS 20 1) (CS 21 0) 3 6
+Link (CS 21 1) (CS 22 0) 3 7
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 0  0) 3 50
+[REQ 24]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 1 3
+Link (CS 7  1) (CS 8  0) 3 5
+Link (CS 8  1) (CS 9  0) 2 4
+Link (CS 9  1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 3 5
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 2 5
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 2 3
+Link (CS 22 1) (CS 23 0) 2 5
+Link (CS 23 1) (CS 0  0) 2 50
+[SNP 24]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 1 3
+Link (CS 7  1) (CS 8  0) 3 5
+Link (CS 8  1) (CS 9  0) 2 4
+Link (CS 9  1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 3 5
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 2 5
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 2 3
+Link (CS 22 1) (CS 23 0) 2 5
+Link (CS 23 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 7]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 24
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23
+
+Topology FullRing
+
+[BASE 24]
+Link (CS 0  1) (CS 1  0) 4 7
+Link (CS 1  1) (CS 2  0) 3 6
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 7
+Link (CS 4  1) (CS 5  0) 3 6
+Link (CS 5  1) (CS 6  0) 5 9
+Link (CS 6  1) (CS 7  0) 3 7
+Link (CS 7  1) (CS 8  0) 3 6
+Link (CS 8  1) (CS 9  0) 3 6
+Link (CS 9  1) (CS 10 0) 4 7
+Link (CS 10 1) (CS 11 0) 3 6
+Link (CS 11 1) (CS 12 0) 3 50
+Link (CS 12 1) (CS 13 0) 4 7
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 3 6
+Link (CS 15 1) (CS 16 0) 4 7
+Link (CS 16 1) (CS 17 0) 3 6
+Link (CS 17 1) (CS 18 0) 4 9
+Link (CS 18 1) (CS 19 0) 4 7
+Link (CS 19 1) (CS 20 0) 3 6
+Link (CS 20 1) (CS 21 0) 3 6
+Link (CS 21 1) (CS 22 0) 3 7
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 0  0) 3 50
+[REQ 24]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 1 3
+Link (CS 7  1) (CS 8  0) 3 5
+Link (CS 8  1) (CS 9  0) 2 4
+Link (CS 9  1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 3 5
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 2 5
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 2 3
+Link (CS 22 1) (CS 23 0) 2 5
+Link (CS 23 1) (CS 0  0) 2 50
+[SNP 24]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 1 3
+Link (CS 7  1) (CS 8  0) 3 5
+Link (CS 8  1) (CS 9  0) 2 4
+Link (CS 9  1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 3 5
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 2 5
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 2 3
+Link (CS 22 1) (CS 23 0) 2 5
+Link (CS 23 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 8]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 24
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23
+
+Topology FullRing
+
+[BASE 24]
+Link (CS 0  1) (CS 1  0) 3 6
+Link (CS 1  1) (CS 2  0) 4 7
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 6
+Link (CS 4  1) (CS 5  0) 3 7
+Link (CS 5  1) (CS 6  0) 5 9
+Link (CS 6  1) (CS 7  0) 3 6
+Link (CS 7  1) (CS 8  0) 3 7
+Link (CS 8  1) (CS 9  0) 3 6
+Link (CS 9  1) (CS 10 0) 3 6
+Link (CS 10 1) (CS 11 0) 4 7
+Link (CS 11 1) (CS 12 0) 3 50
+Link (CS 12 1) (CS 13 0) 3 6
+Link (CS 13 1) (CS 14 0) 4 7
+Link (CS 14 1) (CS 15 0) 3 6
+Link (CS 15 1) (CS 16 0) 3 6
+Link (CS 16 1) (CS 17 0) 4 7
+Link (CS 17 1) (CS 18 0) 4 9
+Link (CS 18 1) (CS 19 0) 3 6
+Link (CS 19 1) (CS 20 0) 4 7
+Link (CS 20 1) (CS 21 0) 3 6
+Link (CS 21 1) (CS 22 0) 3 6
+Link (CS 22 1) (CS 23 0) 3 7
+Link (CS 23 1) (CS 0  0) 3 50
+[REQ 24]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 2 4
+Link (CS 7  1) (CS 8  0) 2 3
+Link (CS 8  1) (CS 9  0) 2 5
+Link (CS 9  1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 2 3
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 5
+Link (CS 13 1) (CS 14 0) 2 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 2 5
+Link (CS 16 1) (CS 17 0) 2 3
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 5
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 2 3
+Link (CS 23 1) (CS 0  0) 2 50
+[SNP 24]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 2 4
+Link (CS 7  1) (CS 8  0) 2 3
+Link (CS 8  1) (CS 9  0) 2 5
+Link (CS 9  1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 2 3
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 5
+Link (CS 13 1) (CS 14 0) 2 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 2 5
+Link (CS 16 1) (CS 17 0) 2 3
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 5
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 2 3
+Link (CS 23 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 9]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 24
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23
+
+Topology FullRing
+
+[BASE 24]
+Link (CS 0  1) (CS 1  0) 3 6
+Link (CS 1  1) (CS 2  0) 4 7
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 6
+Link (CS 4  1) (CS 5  0) 3 7
+Link (CS 5  1) (CS 6  0) 5 9
+Link (CS 6  1) (CS 7  0) 3 6
+Link (CS 7  1) (CS 8  0) 3 7
+Link (CS 8  1) (CS 9  0) 3 6
+Link (CS 9  1) (CS 10 0) 3 6
+Link (CS 10 1) (CS 11 0) 4 7
+Link (CS 11 1) (CS 12 0) 3 50
+Link (CS 12 1) (CS 13 0) 3 6
+Link (CS 13 1) (CS 14 0) 4 7
+Link (CS 14 1) (CS 15 0) 3 6
+Link (CS 15 1) (CS 16 0) 3 6
+Link (CS 16 1) (CS 17 0) 4 7
+Link (CS 17 1) (CS 18 0) 4 9
+Link (CS 18 1) (CS 19 0) 3 6
+Link (CS 19 1) (CS 20 0) 4 7
+Link (CS 20 1) (CS 21 0) 3 6
+Link (CS 21 1) (CS 22 0) 3 6
+Link (CS 22 1) (CS 23 0) 3 7
+Link (CS 23 1) (CS 0  0) 3 50
+[REQ 24]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 2 4
+Link (CS 7  1) (CS 8  0) 2 3
+Link (CS 8  1) (CS 9  0) 2 5
+Link (CS 9  1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 2 3
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 5
+Link (CS 13 1) (CS 14 0) 2 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 2 5
+Link (CS 16 1) (CS 17 0) 2 3
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 5
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 2 3
+Link (CS 23 1) (CS 0  0) 2 50
+[SNP 24]
+Link (CS 0  1) (CS 1  0) 3 5
+Link (CS 1  1) (CS 2  0) 1 3
+Link (CS 2  1) (CS 3  0) 2 4
+Link (CS 3  1) (CS 4  0) 3 5
+Link (CS 4  1) (CS 5  0) 1 3
+Link (CS 5  1) (CS 6  0) 4 8
+Link (CS 6  1) (CS 7  0) 2 4
+Link (CS 7  1) (CS 8  0) 2 3
+Link (CS 8  1) (CS 9  0) 2 5
+Link (CS 9  1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 2 3
+Link (CS 11 1) (CS 12 0) 2 50
+Link (CS 12 1) (CS 13 0) 2 5
+Link (CS 13 1) (CS 14 0) 2 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 2 5
+Link (CS 16 1) (CS 17 0) 2 3
+Link (CS 17 1) (CS 18 0) 4 8
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 5
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 2 3
+Link (CS 23 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 10]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 25
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+
+Topology FullRing
+
+[BASE 25]
+Link (CS 0  1) (CS 1  0) 4 7
+Link (CS 1  1) (CS 2  0) 3 6
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 7
+Link (CS 4  1) (CS 5  0) 3 6
+Link (CS 5  1) (CS 6  0) 3 6
+Link (CS 6  1) (CS 7  0) 2 3
+Link (CS 7  1) (CS 8  0) 3 7
+Link (CS 8  1) (CS 9  0) 3 6
+Link (CS 9  1) (CS 10 0) 3 6
+Link (CS 10 1) (CS 11 0) 4 7
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 3 50
+Link (CS 13 1) (CS 14 0) 4 7
+Link (CS 14 1) (CS 15 0) 3 6
+Link (CS 15 1) (CS 16 0) 3 6
+Link (CS 16 1) (CS 17 0) 4 7
+Link (CS 17 1) (CS 18 0) 3 6
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 4 7
+Link (CS 20 1) (CS 21 0) 3 6
+Link (CS 21 1) (CS 22 0) 3 6
+Link (CS 22 1) (CS 23 0) 3 7
+Link (CS 23 1) (CS 24 0) 3 6
+Link (CS 24 1) (CS 0  0) 3 50
+[REQ 25]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 2 5
+Link (CS 6  1) (CS 7  0) 2 3
+Link (CS 7  1) (CS 8  0) 1 3
+Link (CS 8  1) (CS 9  0) 3 5
+Link (CS 9  1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 1 3
+Link (CS 11 1) (CS 12 0) 3 5
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 2 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 3 5
+Link (CS 16 1) (CS 17 0) 1 3
+Link (CS 17 1) (CS 18 0) 2 4
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 5
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 2 3
+Link (CS 23 1) (CS 24 0) 2 5
+Link (CS 24 1) (CS 0  0) 2 50
+[SNP 25]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 2 5
+Link (CS 6  1) (CS 7  0) 2 3
+Link (CS 7  1) (CS 8  0) 1 3
+Link (CS 8  1) (CS 9  0) 3 5
+Link (CS 9  1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 1 3
+Link (CS 11 1) (CS 12 0) 3 5
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 2 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 3 5
+Link (CS 16 1) (CS 17 0) 1 3
+Link (CS 17 1) (CS 18 0) 2 4
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 5
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 2 3
+Link (CS 23 1) (CS 24 0) 2 5
+Link (CS 24 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 11]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 25
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+
+Topology FullRing
+
+[BASE 25]
+Link (CS 0  1) (CS 1  0) 4 7
+Link (CS 1  1) (CS 2  0) 3 6
+Link (CS 2  1) (CS 3  0) 3 6
+Link (CS 3  1) (CS 4  0) 3 7
+Link (CS 4  1) (CS 5  0) 3 6
+Link (CS 5  1) (CS 6  0) 3 6
+Link (CS 6  1) (CS 7  0) 2 3
+Link (CS 7  1) (CS 8  0) 3 7
+Link (CS 8  1) (CS 9  0) 3 6
+Link (CS 9  1) (CS 10 0) 3 6
+Link (CS 10 1) (CS 11 0) 4 7
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 3 50
+Link (CS 13 1) (CS 14 0) 4 7
+Link (CS 14 1) (CS 15 0) 3 6
+Link (CS 15 1) (CS 16 0) 3 6
+Link (CS 16 1) (CS 17 0) 4 7
+Link (CS 17 1) (CS 18 0) 3 6
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 4 7
+Link (CS 20 1) (CS 21 0) 3 6
+Link (CS 21 1) (CS 22 0) 3 6
+Link (CS 22 1) (CS 23 0) 3 7
+Link (CS 23 1) (CS 24 0) 3 6
+Link (CS 24 1) (CS 0  0) 3 50
+[REQ 25]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 2 5
+Link (CS 6  1) (CS 7  0) 2 3
+Link (CS 7  1) (CS 8  0) 1 3
+Link (CS 8  1) (CS 9  0) 3 5
+Link (CS 9  1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 1 3
+Link (CS 11 1) (CS 12 0) 3 5
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 2 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 3 5
+Link (CS 16 1) (CS 17 0) 1 3
+Link (CS 17 1) (CS 18 0) 2 4
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 5
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 2 3
+Link (CS 23 1) (CS 24 0) 2 5
+Link (CS 24 1) (CS 0  0) 2 50
+[SNP 25]
+Link (CS 0  1) (CS 1  0) 2 3
+Link (CS 1  1) (CS 2  0) 2 4
+Link (CS 2  1) (CS 3  0) 2 5
+Link (CS 3  1) (CS 4  0) 2 3
+Link (CS 4  1) (CS 5  0) 2 4
+Link (CS 5  1) (CS 6  0) 2 5
+Link (CS 6  1) (CS 7  0) 2 3
+Link (CS 7  1) (CS 8  0) 1 3
+Link (CS 8  1) (CS 9  0) 3 5
+Link (CS 9  1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 1 3
+Link (CS 11 1) (CS 12 0) 3 5
+Link (CS 12 1) (CS 13 0) 2 50
+Link (CS 13 1) (CS 14 0) 2 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 3 5
+Link (CS 16 1) (CS 17 0) 1 3
+Link (CS 17 1) (CS 18 0) 2 4
+Link (CS 18 1) (CS 19 0) 4 8
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 5
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 2 3
+Link (CS 23 1) (CS 24 0) 2 5
+Link (CS 24 1) (CS 0  0) 2 50
+[TAIL 0]
+[RING 12]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 37
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36
+
+Topology FullRing
+
+[BASE 37]
+Link (CS 0 1) (CS 1 0) 5 10
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 2 4
+Link (CS 3 1) (CS 4 0) 5 11
+Link (CS 4 1) (CS 5 0) 2 4
+Link (CS 5 1) (CS 6 0) 3 6
+Link (CS 6 1) (CS 7 0) 3 5
+Link (CS 7 1) (CS 8 0) 3 7
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 7 13
+Link (CS 11 1) (CS 12 0) 4 8
+Link (CS 12 1) (CS 13 0) 2 5
+Link (CS 13 1) (CS 14 0) 4 7
+Link (CS 14 1) (CS 15 0) 1 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 5 11
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 5 11
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 3 6
+Link (CS 24 1) (CS 25 0) 3 5
+Link (CS 25 1) (CS 26 0) 3 7
+Link (CS 26 1) (CS 27 0) 2 3
+Link (CS 27 1) (CS 28 0) 2 4
+Link (CS 28 1) (CS 29 0) 6 13
+Link (CS 29 1) (CS 30 0) 4 8
+Link (CS 30 1) (CS 31 0) 3 5
+Link (CS 31 1) (CS 32 0) 3 7
+Link (CS 32 1) (CS 33 0) 2 3
+Link (CS 33 1) (CS 34 0) 2 4
+Link (CS 34 1) (CS 35 0) 2 4
+Link (CS 35 1) (CS 36 0) 1 3
+Link (CS 36 1) (CS 0 0) 1  5
+[REQ 37]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 5 9
+Link (CS 4 1) (CS 5 0) 2 4
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 2 4
+Link (CS 7 1) (CS 8 0) 3 6
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 6 11
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 4
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 1 2
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 1 3
+Link (CS 20 1) (CS 21 0) 2 3
+Link (CS 21 1) (CS 22 0) 4 9
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 2 4
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 3 6
+Link (CS 26 1) (CS 27 0) 2 3
+Link (CS 27 1) (CS 28 0) 1 3
+Link (CS 28 1) (CS 29 0) 6 11
+Link (CS 29 1) (CS 30 0) 3 6
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 3 6
+Link (CS 32 1) (CS 33 0) 1 3
+Link (CS 33 1) (CS 34 0) 2 3
+Link (CS 34 1) (CS 35 0) 2 4
+Link (CS 35 1) (CS 36 0) 1 2
+Link (CS 36 1) (CS 0 0) 1  5
+[SNP 37]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 5 9
+Link (CS 4 1) (CS 5 0) 2 4
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 2 4
+Link (CS 7 1) (CS 8 0) 3 6
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 6 11
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 4
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 1 2
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 1 3
+Link (CS 20 1) (CS 21 0) 2 3
+Link (CS 21 1) (CS 22 0) 4 9
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 2 4
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 3 6
+Link (CS 26 1) (CS 27 0) 2 3
+Link (CS 27 1) (CS 28 0) 1 3
+Link (CS 28 1) (CS 29 0) 6 11
+Link (CS 29 1) (CS 30 0) 3 6
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 3 6
+Link (CS 32 1) (CS 33 0) 1 3
+Link (CS 33 1) (CS 34 0) 2 3
+Link (CS 34 1) (CS 35 0) 2 4
+Link (CS 35 1) (CS 36 0) 1 2
+Link (CS 36 1) (CS 0 0) 1  5
+[TAIL 10]
+
+
+
+#Special_Routing  (CS 3 25 0) 
+
+
+#Change_Ring_Slot 
+#Change_Ring_Pa_Slot 
+#Change_Ring_Sllc_Slot 
+#Change_Ring_Slot_For_Me
+[RING 13]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 37
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36
+
+Topology FullRing
+
+[BASE 37]
+Link (CS 0 1) (CS 1 0) 5 10
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 2 4
+Link (CS 3 1) (CS 4 0) 5 11
+Link (CS 4 1) (CS 5 0) 2 4
+Link (CS 5 1) (CS 6 0) 3 6
+Link (CS 6 1) (CS 7 0) 3 5
+Link (CS 7 1) (CS 8 0) 3 7
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 2 4
+Link (CS 10 1) (CS 11 0) 7 13
+Link (CS 11 1) (CS 12 0) 4 8
+Link (CS 12 1) (CS 13 0) 2 5
+Link (CS 13 1) (CS 14 0) 4 7
+Link (CS 14 1) (CS 15 0) 1 3
+Link (CS 15 1) (CS 16 0) 2 4
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 2 3
+Link (CS 18 1) (CS 19 0) 5 11
+Link (CS 19 1) (CS 20 0) 2 3
+Link (CS 20 1) (CS 21 0) 2 4
+Link (CS 21 1) (CS 22 0) 5 11
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 3 6
+Link (CS 24 1) (CS 25 0) 3 5
+Link (CS 25 1) (CS 26 0) 3 7
+Link (CS 26 1) (CS 27 0) 2 3
+Link (CS 27 1) (CS 28 0) 2 4
+Link (CS 28 1) (CS 29 0) 6 13
+Link (CS 29 1) (CS 30 0) 4 8
+Link (CS 30 1) (CS 31 0) 3 5
+Link (CS 31 1) (CS 32 0) 3 7
+Link (CS 32 1) (CS 33 0) 2 3
+Link (CS 33 1) (CS 34 0) 2 4
+Link (CS 34 1) (CS 35 0) 2 4
+Link (CS 35 1) (CS 36 0) 1 3
+Link (CS 36 1) (CS 0 0) 1  5
+[REQ 37]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 5 9
+Link (CS 4 1) (CS 5 0) 2 4
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 2 4
+Link (CS 7 1) (CS 8 0) 3 6
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 6 11
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 4
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 1 2
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 1 3
+Link (CS 20 1) (CS 21 0) 2 3
+Link (CS 21 1) (CS 22 0) 4 9
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 2 4
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 3 6
+Link (CS 26 1) (CS 27 0) 2 3
+Link (CS 27 1) (CS 28 0) 1 3
+Link (CS 28 1) (CS 29 0) 6 11
+Link (CS 29 1) (CS 30 0) 3 6
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 3 6
+Link (CS 32 1) (CS 33 0) 1 3
+Link (CS 33 1) (CS 34 0) 2 3
+Link (CS 34 1) (CS 35 0) 2 4
+Link (CS 35 1) (CS 36 0) 1 2
+Link (CS 36 1) (CS 0 0) 1  5
+[SNP 37]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 5 9
+Link (CS 4 1) (CS 5 0) 2 4
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 2 4
+Link (CS 7 1) (CS 8 0) 3 6
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 1 3
+Link (CS 10 1) (CS 11 0) 6 11
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 4
+Link (CS 13 1) (CS 14 0) 3 6
+Link (CS 14 1) (CS 15 0) 2 3
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 2 4
+Link (CS 17 1) (CS 18 0) 1 2
+Link (CS 18 1) (CS 19 0) 4 9
+Link (CS 19 1) (CS 20 0) 1 3
+Link (CS 20 1) (CS 21 0) 2 3
+Link (CS 21 1) (CS 22 0) 4 9
+Link (CS 22 1) (CS 23 0) 2 4
+Link (CS 23 1) (CS 24 0) 2 4
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 3 6
+Link (CS 26 1) (CS 27 0) 2 3
+Link (CS 27 1) (CS 28 0) 1 3
+Link (CS 28 1) (CS 29 0) 6 11
+Link (CS 29 1) (CS 30 0) 3 6
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 3 6
+Link (CS 32 1) (CS 33 0) 1 3
+Link (CS 33 1) (CS 34 0) 2 3
+Link (CS 34 1) (CS 35 0) 2 4
+Link (CS 35 1) (CS 36 0) 1 2
+Link (CS 36 1) (CS 0 0) 1  5
+[TAIL 10]
+
+
+
+#Special_Routing  (CS 3 25 0) 
+
+
+#Change_Ring_Slot 
+#Change_Ring_Pa_Slot 
+#Change_Ring_Sllc_Slot 
+#Change_Ring_Slot_For_Me
+[RING 14]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0 1) (CS 1 0) 5 10
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 2 4
+Link (CS 3 1) (CS 4 0) 7 14
+Link (CS 4 1) (CS 5 0) 2 5
+Link (CS 5 1) (CS 6 0) 3 5
+Link (CS 6 1) (CS 7 0) 3 7
+Link (CS 7 1) (CS 8 0) 2 3
+Link (CS 8 1) (CS 9 0) 2 4
+Link (CS 9 1) (CS 10 0) 9 19
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 3 7
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 6 11
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 7 14
+Link (CS 20 1) (CS 21 0) 3 5
+Link (CS 21 1) (CS 22 0) 2 5
+Link (CS 22 1) (CS 23 0) 4 7
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 10 19
+Link (CS 26 1) (CS 27 0) 2 5
+Link (CS 27 1) (CS 28 0) 4 7
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 4
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 2 3
+Link (CS 32 1) (CS 0 0) 1  5
+[REQ 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[SNP 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[TAIL 9]
+
+
+#Special_Routing  (CS 3 25 0) 
+
+
+#Change_Ring_Slot 
+#Change_Ring_Pa_Slot 
+#Change_Ring_Sllc_Slot 
+#Change_Ring_Slot_For_Me
+[RING 15]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0 1) (CS 1 0) 5 10
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 2 4
+Link (CS 3 1) (CS 4 0) 7 14
+Link (CS 4 1) (CS 5 0) 2 5
+Link (CS 5 1) (CS 6 0) 3 5
+Link (CS 6 1) (CS 7 0) 3 7
+Link (CS 7 1) (CS 8 0) 2 3
+Link (CS 8 1) (CS 9 0) 2 4
+Link (CS 9 1) (CS 10 0) 9 19
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 3 7
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 6 11
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 7 14
+Link (CS 20 1) (CS 21 0) 3 5
+Link (CS 21 1) (CS 22 0) 2 5
+Link (CS 22 1) (CS 23 0) 4 7
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 10 19
+Link (CS 26 1) (CS 27 0) 2 5
+Link (CS 27 1) (CS 28 0) 4 7
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 4
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 2 3
+Link (CS 32 1) (CS 0 0) 1  5
+[REQ 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[SNP 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[TAIL 9]
+
+
+#Special_Routing  (CS 3 25 0) 
+
+
+#Change_Ring_Slot 
+#Change_Ring_Pa_Slot 
+#Change_Ring_Sllc_Slot 
+#Change_Ring_Slot_For_Me
+[RING 16]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0 1) (CS 1 0) 5 10
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 2 4
+Link (CS 3 1) (CS 4 0) 7 14
+Link (CS 4 1) (CS 5 0) 2 5
+Link (CS 5 1) (CS 6 0) 3 5
+Link (CS 6 1) (CS 7 0) 3 7
+Link (CS 7 1) (CS 8 0) 2 3
+Link (CS 8 1) (CS 9 0) 2 4
+Link (CS 9 1) (CS 10 0) 9 19
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 3 7
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 6 11
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 7 14
+Link (CS 20 1) (CS 21 0) 3 5
+Link (CS 21 1) (CS 22 0) 2 5
+Link (CS 22 1) (CS 23 0) 4 7
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 10 19
+Link (CS 26 1) (CS 27 0) 2 5
+Link (CS 27 1) (CS 28 0) 4 7
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 4
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 2 3
+Link (CS 32 1) (CS 0 0) 1  5
+[REQ 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[SNP 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[TAIL 9]
+
+
+#Special_Routing  (CS 3 25 0) 
+
+
+#Change_Ring_Slot 
+#Change_Ring_Pa_Slot 
+#Change_Ring_Sllc_Slot 
+#Change_Ring_Slot_For_Me
+[RING 17]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0 1) (CS 1 0) 5 10
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 2 4
+Link (CS 3 1) (CS 4 0) 7 14
+Link (CS 4 1) (CS 5 0) 2 5
+Link (CS 5 1) (CS 6 0) 3 5
+Link (CS 6 1) (CS 7 0) 3 7
+Link (CS 7 1) (CS 8 0) 2 3
+Link (CS 8 1) (CS 9 0) 2 4
+Link (CS 9 1) (CS 10 0) 9 19
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 3 7
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 6 11
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 7 14
+Link (CS 20 1) (CS 21 0) 3 5
+Link (CS 21 1) (CS 22 0) 2 5
+Link (CS 22 1) (CS 23 0) 4 7
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 10 19
+Link (CS 26 1) (CS 27 0) 2 5
+Link (CS 27 1) (CS 28 0) 4 7
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 4
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 2 3
+Link (CS 32 1) (CS 0 0) 1  5
+[REQ 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[SNP 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[TAIL 9]
+
+
+#Special_Routing  (CS 3 25 0) 
+
+
+#Change_Ring_Slot 
+#Change_Ring_Pa_Slot 
+#Change_Ring_Sllc_Slot 
+#Change_Ring_Slot_For_Me
+[RING 18]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0 1) (CS 1 0) 5 10
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 2 4
+Link (CS 3 1) (CS 4 0) 7 14
+Link (CS 4 1) (CS 5 0) 2 5
+Link (CS 5 1) (CS 6 0) 3 5
+Link (CS 6 1) (CS 7 0) 3 7
+Link (CS 7 1) (CS 8 0) 2 3
+Link (CS 8 1) (CS 9 0) 2 4
+Link (CS 9 1) (CS 10 0) 9 19
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 3 7
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 6 11
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 7 14
+Link (CS 20 1) (CS 21 0) 3 5
+Link (CS 21 1) (CS 22 0) 2 5
+Link (CS 22 1) (CS 23 0) 4 7
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 10 19
+Link (CS 26 1) (CS 27 0) 2 5
+Link (CS 27 1) (CS 28 0) 4 7
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 4
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 2 3
+Link (CS 32 1) (CS 0 0) 1  5
+[REQ 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[SNP 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[TAIL 9]
+
+
+#Special_Routing  (CS 3 25 0) 
+
+
+#Change_Ring_Slot 
+#Change_Ring_Pa_Slot 
+#Change_Ring_Sllc_Slot 
+#Change_Ring_Slot_For_Me
+[RING 19]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0 1) (CS 1 0) 5 10
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 2 4
+Link (CS 3 1) (CS 4 0) 7 14
+Link (CS 4 1) (CS 5 0) 2 5
+Link (CS 5 1) (CS 6 0) 3 5
+Link (CS 6 1) (CS 7 0) 3 7
+Link (CS 7 1) (CS 8 0) 2 3
+Link (CS 8 1) (CS 9 0) 2 4
+Link (CS 9 1) (CS 10 0) 9 19
+Link (CS 10 1) (CS 11 0) 3 5
+Link (CS 11 1) (CS 12 0) 3 7
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 2 4
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 3
+Link (CS 16 1) (CS 17 0) 6 11
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 4
+Link (CS 19 1) (CS 20 0) 7 14
+Link (CS 20 1) (CS 21 0) 3 5
+Link (CS 21 1) (CS 22 0) 2 5
+Link (CS 22 1) (CS 23 0) 4 7
+Link (CS 23 1) (CS 24 0) 1 3
+Link (CS 24 1) (CS 25 0) 2 4
+Link (CS 25 1) (CS 26 0) 10 19
+Link (CS 26 1) (CS 27 0) 2 5
+Link (CS 27 1) (CS 28 0) 4 7
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 4
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 2 3
+Link (CS 32 1) (CS 0 0) 1  5
+[REQ 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[SNP 33]
+Link (CS 0 1) (CS 1 0) 4 8
+Link (CS 1 1) (CS 2 0) 2 3
+Link (CS 2 1) (CS 3 0) 1 3
+Link (CS 3 1) (CS 4 0) 6 12
+Link (CS 4 1) (CS 5 0) 2 3
+Link (CS 5 1) (CS 6 0) 2 4
+Link (CS 6 1) (CS 7 0) 3 6
+Link (CS 7 1) (CS 8 0) 1 3
+Link (CS 8 1) (CS 9 0) 2 3
+Link (CS 9 1) (CS 10 0) 7 15
+Link (CS 10 1) (CS 11 0) 2 4
+Link (CS 11 1) (CS 12 0) 3 6
+Link (CS 12 1) (CS 13 0) 2 3
+Link (CS 13 1) (CS 14 0) 1 3
+Link (CS 14 1) (CS 15 0) 2 4
+Link (CS 15 1) (CS 16 0) 1 2
+Link (CS 16 1) (CS 17 0) 5 9
+Link (CS 17 1) (CS 18 0) 1 3
+Link (CS 18 1) (CS 19 0) 2 3
+Link (CS 19 1) (CS 20 0) 6 12
+Link (CS 20 1) (CS 21 0) 1 3
+Link (CS 21 1) (CS 22 0) 2 4
+Link (CS 22 1) (CS 23 0) 3 6
+Link (CS 23 1) (CS 24 0) 2 3
+Link (CS 24 1) (CS 25 0) 1 3
+Link (CS 25 1) (CS 26 0) 8 15
+Link (CS 26 1) (CS 27 0) 2 4
+Link (CS 27 1) (CS 28 0) 3 6
+Link (CS 28 1) (CS 29 0) 1 3
+Link (CS 29 1) (CS 30 0) 2 3
+Link (CS 30 1) (CS 31 0) 2 4
+Link (CS 31 1) (CS 32 0) 1 2
+Link (CS 32 1) (CS 0 0) 1  5
+[TAIL 9]
+
+
+#Special_Routing  (CS 3 25 0) 
+
+
+#Change_Ring_Slot 
+#Change_Ring_Pa_Slot 
+#Change_Ring_Sllc_Slot 
+#Change_Ring_Slot_For_Me
+[RING 20]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  4
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 4  7
+Link (CS 5  1) (CS 6  0) 2  5
+Link (CS 6  1) (CS 7  0) 10 19
+Link (CS 7  1) (CS 8  0) 2  4
+Link (CS 8  1) (CS 9  0) 1  3
+Link (CS 9  1) (CS 10 0) 4  7
+Link (CS 10 1) (CS 11 0) 2  5
+Link (CS 11 1) (CS 12 0) 3  5
+Link (CS 12 1) (CS 13 0) 7  14
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 6  11
+Link (CS 16 1) (CS 17 0) 1  3
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 2  4
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  7
+Link (CS 21 1) (CS 22 0) 3  5
+Link (CS 22 1) (CS 23 0) 9  19
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 2  3
+Link (CS 25 1) (CS 26 0) 3  7
+Link (CS 26 1) (CS 27 0) 3  5
+Link (CS 27 1) (CS 28 0) 2  5
+Link (CS 28 1) (CS 29 0) 7  14
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 5  10
+Link (CS 32 1) (CS 0  0) 1   5
+[REQ 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[SNP 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[TAIL 0]
+[RING 21]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  4
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 4  7
+Link (CS 5  1) (CS 6  0) 2  5
+Link (CS 6  1) (CS 7  0) 10 19
+Link (CS 7  1) (CS 8  0) 2  4
+Link (CS 8  1) (CS 9  0) 1  3
+Link (CS 9  1) (CS 10 0) 4  7
+Link (CS 10 1) (CS 11 0) 2  5
+Link (CS 11 1) (CS 12 0) 3  5
+Link (CS 12 1) (CS 13 0) 7  14
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 6  11
+Link (CS 16 1) (CS 17 0) 1  3
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 2  4
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  7
+Link (CS 21 1) (CS 22 0) 3  5
+Link (CS 22 1) (CS 23 0) 9  19
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 2  3
+Link (CS 25 1) (CS 26 0) 3  7
+Link (CS 26 1) (CS 27 0) 3  5
+Link (CS 27 1) (CS 28 0) 2  5
+Link (CS 28 1) (CS 29 0) 7  14
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 5  10
+Link (CS 32 1) (CS 0  0) 1   5
+[REQ 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[SNP 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[TAIL 0]
+[RING 22]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  4
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 4  7
+Link (CS 5  1) (CS 6  0) 2  5
+Link (CS 6  1) (CS 7  0) 10 19
+Link (CS 7  1) (CS 8  0) 2  4
+Link (CS 8  1) (CS 9  0) 1  3
+Link (CS 9  1) (CS 10 0) 4  7
+Link (CS 10 1) (CS 11 0) 2  5
+Link (CS 11 1) (CS 12 0) 3  5
+Link (CS 12 1) (CS 13 0) 7  14
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 6  11
+Link (CS 16 1) (CS 17 0) 1  3
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 2  4
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  7
+Link (CS 21 1) (CS 22 0) 3  5
+Link (CS 22 1) (CS 23 0) 9  19
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 2  3
+Link (CS 25 1) (CS 26 0) 3  7
+Link (CS 26 1) (CS 27 0) 3  5
+Link (CS 27 1) (CS 28 0) 2  5
+Link (CS 28 1) (CS 29 0) 7  14
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 5  10
+Link (CS 32 1) (CS 0  0) 1   5
+[REQ 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[SNP 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[TAIL 0]
+[RING 23]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  4
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 4  7
+Link (CS 5  1) (CS 6  0) 2  5
+Link (CS 6  1) (CS 7  0) 10 19
+Link (CS 7  1) (CS 8  0) 2  4
+Link (CS 8  1) (CS 9  0) 1  3
+Link (CS 9  1) (CS 10 0) 4  7
+Link (CS 10 1) (CS 11 0) 2  5
+Link (CS 11 1) (CS 12 0) 3  5
+Link (CS 12 1) (CS 13 0) 7  14
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 6  11
+Link (CS 16 1) (CS 17 0) 1  3
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 2  4
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  7
+Link (CS 21 1) (CS 22 0) 3  5
+Link (CS 22 1) (CS 23 0) 9  19
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 2  3
+Link (CS 25 1) (CS 26 0) 3  7
+Link (CS 26 1) (CS 27 0) 3  5
+Link (CS 27 1) (CS 28 0) 2  5
+Link (CS 28 1) (CS 29 0) 7  14
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 5  10
+Link (CS 32 1) (CS 0  0) 1   5
+[REQ 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[SNP 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[TAIL 0]
+[RING 24]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  4
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 4  7
+Link (CS 5  1) (CS 6  0) 2  5
+Link (CS 6  1) (CS 7  0) 10 19
+Link (CS 7  1) (CS 8  0) 2  4
+Link (CS 8  1) (CS 9  0) 1  3
+Link (CS 9  1) (CS 10 0) 4  7
+Link (CS 10 1) (CS 11 0) 2  5
+Link (CS 11 1) (CS 12 0) 3  5
+Link (CS 12 1) (CS 13 0) 7  14
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 6  11
+Link (CS 16 1) (CS 17 0) 1  3
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 2  4
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  7
+Link (CS 21 1) (CS 22 0) 3  5
+Link (CS 22 1) (CS 23 0) 9  19
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 2  3
+Link (CS 25 1) (CS 26 0) 3  7
+Link (CS 26 1) (CS 27 0) 3  5
+Link (CS 27 1) (CS 28 0) 2  5
+Link (CS 28 1) (CS 29 0) 7  14
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 5  10
+Link (CS 32 1) (CS 0  0) 1   5
+[REQ 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[SNP 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[TAIL 0]
+[RING 25]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 33
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+
+Topology FullRing
+
+[BASE 33]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  4
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 4  7
+Link (CS 5  1) (CS 6  0) 2  5
+Link (CS 6  1) (CS 7  0) 10 19
+Link (CS 7  1) (CS 8  0) 2  4
+Link (CS 8  1) (CS 9  0) 1  3
+Link (CS 9  1) (CS 10 0) 4  7
+Link (CS 10 1) (CS 11 0) 2  5
+Link (CS 11 1) (CS 12 0) 3  5
+Link (CS 12 1) (CS 13 0) 7  14
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 6  11
+Link (CS 16 1) (CS 17 0) 1  3
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 2  4
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  7
+Link (CS 21 1) (CS 22 0) 3  5
+Link (CS 22 1) (CS 23 0) 9  19
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 2  3
+Link (CS 25 1) (CS 26 0) 3  7
+Link (CS 26 1) (CS 27 0) 3  5
+Link (CS 27 1) (CS 28 0) 2  5
+Link (CS 28 1) (CS 29 0) 7  14
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 5  10
+Link (CS 32 1) (CS 0  0) 1   5
+[REQ 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[SNP 33]
+Link (CS 0  1) (CS 1  0) 1  2
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  3
+Link (CS 3  1) (CS 4  0) 1  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 8  15
+Link (CS 7  1) (CS 8  0) 1  3
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 3  6
+Link (CS 10 1) (CS 11 0) 2  4
+Link (CS 11 1) (CS 12 0) 1  3
+Link (CS 12 1) (CS 13 0) 6  12
+Link (CS 13 1) (CS 14 0) 2  3
+Link (CS 14 1) (CS 15 0) 1  3
+Link (CS 15 1) (CS 16 0) 5  9
+Link (CS 16 1) (CS 17 0) 1  2
+Link (CS 17 1) (CS 18 0) 2  4
+Link (CS 18 1) (CS 19 0) 1  3
+Link (CS 19 1) (CS 20 0) 2  3
+Link (CS 20 1) (CS 21 0) 3  6
+Link (CS 21 1) (CS 22 0) 2  4
+Link (CS 22 1) (CS 23 0) 7  15
+Link (CS 23 1) (CS 24 0) 2  3
+Link (CS 24 1) (CS 25 0) 1  3
+Link (CS 25 1) (CS 26 0) 3  6
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 6  12
+Link (CS 29 1) (CS 30 0) 1  3
+Link (CS 30 1) (CS 31 0) 2  3
+Link (CS 31 1) (CS 32 0) 4  8
+Link (CS 32 1) (CS 0  0) 1   5
+[TAIL 0]
+[RING 26]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 38
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37
+
+Topology FullRing
+
+[BASE 38]
+Link (CS 0  1) (CS 1  0) 2  4
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  4
+Link (CS 3  1) (CS 4  0) 2  3
+Link (CS 4  1) (CS 5  0) 3  7
+Link (CS 5  1) (CS 6  0) 3  5
+Link (CS 6  1) (CS 7  0) 4  8
+Link (CS 7  1) (CS 8  0) 6  13
+Link (CS 8  1) (CS 9  0) 2  4
+Link (CS 9  1) (CS 10 0) 2  3
+Link (CS 10 1) (CS 11 0) 3  7
+Link (CS 11 1) (CS 12 0) 3  5
+Link (CS 12 1) (CS 13 0) 3  6
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 5  11
+Link (CS 15 1) (CS 16 0) 2  4
+Link (CS 16 1) (CS 17 0) 2  3
+Link (CS 17 1) (CS 18 0) 6  11
+Link (CS 18 1) (CS 19 0) 2  3
+Link (CS 19 1) (CS 20 0) 2  4
+Link (CS 20 1) (CS 21 0) 2  4
+Link (CS 21 1) (CS 22 0) 1  3
+Link (CS 22 1) (CS 23 0) 4  7
+Link (CS 23 1) (CS 24 0) 2  5
+Link (CS 24 1) (CS 25 0) 4  8
+Link (CS 25 1) (CS 26 0) 7  13
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 1  3
+Link (CS 28 1) (CS 29 0) 4  7
+Link (CS 29 1) (CS 30 0) 2  5
+Link (CS 30 1) (CS 31 0) 3  6
+Link (CS 31 1) (CS 32 0) 2  4
+Link (CS 32 1) (CS 33 0) 6  11
+Link (CS 33 1) (CS 34 0) 2  4
+Link (CS 34 1) (CS 35 0) 1  3
+Link (CS 35 1) (CS 36 0) 5  9
+Link (CS 36 1) (CS 37 0) 1  2
+Link (CS 37 1) (CS 0  0) 1   5
+[REQ 38]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 1  3
+Link (CS 3  1) (CS 4  0) 2  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 3  6
+Link (CS 7  1) (CS 8  0) 5  11
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 1  3
+Link (CS 10 1) (CS 11 0) 3  6
+Link (CS 11 1) (CS 12 0) 2  4
+Link (CS 12 1) (CS 13 0) 2  4
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 5  9
+Link (CS 15 1) (CS 16 0) 1  3
+Link (CS 16 1) (CS 17 0) 2  3
+Link (CS 17 1) (CS 18 0) 5  9
+Link (CS 18 1) (CS 19 0) 1  2
+Link (CS 19 1) (CS 20 0) 2  4
+Link (CS 20 1) (CS 21 0) 2  3
+Link (CS 21 1) (CS 22 0) 1  3
+Link (CS 22 1) (CS 23 0) 3  6
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 3  6
+Link (CS 25 1) (CS 26 0) 6  11
+Link (CS 26 1) (CS 27 0) 1  3
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 3  6
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  4
+Link (CS 31 1) (CS 32 0) 2  4
+Link (CS 32 1) (CS 33 0) 4  9
+Link (CS 33 1) (CS 34 0) 2  3
+Link (CS 34 1) (CS 35 0) 1  3
+Link (CS 35 1) (CS 36 0) 4  7
+Link (CS 36 1) (CS 37 0) 1  2
+Link (CS 37 1) (CS 0  0) 1   5
+[SNP 38]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 1  3
+Link (CS 3  1) (CS 4  0) 2  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 3  6
+Link (CS 7  1) (CS 8  0) 5  11
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 1  3
+Link (CS 10 1) (CS 11 0) 3  6
+Link (CS 11 1) (CS 12 0) 2  4
+Link (CS 12 1) (CS 13 0) 2  4
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 5  9
+Link (CS 15 1) (CS 16 0) 1  3
+Link (CS 16 1) (CS 17 0) 2  3
+Link (CS 17 1) (CS 18 0) 5  9
+Link (CS 18 1) (CS 19 0) 1  2
+Link (CS 19 1) (CS 20 0) 2  4
+Link (CS 20 1) (CS 21 0) 2  3
+Link (CS 21 1) (CS 22 0) 1  3
+Link (CS 22 1) (CS 23 0) 3  6
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 3  6
+Link (CS 25 1) (CS 26 0) 6  11
+Link (CS 26 1) (CS 27 0) 1  3
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 3  6
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  4
+Link (CS 31 1) (CS 32 0) 2  4
+Link (CS 32 1) (CS 33 0) 4  9
+Link (CS 33 1) (CS 34 0) 2  3
+Link (CS 34 1) (CS 35 0) 1  3
+Link (CS 35 1) (CS 36 0) 4  7
+Link (CS 36 1) (CS 37 0) 1  2
+Link (CS 37 1) (CS 0  0) 1   5
+[TAIL 0]
+[RING 27]
+[HEADER 8]
+###WARNING: NEVER Change the ORDER of each entry
+
+CS_NUM 38
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37
+
+Topology FullRing
+
+[BASE 38]
+Link (CS 0  1) (CS 1  0) 2  4
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 2  4
+Link (CS 3  1) (CS 4  0) 2  3
+Link (CS 4  1) (CS 5  0) 3  7
+Link (CS 5  1) (CS 6  0) 3  5
+Link (CS 6  1) (CS 7  0) 4  8
+Link (CS 7  1) (CS 8  0) 6  13
+Link (CS 8  1) (CS 9  0) 2  4
+Link (CS 9  1) (CS 10 0) 2  3
+Link (CS 10 1) (CS 11 0) 3  7
+Link (CS 11 1) (CS 12 0) 3  5
+Link (CS 12 1) (CS 13 0) 3  6
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 5  11
+Link (CS 15 1) (CS 16 0) 2  4
+Link (CS 16 1) (CS 17 0) 2  3
+Link (CS 17 1) (CS 18 0) 6  11
+Link (CS 18 1) (CS 19 0) 2  3
+Link (CS 19 1) (CS 20 0) 2  4
+Link (CS 20 1) (CS 21 0) 2  4
+Link (CS 21 1) (CS 22 0) 1  3
+Link (CS 22 1) (CS 23 0) 4  7
+Link (CS 23 1) (CS 24 0) 2  5
+Link (CS 24 1) (CS 25 0) 4  8
+Link (CS 25 1) (CS 26 0) 7  13
+Link (CS 26 1) (CS 27 0) 2  4
+Link (CS 27 1) (CS 28 0) 1  3
+Link (CS 28 1) (CS 29 0) 4  7
+Link (CS 29 1) (CS 30 0) 2  5
+Link (CS 30 1) (CS 31 0) 3  6
+Link (CS 31 1) (CS 32 0) 2  4
+Link (CS 32 1) (CS 33 0) 6  11
+Link (CS 33 1) (CS 34 0) 2  4
+Link (CS 34 1) (CS 35 0) 1  3
+Link (CS 35 1) (CS 36 0) 5  9
+Link (CS 36 1) (CS 37 0) 1  2
+Link (CS 37 1) (CS 0  0) 1   5
+[REQ 38]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 1  3
+Link (CS 3  1) (CS 4  0) 2  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 3  6
+Link (CS 7  1) (CS 8  0) 5  11
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 1  3
+Link (CS 10 1) (CS 11 0) 3  6
+Link (CS 11 1) (CS 12 0) 2  4
+Link (CS 12 1) (CS 13 0) 2  4
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 5  9
+Link (CS 15 1) (CS 16 0) 1  3
+Link (CS 16 1) (CS 17 0) 2  3
+Link (CS 17 1) (CS 18 0) 5  9
+Link (CS 18 1) (CS 19 0) 1  2
+Link (CS 19 1) (CS 20 0) 2  4
+Link (CS 20 1) (CS 21 0) 2  3
+Link (CS 21 1) (CS 22 0) 1  3
+Link (CS 22 1) (CS 23 0) 3  6
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 3  6
+Link (CS 25 1) (CS 26 0) 6  11
+Link (CS 26 1) (CS 27 0) 1  3
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 3  6
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  4
+Link (CS 31 1) (CS 32 0) 2  4
+Link (CS 32 1) (CS 33 0) 4  9
+Link (CS 33 1) (CS 34 0) 2  3
+Link (CS 34 1) (CS 35 0) 1  3
+Link (CS 35 1) (CS 36 0) 4  7
+Link (CS 36 1) (CS 37 0) 1  2
+Link (CS 37 1) (CS 0  0) 1   5
+[SNP 38]
+Link (CS 0  1) (CS 1  0) 2  3
+Link (CS 1  1) (CS 2  0) 2  4
+Link (CS 2  1) (CS 3  0) 1  3
+Link (CS 3  1) (CS 4  0) 2  3
+Link (CS 4  1) (CS 5  0) 3  6
+Link (CS 5  1) (CS 6  0) 2  4
+Link (CS 6  1) (CS 7  0) 3  6
+Link (CS 7  1) (CS 8  0) 5  11
+Link (CS 8  1) (CS 9  0) 2  3
+Link (CS 9  1) (CS 10 0) 1  3
+Link (CS 10 1) (CS 11 0) 3  6
+Link (CS 11 1) (CS 12 0) 2  4
+Link (CS 12 1) (CS 13 0) 2  4
+Link (CS 13 1) (CS 14 0) 2  4
+Link (CS 14 1) (CS 15 0) 5  9
+Link (CS 15 1) (CS 16 0) 1  3
+Link (CS 16 1) (CS 17 0) 2  3
+Link (CS 17 1) (CS 18 0) 5  9
+Link (CS 18 1) (CS 19 0) 1  2
+Link (CS 19 1) (CS 20 0) 2  4
+Link (CS 20 1) (CS 21 0) 2  3
+Link (CS 21 1) (CS 22 0) 1  3
+Link (CS 22 1) (CS 23 0) 3  6
+Link (CS 23 1) (CS 24 0) 2  4
+Link (CS 24 1) (CS 25 0) 3  6
+Link (CS 25 1) (CS 26 0) 6  11
+Link (CS 26 1) (CS 27 0) 1  3
+Link (CS 27 1) (CS 28 0) 2  3
+Link (CS 28 1) (CS 29 0) 3  6
+Link (CS 29 1) (CS 30 0) 2  4
+Link (CS 30 1) (CS 31 0) 2  4
+Link (CS 31 1) (CS 32 0) 2  4
+Link (CS 32 1) (CS 33 0) 4  9
+Link (CS 33 1) (CS 34 0) 2  3
+Link (CS 34 1) (CS 35 0) 1  3
+Link (CS 35 1) (CS 36 0) 4  7
+Link (CS 36 1) (CS 37 0) 1  2
+Link (CS 37 1) (CS 0  0) 1   5
+[TAIL 0]
+[END DATA]
+====================================================================
+END OF CONDENSED FILE
+====================================================================
