@@ -4,7 +4,7 @@
 </g>
 <g id="t">
 <text x="40.0" y="56.0" font-size="36" text-anchor="start" font-weight="bold"  fill="#000" >底die (Bottom die 0) 挂载表 — 来源 docs/bottom_manyring.csv (ConnectPoint / ConnectDev)</text>
-<text x="40.0" y="90.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#444" >Figure 2 · 每个 (ring, CS) 上的全部挂载; RBRG 写对端环 + cc/cw; 设备写 port (D = DOWN 侧); 灰格 = 超出该环 CS_NUM</text>
+<text x="40.0" y="90.0" font-size="17" text-anchor="start" font-weight="normal"  fill="#444" >Figure 2 · 每个 (ring, CS) 上的全部挂载; RBRG 写对端环 + cc/cw; 设备写 port (D = DOWN 侧); 灰格 = 超出该环 CS_NUM  ·  挂载/对端 = csv/daw.cfg 真实数据; CS_NUM = md 已交叉验证; FullRing* = 仅 md, 待 Network_parameter*.csv 确认</text>
 <rect x="40.0" y="112.0" width="150.0" height="26.0" fill="#4a4a4a" stroke="#666" stroke-width="0.8" />
 <text x="115.0" y="130.0" font-size="14" text-anchor="middle" font-weight="normal"  fill="#fff" >RBRG cc</text>
 <rect x="202.0" y="112.0" width="150.0" height="26.0" fill="#c9c9c9" stroke="#666" stroke-width="0.8" />
@@ -101,7 +101,7 @@
 <text x="4155.0" y="213.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#000" >CS37</text>
 <rect x="40.0" y="230.0" width="434.0" height="36.0" fill="#ffffff" stroke="#17479e" stroke-width="1.6" />
 <rect x="40.0" y="230.0" width="8.0" height="36.0" fill="#17479e" stroke="none" stroke-width="1" />
-<text x="58.0" y="253.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H0  ·  25CS  ·  FullRing 双向  ·  平面A  ·  RBRG 16</text>
+<text x="58.0" y="253.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H0  ·  25CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 16</text>
 <rect x="480.0" y="230.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="231.0" width="96.0" height="34.0" fill="#4a4a4a" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="252.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#ffffff" >V12 cc</text>
@@ -190,7 +190,7 @@
 <rect x="4106.0" y="230.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="266.0" width="434.0" height="36.0" fill="#ffffff" stroke="#b3430a" stroke-width="1.6" />
 <rect x="40.0" y="266.0" width="8.0" height="36.0" fill="#b3430a" stroke="none" stroke-width="1" />
-<text x="58.0" y="289.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H1  ·  25CS  ·  FullRing 双向  ·  平面B  ·  RBRG 16</text>
+<text x="58.0" y="289.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H1  ·  25CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 16</text>
 <rect x="480.0" y="266.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="267.0" width="96.0" height="34.0" fill="#4a4a4a" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="288.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#ffffff" >V13 cc</text>
@@ -279,7 +279,7 @@
 <rect x="4106.0" y="266.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="302.0" width="434.0" height="36.0" fill="#ffffff" stroke="#b3430a" stroke-width="1.6" />
 <rect x="40.0" y="302.0" width="8.0" height="36.0" fill="#b3430a" stroke="none" stroke-width="1" />
-<text x="58.0" y="325.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H2  ·  24CS  ·  FullRing 双向  ·  平面B  ·  RBRG 16</text>
+<text x="58.0" y="325.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H2  ·  24CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 16</text>
 <rect x="480.0" y="302.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="303.0" width="96.0" height="34.0" fill="#e1cdf0" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="324.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x10e</text>
@@ -368,7 +368,7 @@
 <rect x="4106.0" y="302.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="338.0" width="434.0" height="36.0" fill="#ffffff" stroke="#17479e" stroke-width="1.6" />
 <rect x="40.0" y="338.0" width="8.0" height="36.0" fill="#17479e" stroke="none" stroke-width="1" />
-<text x="58.0" y="361.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H3  ·  24CS  ·  FullRing 双向  ·  平面A  ·  RBRG 16</text>
+<text x="58.0" y="361.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H3  ·  24CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 16</text>
 <rect x="480.0" y="338.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="339.0" width="96.0" height="34.0" fill="#e1cdf0" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="360.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x10e</text>
@@ -457,7 +457,7 @@
 <rect x="4106.0" y="338.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="374.0" width="434.0" height="36.0" fill="#ffffff" stroke="#17479e" stroke-width="1.6" />
 <rect x="40.0" y="374.0" width="8.0" height="36.0" fill="#17479e" stroke="none" stroke-width="1" />
-<text x="58.0" y="397.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H4  ·  25CS  ·  FullRing 双向  ·  平面A  ·  RBRG 16</text>
+<text x="58.0" y="397.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H4  ·  25CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 16</text>
 <rect x="480.0" y="374.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="375.0" width="96.0" height="34.0" fill="#4a4a4a" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="396.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#ffffff" >V12 cc</text>
@@ -546,7 +546,7 @@
 <rect x="4106.0" y="374.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="410.0" width="434.0" height="36.0" fill="#ffffff" stroke="#b3430a" stroke-width="1.6" />
 <rect x="40.0" y="410.0" width="8.0" height="36.0" fill="#b3430a" stroke="none" stroke-width="1" />
-<text x="58.0" y="433.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H5  ·  25CS  ·  FullRing 双向  ·  平面B  ·  RBRG 16</text>
+<text x="58.0" y="433.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H5  ·  25CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 16</text>
 <rect x="480.0" y="410.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="411.0" width="96.0" height="34.0" fill="#4a4a4a" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="432.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#ffffff" >V13 cc</text>
@@ -635,7 +635,7 @@
 <rect x="4106.0" y="410.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="446.0" width="434.0" height="36.0" fill="#ffffff" stroke="#b3430a" stroke-width="1.6" />
 <rect x="40.0" y="446.0" width="8.0" height="36.0" fill="#b3430a" stroke="none" stroke-width="1" />
-<text x="58.0" y="469.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H6  ·  24CS  ·  FullRing 双向  ·  平面B  ·  RBRG 16</text>
+<text x="58.0" y="469.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H6  ·  24CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 16</text>
 <rect x="480.0" y="446.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="447.0" width="96.0" height="34.0" fill="#e1cdf0" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="468.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x11e</text>
@@ -724,7 +724,7 @@
 <rect x="4106.0" y="446.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="482.0" width="434.0" height="36.0" fill="#ffffff" stroke="#17479e" stroke-width="1.6" />
 <rect x="40.0" y="482.0" width="8.0" height="36.0" fill="#17479e" stroke="none" stroke-width="1" />
-<text x="58.0" y="505.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H7  ·  24CS  ·  FullRing 双向  ·  平面A  ·  RBRG 16</text>
+<text x="58.0" y="505.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H7  ·  24CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 16</text>
 <rect x="480.0" y="482.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="483.0" width="96.0" height="34.0" fill="#e1cdf0" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="504.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x11e</text>
@@ -813,7 +813,7 @@
 <rect x="4106.0" y="482.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="518.0" width="434.0" height="36.0" fill="#ffffff" stroke="#17479e" stroke-width="1.6" />
 <rect x="40.0" y="518.0" width="8.0" height="36.0" fill="#17479e" stroke="none" stroke-width="1" />
-<text x="58.0" y="541.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H8  ·  24CS  ·  FullRing 双向  ·  平面A  ·  RBRG 16</text>
+<text x="58.0" y="541.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H8  ·  24CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 16</text>
 <rect x="480.0" y="518.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="519.0" width="96.0" height="34.0" fill="#4a4a4a" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="540.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#ffffff" >V12 cc</text>
@@ -902,7 +902,7 @@
 <rect x="4106.0" y="518.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="554.0" width="434.0" height="36.0" fill="#ffffff" stroke="#b3430a" stroke-width="1.6" />
 <rect x="40.0" y="554.0" width="8.0" height="36.0" fill="#b3430a" stroke="none" stroke-width="1" />
-<text x="58.0" y="577.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H9  ·  24CS  ·  FullRing 双向  ·  平面B  ·  RBRG 16</text>
+<text x="58.0" y="577.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H9  ·  24CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 16</text>
 <rect x="480.0" y="554.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="555.0" width="96.0" height="34.0" fill="#4a4a4a" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="576.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#ffffff" >V13 cc</text>
@@ -991,7 +991,7 @@
 <rect x="4106.0" y="554.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="590.0" width="434.0" height="36.0" fill="#ffffff" stroke="#b3430a" stroke-width="1.6" />
 <rect x="40.0" y="590.0" width="8.0" height="36.0" fill="#b3430a" stroke="none" stroke-width="1" />
-<text x="58.0" y="613.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H10  ·  25CS  ·  FullRing 双向  ·  平面B  ·  RBRG 16</text>
+<text x="58.0" y="613.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#b3430a" >H10  ·  25CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 16</text>
 <rect x="480.0" y="590.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="591.0" width="96.0" height="34.0" fill="#e1cdf0" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="612.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x12e</text>
@@ -1080,7 +1080,7 @@
 <rect x="4106.0" y="590.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="626.0" width="434.0" height="36.0" fill="#ffffff" stroke="#17479e" stroke-width="1.6" />
 <rect x="40.0" y="626.0" width="8.0" height="36.0" fill="#17479e" stroke="none" stroke-width="1" />
-<text x="58.0" y="649.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H11  ·  25CS  ·  FullRing 双向  ·  平面A  ·  RBRG 16</text>
+<text x="58.0" y="649.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#17479e" >H11  ·  25CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 16</text>
 <rect x="480.0" y="626.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="627.0" width="96.0" height="34.0" fill="#e1cdf0" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="648.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x12e</text>
@@ -1169,7 +1169,7 @@
 <rect x="4106.0" y="626.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="662.0" width="434.0" height="36.0" fill="#ffffff" stroke="#4aa3e0" stroke-width="1.6" />
 <rect x="40.0" y="662.0" width="8.0" height="36.0" fill="#4aa3e0" stroke="none" stroke-width="1" />
-<text x="58.0" y="685.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V12  ·  37CS  ·  FullRing 双向  ·  平面A  ·  RBRG 12</text>
+<text x="58.0" y="685.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V12  ·  37CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 12</text>
 <rect x="480.0" y="662.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="663.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="684.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x00</text>
@@ -1278,7 +1278,7 @@
 <rect x="4106.0" y="662.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="698.0" width="434.0" height="36.0" fill="#ffffff" stroke="#f0a030" stroke-width="1.6" />
 <rect x="40.0" y="698.0" width="8.0" height="36.0" fill="#f0a030" stroke="none" stroke-width="1" />
-<text x="58.0" y="721.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V13  ·  37CS  ·  FullRing 双向  ·  平面B  ·  RBRG 12</text>
+<text x="58.0" y="721.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V13  ·  37CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 12</text>
 <rect x="480.0" y="698.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="699.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="720.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x02</text>
@@ -1389,7 +1389,7 @@
 <rect x="4106.0" y="698.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="734.0" width="434.0" height="36.0" fill="#ffffff" stroke="#4aa3e0" stroke-width="1.6" />
 <rect x="40.0" y="734.0" width="8.0" height="36.0" fill="#4aa3e0" stroke="none" stroke-width="1" />
-<text x="58.0" y="757.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V14  ·  33CS  ·  FullRing 双向  ·  平面A  ·  RBRG 12</text>
+<text x="58.0" y="757.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V14  ·  33CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 12</text>
 <rect x="480.0" y="734.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="735.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="756.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x04</text>
@@ -1496,7 +1496,7 @@
 <rect x="4106.0" y="734.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="770.0" width="434.0" height="36.0" fill="#ffffff" stroke="#f0a030" stroke-width="1.6" />
 <rect x="40.0" y="770.0" width="8.0" height="36.0" fill="#f0a030" stroke="none" stroke-width="1" />
-<text x="58.0" y="793.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V15  ·  33CS  ·  FullRing 双向  ·  平面B  ·  RBRG 12</text>
+<text x="58.0" y="793.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V15  ·  33CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 12</text>
 <rect x="480.0" y="770.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="771.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="792.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x06</text>
@@ -1603,7 +1603,7 @@
 <rect x="4106.0" y="770.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="806.0" width="434.0" height="36.0" fill="#ffffff" stroke="#4aa3e0" stroke-width="1.6" />
 <rect x="40.0" y="806.0" width="8.0" height="36.0" fill="#4aa3e0" stroke="none" stroke-width="1" />
-<text x="58.0" y="829.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V16  ·  33CS  ·  FullRing 双向  ·  平面A  ·  RBRG 12</text>
+<text x="58.0" y="829.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V16  ·  33CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 12</text>
 <rect x="480.0" y="806.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="807.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="828.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x08</text>
@@ -1710,7 +1710,7 @@
 <rect x="4106.0" y="806.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="842.0" width="434.0" height="36.0" fill="#ffffff" stroke="#f0a030" stroke-width="1.6" />
 <rect x="40.0" y="842.0" width="8.0" height="36.0" fill="#f0a030" stroke="none" stroke-width="1" />
-<text x="58.0" y="865.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V17  ·  33CS  ·  FullRing 双向  ·  平面B  ·  RBRG 12</text>
+<text x="58.0" y="865.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V17  ·  33CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 12</text>
 <rect x="480.0" y="842.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="843.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="864.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x0a</text>
@@ -1817,7 +1817,7 @@
 <rect x="4106.0" y="842.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="878.0" width="434.0" height="36.0" fill="#ffffff" stroke="#4aa3e0" stroke-width="1.6" />
 <rect x="40.0" y="878.0" width="8.0" height="36.0" fill="#4aa3e0" stroke="none" stroke-width="1" />
-<text x="58.0" y="901.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V18  ·  33CS  ·  FullRing 双向  ·  平面A  ·  RBRG 12</text>
+<text x="58.0" y="901.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V18  ·  33CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 12</text>
 <rect x="480.0" y="878.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="879.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="900.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x0c</text>
@@ -1926,7 +1926,7 @@
 <rect x="4106.0" y="878.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="914.0" width="434.0" height="36.0" fill="#ffffff" stroke="#f0a030" stroke-width="1.6" />
 <rect x="40.0" y="914.0" width="8.0" height="36.0" fill="#f0a030" stroke="none" stroke-width="1" />
-<text x="58.0" y="937.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V19  ·  33CS  ·  FullRing 双向  ·  平面B  ·  RBRG 12</text>
+<text x="58.0" y="937.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V19  ·  33CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 12</text>
 <rect x="480.0" y="914.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="915.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="936.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x0e</text>
@@ -2033,7 +2033,7 @@
 <rect x="4106.0" y="914.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="950.0" width="434.0" height="36.0" fill="#ffffff" stroke="#f0a030" stroke-width="1.6" />
 <rect x="40.0" y="950.0" width="8.0" height="36.0" fill="#f0a030" stroke="none" stroke-width="1" />
-<text x="58.0" y="973.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V20  ·  33CS  ·  FullRing 双向  ·  平面B  ·  RBRG 12</text>
+<text x="58.0" y="973.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V20  ·  33CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 12</text>
 <rect x="480.0" y="950.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="951.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="972.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x10</text>
@@ -2140,7 +2140,7 @@
 <rect x="4106.0" y="950.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="986.0" width="434.0" height="36.0" fill="#ffffff" stroke="#4aa3e0" stroke-width="1.6" />
 <rect x="40.0" y="986.0" width="8.0" height="36.0" fill="#4aa3e0" stroke="none" stroke-width="1" />
-<text x="58.0" y="1009.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V21  ·  33CS  ·  FullRing 双向  ·  平面A  ·  RBRG 12</text>
+<text x="58.0" y="1009.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V21  ·  33CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 12</text>
 <rect x="480.0" y="986.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="987.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="1008.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x12</text>
@@ -2249,7 +2249,7 @@
 <rect x="4106.0" y="986.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="1022.0" width="434.0" height="36.0" fill="#ffffff" stroke="#f0a030" stroke-width="1.6" />
 <rect x="40.0" y="1022.0" width="8.0" height="36.0" fill="#f0a030" stroke="none" stroke-width="1" />
-<text x="58.0" y="1045.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V22  ·  33CS  ·  FullRing 双向  ·  平面B  ·  RBRG 12</text>
+<text x="58.0" y="1045.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V22  ·  33CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 12</text>
 <rect x="480.0" y="1022.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="1023.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="1044.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x14</text>
@@ -2356,7 +2356,7 @@
 <rect x="4106.0" y="1022.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="1058.0" width="434.0" height="36.0" fill="#ffffff" stroke="#4aa3e0" stroke-width="1.6" />
 <rect x="40.0" y="1058.0" width="8.0" height="36.0" fill="#4aa3e0" stroke="none" stroke-width="1" />
-<text x="58.0" y="1081.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V23  ·  33CS  ·  FullRing 双向  ·  平面A  ·  RBRG 12</text>
+<text x="58.0" y="1081.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V23  ·  33CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 12</text>
 <rect x="480.0" y="1058.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="1059.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="1080.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x16</text>
@@ -2463,7 +2463,7 @@
 <rect x="4106.0" y="1058.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="1094.0" width="434.0" height="36.0" fill="#ffffff" stroke="#f0a030" stroke-width="1.6" />
 <rect x="40.0" y="1094.0" width="8.0" height="36.0" fill="#f0a030" stroke="none" stroke-width="1" />
-<text x="58.0" y="1117.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V24  ·  33CS  ·  FullRing 双向  ·  平面B  ·  RBRG 12</text>
+<text x="58.0" y="1117.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V24  ·  33CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 12</text>
 <rect x="480.0" y="1094.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="1095.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="1116.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x18</text>
@@ -2570,7 +2570,7 @@
 <rect x="4106.0" y="1094.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="1130.0" width="434.0" height="36.0" fill="#ffffff" stroke="#4aa3e0" stroke-width="1.6" />
 <rect x="40.0" y="1130.0" width="8.0" height="36.0" fill="#4aa3e0" stroke="none" stroke-width="1" />
-<text x="58.0" y="1153.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V25  ·  33CS  ·  FullRing 双向  ·  平面A  ·  RBRG 12</text>
+<text x="58.0" y="1153.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V25  ·  33CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 12</text>
 <rect x="480.0" y="1130.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="1131.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="1152.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x1a</text>
@@ -2677,7 +2677,7 @@
 <rect x="4106.0" y="1130.0" width="98.0" height="36.0" fill="#d4d4d4" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="40.0" y="1166.0" width="434.0" height="36.0" fill="#ffffff" stroke="#f0a030" stroke-width="1.6" />
 <rect x="40.0" y="1166.0" width="8.0" height="36.0" fill="#f0a030" stroke="none" stroke-width="1" />
-<text x="58.0" y="1189.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V26  ·  38CS  ·  FullRing 双向  ·  平面B  ·  RBRG 12</text>
+<text x="58.0" y="1189.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#f0a030" >V26  ·  38CS  ·  FullRing* 双向  ·  平面B  ·  RBRG 12</text>
 <rect x="480.0" y="1166.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="1167.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="1188.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x1c</text>
@@ -2786,7 +2786,7 @@
 <text x="4155.0" y="1188.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x1d</text>
 <rect x="40.0" y="1202.0" width="434.0" height="36.0" fill="#ffffff" stroke="#4aa3e0" stroke-width="1.6" />
 <rect x="40.0" y="1202.0" width="8.0" height="36.0" fill="#4aa3e0" stroke="none" stroke-width="1" />
-<text x="58.0" y="1225.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V27  ·  38CS  ·  FullRing 双向  ·  平面A  ·  RBRG 12</text>
+<text x="58.0" y="1225.0" font-size="15" text-anchor="start" font-weight="bold"  fill="#4aa3e0" >V27  ·  38CS  ·  FullRing* 双向  ·  平面A  ·  RBRG 12</text>
 <rect x="480.0" y="1202.0" width="98.0" height="36.0" fill="#ffffff" stroke="#bdbdbd" stroke-width="0.6" />
 <rect x="481.0" y="1203.0" width="96.0" height="34.0" fill="#f8c4d6" stroke="#ffffff" stroke-width="0.6" />
 <text x="529.0" y="1224.5" font-size="12.5" text-anchor="middle" font-weight="normal"  fill="#000000" >0x1e</text>
@@ -3650,7 +3650,7 @@
 <text x="3378.0" y="2282.0" font-size="14" text-anchor="middle" font-weight="normal"  fill="#000" >37 (N-1)</text>
 <rect x="3413.0" y="2264.0" width="771.0" height="26.0" fill="#ffffff" stroke="#bbb" stroke-width="0.6" />
 <text x="3798.5" y="2282.0" font-size="14" text-anchor="middle" font-weight="normal"  fill="#000" >die7 sllc 0 (0x00)</text>
-<text x="40.0" y="2360.0" font-size="22" text-anchor="start" font-weight="bold"  fill="#000" >D2U_SLLC (10 × 1x2, bottom die 0 ↔ IO die 14; 来源 bottom_daw.cfg sllc_link_connect 0 32..41 14 32..41)</text>
+<text x="40.0" y="2360.0" font-size="22" text-anchor="start" font-weight="bold"  fill="#000" >D2U_SLLC = D2H (10 × 1x2, bottom die 0 ↔ IO die 14; 来源 bottom_daw.cfg sllc_link_connect 0 32..41 14 32..41)</text>
 <rect x="40.0" y="2374.0" width="110.0" height="26.0" fill="#e8ecf2" stroke="#999" stroke-width="0.8" />
 <text x="95.0" y="2392.0" font-size="14" text-anchor="middle" font-weight="bold"  fill="#000" >port</text>
 <rect x="150.0" y="2374.0" width="330.0" height="26.0" fill="#e8ecf2" stroke="#999" stroke-width="0.8" />

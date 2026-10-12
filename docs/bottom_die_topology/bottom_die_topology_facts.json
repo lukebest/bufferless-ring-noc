@@ -6,6 +6,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -25,6 +27,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -44,6 +48,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -63,6 +69,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -82,6 +90,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -101,6 +111,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -120,6 +132,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -139,6 +153,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -158,6 +174,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -177,6 +195,8 @@
    "cs_num": 24,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -196,6 +216,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 16,
    "connected_rings": [
@@ -215,6 +237,8 @@
    "cs_num": 25,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 16,
    "connected_rings": [
@@ -234,6 +258,8 @@
    "cs_num": 37,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -251,6 +277,8 @@
    "cs_num": 37,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -268,6 +296,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -285,6 +315,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -302,6 +334,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -319,6 +353,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -336,6 +372,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -353,6 +391,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -370,6 +410,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -387,6 +429,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -404,6 +448,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -421,6 +467,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -438,6 +486,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -455,6 +505,8 @@
    "cs_num": 33,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -472,6 +524,8 @@
    "cs_num": 38,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "B",
    "rbrg_count": 12,
    "connected_rings": [
@@ -489,6 +543,8 @@
    "cs_num": 38,
    "topology": "FullRing",
    "bidirectional": true,
+   "cs_num_source": "md (noc_setup.md 4.2), cross-checked against csv",
+   "topology_source": "md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
    "plane": "A",
    "rbrg_count": 12,
    "connected_rings": [
@@ -5528,7 +5584,7 @@
      "side": "UP"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   },
   {
    "type": "D2U_SLLC",
@@ -5545,7 +5601,7 @@
      "side": "UP"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   },
   {
    "type": "D2U_SLLC",
@@ -5562,7 +5618,7 @@
      "side": "UP"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   },
   {
    "type": "D2U_SLLC",
@@ -5579,7 +5635,7 @@
      "side": "DOWN"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   },
   {
    "type": "D2U_SLLC",
@@ -5596,7 +5652,7 @@
      "side": "UP"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   },
   {
    "type": "D2U_SLLC",
@@ -5613,7 +5669,7 @@
      "side": "UP"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   },
   {
    "type": "D2U_SLLC",
@@ -5630,7 +5686,7 @@
      "side": "UP"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   },
   {
    "type": "D2U_SLLC",
@@ -5647,7 +5703,7 @@
      "side": "UP"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   },
   {
    "type": "D2U_SLLC",
@@ -5664,7 +5720,7 @@
      "side": "DOWN"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   },
   {
    "type": "D2U_SLLC",
@@ -5681,7 +5737,7 @@
      "side": "UP"
     }
    ],
-   "note": "-> IO die 14"
+   "note": "D2H; -> IO die 14"
   }
  ],
  "planes": {
@@ -5728,5 +5784,33 @@
    "D2U_SLLC": 20,
    "STARS": 2
   }
+ },
+ "provenance": {
+  "real": [
+   "docs/bottom_manyring.csv: ring count, Hring_cnt, ConnectPoint (RBRG ends, cc/cw), ConnectDev (ports, ring/CS/side)",
+   "docs/port_ChangeRing_cc.toml / port_ChangeRing_cw.toml",
+   "docs/bottom_daw.cfg: D2D -> die7 link map, PG list, D2U -> IO die 14, 3DIO -> top die",
+   "planes A/B: computed from csv ConnectPoint"
+  ],
+  "cross_checked": [
+   "cs_num: max used CS == N-1 on every ring; RBRG mirror pairs |cs_a+cs_b-(N-1)| <= 2; D2U at floor((N-1)/2)",
+   "3DIO port = 0x100+2*idx (+1 = V side), inferred: all 432 V-side selections in daw.cfg lie on the requester's VRing pair"
+  ],
+  "md_pending": [
+   "topology FullRing / wrap link CS N-1 -> CS0 for every ring: csv cannot distinguish FullRing from folded HalfRing",
+   "out/*/config/parameter_AI_bottom/ring_cfg/Network_parameter*.csv are not evidence: tests/soc_sim/gen_config.py writes them with 'Topology FullRing' hard-coded and inferred link latencies"
+  ],
+  "inferred_schematic": [
+   "folded-loop geometry and lane split",
+   "H row / V column order",
+   "D2D at closed end (supported by generateVringDetourRouter using H8-H11 'closest to the D2D_SLLC')",
+   "not a physical floorplan"
+  ],
+  "md_errors_found": [
+   "topology.md: 3DIO 48 ports / 0x130-0x15f empty (csv: 96 ports, all mounted)",
+   "topology.md: every ring 25 CS (csv/noc_setup: 24/25/33/37/38)",
+   "topology.md: D2U = Die-to-Upper top die (daw.cfg: IO die 14)",
+   "noc_setup.md: 3DIO count 64 (csv: 96)"
+  ]
  }
 }

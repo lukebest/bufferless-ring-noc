@@ -3,8 +3,11 @@
 
 Inputs (read only):
   docs/bottom_manyring.csv  rings / RBRG (ConnectPoint) / devices (ConnectDev)
-  docs/bottom_daw.cfg       annotations only (D2D link map, PG list, 3DIO top die)
+  docs/bottom_daw.cfg       D2D link map, PG list, 3DIO top die (raw config, treated as real)
   tests/soc_sim/gen_config.py  H_CS / V_CS ring CS counts (docs/noc_setup.md 4.2)
+
+Provenance: CS_NUM comes from md but is cross-checked against the csv; "FullRing" for
+every ring comes from md only and stays marked '*' until Network_parameter*.csv is available.
 
 Outputs (this directory):
   bottom_die_noc_topology.svg/.png   Figure 1  geometric topology + all mount points
@@ -335,7 +338,7 @@ PAIR_GAP = 36     # extra gap between V ring pairs
 H_D = 46          # H lane pitch inside a ring-pair block
 BLOCK_GAP = 36    # extra gap between H pair blocks
 LEFT_MARGIN = 470
-HEADER_H = 570
+HEADER_H = 700
 TOP_PAD = 210     # y_top - HEADER_H : room for ring labels / D2D labels above the V caps
 FIRST_LANE_DROP = 100
 LOWER_PAD = 100
@@ -670,7 +673,7 @@ def fig1(rbrg, devices, facts, geo, pg, links, tdio, log_counts):
     # ---------------- ring labels (placed first so device labels avoid them)
     def ring_label_lines(ring):
         typ = "H" if ring in H_RINGS else "V"
-        return [f"{typ}{ring} · {CSN[ring]}CS · FullRing(双向)"], PLANE_COL[(plane_of[ring], typ)]
+        return [f"{typ}{ring} · {CSN[ring]}CS · FullRing*(双向)"], PLANE_COL[(plane_of[ring], typ)]
 
     for ring in H_RINGS:
         ya, yb = geo.yl[(ring, "A")], geo.yl[(ring, "B")]
@@ -686,7 +689,7 @@ def fig1(rbrg, devices, facts, geo, pg, links, tdio, log_counts):
         cx = (xa + xb) / 2
         (line,), col = ring_label_lines(ring)
         l1 = f"V{ring} · {CSN[ring]}CS · 平面{plane_of[ring]}"
-        l2 = "FullRing(双向)"
+        l2 = "FullRing*(双向)"
         R = (xb - xa) / 2
         svg.text("labels", cx, geo.y_top - R - 30, l1, fs=14, anchor="middle", fill=col, weight="bold", halo=True)
         svg.text("labels", cx, geo.y_top - R - 12, l2, fs=14, anchor="middle", fill=col, weight="bold", halo=True)
@@ -770,17 +773,24 @@ def draw_header(svg, rbrg, devices, facts, geo, pg, links):
     ha_all = sorted({c for s in ha_cs.values() for c in s})
     lines = [
         ("Summary / 汇总", True),
-        (f"28 rings = 12 HRing (H0–H11) + 16 VRing (V12–V27); 全部 Topology FullRing (闭环, 每 CS 同时有 CC+CW 邻居 ⇒ 双向); 底die 无 HalfRing", False),
-        (f"CS 数: {cs_txt}; 合计 840 CS", False),
+        (f"28 rings = 12 HRing (H0–H11) + 16 VRing (V12–V27); Topology: 全部 FullRing* (闭环, 每 CS 同时有 CC+CW 邻居 ⇒ 双向), 无 HalfRing*", False),
+        (f"CS 数 [md 来源, 已用 csv 交叉验证]: {cs_txt}; 合计 840 CS", False),
         ("RBRG 192 (每条 ConnectPoint = 1 个 H↔V 双向桥, 均 UP–UP): 每 HRing 16 个→8 个不同 VRing (每个 H-V 对 1 cc + 1 cw); 每 VRing 12 个←6 个 HRing", False),
         (f"Plane A = H{hexs(sorted(r for r in planes['A'] if r in H_RINGS))} + V{hexs(sorted(r for r in planes['A'] if r in V_RINGS))}", False),
         (f"Plane B = H{hexs(sorted(r for r in planes['B'] if r in H_RINGS))} + V{hexs(sorted(r for r in planes['B'] if r in V_RINGS))}"
          "  (两平面之间无 RBRG; union-find = 2 个连通分量)", False),
         (f"设备 {sum(cnt.values())}: HA {cnt['HA']} (1x2, 全在 VRing 对上, 每对 12 个, CS {ha_all[0]}..{ha_all[-1]}; 8 个用 special_routing) · "
          f"3DIO {cnt['3DIO']} (1x2: {n3h} 个在 HRing 对, {96-n3h} 个在 VRing 对) · STARS {cnt['STARS']} (0x280, V12/V13 CS4)", False),
-        (f"D2D_SLLC {cnt['D2D_SLLC']} (1x1): 每个 VRing 的 CS0 与 CS N-1 各 1 个 · D2U_SLLC {cnt['D2U_SLLC']} (1x2): 位于 VRing 折返处 CS16/18 (laneA 末位 CS), "
+        (f"D2D_SLLC {cnt['D2D_SLLC']} (1x1): 每个 VRing 的 CS0 与 CS N-1 各 1 个 · D2U_SLLC (=D2H) {cnt['D2U_SLLC']} (1x2): 位于 VRing 折返处 CS16/18 (laneA 末位 CS), "
          f"DOWN 侧 attach: {', '.join(down)}", False),
         ("所有 1x2 设备都跨 Plane A/B (脚本已断言, 例外=0); D2D(1x1) 只在单一平面", False),
+        ("数据来源分级 / Provenance", True),
+        ("[真实] bottom_manyring.csv: ring 数/Hring_cnt, 192 RBRG 端点与 cc/cw, 全部设备端口与挂接 ring/CS/UP-DOWN, 平面 A/B (由 csv 计算) · "
+         "port_ChangeRing_cc/cw.toml · bottom_daw.cfg: D2D→die7 映射, PG 列表, D2U→IO die14, 3DIO→顶die T1..T6", False),
+        ("[md/推断, 已交叉验证] CS_NUM (noc_setup.md 4.2): 每环最大使用 CS = N-1; RBRG 镜像对 cs_a+cs_b 与 N-1 相差 ≤2; D2U 均在 ⌊(N-1)/2⌋ · "
+         "3DIO port=0x100+2·idx(+1=V侧): daw.cfg 432 条 V 侧选口全部落在本 VRing 对", False),
+        ("[md, 待确认 *] 全部 FullRing / wrap 链路 CS N-1→CS0: csv 只能证明折叠两 lane, 无法区分 FullRing 与折叠 HalfRing, 待 Network_parameter*.csv", False),
+        ("[推断/示意] 折叠闭环几何与 lane 划分, H 行/V 列排布顺序, D2D 在闭合端 (源码 generateVringDetourRouter 用 H8–H11 \"closest to D2D\" 佐证); 非物理 floorplan", False),
     ]
     y = 140
     maxw = 2640 - 40
@@ -800,13 +810,13 @@ def draw_header(svg, rbrg, devices, facts, geo, pg, links):
     # legend box on the right half
     lx, ly = 2750, 112
     lw = W - lx - 40
-    svg.rect("header", lx - 14, ly - 18, lw + 14, 420, "#ffffff", "#9aa5b1", 1.2)
+    svg.rect("header", lx - 14, ly - 18, lw + 14, 480, "#ffffff", "#9aa5b1", 1.2)
     svg.text("header", lx, ly + 8, "Legend / 图例", fs=19, weight="bold")
     yy = ly + 44
     for label, plane, typ in (("Plane A · HRing", "A", "H"), ("Plane A · VRing", "A", "V"),
                               ("Plane B · HRing", "B", "H"), ("Plane B · VRing", "B", "V")):
         svg.line("header", lx, yy - 4, lx + 54, yy - 4, PLANE_COL[(plane, typ)], 4)
-        svg.text("header", lx + 66, yy, label + " (FullRing 双向)", fs=15)
+        svg.text("header", lx + 66, yy, label + " (FullRing* 双向)", fs=15)
         yy += 24
     svg.rect("header", lx + 18, yy - 12, 9, 9, RBRG_COL["cc"], "#fff")
     svg.text("header", lx + 66, yy, "RBRG cc (port_ChangeRing_cc)  — 位于 H lane 与 V lane 交点", fs=15)
@@ -815,7 +825,7 @@ def draw_header(svg, rbrg, devices, facts, geo, pg, links):
     svg.text("header", lx + 66, yy, "RBRG cw (port_ChangeRing_cw)", fs=15)
     yy += 28
     for typ, name in (("HA", "HA (circle)"), ("3DIO", "3DIO (diamond) +顶die T1..T6"), ("D2D_SLLC", "D2D_SLLC (triangle) →die7 sllc / PG"),
-                      ("D2U_SLLC", "D2U_SLLC (hexagon) →IO die14"), ("STARS", "STARS (star)")):
+                      ("D2U_SLLC", "D2U_SLLC = D2H (hexagon) →IO die14"), ("STARS", "STARS (star)")):
         svg.add("header", shape_marker(typ, lx + 22, yy - 5, False, ""))
         svg.text("header", lx + 66, yy, name, fs=15)
         yy += 26
@@ -827,7 +837,9 @@ def draw_header(svg, rbrg, devices, facts, geo, pg, links):
     yy += 26
     svg.text("header", lx, yy, "双线+箭头: 外线箭头 = CW 通路 (CS i→i+1), 内线 = CC 通路 (CS i→i−1)  [TNetwork.cpp setNeighbourCS(cc,cw)]", fs=15)
     yy += 24
-    svg.text("header", lx, yy, "HalfRing (单向): 开链, 两端 U-turn 折叠, 一周期延迟=2*chain+2 — 底die不存在", fs=15, fill="#a00")
+    svg.text("header", lx, yy, "HalfRing (单向): 开链, 两端 U-turn 折叠, 一周期延迟=2*chain+2 — md 称底die不存在*", fs=15, fill="#a00")
+    yy += 24
+    svg.text("header", lx, yy, "* = 仅 md 来源 (noc_setup.md / topology.md), 待 Network_parameter*.csv 确认", fs=15, fill="#a00", weight="bold")
     yy += 24
     svg.text("header", lx, yy, "H 行(上→下): H10/11, H8/9, H6/7, H4/5, H2/3, H0/1;  V 列(左→右): V12/13 … V26/27;  CS0 端在顶/左端", fs=15)
 
@@ -868,7 +880,8 @@ def fig2(rbrg, devices, facts, pg, links, tdio):
     svg = Svg(W, H)
     svg.rect("bg", 0, 0, W, H, "#ffffff")
     svg.text("t", 40, 56, "底die (Bottom die 0) 挂载表 — 来源 docs/bottom_manyring.csv (ConnectPoint / ConnectDev)", fs=36, weight="bold")
-    svg.text("t", 40, 90, "Figure 2 · 每个 (ring, CS) 上的全部挂载; RBRG 写对端环 + cc/cw; 设备写 port (D = DOWN 侧); 灰格 = 超出该环 CS_NUM", fs=17, fill="#444")
+    svg.text("t", 40, 90, "Figure 2 · 每个 (ring, CS) 上的全部挂载; RBRG 写对端环 + cc/cw; 设备写 port (D = DOWN 侧); 灰格 = 超出该环 CS_NUM  ·  "
+             "挂载/对端 = csv/daw.cfg 真实数据; CS_NUM = md 已交叉验证; FullRing* = 仅 md, 待 Network_parameter*.csv 确认", fs=17, fill="#444")
     # legend
     lx, ly = 40, 112
     items = [("RBRG cc", RBRG_CELL["cc"][0], "#fff"), ("RBRG cw", RBRG_CELL["cw"][0], "#000")] + \
@@ -897,7 +910,7 @@ def fig2(rbrg, devices, facts, pg, links, tdio):
         svg.rect("t", x0, y, HDRW - 6, ROWH, "#ffffff", pcol, 1.6)
         svg.rect("t", x0, y, 8, ROWH, pcol, "none")
         svg.text("t", x0 + 18, y + ROWH / 2 + 5,
-                 f"{typ}{ring}  ·  {CSN[ring]}CS  ·  FullRing 双向  ·  平面{plane_of[ring]}  ·  RBRG {per_ring[ring]}",
+                 f"{typ}{ring}  ·  {CSN[ring]}CS  ·  FullRing* 双向  ·  平面{plane_of[ring]}  ·  RBRG {per_ring[ring]}",
                  fs=15, weight="bold", fill=pcol)
         for c in range(NCOL):
             cx = x0 + HDRW + c * COLW
@@ -966,7 +979,7 @@ def fig2(rbrg, devices, facts, pg, links, tdio):
                 svg.text("t", cx + w / 2, d2d_y + 26 + r * 26 + 18, val, fs=14, anchor="middle", weight="bold" if val == "PG" else "normal")
                 cx += w
     # ---- D2U table
-    svg.text("t", 40, d2u_y - 14, "D2U_SLLC (10 × 1x2, bottom die 0 ↔ IO die 14; 来源 bottom_daw.cfg sllc_link_connect 0 32..41 14 32..41)", fs=22, weight="bold")
+    svg.text("t", 40, d2u_y - 14, "D2U_SLLC = D2H (10 × 1x2, bottom die 0 ↔ IO die 14; 来源 bottom_daw.cfg sllc_link_connect 0 32..41 14 32..41)", fs=22, weight="bold")
     cols = [("port", 110), ("attach 1 (ring cs side)", 330), ("attach 2 (ring cs side)", 330), ("DOWN 侧?", 210), ("→", 260)]
     cx = 40
     for name, w in cols:
@@ -1000,6 +1013,8 @@ def build_json(rbrg, devices, facts, drawn, pg, links, tdio):
         cnt[b["h_ring"]] += 1
         cnt[b["v_ring"]] += 1
     rings = [dict(id=r, type="H" if r in H_RINGS else "V", cs_num=CSN[r], topology="FullRing", bidirectional=True,
+                  cs_num_source="md (noc_setup.md 4.2), cross-checked against csv",
+                  topology_source="md only (noc_setup.md 4.2 / topology.md); pending Network_parameter*.csv",
                   plane=plane_of[r], rbrg_count=cnt[r], connected_rings=sorted(hv[r])) for r in range(28)]
     rb = [dict(h_ring=b["h_ring"], h_cs=b["h_cs"], v_ring=b["v_ring"], v_cs=b["v_cs"], cfg=b["cfg"]) for b in rbrg]
     devs = []
@@ -1011,13 +1026,32 @@ def build_json(rbrg, devices, facts, drawn, pg, links, tdio):
         elif d["type"] == "D2D_SLLC":
             note = "PG" if p in pg[0] else f"-> die7 sllc {links[p]}"
         elif d["type"] == "D2U_SLLC":
-            note = "-> IO die 14"
+            note = "D2H; -> IO die 14"
         elif d["type"] == "HA" and d["toml"] == "port_ha_special_routing.toml":
             note = "port_ha_special_routing.toml"
         else:
             note = ""
         devs.append(dict(type=d["type"], port=d["port"], attach=d["attach"], note=note))
-    return {"rings": rings, "rbrg": rb, "devices": devs, "planes": facts["planes"], "drawn_counts": drawn}
+    provenance = {
+        "real": ["docs/bottom_manyring.csv: ring count, Hring_cnt, ConnectPoint (RBRG ends, cc/cw), ConnectDev (ports, ring/CS/side)",
+                 "docs/port_ChangeRing_cc.toml / port_ChangeRing_cw.toml",
+                 "docs/bottom_daw.cfg: D2D -> die7 link map, PG list, D2U -> IO die 14, 3DIO -> top die",
+                 "planes A/B: computed from csv ConnectPoint"],
+        "cross_checked": ["cs_num: max used CS == N-1 on every ring; RBRG mirror pairs |cs_a+cs_b-(N-1)| <= 2; D2U at floor((N-1)/2)",
+                             "3DIO port = 0x100+2*idx (+1 = V side), inferred: all 432 V-side selections in daw.cfg lie on the requester's VRing pair"],
+        "md_pending": ["topology FullRing / wrap link CS N-1 -> CS0 for every ring: csv cannot distinguish FullRing from folded HalfRing",
+                       "out/*/config/parameter_AI_bottom/ring_cfg/Network_parameter*.csv are not evidence: tests/soc_sim/gen_config.py "
+                       "writes them with 'Topology FullRing' hard-coded and inferred link latencies"],
+        "inferred_schematic": ["folded-loop geometry and lane split", "H row / V column order",
+                               "D2D at closed end (supported by generateVringDetourRouter using H8-H11 'closest to the D2D_SLLC')",
+                               "not a physical floorplan"],
+        "md_errors_found": ["topology.md: 3DIO 48 ports / 0x130-0x15f empty (csv: 96 ports, all mounted)",
+                            "topology.md: every ring 25 CS (csv/noc_setup: 24/25/33/37/38)",
+                            "topology.md: D2U = Die-to-Upper top die (daw.cfg: IO die 14)",
+                            "noc_setup.md: 3DIO count 64 (csv: 96)"],
+    }
+    return {"rings": rings, "rbrg": rb, "devices": devs, "planes": facts["planes"], "drawn_counts": drawn,
+            "provenance": provenance}
 
 
 def png(svg_path):
