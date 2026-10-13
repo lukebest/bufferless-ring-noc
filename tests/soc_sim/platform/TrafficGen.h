@@ -80,6 +80,10 @@ class TrafficGen {
     // 1 = a window block holds only that port's head (per-port HOL); the other port
     // keeps issuing. 0 = whole-core HOL (legacy). Ignored when dstwin is off.
     uint32_t dst_win_port = 0;
+    // Start-jitter perturbation: nonzero seed gives each core a deterministic start delay
+    // in [0, 15] cycles (splitmix64 of seed, core index and collective phase), applied at the
+    // start of every collective phase. 0 = off, bit-identical.
+    uint32_t start_jitter_seed = 0;
     uint64_t dstwin_blocked = 0;
     uint32_t dstwin_max_seen = 0;
     uint64_t dstwin_violations = 0;
@@ -119,6 +123,7 @@ class TrafficGen {
     // Repeat each collective cell this many 512 B chunks. 1 keeps the original plans.
     uint32_t collective_chunks = 1;
     uint32_t collective_phase = 0;
+    uint64_t phase_start_cycle = 0;  // cycle at which the current collective phase began
     uint32_t collective_phases = 0;
     uint64_t expected_txns = 0;
     uint64_t expected_bytes = 0;
@@ -316,7 +321,7 @@ class TrafficGen {
         for (auto& core : cores) flush_write_data(core);
         for (auto& core : cores) issue(core, cycle);
         for (auto& core : cores) complete(core, cycle);
-        if (collective()) advance_collective_phase();
+        if (collective()) advance_collective_phase(cycle);
         if (dlywin_enabled()) {
             uint64_t sum = 0;
             for (const auto& core : cores) sum += core.win;
@@ -383,7 +388,7 @@ class TrafficGen {
     static constexpr uint32_t kReadOp = 0;
     static constexpr uint32_t kWriteOp = 1;
 
-    void advance_collective_phase() {
+    void advance_collective_phase(uint64_t cycle) {
         if (collective_phase >= collective_phases) return;
         for (const auto& core : cores) {
             if (core.phase_cursor < core.plans[collective_phase].size() || core.inflight ||
@@ -391,6 +396,7 @@ class TrafficGen {
                 return;
         }
         ++collective_phase;
+        phase_start_cycle = cycle;
         for (auto& core : cores) core.phase_cursor = 0;
     }
 
@@ -477,7 +483,17 @@ class TrafficGen {
         return u < prob;
     }
 
+    uint32_t start_delay(const Core& core) const {
+        uint64_t s = static_cast<uint64_t>(start_jitter_seed) * 0x9e3779b97f4a7c15ull + core.rank +
+                     static_cast<uint64_t>(collective_phase) * 0xd1b54a32d192ed03ull;
+        uint64_t z = (s += 0x9e3779b97f4a7c15ull);
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
+        return static_cast<uint32_t>((z ^ (z >> 31)) % 16);
+    }
+
     void issue(Core& core, uint64_t cycle) {
+        if (start_jitter_seed != 0 && cycle < phase_start_cycle + start_delay(core)) return;
         uint32_t issued_now = 0;
         const uint32_t limit = outstanding_limit();
         if (open_loop) {

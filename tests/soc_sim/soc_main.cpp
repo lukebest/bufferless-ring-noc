@@ -29,6 +29,7 @@ int main(int argc, char** argv) {
     uint32_t dst_win_read = 0;
     uint32_t dst_win_write = 0;
     uint32_t dst_win_port = 0;
+    uint32_t start_jitter_seed = 0;
     uint32_t dly_target_read = 0;
     uint32_t dly_target_write = 0;
     uint32_t dly_init = 16;
@@ -87,6 +88,8 @@ int main(int argc, char** argv) {
             dst_win_write = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dst-win-port"))
             dst_win_port = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--start-jitter-seed"))
+            start_jitter_seed = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dly-target-read"))
             dly_target_read = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dly-target-write"))
@@ -191,6 +194,7 @@ int main(int argc, char** argv) {
     soc.dst_win_read = dst_win_read;
     soc.dst_win_write = dst_win_write;
     soc.dst_win_port = dst_win_port;
+    soc.start_jitter_seed = start_jitter_seed;
     soc.dly_target_read = dly_target_read;
     soc.dly_target_write = dly_target_write;
     soc.dly_init = dly_init;

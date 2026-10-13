@@ -86,6 +86,7 @@ class Soc {
     uint32_t dst_win_read = 0;
     uint32_t dst_win_write = 0;
     uint32_t dst_win_port = 0;
+    uint32_t start_jitter_seed = 0;   // 0 = off; else per-core start delay in [0,15] cycles
     uint32_t dly_target_read = 0;
     uint32_t dly_target_write = 0;
     uint32_t dly_init = 16;

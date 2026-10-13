@@ -256,6 +256,8 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
         command += ["--dst-win-write", str(args.dst_win_write)]
     if getattr(args, "dst_win_port", 0):
         command += ["--dst-win-port", str(args.dst_win_port)]
+    if getattr(args, "start_jitter_seed", 0):
+        command += ["--start-jitter-seed", str(args.start_jitter_seed)]
     if getattr(args, "dly_target_read", 0):
         command += ["--dly-target-read", str(args.dly_target_read)]
     if getattr(args, "dly_target_write", 0):
@@ -339,6 +341,8 @@ def main():
                         help="per-(core, 3DIO link) outstanding write window; 0 = unlimited")
     parser.add_argument("--dst-win-port", type=int, default=0,
                         help="dstwin: 1 = per-port head-of-line blocking instead of per-core; 0 = off")
+    parser.add_argument("--start-jitter-seed", type=int, default=0,
+                        help="per-core start delay in [0,15] cycles from this seed; 0 = off")
     parser.add_argument("--dly-target-read", type=int, default=0,
                         help="dlywin: read RTT target in ns for the adaptive per-core window; 0 = off")
     parser.add_argument("--dly-target-write", type=int, default=0,
@@ -391,6 +395,8 @@ def main():
                         help="per-(core, 3DIO link) outstanding window makespan sweep")
     parser.add_argument("--batch-robust", action="store_true",
                         help="makespan robustness: several order/inject-seed samples per configuration")
+    parser.add_argument("--batch-coll-dstwin", action="store_true",
+                        help="collective scenes x {off,srcfc,dstwin} configs x start-jitter seeds")
     parser.add_argument("--batch-dlywin", action="store_true",
                         help="delay-based adaptive per-core window makespan sweep")
     parser.add_argument("--batch-etag-scope", action="store_true",
@@ -414,7 +420,7 @@ def main():
         args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
         or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
         or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope
-        or args.batch_dstwin or args.batch_dlywin or args.batch_robust)
+        or args.batch_dstwin or args.batch_dlywin or args.batch_robust or args.batch_coll_dstwin)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -439,6 +445,7 @@ def main():
             "dst_win_read": extra.get("dst_win_read", args.dst_win_read),
             "dst_win_write": extra.get("dst_win_write", args.dst_win_write),
             "dst_win_port": extra.get("dst_win_port", args.dst_win_port),
+            "start_jitter_seed": extra.get("start_jitter_seed", args.start_jitter_seed),
             "dly_target_read": extra.get("dly_target_read", args.dly_target_read),
             "dly_target_write": extra.get("dly_target_write", args.dly_target_write),
             "inject_prob": extra.get("inject_prob", args.inject_prob),
@@ -466,7 +473,7 @@ def main():
     if (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
             or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
             or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope
-            or args.batch_dstwin or args.batch_dlywin or args.batch_robust):
+            or args.batch_dstwin or args.batch_dlywin or args.batch_robust or args.batch_coll_dstwin):
         from collapse_batch import run_mode
         return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
                         write_payload, emit_report)

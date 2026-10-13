@@ -608,6 +608,7 @@ void Soc::program_traffic() {
     traffic.dst_win_read = dst_win_read;
     traffic.dst_win_write = dst_win_write;
     traffic.dst_win_port = dst_win_port;
+    traffic.start_jitter_seed = start_jitter_seed;
     traffic.dly_target_read = dly_target_read;
     traffic.dly_target_write = dly_target_write;
     traffic.dly_init = dly_init;
@@ -1086,6 +1087,7 @@ void Soc::dump_artifacts() {
     summary << "  \"dst_win_read\": " << dst_win_read << ",\n";
     summary << "  \"dst_win_write\": " << dst_win_write << ",\n";
     summary << "  \"dst_win_port\": " << dst_win_port << ",\n";
+    summary << "  \"start_jitter_seed\": " << start_jitter_seed << ",\n";
     summary << "  \"dstwin_blocked\": " << traffic.dstwin_blocked << ",\n";
     summary << "  \"dstwin_max_seen\": " << traffic.dstwin_max_seen << ",\n";
     summary << "  \"dstwin_violations\": " << traffic.dstwin_violations << ",\n";

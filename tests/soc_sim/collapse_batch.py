@@ -357,6 +357,62 @@ def robust_jobs():
     return jobs
 
 
+# Collective dstwin sweep: 11 collective scenes x configs x start-jitter seeds.
+# Configs name:base:wr:ww:port (env SOC_COLL_CONFIGS), seeds SOC_COLL_SEEDS (0 = no jitter),
+# scenes SOC_COLL_SCENES.
+COLL_CONFIGS = "off:off:0:0:0,srcfc:srcfc:0:0:0,rec:off:12:0:1"
+COLL_SCENES = (
+    ("broadcast", "broadcast", 1),
+    ("gather", "gather", 1),
+    ("reduce", "reduce", 1),
+    ("allgather", "allgather", 1),
+    ("allreduce", "allreduce", 1),
+    ("alltoall", "alltoall", 1),
+    ("broadcast_c32", "broadcast", 32),
+    ("gather_c32", "gather", 32),
+    ("reduce_c32", "reduce", 32),
+    ("allreduce_c32", "allreduce", 32),
+    ("allgather_c4", "allgather", 4),
+)
+
+
+def coll_dstwin_jobs():
+    import os
+    configs = []
+    for spec in os.environ.get("SOC_COLL_CONFIGS", COLL_CONFIGS).split(","):
+        spec = spec.strip()
+        if not spec:
+            continue
+        name, base, wr, ww, port = spec.split(":")
+        configs.append((name, base, int(wr), int(ww), int(port)))
+    seeds = tuple(int(x) for x in os.environ.get("SOC_COLL_SEEDS", "0").split(",") if x)
+    scenes = tuple(x for x in os.environ.get("SOC_COLL_SCENES", "").split(",") if x)
+    schemes = dict(SCHEMES)
+    jobs = []
+    for scene, traffic, chunks in COLL_SCENES:
+        if scenes and scene not in scenes:
+            continue
+        for name, base, wr, ww, port in configs:
+            for seed in seeds:
+                item = _base(f"{scene}_{name}_j{seed}", op="read", traffic_pattern=traffic,
+                             hotspot_frac=0, hotspot_partition=0, txns_per_pair=4,
+                             outstanding=0, collective_chunks=chunks)
+                item.update(schemes[base])
+                if wr:
+                    item["dst_win_read"] = wr
+                if ww:
+                    item["dst_win_write"] = ww
+                if port:
+                    item["dst_win_port"] = port
+                if seed:
+                    item["start_jitter_seed"] = seed
+                item["scenario"] = scene
+                item["scheme"] = name
+                item["sample_seed"] = seed
+                jobs.append(item)
+    return jobs
+
+
 # dlywin sweep (delay-based adaptive per-core window). Override with
 # SOC_DLYWIN_TARGETS="150,250,400" / SOC_DLYWIN_BASES="off,srcfc".
 DLYWIN_TARGETS = (150, 250, 400)
@@ -505,6 +561,7 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "dbid_depth", "dbid_read_depth", "dbid_min_depth", "dbid_max_depth",
                     "dbid_policy", "sub_rr", "etag_scope", "sample_every",
                     "dst_win_read", "dst_win_write", "dst_win_port", "order_seed", "inject_seed",
+                    "start_jitter_seed",
                     "dly_target_read", "dly_target_write", "dly_init", "dly_min", "dly_add"):
             if key in item:
                 setattr(local, key, item[key])
@@ -616,6 +673,12 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         args.top_dies = 12
         jobs = robust_jobs()
         mode_flag = "--pareto4"
+    elif getattr(args, "batch_coll_dstwin", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = coll_dstwin_jobs()
+        mode_flag = "--collective-list"
     elif getattr(args, "batch_dlywin", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
