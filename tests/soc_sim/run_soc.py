@@ -196,7 +196,9 @@ def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
                     itag_max_tags=1, itag_age_boost=4, itag_window=64,
                     etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False,
-                    itag_scope="all", etag_scope="all"):
+                    itag_scope="all", etag_scope="all", itag_threshold=64, uturn_connect=False,
+                    leaf_tag="on", insert_after_removal="on",
+                    top_3dio_place="aic_up_1x1", top_link_latency=2):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
@@ -208,13 +210,20 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                "--itag-window", str(itag_window),
                "--itag-scope", itag_scope,
                "--etag-scope", etag_scope,
-               "--etag-max-slots", str(etag_max_slots)]
+               "--etag-max-slots", str(etag_max_slots),
+               "--itag-threshold", str(itag_threshold),
+               "--leaf-tag", leaf_tag,
+               "--insert-after-removal", insert_after_removal,
+               "--top-3dio-place", top_3dio_place,
+               "--top-link-latency", str(top_link_latency)]
     if etag_fc:
         command.append("--etag-fc")
     if itag_uarch:
         command.append("--itag-uarch")
     if etag_uarch:
         command.append("--etag-uarch")
+    if uturn_connect:
+        command.append("--uturn-connect")
     if subprocess.call(command):
         raise RuntimeError("gen_config.py failed")
     mux = {
@@ -300,12 +309,27 @@ def main():
     parser.add_argument("--itag-max-tags", type=int, default=1)
     parser.add_argument("--itag-age-boost", type=int, default=4)
     parser.add_argument("--itag-window", type=int, default=64)
+    parser.add_argument("--itag-threshold", type=int, default=64,
+                        help="port TOML itagThreshold; DV200 reference is 64")
+    parser.add_argument("--uturn-connect", action="store_true",
+                        help="enable library UturnConnect on unused CS")
+    parser.add_argument("--leaf-tag", choices=("on", "off"), default="on",
+                        help="top-die Dat leaf tags (noc_setup.md 3.2; default on)")
+    parser.add_argument("--insert-after-removal", choices=("on", "off"), default="on",
+                        help="device-port insertAfterRemoval")
+    parser.add_argument("--top-3dio-place", default="aic_up_1x1",
+                        help="top 3DIO ConnectDev candidate (gen_config TOP_3DIO_PLACES)")
+    parser.add_argument("--top-link-latency", type=int, default=2,
+                        help="top-die Link CS latency (noc_setup.md:103 range 1-3; "
+                             "even_sum bumps one hop if 21*lat is odd)")
     parser.add_argument("--etag-fc", action="store_true")
     parser.add_argument("--etag-max-slots", type=int, default=1)
     parser.add_argument("--op", choices=("read", "write"), default="read")
     parser.add_argument("--traffic-pattern",
                         choices=("uniform", "broadcast", "gather", "reduce",
-                                 "allgather", "allreduce", "alltoall"),
+                                 "allgather", "allreduce", "alltoall",
+                                 "ring_reducescatter", "ring_allgather",
+                                 "ring_allreduce", "hier_allreduce"),
                         default="uniform")
     parser.add_argument("--collective-root", type=int, default=0)
     parser.add_argument("--collective-chunks", type=int, default=1,
@@ -433,7 +457,13 @@ def main():
                     itag_age_boost=args.itag_age_boost,
                     itag_window=args.itag_window,
                     etag_fc=args.etag_fc,
-                    etag_max_slots=args.etag_max_slots)
+                    etag_max_slots=args.etag_max_slots,
+                    itag_threshold=args.itag_threshold,
+                    uturn_connect=args.uturn_connect,
+                    leaf_tag=args.leaf_tag,
+                    insert_after_removal=args.insert_after_removal,
+                    top_3dio_place=args.top_3dio_place,
+                    top_link_latency=args.top_link_latency)
     shutil.copy2(config / "assumptions.json", run_dir / "assumptions.json")
     results = []
     for stage in args.stages:

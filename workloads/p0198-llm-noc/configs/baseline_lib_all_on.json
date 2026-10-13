@@ -1,0 +1,46 @@
+{
+  "id": "lib_all_on",
+  "label": "library-all-on (future-card baseline)",
+  "available": true,
+  "future_card_baseline": true,
+  "run_soc": {
+    "flow_control": "on",
+    "fc_profile": "experiment_srcfc",
+    "cc_scheme": "none",
+    "sub_rr": true,
+    "itag_threshold": 16,
+    "leaf_tag": "on",
+    "insert_after_removal": "off"
+  },
+  "itag_pick": {
+    "threshold": 16,
+    "rule": "lowest class-mean makespan of {8,16,32,64} across 10 inference+counter classes. Makespans are deterministic (H-SMOKE-SEED-DEAD); three seeds are identical and are not a CI.",
+    "candidates": [8, 16, 32, 64],
+    "grand_class_mean_ns": {
+      "itag_8": 2839.1,
+      "itag_16": 2801.7,
+      "itag_32": 2876.1,
+      "itag_64_exp_srcfc": 2843.5,
+      "none_reference": 2844.5
+    },
+    "inference_combo_rel_to_none": {
+      "note": "combo_exp_itag_* on inference only; same dump family. combo_16 is lowest or tied-lowest on kv/weight/allgather/allreduce/RS; moe prefers 32 by 0.006 rel.",
+      "combo_8_kv": 0.968,
+      "combo_16_kv": 0.934,
+      "combo_32_kv": 1.040
+    },
+    "source": "/workspace/out/p0198_p0221/smoke_results.json (and reused 20260903 none/itag from out/p0198_r2_all_arms); inference table in tables/inference_new_arms.csv"
+  },
+  "notes": [
+    "FUTURE-CARD BASELINE. All later cards compare against this file, not `none`.",
+    "Zero-code library combination. Does not edit include/, src/, RTL, or locked ring model.",
+    "1. --sub-rr ON. Default is OFF (Endpoint.h:72). Without it, pick_sub always returns 0 (Endpoint.h:193-196), so Dat1 and Rsp1 sit idle (soc.cpp:39 kSubs req/rsp/snp/dat = 1/2/1/2). Verified at 89f9c88 and on this branch: none of the 11 baselines at 89f9c88 set sub_rr, so every earlier smoke used Dat0 only.",
+    "2. --flow-control on --fc-profile experiment_srcfc. EXP_FC (rate 112, credit 2, window 16, timeout 64, spread 3, Static_CS 0x1fffff 0) on top Req AND Dat. Not the hardware §6.1 srcfc arm (rate 72, Req only).",
+    "3. --itag-threshold 16. Best of {8,16,32,64} by class-mean makespan (grand class-mean 2801.7 ns). itag_8=2839.1, itag_32=2876.1, itag_64/exp_srcfc=2843.5, none=2844.5. Deterministic (H-SMOKE-SEED-DEAD); not a seed CI.",
+    "4. --leaf-tag on (default). sta_leaf_tag_cc_cs 0 2 4 6 8 / cw 1 3 5 7 9; dyn_leaf_tag_en true.",
+    "5. --insert-after-removal off. Existing device-port TOML field (AIC/COC/HA/3DIO). SLLC and ChangeRing stay true because TPortConfig.cpp:61 asserts l1SwapEn=true requires insertAfterRemoval=true.",
+    "UturnConnect stays OFF (gen_config.py / run_soc.py store_true; unused-CS only when on).",
+    "Dat multicast stays off. Issue-order stays arrival.",
+    "Isolating pairs: `sub_rr` vs `none` (sub-rr on/off); `iar_false` vs `none` (insertAfterRemoval false/true)."
+  ]
+}

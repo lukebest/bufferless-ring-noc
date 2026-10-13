@@ -1,0 +1,8 @@
+{
+  "id": "crrf",
+  "label": "CRRF (closed)",
+  "available": false,
+  "closed": true,
+  "run_soc": null,
+  "reason": "CRRF is closed for this baseline: no Snp traffic, mix_15_1 is sequential allreduce cell-chunks (not Dat:Snp), and the ring model has no bind-epoch. No further effort."
+}

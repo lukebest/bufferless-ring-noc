@@ -1,0 +1,16 @@
+{
+  "id": "itag_16",
+  "label": "i-tag threshold 16 (reference is 64)",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "itag_threshold": 16
+  },
+  "notes": [
+    "Existing library switch: port TOML itagThreshold. Reference arm is none/srcfc at 64.",
+    "run_soc.py --itag-threshold 16.",
+    "假设 H-ITAG-SWEEP: 8/16/32 are a power-of-two scan below the documented 64; no hardware table lists these three."
+  ]
+}

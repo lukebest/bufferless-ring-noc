@@ -40,10 +40,10 @@ ASSUMPTIONS = [
     "HA partition to 3DIO uses all 16 rows of daw.cfg 3dio_port_by_HApartitionId, including 3DioPortIdx. Every HA-to-3DIO return path is then 0-hop or 1-hop V-to-H.",
     "Traffic targets all 96 HAs. daw.cfg HA DAW entries skip 0x20b and 0x25a (94 per bottom); the manyring and partition map include them.",
     "Network_parameter12-19 Special_Routing and Change_Ring_*_Slot lines are commented out in the source, and reservedChangeRingSlot is false on every bottom ring.",
-    "noc_setup.md 7.2 says the top die has no 3DIO ConnectDev. connectDevice asserts if the port is missing, so 0x50-0x57 are hung 1x2 DOWN on AIC CS 0,2,4,6,8,11,13,15. Those CS already have an AIC UP port; a DOWN-only CS null-dereferences in TCsHighWay::tryLocalToWay.",
+    "Top 3DIO ConnectDev is a candidate, not a silent pick. noc_setup.md:436 (7.2) says top has no 3DIO ConnectDev; topology.md:80 lists ports 0x50-0x57; noc_setup.md:137 says devices hang UP. TMultiRing.cpp:527-529 asserts if the port is missing. --top-3dio-place selects a candidate; all bootable candidates are run. rsv_up_plus_down is not in the r2 audit: reserved CS 9/10/20 UP 1x2 for 0x50-0x52 (noc_setup.md:90) plus AIC DOWN 1x2 for 0x53-0x57 on CS 0,2,4,6,8 (:123-124). reserved_up_1x2 alone crashes TBridge.cpp:502.",
     "noc_setup.md lists 10 AIC x 2 ports. topology.md and hardware_setup.md say 24 AI cores per die but give no port table. The ConnectDev table is used.",
     "Top AIC/COC ports are share-only (singleSplitEn and doubleSplitEn false), matching the real bottom HA/3DIO files. SLLC ports use the same setting.",
-    "Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency.",
+    "Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. Top links default to latency 2 (noc_setup.md:103 range 1-3); --top-link-latency overrides. Weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig.cpp:439 asserts an even ring latency. 21×1 is odd so lat=1 becomes twenty 1s and one 2 (sum 22).",
     "SLLC maxSplitNum is 2 because the documented l1SwapDirection is 2 and TPortConfig asserts that pair.",
     "Bottom-to-bottom D2D is not wired; daw.cfg sllc_link_connect is not modeled.",
     "HBM access latency is 0 because no document gives it. HA clock is 1.8 GHz (bottom TopologyAndIDMap), not the 2.2 GHz in hardware_setup.md 2.11.",
@@ -127,11 +127,12 @@ def itag_kwargs(policy, max_tags, age_boost, window, uarch=False):
     return fields
 
 
-def write_port_tomls(cfg: Path, itag=None):
+def write_port_tomls(cfg: Path, itag=None, itag_threshold=64, insert_after_removal=True):
     itag = itag or {}
-    # Share buffer is forwarded only when doubleSplitEn is set and singleSplitEn is off.
+    # SLLC / ChangeRing keep insertAfterRemoval true: TPortConfig.cpp:61 asserts
+    # l1SwapEn=true requires it. Device ports (AIC/COC/HA/3DIO) have l1SwapEn false.
     write(cfg / "port_aic.toml", toml_base(
-        insertAfterRemoval=True, itagThreshold=64, shareBufferEn=True,
+        insertAfterRemoval=insert_after_removal, itagThreshold=itag_threshold, shareBufferEn=True,
         singleSplitEn=False, doubleSplitEn=False,
         inLatency=0, outLatency=1, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         **itag,
@@ -141,7 +142,7 @@ def write_port_tomls(cfg: Path, itag=None):
         channel_section("dat", shareBufferDepth=11, maxSplitNum=1, outputBufferDepth=14))
 
     write(cfg / "port_coc.toml", toml_base(
-        insertAfterRemoval=True, shareBufferEn=True, broadcastSplitEn=True,
+        insertAfterRemoval=insert_after_removal, shareBufferEn=True, broadcastSplitEn=True,
         singleSplitEn=False, doubleSplitEn=False,
         inLatency=1, outLatency=1, outputBufferDepth=8, ejectCbusyEn=False,
         l1SwapEn=False, l2SwapEn=False,
@@ -153,7 +154,7 @@ def write_port_tomls(cfg: Path, itag=None):
 
     ha_wrr = wrr([12, 14, 16, 18, 20, 22, 24, 26])
     ha_common = toml_base(
-        insertAfterRemoval=True, shareBufferEn=True, shareBufferDepth=14,
+        insertAfterRemoval=insert_after_removal, shareBufferEn=True, shareBufferDepth=14,
         singleSplitEn=False, doubleSplitEn=False,
         inLatency=2, dualRingRRFlag=True, ejectCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
         ha_special_routing=False,
@@ -195,7 +196,7 @@ def write_port_tomls(cfg: Path, itag=None):
     # topology.md section 8. Both split modes off.
     dio_wrr = wrr(list(range(0, 28, 2)))
     write(cfg / "port_3dio.toml", toml_base(
-        insertAfterRemoval=True, itagThreshold=64, shareBufferEn=True,
+        insertAfterRemoval=insert_after_removal, itagThreshold=itag_threshold, shareBufferEn=True,
         singleSplitEn=False, doubleSplitEn=False, splitBufferDepth=0,
         inLatency=2, outLatency=2, dualRingRRFlag=True,
         ejectCbusyEn=False, bufCbusyEn=False, l1SwapEn=False, l2SwapEn=False,
@@ -297,9 +298,134 @@ class Occupancy:
         return (ring, cs, "UP") in self.used
 
 
-def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None):
+def occupied_cs_from_manyring(text: str):
+    """CS that already host a ConnectDev or ConnectPoint. U-turn CS cannot."""
+    occupied = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        if parts[0] == "ConnectPoint" and len(parts) >= 6:
+            occupied.setdefault(int(parts[1], 0), set()).add(int(parts[2], 0))
+            occupied.setdefault(int(parts[4], 0), set()).add(int(parts[5], 0))
+        elif parts[0] == "ConnectDev" and len(parts) >= 6:
+            i = 3
+            while i + 2 < len(parts):
+                try:
+                    ring = int(parts[i], 0)
+                    cs = int(parts[i + 1], 0)
+                    side = parts[i + 2]
+                except ValueError:
+                    break
+                if side not in ("UP", "DOWN"):
+                    break
+                occupied.setdefault(ring, set()).add(cs)
+                i += 3
+    return occupied
+
+
+def uturn_connect_line(n, occupied):
+    free = [i for i in range(n) if i not in occupied]
+    if not free:
+        return None
+    return "UturnConnect " + " ".join(f"CS {i}" for i in free)
+
+
+# Top 3DIO candidates. Doc is ambiguous / incomplete: noc_setup.md:436 says
+# no ConnectDev; topology.md:80 lists 0x50-0x57; noc_setup.md:137 says UP.
+# The removed workaround hung 1x2 DOWN on AIC CS (old ASSUMPTIONS[9]).
+# Do not silently pick — probe every complete 8-port candidate.
+TOP_3DIO_PLACES = (
+    "none",            # noc_setup.md:436 — TBridge.cpp:502 (dstPort missing)
+    "aic_up_1x1",      # noc_setup.md:123-126 + :137 UP — TCrossStation.cpp:181 (AIC already UP)
+    "aic_up_1x2",      # same, 1x2 — TCrossStation.cpp:181
+    "coc_up_1x1",      # noc_setup.md:133-135 + :137 UP — TCrossStation.cpp:181 (COC already UP)
+    "reserved_up_1x2", # noc_setup.md:90 CS 9/10/20; only 3 of 8 — TBridge.cpp:502
+    "aic_down_1x1",    # opposite local on AIC CS (model-forced; :137 UP asserts)
+    "aic_down_1x2",    # old workaround, still a candidate (not a silent default)
+    "coc_down_1x1",    # opposite local on COC CS
+    "coc_down_1x2",
+    # Not in r2 audit / prior TOP_3DIO_CANDIDATES. Captain 18:21 CST:
+    # reserved-CS 9/10/20 UP for 3 ports plus DOWN 1x2 for the rest.
+    "rsv_up_plus_down",
+)
+
+
+def top_3dio_connects(place: str, dio_toml: str):
+    """Return (lines, ports, note). Cite file:line for every CS used."""
+    aic_cs = [0, 2, 4, 6, 8, 11, 13, 15]  # noc_setup.md:123-124
+    coc_cs = [1, 3, 5, 7, 12, 14, 16, 18]  # noc_setup.md:133-134
+    reserved = [9, 10, 20]  # noc_setup.md:90 RBIST/MN/DISP
+    ports = list(range(0x50, 0x58))  # topology.md:80-94
+    if place == "none":
+        return [], [], "noc_setup.md:436 no ConnectDev"
+    if place == "aic_up_1x1":
+        lines = []
+        for i, port in enumerate(ports):
+            ring = 0 if i < 4 else 1
+            cs = aic_cs[i % 4]  # ring0: CS 0,2,4,6; ring1: CS 0,2,4,6
+            lines.append(connect_1x1("3DIO", port, ring, cs, "UP", dio_toml))
+        return lines, ports, "noc_setup.md:123-124 AIC CS + :137 UP; 1x1 (4/ring)"
+    if place == "aic_up_1x2":
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "UP", 1, cs, "UP", dio_toml)
+                 for i, cs in enumerate(aic_cs)]
+        return lines, ports, "noc_setup.md:123-124 AIC CS + :137 UP; 1x2 both rings"
+    if place == "coc_up_1x1":
+        lines = []
+        for i, port in enumerate(ports):
+            ring = 0 if i < 4 else 1
+            cs = coc_cs[i % 4]
+            lines.append(connect_1x1("3DIO", port, ring, cs, "UP", dio_toml))
+        return lines, ports, "noc_setup.md:133-134 COC CS + :137 UP; 1x1 (4/ring)"
+    if place == "reserved_up_1x2":
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "UP", 1, cs, "UP", dio_toml)
+                 for i, cs in enumerate(reserved)]
+        return lines, ports[:3], "noc_setup.md:90 CS 9/10/20 UP 1x2; only 3 of 8 ports"
+    if place == "aic_down_1x1":
+        lines = []
+        for i, port in enumerate(ports):
+            ring = 0 if i < 4 else 1
+            cs = aic_cs[i % 4]
+            lines.append(connect_1x1("3DIO", port, ring, cs, "DOWN", dio_toml))
+        return lines, ports, "DOWN on AIC CS (TCrossStation.cpp:181 forbids second UP)"
+    if place == "aic_down_1x2":
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio_toml)
+                 for i, cs in enumerate(aic_cs)]
+        return lines, ports, "DOWN 1x2 on AIC CS (removed silent default; still a candidate)"
+    if place == "coc_down_1x1":
+        lines = []
+        for i, port in enumerate(ports):
+            ring = 0 if i < 4 else 1
+            cs = coc_cs[i % 4]
+            lines.append(connect_1x1("3DIO", port, ring, cs, "DOWN", dio_toml))
+        return lines, ports, "DOWN on COC CS (TCrossStation.cpp:181 forbids second UP)"
+    if place == "coc_down_1x2":
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio_toml)
+                 for i, cs in enumerate(coc_cs)]
+        return lines, ports, "DOWN 1x2 on COC CS"
+    if place == "rsv_up_plus_down":
+        # Closest bootable reading of "reserved UP + DOWN for the rest".
+        # reserved_up_1x2 alone is only 3 of 8 ports and crashes TBridge.cpp:502.
+        # Reserved CS have no AIC/COC NI, so UP is free (TCrossStation.cpp:181).
+        # AIC already occupies UP, so the remaining 5 ports hang DOWN 1x2.
+        lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "UP", 1, cs, "UP", dio_toml)
+                 for i, cs in enumerate(reserved)]
+        lines += [connect_1x2("3DIO", 0x53 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio_toml)
+                  for i, cs in enumerate(aic_cs[:5])]
+        return lines, ports, (
+            "0x50-0x52 UP 1x2 on reserved CS 9/10/20 (noc_setup.md:90) + "
+            "0x53-0x57 DOWN 1x2 on AIC CS 0,2,4,6,8 (noc_setup.md:123-124). "
+            "Not in r2 audit; closest bootable reserved-UP + AIC-DOWN mix."
+        )
+    raise ValueError("unknown --top-3dio-place " + place)
+
+
+def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None,
+                 itag_threshold=64, uturn=False, leaf_tag=True, insert_after_removal=True,
+                 dio_place="aic_up_1x1", top_link_latency=2):
     cfg = out / "parameter_AI_top" / "ring_cfg"
-    write_port_tomls(cfg, itag)
+    write_port_tomls(cfg, itag, itag_threshold=itag_threshold,
+                     insert_after_removal=insert_after_removal)
     fc_table = fc_table or FC
     aic = str(cfg / "port_aic.toml")
     coc = str(cfg / "port_coc.toml")
@@ -327,12 +453,8 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
         lines.append(connect_1x1("COC", port, ring, cs, "UP", coc))
     for g in range(8):
         lines.append(f"portIdGroup {g}  {hex_port(0x40 + 2 * g)} {hex_port(0x41 + 2 * g)}")
-    # Inference: DOWN on AIC CS so the CS is not DOWN-only. See ASSUMPTIONS.
-    dio_cs = [0, 2, 4, 6, 8, 11, 13, 15]
-    dio_ports = []
-    for i, cs in enumerate(dio_cs):
-        lines.append(connect_1x2("3DIO", 0x50 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio))
-        dio_ports.append(0x50 + i)
+    dio_lines, dio_ports, dio_note = top_3dio_connects(dio_place, dio)
+    lines.extend(dio_lines)
     write(cfg / "manyring.csv", "\n".join(lines))
 
     write(cfg / "Network_parameter_common.csv", "\n".join([
@@ -342,25 +464,41 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
         "etagReserveCycle 10",
         "flowCtrl_En false",
     ]))
-    lats = [2] * TOP_CS
+    lat = int(top_link_latency)
+    if lat < 1 or lat > 3:
+        raise ValueError("top link latency must be in noc_setup.md:103 range 1-3")
+    lats = [lat] * TOP_CS
     weights = [1] * TOP_CS
     for a, b in ((9, 10), (10, 11), (20, 0)):
         weights[a] = 0
+    # 21×1 = 21 is odd; TRingConfig.cpp:439 asserts even lap. even_sum
+    # bumps the last unfrozen hop (CS20→0) from 1 to 2; sum becomes 22.
+    lats = even_sum(lats, 1, 3, set())
+    occupied_top = set(cs for _, cs in aic_map.values()) | set(cs for _, cs in coc_map.values())
+    uturn_top = uturn_connect_line(TOP_CS, occupied_top) if uturn else None
     for ring in (0, 1):
-        write(cfg / f"Network_parameter{ring}.csv",
-              "\n".join([f"CS_NUM {TOP_CS}", f"Node_list  {node_list(TOP_CS)}", "Topology FullRing"] +
-                        link_lines(TOP_CS, lats, weights)))
+        ring_body = [f"CS_NUM {TOP_CS}", f"Node_list  {node_list(TOP_CS)}", "Topology FullRing"]
+        ring_body += link_lines(TOP_CS, lats, weights)
+        if uturn_top:
+            ring_body.append(uturn_top)
+        write(cfg / f"Network_parameter{ring}.csv", "\n".join(ring_body))
         write(cfg / f"Network_parameter{ring}.csv_Req", "\n".join(flow_req_overlay(flow_req, fc_table)))
         # noc_setup.md 3.2 Dat leaf tags. Not a flow-control enable.
+        # TRingConfig.cpp:481-487 defaults: empty sta lists, m_dyn_leaf_tag_en false.
         dat_lines = [
             "reservedChangeRingSlot true",
-            "sta_leaf_tag_cc_cs 0 2 4 6 8",
-            "sta_leaf_tag_cw_cs 1 3 5 7 9",
-            "dyn_leaf_tag_en true",
-            "dyn_leaf_tag_monitor_window 100",
-            "dyn_leaf_tag_th 80 90 95",
-            "dyn_leaf_tag_num 1 2 3",
         ]
+        if leaf_tag:
+            dat_lines += [
+                "sta_leaf_tag_cc_cs 0 2 4 6 8",
+                "sta_leaf_tag_cw_cs 1 3 5 7 9",
+                "dyn_leaf_tag_en true",
+                "dyn_leaf_tag_monitor_window 100",
+                "dyn_leaf_tag_th 80 90 95",
+                "dyn_leaf_tag_num 1 2 3",
+            ]
+        else:
+            dat_lines.append("dyn_leaf_tag_en false")
         if dat_fc:
             dat_lines += flow_req_overlay(True, fc_table)
         if etag:
@@ -373,16 +511,31 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
                 dat_lines.append("etagUarch true")
         write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat_lines))
     return {"aic": sorted(aic_map), "coc": sorted(coc_map), "3dio": dio_ports,
-            "flowCtrl_En_req": flow_req}
+            "3dio_place": dio_place, "3dio_note": dio_note,
+            "top_link_latency_requested": lat,
+            "top_link_latency_written": list(lats),
+            "top_lap": sum(lats),
+            "flowCtrl_En_req": flow_req,
+            "itag_threshold": itag_threshold,
+            "leaf_tag": bool(leaf_tag),
+            "uturn_connect": bool(uturn_top),
+            "uturn_cs": [i for i in range(TOP_CS) if i not in occupied_top] if uturn else []}
 
 
 REAL_BOTTOM_TOMLS = ("port_ha.toml", "port_ha_special_routing.toml", "port_3dio.toml",
                      "port_ChangeRing_cc.toml", "port_ChangeRing_cw.toml")
 
 
-def copy_real_bottom_tomls(cfg: Path, itag=None):
+def copy_real_bottom_tomls(cfg: Path, itag=None, itag_threshold=64, insert_after_removal=True):
+    device = ("port_ha.toml", "port_ha_special_routing.toml", "port_3dio.toml")
     for name in REAL_BOTTOM_TOMLS:
         text = (DOCS / name).read_text()
+        if itag_threshold != 64:
+            text = text.replace("itagThreshold = 64", f"itagThreshold = {itag_threshold}")
+            text = text.replace("itagThreshold=64", f"itagThreshold={itag_threshold}")
+        if not insert_after_removal and name in device:
+            text = text.replace("insertAfterRemoval = true", "insertAfterRemoval = false")
+            text = text.replace("insertAfterRemoval=true", "insertAfterRemoval=false")
         if itag and name != "port_ChangeRing_cc.toml" and name != "port_ChangeRing_cw.toml":
             def cell(v):
                 if isinstance(v, bool):
@@ -415,11 +568,16 @@ def write_real_bottom_manyring(cfg: Path):
     return counts
 
 
-def generate_bottom(out: Path, itag=None, etag=None):
+def generate_bottom(out: Path, itag=None, etag=None, itag_threshold=64, uturn=False,
+                    insert_after_removal=True):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
-    write_port_tomls(cfg, itag)
-    copy_real_bottom_tomls(cfg, itag)
+    write_port_tomls(cfg, itag, itag_threshold=itag_threshold,
+                     insert_after_removal=insert_after_removal)
+    copy_real_bottom_tomls(cfg, itag, itag_threshold=itag_threshold,
+                           insert_after_removal=insert_after_removal)
     stats = write_real_bottom_manyring(cfg)
+    occupied = occupied_cs_from_manyring((cfg / "manyring.csv").read_text())
+    uturn_rings = {}
     # noc_setup.md 4.2 common. No etagReserveCycle on the bottom die.
     write(cfg / "Network_parameter_common.csv",
           "reservedChangeRingSlot false\nreservedChangeRingSlotNum 2\nflowCtrl_En false\n")
@@ -458,8 +616,16 @@ def generate_bottom(out: Path, itag=None, etag=None):
             ]
             if etag.get("uarch"):
                 ring_lines.append("etagUarch true")
+        if uturn:
+            u = uturn_connect_line(n, occupied.get(ring, set()))
+            if u:
+                ring_lines.append(u)
+                uturn_rings[ring] = [i for i in range(n) if i not in occupied.get(ring, set())]
         write(cfg / f"Network_parameter{ring}.csv", "\n".join(ring_lines))
 
+    stats["itag_threshold"] = itag_threshold
+    stats["uturn_connect"] = bool(uturn_rings)
+    stats["uturn_cs"] = uturn_rings
     return stats
 
 
@@ -480,7 +646,21 @@ def main():
     parser.add_argument("--etag-scope", choices=("all", "top", "bottom"), default="all",
                         help="dies whose ring parameters get e-tag flow control")
     parser.add_argument("--etag-uarch", action="store_true")
+    parser.add_argument("--itag-threshold", type=int, default=64,
+                        help="port TOML itagThreshold; library default / DV200 reference is 64")
+    parser.add_argument("--uturn-connect", action="store_true",
+                        help="write UturnConnect on CS with no ConnectDev/ConnectPoint")
+    parser.add_argument("--leaf-tag", choices=("on", "off"), default="on",
+                        help="top-die Dat sta/dyn leaf tags (noc_setup.md 3.2; default on)")
+    parser.add_argument("--insert-after-removal", choices=("on", "off"), default="on",
+                        help="device-port insertAfterRemoval (AIC/COC/HA/3DIO); SLLC/ChangeRing stay on")
+    parser.add_argument("--top-3dio-place", choices=TOP_3DIO_PLACES, default="aic_up_1x1",
+                        help="top 3DIO ConnectDev candidate (see TOP_3DIO_PLACES)")
+    parser.add_argument("--top-link-latency", type=int, default=2,
+                        help="top-die Link CS latency (noc_setup.md:103 range 1-3)")
     args = parser.parse_args()
+    if args.itag_threshold < 1:
+        parser.error("--itag-threshold must be >= 1")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     experiment = args.fc_profile == "experiment_srcfc"
@@ -491,22 +671,33 @@ def main():
     etag = {"slots": args.etag_max_slots, "levels": [1, 2, 4, 8], "uarch": args.etag_uarch} if args.etag_fc else None
     top_etag = etag if args.etag_scope in ("all", "top") else None
     bot_etag = etag if args.etag_scope in ("all", "bottom") else None
+    iar = args.insert_after_removal == "on"
     top = generate_top(out, flow_req, fc_table, experiment,
-                       itag if args.itag_scope in ("all", "top") else {}, top_etag)
-    bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag)
+                       itag if args.itag_scope in ("all", "top") else {}, top_etag,
+                       itag_threshold=args.itag_threshold, uturn=args.uturn_connect,
+                       leaf_tag=args.leaf_tag == "on", insert_after_removal=iar,
+                       dio_place=args.top_3dio_place,
+                       top_link_latency=args.top_link_latency)
+    bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag,
+                          itag_threshold=args.itag_threshold, uturn=args.uturn_connect,
+                          insert_after_removal=iar)
     record = {
         "source_documents": ["topology.md", "noc_setup.md", "flowcontrol_setup.md", "hardware_setup.md"],
         "assumptions": ASSUMPTIONS,
         "flow_control": args.flow_control,
         "fc_profile": args.fc_profile,
         "itag_policy": args.itag_policy,
+        "itag_threshold": args.itag_threshold,
+        "uturn_connect": args.uturn_connect,
+        "leaf_tag": args.leaf_tag,
+        "insert_after_removal": args.insert_after_removal,
         "itag_scope": args.itag_scope,
         "etag_scope": args.etag_scope,
         "etag_fc": args.etag_fc,
         "flowCtrl": fc_table,
         "flow_control_scope": {
             "top_req_rings": [0, 1] if flow_req else [],
-            "top_dat_rings": [],
+            "top_dat_rings": [0, 1] if experiment else [],
             "bottom_req_rings": [],
             "bottom_dat_rings": [],
             "static_cs": FC["static_cs"],

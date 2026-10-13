@@ -1,0 +1,16 @@
+{
+  "id": "combo_exp_itag_8",
+  "label": "experiment_srcfc + leaf on + itag 8",
+  "available": true,
+  "run_soc": {
+    "flow_control": "on",
+    "fc_profile": "experiment_srcfc",
+    "cc_scheme": "none",
+    "itag_threshold": 8,
+    "leaf_tag": "on"
+  },
+  "notes": [
+    "P-0221 combined sweep at itag 8. Leaf-tag on (default). experiment_srcfc on top Req+Dat.",
+    "Documented combined threshold is 64 (see exp_srcfc); this row is the itag=8 variant."
+  ]
+}

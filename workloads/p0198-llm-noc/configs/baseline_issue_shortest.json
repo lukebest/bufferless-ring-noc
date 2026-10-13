@@ -1,0 +1,15 @@
+{
+  "id": "issue_shortest",
+  "label": "issue order: shortest-first (SPT)",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "issue_order": "shortest"
+  },
+  "notes": [
+    "Platform sort by HA raw ascending. Same hop proxy as issue_longest (H-ISSUE-HOPS-RAW).",
+    "SOC_SIM_ISSUE_ORDER=shortest. No include/src edit."
+  ]
+}

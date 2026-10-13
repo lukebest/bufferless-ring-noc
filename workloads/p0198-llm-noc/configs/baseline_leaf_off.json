@@ -1,0 +1,17 @@
+{
+  "id": "leaf_off",
+  "label": "top-die Dat leaf-tag off (P-0221)",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "leaf_tag": "off"
+  },
+  "notes": [
+    "Existing library keys: sta_leaf_tag_* / dyn_leaf_tag_en in Network_parameter{N}.csv_Dat.",
+    "Default (none) writes them (noc_setup.md:115). Off omits sta lists and sets dyn_leaf_tag_en false.",
+    "TRingConfig.cpp:481-487 already defaults to empty/false when the keys are absent.",
+    "No ring-model edit. reservedChangeRingSlot on Dat stays true (different knob)."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "sub_rr",
+  "label": "CHI Rsp/Dat subchannel round-robin",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "sub_rr": true
+  },
+  "notes": [
+    "Existing harness switch: tests/soc_sim/run_soc.py --sub-rr → soc_main.cpp --sub-rr → Endpoint::sub_rr.",
+    "Default is off (Endpoint.h:72). pick_sub then always returns sub 0 (Endpoint.h:195-196), so Dat1 and Rsp1 sit idle.",
+    "On walks Rsp/Dat subchannels. Req and Snp have only 1 sub (soc.cpp kSubs 1/2/1/2).",
+    "The off member of this pair is `none` (no --sub-rr)."
+  ]
+}

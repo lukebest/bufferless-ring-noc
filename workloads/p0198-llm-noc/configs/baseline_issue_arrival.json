@@ -1,0 +1,15 @@
+{
+  "id": "issue_arrival",
+  "label": "issue order: arrival / FCFS (reference)",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "issue_order": "arrival"
+  },
+  "notes": [
+    "Same issue order as none: TrafficGen plan / cursor order.",
+    "SOC_SIM_ISSUE_ORDER=arrival is read by tests/soc_sim/platform/TrafficGen.h."
+  ]
+}

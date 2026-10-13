@@ -1,0 +1,16 @@
+{
+  "id": "issue_longest",
+  "label": "issue order: longest-first (LPT)",
+  "available": true,
+  "run_soc": {
+    "flow_control": "off",
+    "fc_profile": "hardware",
+    "cc_scheme": "none",
+    "issue_order": "longest"
+  },
+  "notes": [
+    "Platform sort of planned txns (collectives) or HA targets (uniform) by HA raw descending.",
+    "假设 H-ISSUE-HOPS-RAW: HA raw is a hop-length proxy; TrafficGen cannot query the ring router map without leaving platform/.",
+    "SOC_SIM_ISSUE_ORDER=longest. No include/src edit."
+  ]
+}
