@@ -26,8 +26,17 @@ int main(int argc, char** argv) {
     uint32_t top_dies = 12;
     bool open_loop = false;
     bool sub_rr = false;
+    uint32_t dst_win_read = 0;
+    uint32_t dst_win_write = 0;
+    uint32_t dst_win_port = 0;
+    uint32_t dly_target_read = 0;
+    uint32_t dly_target_write = 0;
+    uint32_t dly_init = 16;
+    uint32_t dly_min = 2;
+    uint32_t dly_add = 1;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
+    uint64_t order_seed = 0;
     double hotspot_frac = 0;
     uint32_t hotspot_partition = 0;
     std::string cc_scheme = "none";
@@ -72,8 +81,25 @@ int main(int argc, char** argv) {
         else if (take("--flow-control")) flow = argv[i];
         else if (!std::strcmp(argv[i], "--open-loop")) open_loop = true;
         else if (!std::strcmp(argv[i], "--sub-rr")) sub_rr = true;
+        else if (take("--dst-win-read"))
+            dst_win_read = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dst-win-write"))
+            dst_win_write = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dst-win-port"))
+            dst_win_port = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dly-target-read"))
+            dly_target_read = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dly-target-write"))
+            dly_target_write = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dly-init"))
+            dly_init = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dly-min"))
+            dly_min = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dly-add"))
+            dly_add = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
         else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
+        else if (take("--order-seed")) order_seed = std::strtoull(argv[i], nullptr, 10);
         else if (take("--hotspot-frac")) hotspot_frac = std::strtod(argv[i], nullptr);
         else if (take("--hotspot-partition"))
             hotspot_partition = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
@@ -162,8 +188,17 @@ int main(int argc, char** argv) {
     soc.flow_control = flow;
     soc.open_loop = open_loop;
     soc.sub_rr = sub_rr;
+    soc.dst_win_read = dst_win_read;
+    soc.dst_win_write = dst_win_write;
+    soc.dst_win_port = dst_win_port;
+    soc.dly_target_read = dly_target_read;
+    soc.dly_target_write = dly_target_write;
+    soc.dly_init = dly_init;
+    soc.dly_min = dly_min;
+    soc.dly_add = dly_add;
     soc.inject_prob = inject_prob;
     soc.inject_seed = inject_seed;
+    soc.order_seed = order_seed;
     soc.hotspot_frac = hotspot_frac;
     soc.hotspot_partition = hotspot_partition;
     soc.cc_scheme = cc_scheme;

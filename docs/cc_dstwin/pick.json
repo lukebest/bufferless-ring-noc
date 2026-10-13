@@ -1,0 +1,6 @@
+{
+ "uniform_read": "out/noc_robust3_urp/uniform_read_p12_s0",
+ "uniform_write": "out/noc_rec_w/uniform_write_rec_s0",
+ "hotspot_read": "out/noc_robust3_hrp/hotspot_read_p12_s1",
+ "hotspot_write": "out/noc_rec_hw/hotspot_write_rec_s1"
+}

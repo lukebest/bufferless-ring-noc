@@ -263,6 +263,133 @@ def subrr_jobs():
     return jobs
 
 
+# dstwin sweep. Override with SOC_DSTWIN_WINDOWS="2,4,8" / SOC_DSTWIN_BASES="off,srcfc";
+# SOC_DSTWIN_SCENES="uniform_read,..." restricts the scenes.
+DSTWIN_WINDOWS = (2, 4, 8)
+DSTWIN_BASES = ("off", "srcfc")
+
+
+def dstwin_jobs():
+    import os
+    windows = tuple(int(x) for x in os.environ.get(
+        "SOC_DSTWIN_WINDOWS", ",".join(map(str, DSTWIN_WINDOWS))).split(",") if x)
+    bases = tuple(x for x in os.environ.get(
+        "SOC_DSTWIN_BASES", ",".join(DSTWIN_BASES)).split(",") if x)
+    scenes = tuple(x for x in os.environ.get("SOC_DSTWIN_SCENES", "").split(",") if x)
+    schemes = dict(SCHEMES)
+    jobs = []
+    for scene, op, hot in (
+        ("uniform_read", "read", 0.0),
+        ("uniform_write", "write", 0.0),
+        ("hotspot_read", "read", 0.5),
+        ("hotspot_write", "write", 0.5),
+    ):
+        if scenes and scene not in scenes:
+            continue
+        for base in bases:
+            for win in windows:
+                item = _base(f"{scene}_{base}_dw{win}", op=op, traffic_pattern="uniform",
+                             hotspot_frac=hot, hotspot_partition=0, txns_per_pair=4,
+                             outstanding=0)
+                item.update(schemes[base])
+                item["dst_win_read" if op == "read" else "dst_win_write"] = win
+                item["scenario"] = scene
+                item["scheme"] = f"{base}_dw{win}"
+                jobs.append(item)
+    return jobs
+
+
+# robust sweep: several perturbed samples per configuration. Configurations are
+# name:base:dst_win_read:dst_win_write[:dst_win_port] (0 = no window; port optional, default 0). Uniform scenes (no RNG) are
+# perturbed with order_seed; hotspot scenes with inject_seed (order_seed 0). The
+# order_seed 0 / inject_seed 1 baseline samples are not repeated here.
+# Env: SOC_ROBUST_CONFIGS, SOC_ROBUST_ORDER_SEEDS, SOC_ROBUST_INJECT_SEEDS, SOC_ROBUST_SCENES.
+ROBUST_CONFIGS = "off:off:0:0,srcfc:srcfc:0:0,r10w10:off:10:10,r12w32:off:12:32"
+
+
+def robust_jobs():
+    import os
+    configs = []
+    for spec in os.environ.get("SOC_ROBUST_CONFIGS", ROBUST_CONFIGS).split(","):
+        spec = spec.strip()
+        if not spec:
+            continue
+        fields = spec.split(":")
+        name, base, wr, ww = fields[:4]
+        port = int(fields[4]) if len(fields) > 4 else 0
+        configs.append((name, base, int(wr), int(ww), port))
+    order_seeds = tuple(int(x) for x in os.environ.get(
+        "SOC_ROBUST_ORDER_SEEDS", "1,2,3").split(",") if x)
+    inject_seeds = tuple(int(x) for x in os.environ.get(
+        "SOC_ROBUST_INJECT_SEEDS", "2,3").split(",") if x)
+    scenes = tuple(x for x in os.environ.get("SOC_ROBUST_SCENES", "").split(",") if x)
+    schemes = dict(SCHEMES)
+    jobs = []
+    for scene, op, hot in (
+        ("uniform_read", "read", 0.0),
+        ("uniform_write", "write", 0.0),
+        ("hotspot_read", "read", 0.5),
+        ("hotspot_write", "write", 0.5),
+    ):
+        if scenes and scene not in scenes:
+            continue
+        for name, base, wr, ww, port in configs:
+            for seed in (order_seeds if hot == 0 else inject_seeds):
+                item = _base(f"{scene}_{name}_s{seed}", op=op, traffic_pattern="uniform",
+                             hotspot_frac=hot, hotspot_partition=0, txns_per_pair=4,
+                             outstanding=0)
+                item.update(schemes[base])
+                if wr:
+                    item["dst_win_read"] = wr
+                if ww:
+                    item["dst_win_write"] = ww
+                if port:
+                    item["dst_win_port"] = port
+                if hot == 0:
+                    item["order_seed"] = seed
+                else:
+                    item["inject_seed"] = seed
+                    item["order_seed"] = 0
+                item["scenario"] = scene
+                item["scheme"] = name
+                item["sample_seed"] = seed
+                jobs.append(item)
+    return jobs
+
+
+# dlywin sweep (delay-based adaptive per-core window). Override with
+# SOC_DLYWIN_TARGETS="150,250,400" / SOC_DLYWIN_BASES="off,srcfc".
+DLYWIN_TARGETS = (150, 250, 400)
+DLYWIN_BASES = ("off", "srcfc")
+
+
+def dlywin_jobs():
+    import os
+    targets = tuple(int(x) for x in os.environ.get(
+        "SOC_DLYWIN_TARGETS", ",".join(map(str, DLYWIN_TARGETS))).split(",") if x)
+    bases = tuple(x for x in os.environ.get(
+        "SOC_DLYWIN_BASES", ",".join(DLYWIN_BASES)).split(",") if x)
+    schemes = dict(SCHEMES)
+    jobs = []
+    for scene, op, hot in (
+        ("uniform_read", "read", 0.0),
+        ("uniform_write", "write", 0.0),
+        ("hotspot_read", "read", 0.5),
+        ("hotspot_write", "write", 0.5),
+    ):
+        for base in bases:
+            for tgt in targets:
+                item = _base(f"{scene}_{base}_dly{tgt}", op=op, traffic_pattern="uniform",
+                             hotspot_frac=hot, hotspot_partition=0, txns_per_pair=4,
+                             outstanding=0)
+                item.update(schemes[base])
+                item["dly_target_read" if op == "read" else "dly_target_write"] = tgt
+                item["scenario"] = scene
+                item["scheme"] = f"{base}_dly{tgt}"
+                jobs.append(item)
+    return jobs
+
+
 def etag_scope_jobs():
     extra = dict(SCHEMES)["etag_fc"]
     scenes = (
@@ -376,7 +503,9 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "deficit_bits", "deficit_delay", "deficit_min_rate", "deficit_side",
                     "cc_target", "cc_alpha", "cc_beta", "cc_additive",
                     "dbid_depth", "dbid_read_depth", "dbid_min_depth", "dbid_max_depth",
-                    "dbid_policy", "sub_rr", "etag_scope", "sample_every"):
+                    "dbid_policy", "sub_rr", "etag_scope", "sample_every",
+                    "dst_win_read", "dst_win_write", "dst_win_port", "order_seed", "inject_seed",
+                    "dly_target_read", "dly_target_write", "dly_init", "dly_min", "dly_add"):
             if key in item:
                 setattr(local, key, item[key])
         cycles = item["cycles"] if "cycles" in item else args.cycles
@@ -475,6 +604,24 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         args.top_dies = 12
         jobs = subrr_jobs()
         mode_flag = "--collective-list"
+    elif getattr(args, "batch_dstwin", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = dstwin_jobs()
+        mode_flag = "--pareto4"
+    elif getattr(args, "batch_robust", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = robust_jobs()
+        mode_flag = "--pareto4"
+    elif getattr(args, "batch_dlywin", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = dlywin_jobs()
+        mode_flag = "--pareto4"
     elif getattr(args, "batch_etag_scope", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000

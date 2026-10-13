@@ -1,0 +1,3289 @@
+{
+ "tier_legend": {
+  "real": "真实 cfg",
+  "real_dir": "真实 --top-cfg",
+  "src": "源码",
+  "md": "md 未确认",
+  "inf": "推断",
+  "conf": "md 冲突/错误"
+ },
+ "top_dies": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13
+ ],
+ "data_source": "docs/noc_setup.md section 3 (md, unconfirmed)",
+ "rings": [
+  {
+   "id": 0,
+   "type": "H",
+   "cs_num": 21,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L97"
+  },
+  {
+   "id": 1,
+   "type": "H",
+   "cs_num": 21,
+   "topology": "FullRing",
+   "bidirectional": true,
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L97"
+  }
+ ],
+ "devices": [
+  {
+   "type": "AIC",
+   "port": "0x0",
+   "ring": 0,
+   "cs": 0,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L123"
+  },
+  {
+   "type": "AIC",
+   "port": "0x1",
+   "ring": 1,
+   "cs": 0,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L125"
+  },
+  {
+   "type": "AIC",
+   "port": "0x2",
+   "ring": 0,
+   "cs": 2,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L123"
+  },
+  {
+   "type": "AIC",
+   "port": "0x3",
+   "ring": 1,
+   "cs": 2,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L125"
+  },
+  {
+   "type": "AIC",
+   "port": "0x4",
+   "ring": 0,
+   "cs": 4,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L123"
+  },
+  {
+   "type": "AIC",
+   "port": "0x5",
+   "ring": 1,
+   "cs": 4,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L125"
+  },
+  {
+   "type": "AIC",
+   "port": "0x6",
+   "ring": 0,
+   "cs": 6,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L123"
+  },
+  {
+   "type": "AIC",
+   "port": "0x7",
+   "ring": 1,
+   "cs": 6,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L125"
+  },
+  {
+   "type": "AIC",
+   "port": "0x8",
+   "ring": 0,
+   "cs": 8,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L123"
+  },
+  {
+   "type": "AIC",
+   "port": "0x9",
+   "ring": 1,
+   "cs": 8,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L125"
+  },
+  {
+   "type": "AIC",
+   "port": "0xa",
+   "ring": 0,
+   "cs": 11,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L124"
+  },
+  {
+   "type": "AIC",
+   "port": "0xb",
+   "ring": 1,
+   "cs": 11,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L126"
+  },
+  {
+   "type": "AIC",
+   "port": "0xc",
+   "ring": 0,
+   "cs": 13,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L124"
+  },
+  {
+   "type": "AIC",
+   "port": "0xd",
+   "ring": 1,
+   "cs": 13,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L126"
+  },
+  {
+   "type": "AIC",
+   "port": "0xe",
+   "ring": 0,
+   "cs": 15,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L124"
+  },
+  {
+   "type": "AIC",
+   "port": "0xf",
+   "ring": 1,
+   "cs": 15,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L126"
+  },
+  {
+   "type": "AIC",
+   "port": "0x10",
+   "ring": 0,
+   "cs": 17,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L124"
+  },
+  {
+   "type": "AIC",
+   "port": "0x11",
+   "ring": 1,
+   "cs": 17,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L126"
+  },
+  {
+   "type": "AIC",
+   "port": "0x12",
+   "ring": 0,
+   "cs": 19,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L124"
+  },
+  {
+   "type": "AIC",
+   "port": "0x13",
+   "ring": 1,
+   "cs": 19,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L126"
+  },
+  {
+   "type": "COC",
+   "port": "0x40",
+   "ring": 0,
+   "cs": 1,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L132"
+  },
+  {
+   "type": "COC",
+   "port": "0x41",
+   "ring": 1,
+   "cs": 1,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L134"
+  },
+  {
+   "type": "COC",
+   "port": "0x42",
+   "ring": 0,
+   "cs": 3,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L132"
+  },
+  {
+   "type": "COC",
+   "port": "0x43",
+   "ring": 1,
+   "cs": 3,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L134"
+  },
+  {
+   "type": "COC",
+   "port": "0x44",
+   "ring": 0,
+   "cs": 5,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L132"
+  },
+  {
+   "type": "COC",
+   "port": "0x45",
+   "ring": 1,
+   "cs": 5,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L134"
+  },
+  {
+   "type": "COC",
+   "port": "0x46",
+   "ring": 0,
+   "cs": 7,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L132"
+  },
+  {
+   "type": "COC",
+   "port": "0x47",
+   "ring": 1,
+   "cs": 7,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L134"
+  },
+  {
+   "type": "COC",
+   "port": "0x48",
+   "ring": 0,
+   "cs": 12,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L133"
+  },
+  {
+   "type": "COC",
+   "port": "0x49",
+   "ring": 1,
+   "cs": 12,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L135"
+  },
+  {
+   "type": "COC",
+   "port": "0x4a",
+   "ring": 0,
+   "cs": 14,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L133"
+  },
+  {
+   "type": "COC",
+   "port": "0x4b",
+   "ring": 1,
+   "cs": 14,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L135"
+  },
+  {
+   "type": "COC",
+   "port": "0x4c",
+   "ring": 0,
+   "cs": 16,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L133"
+  },
+  {
+   "type": "COC",
+   "port": "0x4d",
+   "ring": 1,
+   "cs": 16,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L135"
+  },
+  {
+   "type": "COC",
+   "port": "0x4e",
+   "ring": 0,
+   "cs": 18,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L133"
+  },
+  {
+   "type": "COC",
+   "port": "0x4f",
+   "ring": 1,
+   "cs": 18,
+   "side": "UP",
+   "tier": "md 未确认",
+   "source": "docs/noc_setup.md L135"
+  }
+ ],
+ "reserved": [
+  {
+   "cs": 9,
+   "name": "RBIST",
+   "tier": "md 未确认"
+  },
+  {
+   "cs": 10,
+   "name": "MN",
+   "tier": "md 未确认"
+  },
+  {
+   "cs": 20,
+   "name": "DISP",
+   "tier": "md 未确认"
+  }
+ ],
+ "dat_leaf_tag_cs": {
+  "cc": [
+   0,
+   2,
+   4,
+   6,
+   8
+  ],
+  "cw": [
+   1,
+   3,
+   5,
+   7,
+   9
+  ],
+  "tier": "md 未确认",
+  "not_drawn": true
+ },
+ "aic_cores": [
+  {
+   "core": 0,
+   "ports": [
+    "0x0",
+    "0x1"
+   ],
+   "cs": 0,
+   "tier": "推断"
+  },
+  {
+   "core": 1,
+   "ports": [
+    "0x2",
+    "0x3"
+   ],
+   "cs": 2,
+   "tier": "推断"
+  },
+  {
+   "core": 2,
+   "ports": [
+    "0x4",
+    "0x5"
+   ],
+   "cs": 4,
+   "tier": "推断"
+  },
+  {
+   "core": 3,
+   "ports": [
+    "0x6",
+    "0x7"
+   ],
+   "cs": 6,
+   "tier": "推断"
+  },
+  {
+   "core": 4,
+   "ports": [
+    "0x8",
+    "0x9"
+   ],
+   "cs": 8,
+   "tier": "推断"
+  },
+  {
+   "core": 5,
+   "ports": [
+    "0xa",
+    "0xb"
+   ],
+   "cs": 11,
+   "tier": "推断"
+  },
+  {
+   "core": 6,
+   "ports": [
+    "0xc",
+    "0xd"
+   ],
+   "cs": 13,
+   "tier": "推断"
+  },
+  {
+   "core": 7,
+   "ports": [
+    "0xe",
+    "0xf"
+   ],
+   "cs": 15,
+   "tier": "推断"
+  },
+  {
+   "core": 8,
+   "ports": [
+    "0x10",
+    "0x11"
+   ],
+   "cs": 17,
+   "tier": "推断"
+  },
+  {
+   "core": 9,
+   "ports": [
+    "0x12",
+    "0x13"
+   ],
+   "cs": 19,
+   "tier": "推断"
+  }
+ ],
+ "coc_groups": [
+  {
+   "group": 0,
+   "ports": [
+    "0x40",
+    "0x41"
+   ],
+   "cs": 1,
+   "tier": "md 未确认",
+   "dio_link": 0,
+   "dio_link_to_group_tier": "推断"
+  },
+  {
+   "group": 1,
+   "ports": [
+    "0x42",
+    "0x43"
+   ],
+   "cs": 3,
+   "tier": "md 未确认",
+   "dio_link": 1,
+   "dio_link_to_group_tier": "推断"
+  },
+  {
+   "group": 2,
+   "ports": [
+    "0x44",
+    "0x45"
+   ],
+   "cs": 5,
+   "tier": "推断 (pattern completion)",
+   "dio_link": 2,
+   "dio_link_to_group_tier": "推断"
+  },
+  {
+   "group": 3,
+   "ports": [
+    "0x46",
+    "0x47"
+   ],
+   "cs": 7,
+   "tier": "推断 (pattern completion)",
+   "dio_link": 3,
+   "dio_link_to_group_tier": "推断"
+  },
+  {
+   "group": 4,
+   "ports": [
+    "0x48",
+    "0x49"
+   ],
+   "cs": 12,
+   "tier": "推断 (pattern completion)",
+   "dio_link": 4,
+   "dio_link_to_group_tier": "推断"
+  },
+  {
+   "group": 5,
+   "ports": [
+    "0x4a",
+    "0x4b"
+   ],
+   "cs": 14,
+   "tier": "推断 (pattern completion)",
+   "dio_link": 5,
+   "dio_link_to_group_tier": "推断"
+  },
+  {
+   "group": 6,
+   "ports": [
+    "0x4c",
+    "0x4d"
+   ],
+   "cs": 16,
+   "tier": "推断 (pattern completion)",
+   "dio_link": 6,
+   "dio_link_to_group_tier": "推断"
+  },
+  {
+   "group": 7,
+   "ports": [
+    "0x4e",
+    "0x4f"
+   ],
+   "cs": 18,
+   "tier": "md 未确认",
+   "dio_link": 7,
+   "dio_link_to_group_tier": "推断"
+  }
+ ],
+ "cob_port_list": {
+  "1": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "2": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "3": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "4": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "5": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "6": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "8": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "9": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "10": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "11": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "12": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ],
+  "13": [
+   "0x40",
+   "0x41",
+   "0x42",
+   "0x43",
+   "0x44",
+   "0x45",
+   "0x46",
+   "0x47",
+   "0x48",
+   "0x49",
+   "0x4a",
+   "0x4b",
+   "0x4c",
+   "0x4d",
+   "0x4e",
+   "0x4f"
+  ]
+ },
+ "dio_links": [
+  {
+   "bottom_die": 0,
+   "bottom_idx": 0,
+   "top_die": 1,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 125,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x100",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 24,
+   "bottom_v_port": "0x101",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 15,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 1,
+   "top_die": 1,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 126,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x102",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 1,
+   "bottom_v_port": "0x103",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 13,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 2,
+   "top_die": 1,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 127,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x104",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 21,
+   "bottom_v_port": "0x105",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 13,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 3,
+   "top_die": 1,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 128,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x106",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 4,
+   "bottom_v_port": "0x107",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 13,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 4,
+   "top_die": 1,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 129,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x108",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 19,
+   "bottom_v_port": "0x109",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 18,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 5,
+   "top_die": 1,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 130,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x10a",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 3,
+   "bottom_v_port": "0x10b",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 18,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 6,
+   "top_die": 1,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 131,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x10c",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 22,
+   "bottom_v_port": "0x10d",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 18,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 7,
+   "top_die": 1,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 132,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x10e",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 0,
+   "bottom_v_port": "0x10f",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 20,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 8,
+   "top_die": 2,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 134,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x110",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 24,
+   "bottom_v_port": "0x111",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 9,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 9,
+   "top_die": 2,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 135,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x112",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 1,
+   "bottom_v_port": "0x113",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 10,
+   "top_die": 2,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 136,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x114",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 21,
+   "bottom_v_port": "0x115",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 11,
+   "top_die": 2,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 137,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x116",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 4,
+   "bottom_v_port": "0x117",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 12,
+   "top_die": 2,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 138,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x118",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 19,
+   "bottom_v_port": "0x119",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 13,
+   "top_die": 2,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 139,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x11a",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 3,
+   "bottom_v_port": "0x11b",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 14,
+   "top_die": 2,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 140,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x11c",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 22,
+   "bottom_v_port": "0x11d",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 15,
+   "top_die": 2,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 141,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x11e",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 0,
+   "bottom_v_port": "0x11f",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 27,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 16,
+   "top_die": 3,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 143,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x120",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 23,
+   "bottom_v_port": "0x121",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 2,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 17,
+   "top_die": 3,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 144,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x122",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 1,
+   "bottom_v_port": "0x123",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 2,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 18,
+   "top_die": 3,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 145,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x124",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 20,
+   "bottom_v_port": "0x125",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 2,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 19,
+   "top_die": 3,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 146,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x126",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 4,
+   "bottom_v_port": "0x127",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 2,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 20,
+   "top_die": 3,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 147,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x128",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 20,
+   "bottom_v_port": "0x129",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 29,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 21,
+   "top_die": 3,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 148,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x12a",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 3,
+   "bottom_v_port": "0x12b",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 29,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 22,
+   "top_die": 3,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 149,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x12c",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 23,
+   "bottom_v_port": "0x12d",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 29,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 23,
+   "top_die": 3,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 150,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x12e",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 0,
+   "bottom_v_port": "0x12f",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 33,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 24,
+   "top_die": 4,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 152,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x130",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 12,
+   "bottom_v_port": "0x131",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 16,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 25,
+   "top_die": 4,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 153,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x132",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 10,
+   "bottom_v_port": "0x133",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 14,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 26,
+   "top_die": 4,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 154,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x134",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 15,
+   "bottom_v_port": "0x135",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 14,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 27,
+   "top_die": 4,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 155,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x136",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 7,
+   "bottom_v_port": "0x137",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 14,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 28,
+   "top_die": 4,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 156,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x138",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 17,
+   "bottom_v_port": "0x139",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 19,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 29,
+   "top_die": 4,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 157,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x13a",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 9,
+   "bottom_v_port": "0x13b",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 19,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 30,
+   "top_die": 4,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 158,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x13c",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 14,
+   "bottom_v_port": "0x13d",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 19,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 31,
+   "top_die": 4,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 159,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x13e",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 12,
+   "bottom_v_port": "0x13f",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 21,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 32,
+   "top_die": 5,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 161,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x140",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 12,
+   "bottom_v_port": "0x141",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 9,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 33,
+   "top_die": 5,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 162,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x142",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 10,
+   "bottom_v_port": "0x143",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 34,
+   "top_die": 5,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 163,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x144",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 15,
+   "bottom_v_port": "0x145",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 35,
+   "top_die": 5,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 164,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x146",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 7,
+   "bottom_v_port": "0x147",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 36,
+   "top_die": 5,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 165,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x148",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 17,
+   "bottom_v_port": "0x149",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 37,
+   "top_die": 5,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 166,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x14a",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 9,
+   "bottom_v_port": "0x14b",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 38,
+   "top_die": 5,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 167,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x14c",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 14,
+   "bottom_v_port": "0x14d",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 39,
+   "top_die": 5,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 168,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x14e",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 12,
+   "bottom_v_port": "0x14f",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 27,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 40,
+   "top_die": 6,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 170,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x150",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 13,
+   "bottom_v_port": "0x151",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 3,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 41,
+   "top_die": 6,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 171,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x152",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 11,
+   "bottom_v_port": "0x153",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 3,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 42,
+   "top_die": 6,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 172,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x154",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 16,
+   "bottom_v_port": "0x155",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 3,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 43,
+   "top_die": 6,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 173,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x156",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 8,
+   "bottom_v_port": "0x157",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 3,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 44,
+   "top_die": 6,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 174,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x158",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 16,
+   "bottom_v_port": "0x159",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 30,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 45,
+   "top_die": 6,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 175,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x15a",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 8,
+   "bottom_v_port": "0x15b",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 30,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 46,
+   "top_die": 6,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 176,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x15c",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 13,
+   "bottom_v_port": "0x15d",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 30,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 0,
+   "bottom_idx": 47,
+   "top_die": 6,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 177,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x15e",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 11,
+   "bottom_v_port": "0x15f",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 34,
+   "bottom_idx_table": "bottom_manyring.csv"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 0,
+   "top_die": 8,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 179,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x100",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 24,
+   "bottom_v_port": "0x101",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 15,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 1,
+   "top_die": 8,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 180,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x102",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 1,
+   "bottom_v_port": "0x103",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 13,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 2,
+   "top_die": 8,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 181,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x104",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 21,
+   "bottom_v_port": "0x105",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 13,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 3,
+   "top_die": 8,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 182,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x106",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 4,
+   "bottom_v_port": "0x107",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 13,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 4,
+   "top_die": 8,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 183,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x108",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 19,
+   "bottom_v_port": "0x109",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 18,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 5,
+   "top_die": 8,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 184,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x10a",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 3,
+   "bottom_v_port": "0x10b",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 18,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 6,
+   "top_die": 8,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 185,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x10c",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 22,
+   "bottom_v_port": "0x10d",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 18,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 7,
+   "top_die": 8,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 186,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x10e",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 0,
+   "bottom_v_port": "0x10f",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 20,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 8,
+   "top_die": 9,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 188,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x110",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 24,
+   "bottom_v_port": "0x111",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 9,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 9,
+   "top_die": 9,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 189,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x112",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 1,
+   "bottom_v_port": "0x113",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 10,
+   "top_die": 9,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 190,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x114",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 21,
+   "bottom_v_port": "0x115",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 11,
+   "top_die": 9,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 191,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x116",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 4,
+   "bottom_v_port": "0x117",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 12,
+   "top_die": 9,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 192,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x118",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 19,
+   "bottom_v_port": "0x119",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 13,
+   "top_die": 9,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 193,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x11a",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 3,
+   "bottom_v_port": "0x11b",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 14,
+   "top_die": 9,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 194,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x11c",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 22,
+   "bottom_v_port": "0x11d",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 15,
+   "top_die": 9,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 195,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x11e",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 0,
+   "bottom_v_port": "0x11f",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 27,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 16,
+   "top_die": 10,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 197,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x120",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 23,
+   "bottom_v_port": "0x121",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 2,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 17,
+   "top_die": 10,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 198,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x122",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 1,
+   "bottom_v_port": "0x123",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 2,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 18,
+   "top_die": 10,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 199,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x124",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 20,
+   "bottom_v_port": "0x125",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 2,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 19,
+   "top_die": 10,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 200,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x126",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 4,
+   "bottom_v_port": "0x127",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 2,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 20,
+   "top_die": 10,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 201,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x128",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 20,
+   "bottom_v_port": "0x129",
+   "bottom_v_rings": [
+    18,
+    19
+   ],
+   "bottom_v_cs": 29,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 21,
+   "top_die": 10,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 202,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x12a",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 3,
+   "bottom_v_port": "0x12b",
+   "bottom_v_rings": [
+    16,
+    17
+   ],
+   "bottom_v_cs": 29,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 22,
+   "top_die": 10,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 203,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x12c",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 23,
+   "bottom_v_port": "0x12d",
+   "bottom_v_rings": [
+    14,
+    15
+   ],
+   "bottom_v_cs": 29,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 23,
+   "top_die": 10,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 204,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x12e",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 0,
+   "bottom_v_port": "0x12f",
+   "bottom_v_rings": [
+    12,
+    13
+   ],
+   "bottom_v_cs": 33,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 24,
+   "top_die": 11,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 206,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x130",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 12,
+   "bottom_v_port": "0x131",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 16,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 25,
+   "top_die": 11,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 207,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x132",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 10,
+   "bottom_v_port": "0x133",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 14,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 26,
+   "top_die": 11,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 208,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x134",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 15,
+   "bottom_v_port": "0x135",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 14,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 27,
+   "top_die": 11,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 209,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x136",
+   "bottom_h_rings": [
+    2,
+    3
+   ],
+   "bottom_h_cs": 7,
+   "bottom_v_port": "0x137",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 14,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 28,
+   "top_die": 11,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 210,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x138",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 17,
+   "bottom_v_port": "0x139",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 19,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 29,
+   "top_die": 11,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 211,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x13a",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 9,
+   "bottom_v_port": "0x13b",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 19,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 30,
+   "top_die": 11,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 212,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x13c",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 14,
+   "bottom_v_port": "0x13d",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 19,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 31,
+   "top_die": 11,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 213,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x13e",
+   "bottom_h_rings": [
+    0,
+    1
+   ],
+   "bottom_h_cs": 12,
+   "bottom_v_port": "0x13f",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 21,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 32,
+   "top_die": 12,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 215,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x140",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 12,
+   "bottom_v_port": "0x141",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 9,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 33,
+   "top_die": 12,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 216,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x142",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 10,
+   "bottom_v_port": "0x143",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 34,
+   "top_die": 12,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 217,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x144",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 15,
+   "bottom_v_port": "0x145",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 35,
+   "top_die": 12,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 218,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x146",
+   "bottom_h_rings": [
+    6,
+    7
+   ],
+   "bottom_h_cs": 7,
+   "bottom_v_port": "0x147",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 8,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 36,
+   "top_die": 12,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 219,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x148",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 17,
+   "bottom_v_port": "0x149",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 37,
+   "top_die": 12,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 220,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x14a",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 9,
+   "bottom_v_port": "0x14b",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 38,
+   "top_die": 12,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 221,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x14c",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 14,
+   "bottom_v_port": "0x14d",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 24,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 39,
+   "top_die": 12,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 222,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x14e",
+   "bottom_h_rings": [
+    4,
+    5
+   ],
+   "bottom_h_cs": 12,
+   "bottom_v_port": "0x14f",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 27,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 40,
+   "top_die": 13,
+   "top_io": 0,
+   "coalesce_buf": 0,
+   "coalesce_port": 0,
+   "daw_cfg_line": 224,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x150",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 13,
+   "bottom_v_port": "0x151",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 3,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 41,
+   "top_die": 13,
+   "top_io": 1,
+   "coalesce_buf": 1,
+   "coalesce_port": 0,
+   "daw_cfg_line": 225,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x152",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 11,
+   "bottom_v_port": "0x153",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 3,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 42,
+   "top_die": 13,
+   "top_io": 2,
+   "coalesce_buf": 2,
+   "coalesce_port": 0,
+   "daw_cfg_line": 226,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x154",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 16,
+   "bottom_v_port": "0x155",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 3,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 43,
+   "top_die": 13,
+   "top_io": 3,
+   "coalesce_buf": 3,
+   "coalesce_port": 0,
+   "daw_cfg_line": 227,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x156",
+   "bottom_h_rings": [
+    10,
+    11
+   ],
+   "bottom_h_cs": 8,
+   "bottom_v_port": "0x157",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 3,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 44,
+   "top_die": 13,
+   "top_io": 4,
+   "coalesce_buf": 4,
+   "coalesce_port": 0,
+   "daw_cfg_line": 228,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x158",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 16,
+   "bottom_v_port": "0x159",
+   "bottom_v_rings": [
+    20,
+    21
+   ],
+   "bottom_v_cs": 30,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 45,
+   "top_die": 13,
+   "top_io": 5,
+   "coalesce_buf": 5,
+   "coalesce_port": 0,
+   "daw_cfg_line": 229,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x15a",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 8,
+   "bottom_v_port": "0x15b",
+   "bottom_v_rings": [
+    22,
+    23
+   ],
+   "bottom_v_cs": 30,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 46,
+   "top_die": 13,
+   "top_io": 6,
+   "coalesce_buf": 6,
+   "coalesce_port": 0,
+   "daw_cfg_line": 230,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x15c",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 13,
+   "bottom_v_port": "0x15d",
+   "bottom_v_rings": [
+    24,
+    25
+   ],
+   "bottom_v_cs": 30,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  },
+  {
+   "bottom_die": 7,
+   "bottom_idx": 47,
+   "top_die": 13,
+   "top_io": 7,
+   "coalesce_buf": 7,
+   "coalesce_port": 0,
+   "daw_cfg_line": 231,
+   "tier": "真实 cfg",
+   "bottom_h_port": "0x15e",
+   "bottom_h_rings": [
+    8,
+    9
+   ],
+   "bottom_h_cs": 11,
+   "bottom_v_port": "0x15f",
+   "bottom_v_rings": [
+    26,
+    27
+   ],
+   "bottom_v_cs": 34,
+   "bottom_idx_table": "bottom_manyring.csv (bottom die 0; bottom die 7 uses the same table)"
+  }
+ ],
+ "md_tables": {
+  "file": "docs/noc_setup.md",
+  "section_lines": [
+   77,
+   176
+  ],
+  "line": {
+   "ring_cnt": 85,
+   "hring_cnt": 86,
+   "reserved": 90,
+   "cs_num": 97,
+   "node_list": 98,
+   "topology": 99,
+   "weighted": 103,
+   "leaf_cc": 115,
+   "leaf_cw": 115,
+   "aic_count": 119,
+   "coc_count": 128,
+   "up": 137,
+   "portIdGroup": 142,
+   "ai_core_port_list": 154,
+   "port_cnt_per_aic": 156,
+   "aic_table": 121,
+   "coc_table": 130
+  },
+  "ring_cnt": 2,
+  "hring_cnt": 2,
+  "cs_num": 21,
+  "node_list_last": 20,
+  "topology": "FullRing",
+  "link_latency": [
+   1,
+   3
+  ],
+  "weighted0_links": [
+   [
+    9,
+    10
+   ],
+   [
+    10,
+    11
+   ],
+   [
+    20,
+    0
+   ]
+  ],
+  "leaf_cc": [
+   0,
+   2,
+   4,
+   6,
+   8
+  ],
+  "leaf_cw": [
+   1,
+   3,
+   5,
+   7,
+   9
+  ],
+  "reserved": {
+   "9": "RBIST",
+   "10": "MN",
+   "20": "DISP"
+  },
+  "aic_count_md": 10,
+  "coc_count_md": 16,
+  "aic_rows": [
+   {
+    "line": 123,
+    "ports": [
+     "0x0",
+     "0x2",
+     "0x4",
+     "0x6",
+     "0x8"
+    ],
+    "ring": 0,
+    "cs": [
+     0,
+     2,
+     4,
+     6,
+     8
+    ]
+   },
+   {
+    "line": 124,
+    "ports": [
+     "0xa",
+     "0xc",
+     "0xe",
+     "0x10",
+     "0x12"
+    ],
+    "ring": 0,
+    "cs": [
+     11,
+     13,
+     15,
+     17,
+     19
+    ]
+   },
+   {
+    "line": 125,
+    "ports": [
+     "0x1",
+     "0x3",
+     "0x5",
+     "0x7",
+     "0x9"
+    ],
+    "ring": 1,
+    "cs": [
+     0,
+     2,
+     4,
+     6,
+     8
+    ]
+   },
+   {
+    "line": 126,
+    "ports": [
+     "0xb",
+     "0xd",
+     "0xf",
+     "0x11",
+     "0x13"
+    ],
+    "ring": 1,
+    "cs": [
+     11,
+     13,
+     15,
+     17,
+     19
+    ]
+   }
+  ],
+  "coc_rows": [
+   {
+    "line": 132,
+    "ports": [
+     "0x40",
+     "0x42",
+     "0x44",
+     "0x46"
+    ],
+    "ring": 0,
+    "cs": [
+     1,
+     3,
+     5,
+     7
+    ]
+   },
+   {
+    "line": 133,
+    "ports": [
+     "0x48",
+     "0x4a",
+     "0x4c",
+     "0x4e"
+    ],
+    "ring": 0,
+    "cs": [
+     12,
+     14,
+     16,
+     18
+    ]
+   },
+   {
+    "line": 134,
+    "ports": [
+     "0x41",
+     "0x43",
+     "0x45",
+     "0x47"
+    ],
+    "ring": 1,
+    "cs": [
+     1,
+     3,
+     5,
+     7
+    ]
+   },
+   {
+    "line": 135,
+    "ports": [
+     "0x49",
+     "0x4b",
+     "0x4d",
+     "0x4f"
+    ],
+    "ring": 1,
+    "cs": [
+     12,
+     14,
+     16,
+     18
+    ]
+   }
+  ],
+  "portIdGroup_in_md": {
+   "0": [
+    "0x40",
+    "0x41"
+   ],
+   "1": [
+    "0x42",
+    "0x43"
+   ],
+   "7": [
+    "0x4e",
+    "0x4f"
+   ]
+  },
+  "ai_core_port_list": [
+   "0x0",
+   "0x13"
+  ],
+  "port_cnt_per_aic": 2
+ },
+ "md_crosscheck": {
+  "performed": false,
+  "differences": []
+ },
+ "other_devices_not_drawn": [],
+ "provenance": {
+  "real": [
+   "docs/bottom_daw.cfg COB_Port_List: 16 COC ports 0x40..0x4f for each of the 12 top dies (parsed + asserted)",
+   "docs/bottom_daw.cfg 3Dio_link_connect: 96 lines, bottom 0 idx i -> top 1+i//8 io i%8, bottom 7 idx i -> top 8+i//8 io i%8, coalesceBufId == tgtIo, coalesceBufIoPortId == 0 (parsed + asserted)",
+   "bottom 3DIO idx -> (H pair, CS) / (V pair, CS): docs/bottom_die_topology/bottom_die_topology_facts.json three_dio_nodes"
+  ],
+  "source": [
+   "src/TMultiRing.cpp:712-720 devTypeByPort: AI_TOP_DIE port<0x40 -> AIC, 0x40..0x7f -> COC (no 3DIO type on the top die)",
+   "src/TNetwork.cpp:165-181: on AI_TOP_DIE the Dat sta_leaf_tag_cc_cs / _cw_cs CS get reserved COC slots"
+  ],
+  "md_unconfirmed": [
+   "docs/noc_setup.md section 3 (L77-176): ring_cnt/Hring_cnt, CS_NUM, Node_list, Topology, weighted_latency links, AIC/COC device tables, reserved-CS comment, Dat leaf-tag CS, portIdGroup 0/1/7, ai_core_port_list, port_cnt_per_aic -- md content, NOT a real ring config"
+  ],
+  "inferred": [
+   "AIC core k = ports 2k (ring0) + 2k+1 (ring1) at the same CS (port_cnt_per_aic 2 + even/odd ring split + identical CS lists); drawn as two separate 1x1 ports",
+   "COC portIdGroup g = (0x40+2g, 0x41+2g): md lists only groups 0, 1, 7; groups 2..6 completed by the pattern",
+   "3DIO link g -> coalesce buf g [real] -> COC portIdGroup g (8 coalesce buffers <-> 8 portIdGroups)",
+   "the figure is generic: all 12 top dies share parameter_AI_top (noc_setup.md 1/3)"
+  ],
+  "md_conflicts": [
+   "topology.md L49 (2.1) says '24 AI cores', but noc_setup.md 3.3/3.4 (L119, L154) lists 20 AIC ports = 10 AIC x port_cnt_per_aic 2",
+   "topology.md L80 (2.3) gives the top 3Dio_daw_entry as 0x50..0x57, which lies in the COC port range 0x40..0x7f of devTypeByPort (TMultiRing.cpp:712-720), and noc_setup.md 7.2 says the top AIC/COC have no ConnectDev to 3DIO; no 3DIO device is drawn on the top-die rings (tests/soc_sim/gen_config.py hangs 0x50-0x57 DOWN on AIC CS only to satisfy its harness - test inference, not drawn)",
+   "flowcontrol_setup.md L314 (6.1) says flowCtrl_Static_CS 0x55555 = CS {0,2,...,20}, but 0x55555 has bits 0,2,...,18 only (CS20 is not set)"
+  ]
+ },
+ "drawn_counts": {
+  "rings": 2,
+  "lanes": 4,
+  "arcs": 4,
+  "cs": 42,
+  "aic_ports": 20,
+  "coc_ports": 16,
+  "stubs": 36,
+  "reserved": 3,
+  "dio_links": 8,
+  "dio_cells": 96,
+  "cs_labels": 42,
+  "dev_labels": 36
+ }
+}

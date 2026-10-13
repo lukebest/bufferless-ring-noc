@@ -83,8 +83,17 @@ class Soc {
     uint32_t top_die_count = 12;
     bool open_loop = false;
     bool sub_rr = false;
+    uint32_t dst_win_read = 0;
+    uint32_t dst_win_write = 0;
+    uint32_t dst_win_port = 0;
+    uint32_t dly_target_read = 0;
+    uint32_t dly_target_write = 0;
+    uint32_t dly_init = 16;
+    uint32_t dly_min = 2;
+    uint32_t dly_add = 1;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
+    uint64_t order_seed = 0;   // 0 = default HA walk order; else per-core cursor offset
     double hotspot_frac = 0;
     uint32_t hotspot_partition = 0;
     std::string cc_scheme = "none";

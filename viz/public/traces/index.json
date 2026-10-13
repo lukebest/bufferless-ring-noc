@@ -1,0 +1,28 @@
+{
+  "demos": [
+    {
+      "id": "allreduce",
+      "label": "Allreduce"
+    },
+    {
+      "id": "flowctl_on",
+      "label": "Flow control on"
+    },
+    {
+      "id": "hotspot",
+      "label": "Hotspot 50% \u2192 partition 0"
+    },
+    {
+      "id": "small_2top",
+      "label": "Small: 2 top dies"
+    },
+    {
+      "id": "uniform_read",
+      "label": "Uniform read \u00b7 12 top"
+    },
+    {
+      "id": "uniform_write",
+      "label": "Uniform write"
+    }
+  ]
+}

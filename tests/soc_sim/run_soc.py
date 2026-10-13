@@ -248,6 +248,22 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
         command.append("--open-loop")
     if getattr(args, "sub_rr", False):
         command.append("--sub-rr")
+    if getattr(args, "order_seed", 0):
+        command += ["--order-seed", str(args.order_seed)]
+    if getattr(args, "dst_win_read", 0):
+        command += ["--dst-win-read", str(args.dst_win_read)]
+    if getattr(args, "dst_win_write", 0):
+        command += ["--dst-win-write", str(args.dst_win_write)]
+    if getattr(args, "dst_win_port", 0):
+        command += ["--dst-win-port", str(args.dst_win_port)]
+    if getattr(args, "dly_target_read", 0):
+        command += ["--dly-target-read", str(args.dly_target_read)]
+    if getattr(args, "dly_target_write", 0):
+        command += ["--dly-target-write", str(args.dly_target_write)]
+    if getattr(args, "dly_target_read", 0) or getattr(args, "dly_target_write", 0):
+        command += ["--dly-init", str(getattr(args, "dly_init", 16)),
+                    "--dly-min", str(getattr(args, "dly_min", 2)),
+                    "--dly-add", str(getattr(args, "dly_add", 1))]
     command += ["--inject-prob", str(args.inject_prob),
                 "--inject-seed", str(args.inject_seed),
                 "--hotspot-frac", str(getattr(args, "hotspot_frac", 0)),
@@ -317,8 +333,23 @@ def main():
     parser.add_argument("--open-loop", action="store_true")
     parser.add_argument("--sub-rr", action="store_true",
                         help="round-robin CHI Rsp/Dat across subchannels")
+    parser.add_argument("--dst-win-read", type=int, default=0,
+                        help="per-(core, 3DIO link) outstanding read window; 0 = unlimited")
+    parser.add_argument("--dst-win-write", type=int, default=0,
+                        help="per-(core, 3DIO link) outstanding write window; 0 = unlimited")
+    parser.add_argument("--dst-win-port", type=int, default=0,
+                        help="dstwin: 1 = per-port head-of-line blocking instead of per-core; 0 = off")
+    parser.add_argument("--dly-target-read", type=int, default=0,
+                        help="dlywin: read RTT target in ns for the adaptive per-core window; 0 = off")
+    parser.add_argument("--dly-target-write", type=int, default=0,
+                        help="dlywin: write RTT target in ns for the adaptive per-core window; 0 = off")
+    parser.add_argument("--dly-init", type=int, default=16, help="dlywin initial window")
+    parser.add_argument("--dly-min", type=int, default=2, help="dlywin minimum window")
+    parser.add_argument("--dly-add", type=int, default=1, help="dlywin minimum additive step")
     parser.add_argument("--inject-prob", type=float, default=1.0)
     parser.add_argument("--inject-seed", type=int, default=1)
+    parser.add_argument("--order-seed", type=int, default=0,
+                        help="perturb each core's HA walk start cursors (uniform traffic); 0 = default order")
     parser.add_argument("--outstanding", type=int, default=0,
                         help="0 uses hardware_setup: read 512, write 256")
     parser.add_argument("--cycles", type=int, default=200000)
@@ -356,6 +387,12 @@ def main():
                         help="i-tag policies enabled on top dies only or bottom dies only")
     parser.add_argument("--batch-subrr", action="store_true",
                         help="subchannel round-robin load curve and makespan")
+    parser.add_argument("--batch-dstwin", action="store_true",
+                        help="per-(core, 3DIO link) outstanding window makespan sweep")
+    parser.add_argument("--batch-robust", action="store_true",
+                        help="makespan robustness: several order/inject-seed samples per configuration")
+    parser.add_argument("--batch-dlywin", action="store_true",
+                        help="delay-based adaptive per-core window makespan sweep")
     parser.add_argument("--batch-etag-scope", action="store_true",
                         help="e-tag flow control on top dies only or bottom dies only")
     parser.add_argument("--top3", type=Path, default=None)
@@ -376,7 +413,8 @@ def main():
     resume = run_dir.exists() and (
         args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
         or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
-        or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope)
+        or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope
+        or args.batch_dstwin or args.batch_dlywin or args.batch_robust)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -396,6 +434,13 @@ def main():
             "top_dies": args.top_dies,
             "open_loop": extra.get("open_loop", args.open_loop),
             "sub_rr": extra.get("sub_rr", args.sub_rr),
+            "order_seed": extra.get("order_seed", args.order_seed),
+            "inject_seed": extra.get("inject_seed", args.inject_seed),
+            "dst_win_read": extra.get("dst_win_read", args.dst_win_read),
+            "dst_win_write": extra.get("dst_win_write", args.dst_win_write),
+            "dst_win_port": extra.get("dst_win_port", args.dst_win_port),
+            "dly_target_read": extra.get("dly_target_read", args.dly_target_read),
+            "dly_target_write": extra.get("dly_target_write", args.dly_target_write),
             "inject_prob": extra.get("inject_prob", args.inject_prob),
             "sample_every": args.sample_every,
             "build": str(build_dir),
@@ -420,7 +465,8 @@ def main():
         args.top3 = REPO / "out/noc_collective11/top3.json"
     if (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
             or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
-            or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope):
+            or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope
+            or args.batch_dstwin or args.batch_dlywin or args.batch_robust):
         from collapse_batch import run_mode
         return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
                         write_payload, emit_report)

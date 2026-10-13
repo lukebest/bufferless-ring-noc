@@ -57,6 +57,19 @@ Batch modes (resumable, results and an HTML report in `--output`): `--batch-load
 
 Pass absolute paths if you call the `soc_sim` binary directly; a relative `--config` path crashes it at startup. `run_soc.py` already does this.
 
+### Visualizer
+
+NoC SimCity replays a run as a 3D city: rings are racetracks, cross-stations are pillars, devices are buildings, and flits move along the lanes. Tracing is off unless you ask for it, and a traced run keeps the same `summary.json` and `events.csv` as an untraced one.
+
+```sh
+python3 viz/scripts/make_demos.py --only small_2top
+cd viz && npm install && npm run dev
+```
+
+`make_demos.py` with no `--only` also builds `uniform_read`, `uniform_write`, `hotspot`, `allreduce` and `flowctl_on` (12 top dies, flits recorded over 0–1500 ns). One run is `run_soc.py --viz --viz-window-ns 0:1500 --viz-txn-stride 32 --viz-name uniform_read`. The site reads `viz/public/traces/<name>.json`. Deploy the production build with `npx wrangler pages deploy viz/dist`.
+
+The layout is not guessed: `tests/soc_sim/viz_layout.py` reads the `data-*` attributes of the two topology drawings (`docs/bottom_die_topology/bottom_die_noc_topology.svg` and `docs/top_die_topology/top_die_noc_topology.svg`, plus their `*_facts.json`) and places every CS, ring path, device, ConnectPoint and TSV where the drawings put them. Each top die is fitted onto its bottom die through its 3DIO links. `viz_export.py` asserts that the simulator topology matches the drawings and fails with a message if not; `--bottom-svg` / `--top-svg` override the drawing paths. After a layout or exporter change, re-pack the existing recordings without simulating: `python3 viz/scripts/make_demos.py --reexport` (add `--only NAME` for one demo). `python3 tests/soc_sim/viz_layout_check.py` prints the per-die CS counts, per-top-die transforms, TSV offsets and ring-path checks.
+
 ### Single-ring unit cases
 
 ```sh

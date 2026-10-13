@@ -3217,7 +3217,30 @@ def pareto4_components(meta, summary):
             add("128 源 WDRR deficit", ha * 128 * (64 + 1))
             add("WDRR 仲裁", ha * 128 * 16)
 
-    if scheme == "srcfc":
+    dw_base = None
+    if scheme.startswith("dw") or "_dw" in scheme:
+        dw_base = scheme.split("_dw")[0] if "_dw" in scheme else "off"
+    dly_base = None
+    if scheme.startswith("dly") or "_dly" in scheme:
+        dly_base = scheme.split("_dly")[0] if "_dly" in scheme else "off"
+    if dly_base is not None:
+        # dlywin per core: window register 10 + probe valid 1 + probe txn id 10 +
+        # probe timestamp 12 + target register 12 + comparator 12 + adder/shifter 10.
+        add("dlywin 每核窗口/探针/目标/比较/加移位", aic * (10 + 1 + 10 + 12 + 12 + 12 + 10))
+        if dly_base == "srcfc":
+            add("每核令牌与额度", aic * (24 + 16 + 6))
+    elif dw_base is not None:
+        # dstwin: 8 per-3DIO-link in-flight counters per core, two window registers
+        # (read/write), and 8 comparators counted as 8*width bits.
+        wmax = max(int(summary.get("dst_win_read") or meta.get("dst_win_read") or 0),
+                   int(summary.get("dst_win_write") or meta.get("dst_win_write") or 0), 1)
+        width = int(wmax).bit_length()  # ceil(log2(Wmax + 1))
+        add("dstwin 每核 8 条链路在途计数", aic * 8 * width)
+        add("dstwin 读/写窗口寄存器", aic * 2 * width)
+        add("dstwin 比较器", aic * 8 * width)
+        if dw_base == "srcfc":
+            add("每核令牌与额度", aic * (24 + 16 + 6))
+    elif scheme == "srcfc":
         add("每核令牌与额度", aic * (24 + 16 + 6))
     elif scheme == "deficit":
         add("赤字/速率寄存器", aic * (64 + 32 + bits + 64 + 64 + 1))

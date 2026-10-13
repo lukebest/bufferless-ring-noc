@@ -57,6 +57,19 @@ python3 tests/soc_sim/run_soc.py --no-sanitize --stages C \
 
 直接调用 `soc_sim` 可执行文件时请使用绝对路径；相对路径的 `--config` 会在启动时崩溃。`run_soc.py` 已经处理了这一点。
 
+### 可视化
+
+NoC SimCity 把一次仿真回放成三维场景：环是跑道，交叉站是立柱，设备是建筑，flit 沿车道移动。不显式打开时不记录轨迹；打开后 `summary.json` 和 `events.csv` 与不记录时一致。
+
+```sh
+python3 viz/scripts/make_demos.py --only small_2top
+cd viz && npm install && npm run dev
+```
+
+不带 `--only` 时还会生成 `uniform_read`、`uniform_write`、`hotspot`、`allreduce` 和 `flowctl_on`（12 颗 top die，记录 0–1500 ns 内的 flit）。单次运行等价于 `run_soc.py --viz --viz-window-ns 0:1500 --viz-txn-stride 32 --viz-name uniform_read`。页面读取 `viz/public/traces/<name>.json`。部署生产构建：`npx wrangler pages deploy viz/dist`。
+
+布局不是估出来的：`tests/soc_sim/viz_layout.py` 读取两张拓扑图（`docs/bottom_die_topology/bottom_die_noc_topology.svg` 与 `docs/top_die_topology/top_die_noc_topology.svg`，以及各自的 `*_facts.json`）里的 `data-*` 属性，把每个 CS、环路径、设备、ConnectPoint 和 TSV 放到图上的位置；每颗 top die 通过它的 3DIO 链路对齐到所在的 bottom die。`viz_export.py` 会断言仿真拓扑与图一致，不一致就报错退出；`--bottom-svg` / `--top-svg` 可替换图的路径。改了布局或导出器之后，不必重跑仿真，直接重新打包已有录制：`python3 viz/scripts/make_demos.py --reexport`（加 `--only NAME` 只处理一个）。`python3 tests/soc_sim/viz_layout_check.py` 会打印各 die 的 CS 数、各 top die 的变换、TSV 偏差和环路径检查。
+
 ### 单环单元用例
 
 ```sh

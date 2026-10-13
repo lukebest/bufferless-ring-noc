@@ -1,7 +1,9 @@
 #pragma once
 #include "CongestionCtrl.h"
 #include "Endpoint.h"
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <stdexcept>
@@ -23,6 +25,9 @@ struct Transaction {
     uint32_t group = 0;
     uint32_t phase = 0;
     uint32_t peer = 0;
+    // 3DIO link (index on the source top die) that the data of this txn crosses.
+    uint32_t link = 0;
+    bool link_counted = false;
     TrafficOp op = TrafficOp::Read;
     uint32_t bytes = 0;
     uint32_t beats_total = 1;
@@ -68,6 +73,41 @@ class TrafficGen {
     bool dbid_mode = false;
     double hotspot_frac = 0;
     uint32_t hotspot_partition = 0;
+    // Per-(core, 3DIO link) outstanding window at the AIC. 0 = unlimited for that op;
+    // both 0 disables the feature (bit-identical to the unwindowed generator).
+    uint32_t dst_win_read = 0;
+    uint32_t dst_win_write = 0;
+    // 1 = a window block holds only that port's head (per-port HOL); the other port
+    // keeps issuing. 0 = whole-core HOL (legacy). Ignored when dstwin is off.
+    uint32_t dst_win_port = 0;
+    uint64_t dstwin_blocked = 0;
+    uint32_t dstwin_max_seen = 0;
+    uint64_t dstwin_violations = 0;
+    static constexpr uint32_t kMaxLinks = 8;
+    // dlywin: delay-based adaptive per-core outstanding window. One RTT probe per core.
+    // Targets are in ns (0 = disabled for that op; both 0 = feature off, bit-identical).
+    // One TrafficGen cycle is one simulator step = kSimStepNs (0.2 ns), the same unit
+    // as lat_sum, so the cycle threshold is lround(target_ns / kSimStepNs).
+    uint32_t dly_target_read = 0;
+    uint32_t dly_target_write = 0;
+    uint32_t dly_init = 16;
+    uint32_t dly_min = 2;
+    uint32_t dly_add = 1;
+    uint64_t dlywin_updates = 0;
+    uint64_t dlywin_cuts = 0;
+    uint64_t dlywin_over_target = 0;
+    uint32_t dlywin_win_min_seen = 0;
+    uint32_t dlywin_win_max_seen = 0;
+    uint64_t dlywin_win_sum = 0;   // sum over ticks of sum over cores of win
+    uint64_t dlywin_ticks = 0;
+    struct DlySample {
+        uint64_t tick = 0;
+        double mean_win = 0;
+        uint32_t min_win = 0;
+        uint32_t max_win = 0;
+        double mean_inflight = 0;
+    };
+    std::vector<DlySample> dly_samples;
     CongestionCtrl* congestion = nullptr;
     uint64_t expected_uniform = 0;
     std::vector<Transaction> txns;
@@ -87,6 +127,8 @@ class TrafficGen {
         uint32_t encoded = 0;
         uint32_t die = 0;
         uint32_t raw = 0;
+        // 3DIO link index (0..7) on the core's top die, derived from the HA partition.
+        uint32_t link = 0;
     };
 
     struct Core {
@@ -112,6 +154,11 @@ class TrafficGen {
         std::vector<WriteBurst> write_q;
         uint64_t rng = 0;
         std::vector<HaTarget> targets[2];
+        // dstwin: in-flight txns per 3DIO link (shared by both ports) and the held
+        // head-of-line target per port (so blocked requests are not re-rolled).
+        uint32_t link_inflight[kMaxLinks] = {};
+        bool pending_valid[2] = {false, false};
+        HaTarget pending_tgt[2] = {};
         struct PlannedTxn {
             TrafficOp op = TrafficOp::Read;
             HaTarget target{};
@@ -120,6 +167,11 @@ class TrafficGen {
         };
         std::vector<std::vector<PlannedTxn>> plans;
         uint32_t phase_cursor = 0;
+        // dlywin: current window and the single in-flight RTT probe.
+        uint32_t win = 0;
+        bool probe_valid = false;
+        uint32_t probe_id = 0;
+        uint64_t probe_t0 = 0;
     };
     std::vector<Core> cores;
     uint32_t next_id = 1;
@@ -150,6 +202,23 @@ class TrafficGen {
     }
 
     bool collective() const { return traffic_pattern != "uniform"; }
+    bool dstwin_enabled() const { return dst_win_read > 0 || dst_win_write > 0; }
+    uint32_t dstwin_window(TrafficOp o) const {
+        return o == TrafficOp::Read ? dst_win_read : dst_win_write;
+    }
+    bool dlywin_enabled() const { return dly_target_read > 0 || dly_target_write > 0; }
+    uint32_t dly_target_ns(TrafficOp o) const {
+        return o == TrafficOp::Read ? dly_target_read : dly_target_write;
+    }
+    // Call once after cores are added and the parameters are set.
+    void dlywin_init() {
+        if (!dlywin_enabled()) return;
+        const uint32_t limit = outstanding_limit();
+        const uint32_t wmin = std::max<uint32_t>(1, dly_min);
+        uint32_t w0 = std::min(std::max(dly_init, wmin), std::max(limit, wmin));
+        for (auto& c : cores) c.win = w0;
+        dlywin_win_min_seen = dlywin_win_max_seen = w0;
+    }
 
     void build_collective(const std::string& pattern, uint32_t root) {
         traffic_pattern = pattern;
@@ -248,9 +317,69 @@ class TrafficGen {
         for (auto& core : cores) issue(core, cycle);
         for (auto& core : cores) complete(core, cycle);
         if (collective()) advance_collective_phase();
+        if (dlywin_enabled()) {
+            uint64_t sum = 0;
+            for (const auto& core : cores) sum += core.win;
+            dlywin_win_sum += sum;
+            ++dlywin_ticks;
+        }
+    }
+
+    // Time series snapshot (called by the SoC at sample_every).
+    void dlywin_sample(uint64_t tick) {
+        if (!dlywin_enabled() || cores.empty()) return;
+        DlySample s;
+        s.tick = tick;
+        uint64_t wsum = 0, isum = 0;
+        s.min_win = ~0u;
+        for (const auto& core : cores) {
+            wsum += core.win;
+            isum += core.inflight;
+            s.min_win = std::min(s.min_win, core.win);
+            s.max_win = std::max(s.max_win, core.win);
+        }
+        s.mean_win = static_cast<double>(wsum) / static_cast<double>(cores.size());
+        s.mean_inflight = static_cast<double>(isum) / static_cast<double>(cores.size());
+        dly_samples.push_back(s);
     }
 
  private:
+    // May this core issue its next txn under the delay window? The gate applies only
+    // when the target for the core's next op is > 0 (per-op, op-agnostic otherwise).
+    bool dly_gate_ok(const Core& core) const {
+        if (!dlywin_enabled()) return true;
+        TrafficOp o = op;
+        if (collective()) {
+            if (collective_phase >= collective_phases ||
+                core.phase_cursor >= core.plans[collective_phase].size())
+                return true;
+            o = core.plans[collective_phase][core.phase_cursor].op;
+        }
+        if (!dly_target_ns(o)) return true;
+        return core.inflight < std::min(outstanding_limit(), core.win);
+    }
+
+    // Probe completed (same points where core.inflight is decremented).
+    void dly_probe_done(Core& core, const Transaction& t, uint64_t cycle) {
+        if (!core.probe_valid || core.probe_id != t.id) return;
+        core.probe_valid = false;
+        const uint64_t target_cycles = static_cast<uint64_t>(
+            std::llround(static_cast<double>(dly_target_ns(t.op)) / kSimStepNs));
+        const uint64_t rtt = cycle - core.probe_t0;
+        const uint32_t wmin = std::max<uint32_t>(1, dly_min);
+        const uint32_t old = core.win;
+        if (rtt > target_cycles) {
+            ++dlywin_over_target;
+            core.win = std::max(wmin, old - (old >> 2));
+            if (core.win < old) ++dlywin_cuts;
+        } else {
+            core.win = std::min(outstanding_limit(), old + std::max(dly_add, old >> 3));
+        }
+        ++dlywin_updates;
+        dlywin_win_min_seen = std::min(dlywin_win_min_seen, core.win);
+        dlywin_win_max_seen = std::max(dlywin_win_max_seen, core.win);
+    }
+
     static constexpr uint32_t kReadOp = 0;
     static constexpr uint32_t kWriteOp = 1;
 
@@ -359,7 +488,10 @@ class TrafficGen {
                 return;
             }
         }
-        while (core.inflight < limit && (open_loop || core.issued < core.quota)) {
+        const bool port_hol = dst_win_port && dstwin_enabled() && !collective();
+        unsigned win_blocked_mask = 0;  // ports found window-blocked in this call
+        while (core.inflight < limit && dly_gate_ok(core) &&
+               (open_loop || core.issued < core.quota)) {
             if (open_loop && issued_now) break;
             if (collective() &&
                 (collective_phase >= collective_phases ||
@@ -373,6 +505,17 @@ class TrafficGen {
                     (!open_loop && !collective() && core.issued_port[i] >= core.quota_port[i]) ||
                     core.targets[i].empty())
                     continue;
+                if (port_hol) {
+                    if (win_blocked_mask & (1u << i)) continue;
+                    if (core.pending_valid[i]) {
+                        const uint32_t pl = core.pending_tgt[i].link < kMaxLinks
+                                                ? core.pending_tgt[i].link : 0;
+                        if (core.link_inflight[pl] >= dstwin_window(op)) {
+                            win_blocked_mask |= 1u << i;
+                            continue;
+                        }
+                    }
+                }
                 if (!core.ports[i]->chi_exist_credit(chi_interface::Req_CHANNEL)) {
                     any_credit_miss = true;
                     continue;
@@ -386,6 +529,7 @@ class TrafficGen {
             }
             core.port_rr = static_cast<uint32_t>(pick + 1) & 1u;
             Endpoint* port = core.ports[pick];
+            const bool dstwin = dstwin_enabled();
             HaTarget tgt;
             TrafficOp txn_op = op;
             uint64_t address = 0;
@@ -396,6 +540,10 @@ class TrafficGen {
                 txn_op = planned.op;
                 address = planned.address;
                 peer = planned.peer;
+            } else if (dstwin && core.pending_valid[pick]) {
+                // Re-issue the held head exactly: no bernoulli re-roll, no cursor advance.
+                tgt = core.pending_tgt[pick];
+                core.pending_valid[pick] = false;
             } else {
                 const auto n = static_cast<uint32_t>(core.targets[pick].size());
                 const uint32_t hot_lo = 0x200 + hotspot_partition * 6;
@@ -413,8 +561,26 @@ class TrafficGen {
                     tgt = core.targets[pick][core.cursor[pick] % n];
                 core.cursor[pick] = (core.cursor[pick] + 1) % n;
             }
+            const uint32_t win = dstwin ? dstwin_window(txn_op) : 0;
+            const uint32_t link = tgt.link < kMaxLinks ? tgt.link : 0;
+            if (win && core.link_inflight[link] >= win) {
+                ++dstwin_blocked;
+                if (!collective()) {
+                    core.pending_valid[pick] = true;
+                    core.pending_tgt[pick] = tgt;
+                }
+                if (port_hol) {
+                    // Per-port HOL: the head stays held; try the other port this cycle.
+                    win_blocked_mask |= 1u << pick;
+                    continue;
+                }
+                // In-order head-of-line stall: retry the same port first next cycle.
+                core.port_rr = static_cast<uint32_t>(pick) & 1u;
+                break;
+            }
             Transaction t;
             t.id = next_id++;
+            t.link = link;
             t.src_die = port->die_id;
             t.src_port = port->encoded_port;
             t.dst_die = tgt.die;
@@ -435,6 +601,14 @@ class TrafficGen {
             req.flit_paid = beats_per_txn;
             if (!admit(port) || !port->try_send_req(req)) {
                 ++blocked;
+                if (dstwin) {
+                    // Hold the head: today's re-roll would change the workload mix.
+                    if (!collective()) {
+                        core.pending_valid[pick] = true;
+                        core.pending_tgt[pick] = tgt;
+                    }
+                    core.port_rr = static_cast<uint32_t>(pick) & 1u;
+                }
                 break;
             }
             t.accepted = cycle;
@@ -444,6 +618,17 @@ class TrafficGen {
             if (collective()) ++core.phase_cursor;
             ++issued_now;
             ++core.inflight;
+            if (dlywin_enabled() && !core.probe_valid && dly_target_ns(txn_op)) {
+                core.probe_valid = true;
+                core.probe_id = t.id;
+                core.probe_t0 = cycle;
+            }
+            if (win) {
+                t.link_counted = true;
+                const uint32_t now_in = ++core.link_inflight[link];
+                if (now_in > dstwin_max_seen) dstwin_max_seen = now_in;
+                if (now_in > win) ++dstwin_violations;
+            }
             auto& g = groups[core.group];
             ++g.inflight;
             if (!g.first_issue) g.first_issue = cycle;
@@ -456,6 +641,12 @@ class TrafficGen {
                 if (dbid_mode) ++core.awaiting_grant;
             }
         }
+    }
+
+    void release_link(Core& core, Transaction& t) {
+        if (!t.link_counted) return;
+        t.link_counted = false;
+        if (core.link_inflight[t.link]) --core.link_inflight[t.link];
     }
 
     void complete(Core& core, uint64_t cycle) {
@@ -473,7 +664,9 @@ class TrafficGen {
                 }
                 if (t.op == TrafficOp::Write && !t.done_at) {
                     if (core.inflight) --core.inflight;
+                    release_link(core, t);
                     mark_done(t, cycle);
+                    if (dlywin_enabled()) dly_probe_done(core, t, cycle);
                     record_event("rsp", cycle, t, cycle - t.accepted, 0);
                 }
             }
@@ -489,7 +682,9 @@ class TrafficGen {
                 t.dat_at = cycle;
                 if (t.op == TrafficOp::Read && t.beats_done >= t.beats_total && !t.done_at) {
                     if (core.inflight) --core.inflight;
+                    release_link(core, t);
                     mark_done(t, cycle);
+                    if (dlywin_enabled()) dly_probe_done(core, t, cycle);
                     record_event("dat", cycle, t, t.rsp_at ? t.rsp_at - t.accepted : 0,
                                  cycle - t.accepted);
                 }

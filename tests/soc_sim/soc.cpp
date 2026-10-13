@@ -559,14 +559,38 @@ void Soc::program_traffic() {
         std::vector<TrafficGen::HaTarget> targets;
         for (uint32_t i = 0; i < chi_interface::kHaCount; ++i) {
             uint32_t ha_raw = 0x200 + i;
-            targets.push_back({bottom->cfg.catDiePortId(ha_raw), bot, ha_raw});
+            // 3DIO link on this top die that carries HA ha_raw: same function as
+            // TDaw::getPaPort (0x50 + dio_idx % 8) and wire_mux (idx = local*8 + link).
+            const auto route = chi_interface::ha_3dio_route(i / chi_interface::kHaPerPartition,
+                                                            die->die_id);
+            const uint32_t local = chi_interface::soc_local_top_on_bottom(die->die_id);
+            if (route.dio_idx / chi_interface::kTop3dioPerDie != local && abort_note.empty())
+                abort_note = "dstwin link map inconsistent with wire_mux die=" +
+                             std::to_string(die->die_id);
+            TrafficGen::HaTarget target{bottom->cfg.catDiePortId(ha_raw), bot, ha_raw,
+                                        route.dio_idx % chi_interface::kTop3dioPerDie};
+            targets.push_back(target);
         }
         for (uint32_t c = 0; c < 10; ++c) {
             auto* even = find_ep(die->die_id, 2 * c);
             auto* odd = find_ep(die->die_id, 2 * c + 1);
             if (!even || !odd) continue;
             uint32_t start = (c * 96 / 10 + die->die_id) % 96;
-            traffic.add_core(group, even, odd, targets, targets, start, start);
+            uint32_t even_start = start, odd_start = start;
+            if (order_seed != 0 && !targets.empty()) {
+                // Perturb only the walk order: per-core offsets, same targets and quota.
+                const uint64_t n = targets.size();
+                uint64_t state = order_seed * 0x9e3779b97f4a7c15ull + traffic.cores.size();
+                auto splitmix64 = [](uint64_t& s) {
+                    uint64_t z = (s += 0x9e3779b97f4a7c15ull);
+                    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
+                    z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
+                    return z ^ (z >> 31);
+                };
+                even_start = static_cast<uint32_t>((start + splitmix64(state) % n) % n);
+                odd_start = static_cast<uint32_t>((start + splitmix64(state) % n) % n);
+            }
+            traffic.add_core(group, even, odd, targets, targets, even_start, odd_start);
             // Both ports may inject. The core stops at 96*txns_per_pair total.
             auto& core = traffic.cores.back();
             const uint32_t per = static_cast<uint32_t>(targets.size()) * txns_per_pair;
@@ -581,6 +605,15 @@ void Soc::program_traffic() {
     traffic.hotspot_frac = hotspot_frac;
     traffic.hotspot_partition = hotspot_partition;
     traffic.collective_chunks = collective_chunks;
+    traffic.dst_win_read = dst_win_read;
+    traffic.dst_win_write = dst_win_write;
+    traffic.dst_win_port = dst_win_port;
+    traffic.dly_target_read = dly_target_read;
+    traffic.dly_target_write = dly_target_write;
+    traffic.dly_init = dly_init;
+    traffic.dly_min = dly_min;
+    traffic.dly_add = dly_add;
+    traffic.dlywin_init();
     traffic.congestion = &congestion;
     if (traffic_pattern != "uniform")
         traffic.build_collective(traffic_pattern, collective_root);
@@ -908,6 +941,7 @@ void Soc::step() {
     if (ticks == 1 || ticks % sample_every == 0) {
         sample_occupancy();
         sample_groups();
+        traffic.dlywin_sample(ticks);
     }
     const uint64_t heartbeat_stride =
         std::max<uint64_t>(1000, static_cast<uint64_t>(sample_every) * 10);
@@ -1048,6 +1082,30 @@ void Soc::dump_artifacts() {
     summary << "  \"hotspot_partition\": " << hotspot_partition << ",\n";
     summary << "  \"open_loop\": " << (open_loop ? "true" : "false") << ",\n";
     summary << "  \"sub_rr\": " << (sub_rr ? "true" : "false") << ",\n";
+    summary << "  \"order_seed\": " << order_seed << ",\n";
+    summary << "  \"dst_win_read\": " << dst_win_read << ",\n";
+    summary << "  \"dst_win_write\": " << dst_win_write << ",\n";
+    summary << "  \"dst_win_port\": " << dst_win_port << ",\n";
+    summary << "  \"dstwin_blocked\": " << traffic.dstwin_blocked << ",\n";
+    summary << "  \"dstwin_max_seen\": " << traffic.dstwin_max_seen << ",\n";
+    summary << "  \"dstwin_violations\": " << traffic.dstwin_violations << ",\n";
+    summary << "  \"dly_target_read\": " << dly_target_read << ",\n";
+    summary << "  \"dly_target_write\": " << dly_target_write << ",\n";
+    summary << "  \"dly_init\": " << dly_init << ",\n";
+    summary << "  \"dly_min\": " << dly_min << ",\n";
+    summary << "  \"dly_add\": " << dly_add << ",\n";
+    summary << "  \"dlywin_updates\": " << traffic.dlywin_updates << ",\n";
+    summary << "  \"dlywin_cuts\": " << traffic.dlywin_cuts << ",\n";
+    summary << "  \"dlywin_over_target\": " << traffic.dlywin_over_target << ",\n";
+    summary << "  \"dlywin_win_avg\": "
+            << ((traffic.dlywin_ticks && !traffic.cores.empty())
+                    ? static_cast<double>(traffic.dlywin_win_sum) /
+                          (static_cast<double>(traffic.dlywin_ticks) *
+                           static_cast<double>(traffic.cores.size()))
+                    : 0.0)
+            << ",\n";
+    summary << "  \"dlywin_win_min_seen\": " << traffic.dlywin_win_min_seen << ",\n";
+    summary << "  \"dlywin_win_max_seen\": " << traffic.dlywin_win_max_seen << ",\n";
     summary << "  \"inject_prob\": " << inject_prob << ",\n";
     summary << "  \"offered\": " << traffic.offered << ",\n";
     summary << "  \"offered_bytes\": " << (traffic.offered * bytes_per_txn) << ",\n";
@@ -1154,6 +1212,14 @@ void Soc::dump_artifacts() {
                << ',' << s.blocked << ',' << s.highway_occ << ',' << s.ni_inject_fail << ',' << s.live
                << ',' << s.offered << ',' << s.bytes_done << ',' << s.lat_sum << ',' << s.lat_n
                << '\n';
+    }
+
+    if (traffic.dlywin_enabled()) {
+        std::ofstream dly(text_dir + "/dlywin.csv");
+        dly << "tick,mean_win,min_win,max_win,mean_inflight\n";
+        for (const auto& s : traffic.dly_samples)
+            dly << s.tick << ',' << s.mean_win << ',' << s.min_win << ',' << s.max_win << ','
+                << s.mean_inflight << '\n';
     }
 
     std::ofstream ha(text_dir + "/ha_counts.csv");
