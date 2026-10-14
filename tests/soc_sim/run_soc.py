@@ -193,16 +193,16 @@ def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False
     return executable, build_dir, record
 
 
-# Set from --bottom-latency-source / --bottom-flit-bytes in main(); generate_config falls back to them
-# so the batch drivers (collapse_batch.py) inherit the command-line choice.
-DEFAULTS = {"bottom_latency_source": "real", "bottom_flit_bytes": 128}
+# Set from --bottom-latency-source / --top-source / --bottom-flit-bytes in main(); generate_config falls
+# back to them so the batch drivers (collapse_batch.py) inherit the command-line choice.
+DEFAULTS = {"bottom_latency_source": "real", "top_source": "real", "bottom_flit_bytes": 128}
 
 
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
                     itag_max_tags=1, itag_age_boost=4, itag_window=64,
                     etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False,
                     itag_scope="all", etag_scope="all", bottom_latency_source=None,
-                    bottom_flit_bytes=None):
+                    bottom_flit_bytes=None, top_source=None):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
@@ -216,6 +216,7 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                "--etag-scope", etag_scope,
                "--etag-max-slots", str(etag_max_slots),
                "--bottom-latency-source", bottom_latency_source or DEFAULTS["bottom_latency_source"],
+               "--top-source", top_source or DEFAULTS["top_source"],
                "--bottom-flit-bytes", str(bottom_flit_bytes or DEFAULTS["bottom_flit_bytes"])]
     if etag_fc:
         command.append("--etag-fc")
@@ -367,6 +368,9 @@ def main():
     parser.add_argument("--bottom-latency-source", choices=("real", "inferred"), default="real",
                         help="bottom ring link tables: real = docs/Network_parameterN.csv(+_Req/_Snp); "
                              "inferred = the legacy flat tables of gen_config.py")
+    parser.add_argument("--top-source", choices=("real", "inferred"), default="real",
+                        help="top ring_cfg: real = docs/top_ring_cfg/ring_cfg; inferred = the legacy gen_config.py "
+                             "tables (flat link latency 2, COC inLatency 1), which reproduces the pre-2026-10-14 top die")
     parser.add_argument("--sample-every", type=int, default=500)
     parser.add_argument("--top-dies", type=int, default=12)
     parser.add_argument("--open-loop", action="store_true")
@@ -481,6 +485,7 @@ def main():
     if args.bottom_flit_bytes < 64 or args.bottom_flit_bytes % 64:
         parser.error("--bottom-flit-bytes must be a multiple of 64")
     DEFAULTS["bottom_latency_source"] = args.bottom_latency_source
+    DEFAULTS["top_source"] = args.top_source
     DEFAULTS["bottom_flit_bytes"] = args.bottom_flit_bytes
     exe, build_dir, record = build(args.sanitize, args.jobs, args.opt, args.march_native, args.lto)
     if args.build_only:
@@ -511,6 +516,7 @@ def main():
             "bytes_per_txn": extra.get("bytes_per_txn", args.bytes_per_txn),
             "bottom_flit_bytes": args.bottom_flit_bytes,
             "bottom_latency_source": args.bottom_latency_source,
+            "top_source": args.top_source,
             "outstanding": extra.get("outstanding", args.outstanding),
             "top_dies": args.top_dies,
             "open_loop": extra.get("open_loop", args.open_loop),

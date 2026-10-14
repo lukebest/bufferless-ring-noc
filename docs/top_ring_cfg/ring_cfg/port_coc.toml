@@ -1,0 +1,27 @@
+[common]
+insertAfterRemoval = true
+itagThreshold = 64
+shareBufferEn = true
+singleSplitEn = false
+doubleSplitEn = false
+splitBufferDepth = 0
+inLatency = 0
+outputBufferDepth = 8
+outLatency = 1
+broadcastSplitEn = true
+
+[req]
+shareBufferDepth = 14
+maxSplitNum = 1
+
+[rsp]
+shareBufferDepth = 14
+maxSplitNum = 2
+
+[snp]
+shareBufferDepth = 14
+maxSplitNum = 1
+
+[dat]
+shareBufferDepth = 22
+maxSplitNum = 1

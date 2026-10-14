@@ -1,0 +1,37 @@
+CS_NUM 21
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
+
+Topology FullRing
+
+Link (CS 0  1) (CS 1  0) 2 1
+Link (CS 1  1) (CS 2  0) 2 1
+Link (CS 2  1) (CS 3  0) 2 1
+Link (CS 3  1) (CS 4  0) 3 1
+Link (CS 4  1) (CS 5  0) 1 1
+Link (CS 5  1) (CS 6  0) 3 1
+Link (CS 6  1) (CS 7  0) 1 1
+Link (CS 7  1) (CS 8  0) 1 1
+Link (CS 8  1) (CS 9  0) 2 1
+Link (CS 9  1) (CS 10 0) 3 0
+Link (CS 10 1) (CS 11 0) 2 0
+Link (CS 11 1) (CS 12 0) 1 1
+Link (CS 12 1) (CS 13 0) 1 1
+Link (CS 13 1) (CS 14 0) 3 1
+Link (CS 14 1) (CS 15 0) 1 1
+Link (CS 15 1) (CS 16 0) 3 1
+Link (CS 16 1) (CS 17 0) 2 1
+Link (CS 17 1) (CS 18 0) 2 1
+Link (CS 18 1) (CS 19 0) 2 1
+Link (CS 19 1) (CS 20 0) 3 1
+Link (CS 20 1) (CS 0  0) 2 0
+
+flowCtrl_En false
+flowCtrl_Static_Rate 72
+flowCtrl_Credit 4
+flowCtrl_Static_CS 0x55555 0
+
+flowCtrlLevel 8 16 24 32 40 48 56
+flowCtrlWindow 64
+flowCtrlTimeoutLine    128
+flowCtrlSpreadCnt 8

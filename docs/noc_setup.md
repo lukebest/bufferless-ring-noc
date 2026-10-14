@@ -78,6 +78,8 @@ DV200 采用 **12 top die + 2 bottom die** 的 3D 堆叠封装：
 
 配置文件：`parameter_AI_top/`
 
+> 本节的环结构、环拓扑、设备挂载与端口参数已与真实配置逐项核对：`docs/top_ring_cfg/ring_cfg/`（10 个文件，取自 `TOP/top_Davinci/export_dv200_12top_2bot/parameter_AI_top/ring_cfg/`，单文件备份 `docs/top_ring_cfg/ring_cfg_all.condensed.txt`）。该目录不含 `TopologyAndIDMap.cfg`、`mux3dio.cfg`、`daw.cfg`，3.4 节与 7.2 节中来自这些文件的内容仍未核对。
+
 ### 3.1 环结构（`ring_cfg/manyring.csv`）
 
 ```csv
@@ -86,21 +88,41 @@ ring_cnt 2
 Hring_cnt 2
 ```
 
-- **2 个 HRing**（ring 0、ring 1），无 VRing。
-- 注释：`CS9 for RBIST, CS10 for MN, CS20 for DISP`（这些 CS 保留给测试/管理单元）。
+- **2 个 HRing**（ring 0、ring 1），无 VRing（文件中没有 `Vring_cnt` 行）。
+- 注释：`CS9 for RBIST, CS10 for MN, CS20 for DISP`（这些 CS 保留给测试/管理单元；三者在 manyring.csv 中都没有 ConnectDev，只以注释形式出现）。
+- 文件其余内容只有 36 条 `ConnectDev`（20 AIC + 16 COC）和 8 条 `portIdGroup`；没有 `ConnectPoint`（无环间桥 RBRG）、没有 3DIO `ConnectDev`，目录中也没有 `port_3dio.toml` / `port_ChangeRing_*.toml`。
 
 ### 3.2 环拓扑（`Network_parameter0.csv` / `Network_parameter1.csv`）
 
-两个环拓扑完全一致：
+两个环拓扑完全一致（`Network_parameter0.csv` 与 `Network_parameter1.csv` 逐字节相同；`_Dat`、`_Req` 两两之间也只差文件末尾换行）：
 
 ```csv
 CS_NUM 21
 Node_list  0 1 2 ... 20
 Topology FullRing
+Link (CS 0  1) (CS 1  0) 2 1
+...
+Link (CS 20 1) (CS 0  0) 2 0
 ```
 
-- **21 个 CrossStation**（CS0~CS20），FullRing 环形拓扑。
-- 链路延迟 1~3 周期，`weighted_latency` 为 0 或 1（CS9-CS10、CS10-CS11、CS20-CS0 的 weighted_latency=0）。
+- **21 个 CrossStation**（CS0~CS20），FullRing 环形拓扑，21 条 `Link`。
+- `Link (CS a 1) (CS b 0) <latency> <weighted_latency>`：CS a 的 RIGHT 口（port 1）连 CS b 的 LEFT 口（port 0）。`TRingConfig.cpp:146-186`：`latency` 写入 `m_linkLatencyList`，是物理链路延迟；行内带第 9 个字段时，路由用的 `m_topologyGraphList` 取 `weighted_latency` 而不是 `latency`。
+
+| 链路 | latency | weighted_latency | 链路 | latency | weighted_latency |
+|---|---|---|---|---|---|
+| CS0→CS1 | 2 | 1 | CS11→CS12 | 1 | 1 |
+| CS1→CS2 | 2 | 1 | CS12→CS13 | 1 | 1 |
+| CS2→CS3 | 2 | 1 | CS13→CS14 | 3 | 1 |
+| CS3→CS4 | 3 | 1 | CS14→CS15 | 1 | 1 |
+| CS4→CS5 | 1 | 1 | CS15→CS16 | 3 | 1 |
+| CS5→CS6 | 3 | 1 | CS16→CS17 | 2 | 1 |
+| CS6→CS7 | 1 | 1 | CS17→CS18 | 2 | 1 |
+| CS7→CS8 | 1 | 1 | CS18→CS19 | 2 | 1 |
+| CS8→CS9 | 2 | 1 | CS19→CS20 | 3 | 1 |
+| CS9→CS10 | 3 | **0** | CS20→CS0 | 2 | **0** |
+| CS10→CS11 | 2 | **0** | | | |
+
+- 链路延迟 1~3 周期，一圈合计 42 周期；`weighted_latency` 在与保留 CS 相连的 CS9-CS10、CS10-CS11、CS20-CS0 上为 0，其余为 1，即路由选方向时按跳数计、经过保留 CS 的段不计。
 - 公共配置（`Network_parameter_common.csv`）：
 
 ```csv
@@ -110,13 +132,13 @@ justCcRingSlot true
 etagReserveCycle 10
 ```
 
-- 通道特定配置：
-  - `Network_parameter0.csv_Req`：`flowCtrl_En false`，flowCtrl 静态速率 72，credit 4，`flowCtrl_Static_CS 0x55555`；动态流控级别 `8 16 24 32 40 48 56`。
-  - `Network_parameter0.csv_Dat`：`reservedChangeRingSlot true`，`sta_leaf_tag_cc_cs 0 2 4 6 8`，`sta_leaf_tag_cw_cs 1 3 5 7 9`，`dyn_leaf_tag_en true`（监控窗口 100，阈值 80/90/95，标签数 1/2/3）。
+- 通道特定配置（模型按 `Network_parameter_common.csv` → `Network_parameterN.csv` → `Network_parameterN.csv_<通道>` 的顺序读取，见 `TRingConfig.cpp:29-32`；`_Dat` / `_Req` 先完整重复一遍上面的 CS_NUM / Node_list / Topology / Link，再追加通道专用行；Rsp、Snp 没有专用文件）：
+  - `Network_parameter{0,1}.csv_Req`：`flowCtrl_En false`，`flowCtrl_Static_Rate 72`，`flowCtrl_Credit 4`，`flowCtrl_Static_CS 0x55555 0`（UP NI 位图 / DOWN NI 位图）；`flowCtrlLevel 8 16 24 32 40 48 56`，`flowCtrlWindow 64`，`flowCtrlTimeoutLine 128`，`flowCtrlSpreadCnt 8`。
+  - `Network_parameter{0,1}.csv_Dat`：`reservedChangeRingSlot true`，`sta_leaf_tag_cc_cs 0 2 4 6 8`，`sta_leaf_tag_cw_cs 1 3 5 7 9`，`dyn_leaf_tag_en true`（`dyn_leaf_tag_monitor_window 100`，`dyn_leaf_tag_th 80 90 95`，`dyn_leaf_tag_num 1 2 3`）。
 
 ### 3.3 设备挂载（`manyring.csv` ConnectDev）
 
-**10 个 AIC**（端口 0x0~0x13，偶数挂 ring0、奇数挂 ring1），每个 AIC 对应 2 个逻辑端口（`port_cnt_per_aic 2`）：
+**20 个 AIC 端口**（端口 0x0~0x13，偶数挂 ring0、奇数挂 ring1）。"10 个 AIC、每个 AIC 2 个逻辑端口"来自 `TopologyAndIDMap.cfg` 的 `port_cnt_per_aic 2`，不在 ring_cfg 中，哪两个端口属于同一个 AIC 未核对：
 
 | AIC 端口 | Ring | CS |
 |---|---|---|
@@ -134,16 +156,23 @@ etagReserveCycle 10
 | 0x41, 0x43, 0x45, 0x47 | 1 | 1, 3, 5, 7 |
 | 0x49, 0x4b, 0x4d, 0x4f | 1 | 12, 14, 16, 18 |
 
-所有设备均通过 **UP 端口** 挂载（`ConnectDev <Type> <portId> <ring> <cs> UP <cfg>`，每个设备 4 组 × 3 元组 = 12 个数值，对应 4 个通道）。
+所有设备均通过 **UP 端口** 以 1x1 方式挂载（`ConnectDev <Type> <portId> (<ring> <cs> UP)×4 <cfg>`，每个设备 4 组 × 3 元组 = 12 个数值，对应 Req/Rsp/Snp/Dat 4 个通道，4 组完全相同）。没有设备挂 DOWN，所有 CS 的 DOWN 槽位都空着。`<cfg>` 写作 `./parameter_AI_top/ring_cfg/port_aic.toml` / `port_coc.toml`。
 
-**portIdGroup**（COC 端口分组，用于路由合并/负载分担）：
+例：
 
 ```csv
-portIdGroup 0  0x40 0x41
-portIdGroup 1  0x42 0x43
-...
-portIdGroup 7  0x4e 0x4f
+ConnectDev AIC 0x0    0 0   UP   0 0   UP   0 0   UP   0 0   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev COC 0x41  1 1   UP   1 1   UP   1 1   UP   1 1   UP   ./parameter_AI_top/ring_cfg/port_coc.toml
 ```
+
+**portIdGroup**（COC 端口分组，用于路由合并/负载分担；每组是同一 CS 上 ring0 / ring1 的两个 COC 端口）：
+
+| 组 | 端口 | CS | 组 | 端口 | CS |
+|---|---|---|---|---|---|
+| 0 | 0x40 0x41 | 1 | 4 | 0x48 0x49 | 12 |
+| 1 | 0x42 0x43 | 3 | 5 | 0x4a 0x4b | 14 |
+| 2 | 0x44 0x45 | 5 | 6 | 0x4c 0x4d | 16 |
+| 3 | 0x46 0x47 | 7 | 7 | 0x4e 0x4f | 18 |
 
 ### 3.4 系统级配置（`TopologyAndIDMap.cfg`）
 
@@ -367,7 +396,9 @@ VRing 12~19 中偶数环对应 group0、奇数环对应 group1；VRing 20~27 相
 
 ### 6.1 Top die
 
-**`port_aic.toml`**：`insertAfterRemoval true`、`itagThreshold 64`、`shareBufferEn true`、`inLatency 0`、`outLatency 1`。
+（已与 `docs/top_ring_cfg/ring_cfg/port_{aic,coc}.toml` 核对；两个文件都没有 l1Swap / l2Swap / bufCbusy 项，取 `TPortConfig` 默认值。）
+
+**`port_aic.toml`**：`insertAfterRemoval true`、`itagThreshold 64`、`shareBufferEn true`、`singleSplitEn false`、`doubleSplitEn false`、`splitBufferDepth 0`、`inLatency 0`、`outLatency 1`、`ejectCbusyEn false`、`ejectCbusyWindowSize 64`。
 
 | 通道 | shareBufferDepth | maxSplitNum | outputBufferDepth |
 |---|---|---|---|
@@ -376,7 +407,7 @@ VRing 12~19 中偶数环对应 group0、奇数环对应 group1；VRing 20~27 相
 | snp | 13 | 2 | 9 |
 | dat | 11 | 1 | 14 |
 
-**`port_coc.toml`**：`broadcastSplitEn true`（广播拆分使能，COC 多播场景）、`outputBufferDepth 8`。
+**`port_coc.toml`**：`insertAfterRemoval true`、`itagThreshold 64`、`shareBufferEn true`、`singleSplitEn false`、`doubleSplitEn false`、`splitBufferDepth 0`、`inLatency 0`、`outLatency 1`、`broadcastSplitEn true`（广播拆分使能，COC 多播场景）、`outputBufferDepth 8`（写在 `[common]`，四个通道共用）。
 
 | 通道 | shareBufferDepth | maxSplitNum |
 |---|---|---|
@@ -434,6 +465,8 @@ ConnectDev 3DIO 0x101  12 15 UP  12 15 UP  12 15 UP  12 15 UP  13 15 UP  13 15 U
 ### 7.2 top die 侧 3DIO 配置
 
 Top die 目录下同样存在 `mux3dio.cfg`，`p_3dio_port_cnt 1`，说明每颗 top die 通过 3DIO 与 bottom die 对接。Top die 的 AIC/COC 无 ConnectDev 直连 3DIO（其 NoC 只有 2 个 HRing），跨 die 访问通过 DAW 地址映射 + 3DIO 端口完成（模型 `connectDevice(..., is_cross_die=true)` 创建跨 die bridge）。
+
+真实 `parameter_AI_top/ring_cfg/manyring.csv`（`docs/top_ring_cfg/ring_cfg/`）确认 top die 环上没有任何 3DIO `ConnectDev`，也没有 `port_3dio.toml`。`bottom_daw.cfg` 的 `3Dio_link_connect` 把每条链路的 top 端写成 `coalesceBufId = tgtIo`（0~7）、`coalesceBufIoPortId 0`，即 top 端落在 coalesce buffer 上，而不是 top 环上的一个设备端口。coalesce buffer g 是否就是 `portIdGroup g` 的 COC 端口对，ring_cfg 中没有直接证据。`topology.md` 2.3 节的 `3Dio_daw_entry (8, 0x50 ... 0x57)` 出自 `parameter_AI_top/daw.cfg`，这些端口号落在 `devTypeByPort` 的 COC 区间，但 manyring.csv 中没有对应的 ConnectDev。
 
 ### 7.3 跨 die 访问路径
 
@@ -512,6 +545,7 @@ parser.add_argument('--Topology_type', type=int, default=10)  # BcmAllDieNcSwitc
 
 | 文件 | 用途 |
 |---|---|
+| `docs/top_ring_cfg/ring_cfg/` | `parameter_AI_top/ring_cfg/` 的仓库内副本（10 个文件，本文第 3、6.1 节据此核对） |
 | `parameter_AI_top/ring_cfg/manyring.csv` | Top die 环/设备/端口组配置 |
 | `parameter_AI_top/ring_cfg/Network_parameter{0,1}.csv` | Top die 环拓扑（21 CS） |
 | `parameter_AI_top/ring_cfg/port_{aic,coc}.toml` | Top die 端口参数 |

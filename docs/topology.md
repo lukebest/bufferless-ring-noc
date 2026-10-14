@@ -46,7 +46,7 @@ Each **Top Die** contains:
 
 | Component | Description |
 |-----------|-------------|
-| **AIC (AI Core)** | 24 AI processing cores |
+| **AIC (AI Core)** | 24 AI processing cores (unconfirmed: the real top `manyring.csv` attaches 20 AIC ports, 0x0-0x13) |
 | **L2 Cache** | 192 MB L2 cache |
 | **NOC Ring** | Network-on-Chip ring interconnect |
 | **COC (Coalesce Buffer)** | Transaction coalescing |
@@ -60,10 +60,12 @@ Each **Top Die** contains:
 **Source: `parameter_AI_top/ring_cfg/manyring.csv`**
 
 ```
+sub_channel_cnt req 1 rsp 2 snp 1 dat 2
 ring_cnt 2
 Hring_cnt 2
-Vring_cnt 0
 ```
+
+(Checked against the real copy in `docs/top_ring_cfg/ring_cfg/manyring.csv`, which has no `Vring_cnt` line. Each ring has 21 CS; 20 AIC ports and 16 COC ports hang on UP slots. Full tables in `noc_setup.md` 3.)
 
 Each top die has **2 rings** (both horizontal):
 
@@ -80,7 +82,11 @@ Each top die has **2 rings** (both horizontal):
 3Dio_daw_entry (8, 0x50 0x51 0x52 0x53 0x54 0x55 0x56 0x57)
 ```
 
-Each top die provides **8 x 3DIO ports** for communication with bottom dies:
+Each top die provides **8 x 3DIO ports** for communication with bottom dies.
+
+> Unconfirmed: the real top `ring_cfg/manyring.csv` (`docs/top_ring_cfg/ring_cfg/`) has no `ConnectDev` for 0x50-0x57 and no `port_3dio.toml`, and `devTypeByPort` puts 0x50-0x57 in the COC range. These are DAW entries, not ports attached to a top ring.
+
+
 
 | Port Index | Port Address | Purpose |
 |------------|--------------|---------|

@@ -40,9 +40,9 @@ ASSUMPTIONS = [
     "HA partition to 3DIO uses all 16 rows of daw.cfg 3dio_port_by_HApartitionId, including 3DioPortIdx. Every HA-to-3DIO return path is then 0-hop or 1-hop V-to-H.",
     "Traffic targets all 96 HAs. daw.cfg HA DAW entries skip 0x20b and 0x25a (94 per bottom); the manyring and partition map include them.",
     "Network_parameter12-19 Special_Routing and Change_Ring_*_Slot lines are commented out in the source, and reservedChangeRingSlot is false on every bottom ring.",
-    "noc_setup.md 7.2 says the top die has no 3DIO ConnectDev. connectDevice asserts if the port is missing, so 0x50-0x57 are hung 1x2 DOWN on AIC CS 0,2,4,6,8,11,13,15. Those CS already have an AIC UP port; a DOWN-only CS null-dereferences in TCsHighWay::tryLocalToWay.",
-    "noc_setup.md lists 10 AIC x 2 ports. topology.md and hardware_setup.md say 24 AI cores per die but give no port table. The ConnectDev table is used.",
-    "Top AIC/COC ports are share-only (singleSplitEn and doubleSplitEn false), matching the real bottom HA/3DIO files. SLLC ports use the same setting.",
+    "The real top manyring (docs/top_ring_cfg/ring_cfg) has no 3DIO ConnectDev, and noc_setup.md 7.2 agrees. connectDevice asserts if the port is missing, so 0x50-0x57 are hung 1x2 DOWN on AIC CS 0,2,4,6,8,11,13,15 with the synthetic port_3dio.toml. Those CS already have an AIC UP port; a DOWN-only CS null-dereferences in TCsHighWay::tryLocalToWay.",
+    "The real top manyring attaches 20 AIC ports (0x0-0x13) and 16 COC ports (0x40-0x4f). topology.md and hardware_setup.md say 24 AI cores per die but give no port table. The ConnectDev table is used.",
+    "Top AIC/COC ports are share-only (singleSplitEn and doubleSplitEn false), as in the real docs/top_ring_cfg/ring_cfg/port_{aic,coc}.toml and the real bottom HA/3DIO files. SLLC ports use the same setting.",
     "SLLC maxSplitNum is 2 because the documented l1SwapDirection is 2 and TPortConfig asserts that pair.",
     "Bottom-to-bottom D2D is not wired; daw.cfg sllc_link_connect is not modeled.",
     "HBM access latency is 0 because no document gives it. HA clock is 1.8 GHz (bottom TopologyAndIDMap), not the 2.2 GHz in hardware_setup.md 2.11.",
@@ -51,7 +51,7 @@ ASSUMPTIONS = [
 
 
 ASSUMPTION_LATENCY_INFERRED = (
-"Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency."
+"Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency."
 )
 
 ASSUMPTION_LATENCY_REAL = (
@@ -63,8 +63,17 @@ ASSUMPTION_LATENCY_REAL = (
 )
 
 ASSUMPTION_TOP_LATENCY = (
-    "Inference, top link latency: docs have no top-die Network_parameter files (noc_setup.md 3 gives link latency 1-3). "
-    "Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. Flat 2 is an inference, not a documented value."
+    "Inference, top link latency (--top-source inferred): top links use latency 2; weight 0 on CS9-10, CS10-11, "
+    "CS20-0 and 1 elsewhere. Flat 2 is an inference, not a documented value; the real table is in docs/top_ring_cfg."
+)
+
+ASSUMPTION_TOP_REAL = (
+    "Top ring_cfg is the real parameter_AI_top/ring_cfg copy in docs/top_ring_cfg/ring_cfg (manyring.csv, "
+    "Network_parameter_common.csv, Network_parameter{0,1}.csv + _Req/_Dat, port_aic.toml, port_coc.toml), copied "
+    "verbatim: link latency 1-3 (42 per ring), weight 0 on CS9-10, CS10-11, CS20-0. Only experiment overlays change it: "
+    "flowCtrl lines of _Req are swapped in place, Dat flow control / e-tag lines are appended to _Dat, i-tag keys are "
+    "added to the port TOMLs, and the synthetic 3DIO lines are appended to manyring.csv. gen_config.py checks "
+    "generated == docs apart from those."
 )
 
 ASSUMPTION_FLIT = (
@@ -319,7 +328,120 @@ class Occupancy:
         return (ring, cs, "UP") in self.used
 
 
-def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None):
+TOP_REAL = DOCS / "top_ring_cfg" / "ring_cfg"
+REAL_TOP_RING_FILES = ["Network_parameter_common.csv"] + [
+    f"Network_parameter{ring}.csv{suffix}" for ring in (0, 1) for suffix in ("", "_Req", "_Dat")]
+REAL_TOP_TOMLS = ("port_aic.toml", "port_coc.toml")
+REAL_TOP_TOML_PREFIX = "./parameter_AI_top/ring_cfg/"
+
+
+def real_top_file(name: str) -> str:
+    path = TOP_REAL / name
+    if not path.exists():
+        raise RuntimeError(f"missing real top-die file {path}")
+    return path.read_text()
+
+
+def top_dio_lines(dio_toml: str):
+    # Inference: DOWN on AIC CS so the CS is not DOWN-only. See ASSUMPTIONS.
+    dio_cs = [0, 2, 4, 6, 8, 11, 13, 15]
+    lines = [connect_1x2("3DIO", 0x50 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio_toml) for i, cs in enumerate(dio_cs)]
+    return lines, [0x50 + i for i in range(len(dio_cs))]
+
+
+def replace_keyed_lines(text: str, lines) -> str:
+    """Swap each line of text whose first token matches one of lines; append the unmatched ones."""
+    new = {line.split()[0]: line for line in lines}
+    out, seen = [], set()
+    for line in text.splitlines():
+        parts = line.split()
+        if parts and parts[0] in new:
+            seen.add(parts[0])
+            out.append(line if parts == new[parts[0]].split() else new[parts[0]])
+        else:
+            out.append(line)
+    out += [line for line in lines if line.split()[0] not in seen]
+    return "\n".join(out) + "\n"
+
+
+def check_top_against_docs(cfg: Path, req_overlay, dat_extra, itag, dio_lines):
+    """Raise unless the generated top ring_cfg equals docs/top_ring_cfg/ring_cfg.
+
+    Whitespace is ignored. _Req may differ only on the flowCtrl keys of the overlay, _Dat only by
+    the appended experiment lines, manyring.csv only by the toml paths and the appended 3DIO lines.
+    The hardware FC table must equal the real _Req flowCtrl lines.
+    """
+    problems = []
+    real_fc = [l for l in _norm_lines(real_top_file("Network_parameter0.csv_Req")) if l.startswith("flowCtrl")]
+    if sorted(real_fc) != sorted(_norm_lines("\n".join(flow_req_overlay(False, FC)))):
+        problems.append("gen_config FC table differs from the real top _Req flowCtrl lines")
+    overlay_keys = {line.split()[0] for line in req_overlay}
+    for name in REAL_TOP_RING_FILES:
+        got = _norm_lines((cfg / name).read_text())
+        want = _norm_lines(real_top_file(name))
+        if name.endswith("_Req"):
+            if not set(_norm_lines("\n".join(req_overlay))) <= set(got):
+                problems.append(f"{name}: flowCtrl overlay missing")
+            got = [l for l in got if l.split()[0] not in overlay_keys]
+            want = [l for l in want if l.split()[0] not in overlay_keys]
+        elif name.endswith("_Dat"):
+            want = want + _norm_lines("\n".join(dat_extra))
+        if got != want:
+            problems.append(f"{name}: differs from docs/top_ring_cfg")
+        links = [l for l in got if l.startswith("Link")]
+        ring_sum = sum(int(l.split()[-2]) for l in links)
+        if links and (ring_sum % 2 or ring_sum >= 200):
+            problems.append(f"{name}: ring latency sum {ring_sum} is odd or >= 200")
+    if not itag:
+        for name in REAL_TOP_TOMLS:
+            if _norm_lines((cfg / name).read_text()) != _norm_lines(real_top_file(name)):
+                problems.append(f"{name}: differs from docs/top_ring_cfg")
+    want = _norm_lines(real_top_file("manyring.csv").replace(REAL_TOP_TOML_PREFIX, str(cfg) + "/"))
+    if _norm_lines((cfg / "manyring.csv").read_text()) != want + _norm_lines("\n".join(dio_lines)):
+        problems.append("manyring.csv: differs from docs/top_ring_cfg beyond toml paths and 3DIO lines")
+    if problems:
+        raise RuntimeError("generated top config differs from docs/top_ring_cfg:\n  " + "\n  ".join(problems))
+    return True
+
+
+def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None, source="real"):
+    if source == "inferred":
+        return generate_top_inferred(out, flow_req, fc_table, dat_fc, itag, etag)
+    if source != "real":
+        raise RuntimeError("top source must be real or inferred")
+    cfg = out / "parameter_AI_top" / "ring_cfg"
+    fc_table = fc_table or FC
+    write_port_tomls(cfg, itag)
+    for name in REAL_TOP_TOMLS:
+        write(cfg / name, with_itag(real_top_file(name), itag))
+
+    real_manyring = real_top_file("manyring.csv")
+    devices = {"AIC": [], "COC": []}
+    for line in real_manyring.splitlines():
+        parts = line.split()
+        if parts[:1] == ["ConnectDev"]:
+            if parts[1] not in devices:
+                raise RuntimeError(f"unexpected top device {parts[1]} in {TOP_REAL / 'manyring.csv'}")
+            devices[parts[1]].append(int(parts[2], 16))
+    dio_lines, dio_ports = top_dio_lines(str(cfg / "port_3dio.toml"))
+    write(cfg / "manyring.csv", real_manyring.replace(REAL_TOP_TOML_PREFIX, str(cfg) + "/").rstrip("\n")
+          + "\n\n" + "\n".join(dio_lines))
+
+    req_overlay = flow_req_overlay(flow_req, fc_table)
+    dat_extra = (flow_req_overlay(True, fc_table) if dat_fc else []) + (etag_lines(etag) if etag else [])
+    write(cfg / "Network_parameter_common.csv", real_top_file("Network_parameter_common.csv"))
+    for ring in (0, 1):
+        write(cfg / f"Network_parameter{ring}.csv", real_top_file(f"Network_parameter{ring}.csv"))
+        write(cfg / f"Network_parameter{ring}.csv_Req",
+              replace_keyed_lines(real_top_file(f"Network_parameter{ring}.csv_Req"), req_overlay))
+        dat = real_top_file(f"Network_parameter{ring}.csv_Dat").rstrip("\n")
+        write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join([dat] + dat_extra))
+    check_top_against_docs(cfg, req_overlay, dat_extra, itag, dio_lines)
+    return {"aic": sorted(devices["AIC"]), "coc": sorted(devices["COC"]), "3dio": dio_ports,
+            "flowCtrl_En_req": flow_req, "source": "docs/top_ring_cfg/ring_cfg"}
+
+
+def generate_top_inferred(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=None, etag=None):
     cfg = out / "parameter_AI_top" / "ring_cfg"
     write_port_tomls(cfg, itag)
     fc_table = fc_table or FC
@@ -349,12 +471,8 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
         lines.append(connect_1x1("COC", port, ring, cs, "UP", coc))
     for g in range(8):
         lines.append(f"portIdGroup {g}  {hex_port(0x40 + 2 * g)} {hex_port(0x41 + 2 * g)}")
-    # Inference: DOWN on AIC CS so the CS is not DOWN-only. See ASSUMPTIONS.
-    dio_cs = [0, 2, 4, 6, 8, 11, 13, 15]
-    dio_ports = []
-    for i, cs in enumerate(dio_cs):
-        lines.append(connect_1x2("3DIO", 0x50 + i, 0, cs, "DOWN", 1, cs, "DOWN", dio))
-        dio_ports.append(0x50 + i)
+    dio_lines, dio_ports = top_dio_lines(dio)
+    lines += dio_lines
     write(cfg / "manyring.csv", "\n".join(lines))
 
     write(cfg / "Network_parameter_common.csv", "\n".join([
@@ -395,23 +513,29 @@ def generate_top(out: Path, flow_req: bool, fc_table=None, dat_fc=False, itag=No
                 dat_lines.append("etagUarch true")
         write(cfg / f"Network_parameter{ring}.csv_Dat", "\n".join(dat_lines))
     return {"aic": sorted(aic_map), "coc": sorted(coc_map), "3dio": dio_ports,
-            "flowCtrl_En_req": flow_req}
+            "flowCtrl_En_req": flow_req, "source": "inferred (legacy gen_config.py tables)"}
 
 
 REAL_BOTTOM_TOMLS = ("port_ha.toml", "port_ha_special_routing.toml", "port_3dio.toml",
                      "port_ChangeRing_cc.toml", "port_ChangeRing_cw.toml")
 
 
+def with_itag(text: str, itag=None) -> str:
+    if not itag:
+        return text
+    def cell(v):
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        return str(v)
+    extra = "".join(f"{k} = {cell(v)}\n" for k, v in itag.items())
+    return text.replace("[common]\n", "[common]\n" + extra, 1)
+
+
 def copy_real_bottom_tomls(cfg: Path, itag=None):
     for name in REAL_BOTTOM_TOMLS:
         text = (DOCS / name).read_text()
-        if itag and name != "port_ChangeRing_cc.toml" and name != "port_ChangeRing_cw.toml":
-            def cell(v):
-                if isinstance(v, bool):
-                    return "true" if v else "false"
-                return str(v)
-            extra = "".join(f"{k} = {cell(v)}\n" for k, v in itag.items())
-            text = text.replace("[common]\n", "[common]\n" + extra, 1)
+        if name != "port_ChangeRing_cc.toml" and name != "port_ChangeRing_cw.toml":
+            text = with_itag(text, itag)
         write(cfg / name, text)
 
 
@@ -572,6 +696,9 @@ def main():
     parser.add_argument("--etag-uarch", action="store_true")
     parser.add_argument("--bottom-latency-source", choices=("real", "inferred"), default="real",
                         help="real: docs/Network_parameterN.csv(+_Req/_Snp); inferred: legacy flat tables")
+    parser.add_argument("--top-source", choices=("real", "inferred"), default="real",
+                        help="real: docs/top_ring_cfg/ring_cfg; inferred: legacy tables (flat link latency 2, "
+                             "COC inLatency 1), the pre-2026-10-14 top die")
     parser.add_argument("--bottom-flit-bytes", type=int, default=128,
                         help="bottom-die DAT flit bytes recorded in assumptions.json (the simulator flag sets the model)")
     args = parser.parse_args()
@@ -586,15 +713,16 @@ def main():
     top_etag = etag if args.etag_scope in ("all", "top") else None
     bot_etag = etag if args.etag_scope in ("all", "bottom") else None
     top = generate_top(out, flow_req, fc_table, experiment,
-                       itag if args.itag_scope in ("all", "top") else {}, top_etag)
+                       itag if args.itag_scope in ("all", "top") else {}, top_etag, args.top_source)
     bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag,
                           args.bottom_latency_source)
     record = {
         "source_documents": ["topology.md", "noc_setup.md", "flowcontrol_setup.md", "hardware_setup.md"],
         "assumptions": ASSUMPTIONS + (
-            [ASSUMPTION_LATENCY_REAL, ASSUMPTION_TOP_LATENCY] if args.bottom_latency_source == "real"
-            else [ASSUMPTION_LATENCY_INFERRED]) + [ASSUMPTION_FLIT.format(
+            [ASSUMPTION_LATENCY_REAL] if args.bottom_latency_source == "real" else [ASSUMPTION_LATENCY_INFERRED]) + (
+            [ASSUMPTION_TOP_REAL] if args.top_source == "real" else [ASSUMPTION_TOP_LATENCY]) + [ASSUMPTION_FLIT.format(
                 bottom=args.bottom_flit_bytes, ratio=max(1, args.bottom_flit_bytes // 64))],
+        "top_source": args.top_source,
         "bottom_latency_source": args.bottom_latency_source,
         "bottom_flit_bytes": args.bottom_flit_bytes,
         "top_flit_bytes": 64,

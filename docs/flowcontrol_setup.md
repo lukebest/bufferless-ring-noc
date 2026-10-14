@@ -291,6 +291,8 @@ NI 侧 `setFlowCtrlConfig()`（TNetworkInterfaceBase.cpp:742）按 `m_direction 
 
 ### 6.1 Top die（`parameter_AI_top/ring_cfg/`）
 
+已与真实配置 `docs/top_ring_cfg/ring_cfg/` 核对。
+
 **`Network_parameter0.csv_Req` / `Network_parameter1.csv_Req`**（两环相同）：
 
 ```csv
@@ -311,7 +313,7 @@ flowCtrlSpreadCnt    8
 | `flowCtrl_En` | false | 环级流控总开关（**当前关闭**） |
 | `flowCtrl_Static_Rate` | 72 | 静态限速速率，`rateBase = 72/128 = 0.5625` flit/cycle |
 | `flowCtrl_Credit` | 4 | 令牌桶上限（`m_flowCtrlCredit`） |
-| `flowCtrl_Static_CS` | `0x55555` / `0` | 位图：UP NI 使能 CS {0,2,4,...,20}（偶数 CS）；DOWN NI 无 |
+| `flowCtrl_Static_CS` | `0x55555` / `0` | 位图（bit i = CS i，`TNetwork.cpp:195-196`）：UP NI 使能 CS {0,2,4,...,18}（bit 0~18 中的偶数位，共 10 个 CS；CS20 对应 bit 20，未置位）；DOWN NI 无 |
 | `flowCtrlLevel` | 8 16 24 32 40 48 56 | FC 等级阈值（每窗口平均注入失败数） |
 | `flowCtrlWindow` | 64 | 统计窗口周期（`CntWindow`） |
 | `flowCtrlTimeoutLine` | 128 | 超时行数（`TimeOutLine`），slide 队列容量 = 128/64 = 2 |
