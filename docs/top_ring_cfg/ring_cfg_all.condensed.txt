@@ -1,0 +1,414 @@
+============================================================================
+RING_CFG (TOP DIE) - CONDENSED SINGLE FILE (v1)
+============================================================================
+
+本文件把 parameter_AI_top/ring_cfg 目录下的 10 个文件打包为单个自描述文本文件。
+另一个 AI agent 可以仅凭本文件把这 10 个文件逐字节无损恢复（空格、空行、
+行尾是否带换行符都必须还原）。已由 restore_check_top.py 全量 byte-compare 验证。
+This file packs the 10 files under parameter_AI_top/ring_cfg/ into one
+self-describing text file. Another AI agent can restore the original
+10 files from it BYTE-FOR-BYTE (including blank lines and whether the
+file ends with a final newline). Verified by a full byte-compare.
+
+Source directory: TOP/top_Davinci/export_dv200_12top_2bot/parameter_AI_top/ring_cfg/
+Covered files    : 10
+
+----------------------------------------------------------------------------
+HOW TO RESTORE (for an AI agent)
+----------------------------------------------------------------------------
+1. Create an output directory (e.g. ring_cfg/restored/).
+2. The DATA section below contains one block per file:
+
+       <<<FILE name=<filename> lines=<N> newline=<yes|no>>>
+       <exactly N content lines, verbatim>
+       <<<END FILE>>>
+
+   Blocks are separated by one blank line. Parse only the text between
+   "[BEGIN DATA]" and "[END DATA]".
+3. CRITICAL - byte fidelity rules:
+   - Copy the N content lines VERBATIM. Blank lines inside a block are
+     significant and are part of the original bytes - keep every one.
+   - Never trim trailing spaces from any line.
+   - The file bytes are exactly "\n".join(lines) PLUS one final "\n"
+     if newline=yes, or NO final newline if newline=no.
+   - All source files are LF-only (never convert to CRLF).
+4. Write each file with exactly the <filename> given in its block header.
+5. Sanity checks after restoring (all must hold):
+   - every file has the line count given in its block header,
+   - Network_parameter0.csv and Network_parameter1.csv are identical in
+     content (same Link ring); only their *_Dat/_Req variants differ,
+   - port_aic.toml / port_coc.toml contain TOML [section] headers.
+
+----------------------------------------------------------------------------
+FILE SUMMARY
+----------------------------------------------------------------------------
+  filename                        lines  nl-end
+  ------------------------------------------------
+  Network_parameter0.csv             27      no
+  Network_parameter0.csv_Dat         36     yes
+  Network_parameter0.csv_Req         37      no
+  Network_parameter1.csv             27      no
+  Network_parameter1.csv_Dat         36      no
+  Network_parameter1.csv_Req         37     yes
+  Network_parameter_common.csv        6      no
+  manyring.csv                       54     yes
+  port_aic.toml                      31     yes
+  port_coc.toml                      27     yes
+
+----------------------------------------------------------------------------
+DATA
+----------------------------------------------------------------------------
+[BEGIN DATA]
+
+<<<FILE name=Network_parameter0.csv lines=27 newline=no>>>
+CS_NUM 21
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
+
+Topology FullRing
+
+Link (CS 0  1) (CS 1  0) 2 1
+Link (CS 1  1) (CS 2  0) 2 1
+Link (CS 2  1) (CS 3  0) 2 1
+Link (CS 3  1) (CS 4  0) 3 1
+Link (CS 4  1) (CS 5  0) 1 1
+Link (CS 5  1) (CS 6  0) 3 1
+Link (CS 6  1) (CS 7  0) 1 1
+Link (CS 7  1) (CS 8  0) 1 1
+Link (CS 8  1) (CS 9  0) 2 1
+Link (CS 9  1) (CS 10 0) 3 0
+Link (CS 10 1) (CS 11 0) 2 0
+Link (CS 11 1) (CS 12 0) 1 1
+Link (CS 12 1) (CS 13 0) 1 1
+Link (CS 13 1) (CS 14 0) 3 1
+Link (CS 14 1) (CS 15 0) 1 1
+Link (CS 15 1) (CS 16 0) 3 1
+Link (CS 16 1) (CS 17 0) 2 1
+Link (CS 17 1) (CS 18 0) 2 1
+Link (CS 18 1) (CS 19 0) 2 1
+Link (CS 19 1) (CS 20 0) 3 1
+Link (CS 20 1) (CS 0  0) 2 0
+<<<END FILE>>>
+
+<<<FILE name=Network_parameter0.csv_Dat lines=36 newline=yes>>>
+CS_NUM 21
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
+
+Topology FullRing
+
+Link (CS 0  1) (CS 1  0) 2 1
+Link (CS 1  1) (CS 2  0) 2 1
+Link (CS 2  1) (CS 3  0) 2 1
+Link (CS 3  1) (CS 4  0) 3 1
+Link (CS 4  1) (CS 5  0) 1 1
+Link (CS 5  1) (CS 6  0) 3 1
+Link (CS 6  1) (CS 7  0) 1 1
+Link (CS 7  1) (CS 8  0) 1 1
+Link (CS 8  1) (CS 9  0) 2 1
+Link (CS 9  1) (CS 10 0) 3 0
+Link (CS 10 1) (CS 11 0) 2 0
+Link (CS 11 1) (CS 12 0) 1 1
+Link (CS 12 1) (CS 13 0) 1 1
+Link (CS 13 1) (CS 14 0) 3 1
+Link (CS 14 1) (CS 15 0) 1 1
+Link (CS 15 1) (CS 16 0) 3 1
+Link (CS 16 1) (CS 17 0) 2 1
+Link (CS 17 1) (CS 18 0) 2 1
+Link (CS 18 1) (CS 19 0) 2 1
+Link (CS 19 1) (CS 20 0) 3 1
+Link (CS 20 1) (CS 0  0) 2 0
+
+reservedChangeRingSlot true
+sta_leaf_tag_cc_cs 0 2 4 6 8
+sta_leaf_tag_cw_cs 1 3 5 7 9
+
+dyn_leaf_tag_en true
+dyn_leaf_tag_monitor_window 100
+dyn_leaf_tag_th 80 90 95
+dyn_leaf_tag_num 1 2 3
+<<<END FILE>>>
+
+<<<FILE name=Network_parameter0.csv_Req lines=37 newline=no>>>
+CS_NUM 21
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
+
+Topology FullRing
+
+Link (CS 0  1) (CS 1  0) 2 1
+Link (CS 1  1) (CS 2  0) 2 1
+Link (CS 2  1) (CS 3  0) 2 1
+Link (CS 3  1) (CS 4  0) 3 1
+Link (CS 4  1) (CS 5  0) 1 1
+Link (CS 5  1) (CS 6  0) 3 1
+Link (CS 6  1) (CS 7  0) 1 1
+Link (CS 7  1) (CS 8  0) 1 1
+Link (CS 8  1) (CS 9  0) 2 1
+Link (CS 9  1) (CS 10 0) 3 0
+Link (CS 10 1) (CS 11 0) 2 0
+Link (CS 11 1) (CS 12 0) 1 1
+Link (CS 12 1) (CS 13 0) 1 1
+Link (CS 13 1) (CS 14 0) 3 1
+Link (CS 14 1) (CS 15 0) 1 1
+Link (CS 15 1) (CS 16 0) 3 1
+Link (CS 16 1) (CS 17 0) 2 1
+Link (CS 17 1) (CS 18 0) 2 1
+Link (CS 18 1) (CS 19 0) 2 1
+Link (CS 19 1) (CS 20 0) 3 1
+Link (CS 20 1) (CS 0  0) 2 0
+
+flowCtrl_En false
+flowCtrl_Static_Rate 72
+flowCtrl_Credit 4
+flowCtrl_Static_CS 0x55555 0
+
+flowCtrlLevel 8 16 24 32 40 48 56
+flowCtrlWindow 64
+flowCtrlTimeoutLine    128
+flowCtrlSpreadCnt 8
+<<<END FILE>>>
+
+<<<FILE name=Network_parameter1.csv lines=27 newline=no>>>
+CS_NUM 21
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
+
+Topology FullRing
+
+Link (CS 0  1) (CS 1  0) 2 1
+Link (CS 1  1) (CS 2  0) 2 1
+Link (CS 2  1) (CS 3  0) 2 1
+Link (CS 3  1) (CS 4  0) 3 1
+Link (CS 4  1) (CS 5  0) 1 1
+Link (CS 5  1) (CS 6  0) 3 1
+Link (CS 6  1) (CS 7  0) 1 1
+Link (CS 7  1) (CS 8  0) 1 1
+Link (CS 8  1) (CS 9  0) 2 1
+Link (CS 9  1) (CS 10 0) 3 0
+Link (CS 10 1) (CS 11 0) 2 0
+Link (CS 11 1) (CS 12 0) 1 1
+Link (CS 12 1) (CS 13 0) 1 1
+Link (CS 13 1) (CS 14 0) 3 1
+Link (CS 14 1) (CS 15 0) 1 1
+Link (CS 15 1) (CS 16 0) 3 1
+Link (CS 16 1) (CS 17 0) 2 1
+Link (CS 17 1) (CS 18 0) 2 1
+Link (CS 18 1) (CS 19 0) 2 1
+Link (CS 19 1) (CS 20 0) 3 1
+Link (CS 20 1) (CS 0  0) 2 0
+<<<END FILE>>>
+
+<<<FILE name=Network_parameter1.csv_Dat lines=36 newline=no>>>
+CS_NUM 21
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
+
+Topology FullRing
+
+Link (CS 0  1) (CS 1  0) 2 1
+Link (CS 1  1) (CS 2  0) 2 1
+Link (CS 2  1) (CS 3  0) 2 1
+Link (CS 3  1) (CS 4  0) 3 1
+Link (CS 4  1) (CS 5  0) 1 1
+Link (CS 5  1) (CS 6  0) 3 1
+Link (CS 6  1) (CS 7  0) 1 1
+Link (CS 7  1) (CS 8  0) 1 1
+Link (CS 8  1) (CS 9  0) 2 1
+Link (CS 9  1) (CS 10 0) 3 0
+Link (CS 10 1) (CS 11 0) 2 0
+Link (CS 11 1) (CS 12 0) 1 1
+Link (CS 12 1) (CS 13 0) 1 1
+Link (CS 13 1) (CS 14 0) 3 1
+Link (CS 14 1) (CS 15 0) 1 1
+Link (CS 15 1) (CS 16 0) 3 1
+Link (CS 16 1) (CS 17 0) 2 1
+Link (CS 17 1) (CS 18 0) 2 1
+Link (CS 18 1) (CS 19 0) 2 1
+Link (CS 19 1) (CS 20 0) 3 1
+Link (CS 20 1) (CS 0  0) 2 0
+
+reservedChangeRingSlot true
+sta_leaf_tag_cc_cs 0 2 4 6 8
+sta_leaf_tag_cw_cs 1 3 5 7 9
+
+dyn_leaf_tag_en true
+dyn_leaf_tag_monitor_window 100
+dyn_leaf_tag_th 80 90 95
+dyn_leaf_tag_num 1 2 3
+<<<END FILE>>>
+
+<<<FILE name=Network_parameter1.csv_Req lines=37 newline=yes>>>
+CS_NUM 21
+
+Node_list  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
+
+Topology FullRing
+
+Link (CS 0  1) (CS 1  0) 2 1
+Link (CS 1  1) (CS 2  0) 2 1
+Link (CS 2  1) (CS 3  0) 2 1
+Link (CS 3  1) (CS 4  0) 3 1
+Link (CS 4  1) (CS 5  0) 1 1
+Link (CS 5  1) (CS 6  0) 3 1
+Link (CS 6  1) (CS 7  0) 1 1
+Link (CS 7  1) (CS 8  0) 1 1
+Link (CS 8  1) (CS 9  0) 2 1
+Link (CS 9  1) (CS 10 0) 3 0
+Link (CS 10 1) (CS 11 0) 2 0
+Link (CS 11 1) (CS 12 0) 1 1
+Link (CS 12 1) (CS 13 0) 1 1
+Link (CS 13 1) (CS 14 0) 3 1
+Link (CS 14 1) (CS 15 0) 1 1
+Link (CS 15 1) (CS 16 0) 3 1
+Link (CS 16 1) (CS 17 0) 2 1
+Link (CS 17 1) (CS 18 0) 2 1
+Link (CS 18 1) (CS 19 0) 2 1
+Link (CS 19 1) (CS 20 0) 3 1
+Link (CS 20 1) (CS 0  0) 2 0
+
+flowCtrl_En false
+flowCtrl_Static_Rate 72
+flowCtrl_Credit 4
+flowCtrl_Static_CS 0x55555 0
+
+flowCtrlLevel 8 16 24 32 40 48 56
+flowCtrlWindow 64
+flowCtrlTimeoutLine    128
+flowCtrlSpreadCnt 8
+<<<END FILE>>>
+
+<<<FILE name=Network_parameter_common.csv lines=6 newline=no>>>
+reservedChangeRingSlot false
+reservedChangeRingSlotNum 2
+
+justCcRingSlot true
+
+etagReserveCycle 10
+<<<END FILE>>>
+
+<<<FILE name=manyring.csv lines=54 newline=yes>>>
+sub_channel_cnt req 1 rsp 2 snp 1 dat 2
+ring_cnt 2
+Hring_cnt 2
+
+# CS9 for RBIST, CS10 for MN, CS20 for DISP
+
+ConnectDev AIC 0x0    0 0   UP   0 0   UP   0 0   UP   0 0   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x2    0 2   UP   0 2   UP   0 2   UP   0 2   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x4    0 4   UP   0 4   UP   0 4   UP   0 4   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x6    0 6   UP   0 6   UP   0 6   UP   0 6   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x8    0 8   UP   0 8   UP   0 8   UP   0 8   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0xa    0 11  UP   0 11  UP   0 11  UP   0 11  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0xc    0 13  UP   0 13  UP   0 13  UP   0 13  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0xe    0 15  UP   0 15  UP   0 15  UP   0 15  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x10   0 17  UP   0 17  UP   0 17  UP   0 17  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x12   0 19  UP   0 19  UP   0 19  UP   0 19  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+
+ConnectDev AIC 0x1    1 0   UP   1 0   UP   1 0   UP   1 0   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x3    1 2   UP   1 2   UP   1 2   UP   1 2   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x5    1 4   UP   1 4   UP   1 4   UP   1 4   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x7    1 6   UP   1 6   UP   1 6   UP   1 6   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x9    1 8   UP   1 8   UP   1 8   UP   1 8   UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0xb    1 11  UP   1 11  UP   1 11  UP   1 11  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0xd    1 13  UP   1 13  UP   1 13  UP   1 13  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0xf    1 15  UP   1 15  UP   1 15  UP   1 15  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x11   1 17  UP   1 17  UP   1 17  UP   1 17  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+ConnectDev AIC 0x13   1 19  UP   1 19  UP   1 19  UP   1 19  UP   ./parameter_AI_top/ring_cfg/port_aic.toml
+
+portIdGroup 0  0x40 0x41
+portIdGroup 1  0x42 0x43
+portIdGroup 2  0x44 0x45
+portIdGroup 3  0x46 0x47
+portIdGroup 4  0x48 0x49
+portIdGroup 5  0x4a 0x4b
+portIdGroup 6  0x4c 0x4d
+portIdGroup 7  0x4e 0x4f
+
+ConnectDev COC 0x40  0 1   UP   0 1   UP   0 1   UP   0 1   UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x42  0 3   UP   0 3   UP   0 3   UP   0 3   UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x44  0 5   UP   0 5   UP   0 5   UP   0 5   UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x46  0 7   UP   0 7   UP   0 7   UP   0 7   UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x48  0 12  UP   0 12  UP   0 12  UP   0 12  UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x4a  0 14  UP   0 14  UP   0 14  UP   0 14  UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x4c  0 16  UP   0 16  UP   0 16  UP   0 16  UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x4e  0 18  UP   0 18  UP   0 18  UP   0 18  UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+
+ConnectDev COC 0x41  1 1   UP   1 1   UP   1 1   UP   1 1   UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x43  1 3   UP   1 3   UP   1 3   UP   1 3   UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x45  1 5   UP   1 5   UP   1 5   UP   1 5   UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x47  1 7   UP   1 7   UP   1 7   UP   1 7   UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x49  1 12  UP   1 12  UP   1 12  UP   1 12  UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x4b  1 14  UP   1 14  UP   1 14  UP   1 14  UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x4d  1 16  UP   1 16  UP   1 16  UP   1 16  UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+ConnectDev COC 0x4f  1 18  UP   1 18  UP   1 18  UP   1 18  UP   ./parameter_AI_top/ring_cfg/port_coc.toml
+<<<END FILE>>>
+
+<<<FILE name=port_aic.toml lines=31 newline=yes>>>
+[common]
+insertAfterRemoval = true
+itagThreshold = 64
+shareBufferEn = true
+singleSplitEn = false
+doubleSplitEn = false
+splitBufferDepth = 0
+inLatency = 0
+outLatency = 1
+ejectCbusyEn = false
+ejectCbusyWindowSize = 64
+
+[req]
+shareBufferDepth = 13
+maxSplitNum = 2
+outputBufferDepth = 9
+
+[rsp]
+shareBufferDepth = 9
+maxSplitNum = 2
+outputBufferDepth = 9
+
+[snp]
+shareBufferDepth = 13
+maxSplitNum = 2
+outputBufferDepth = 9
+
+[dat]
+shareBufferDepth = 11
+maxSplitNum = 1
+outputBufferDepth = 14
+<<<END FILE>>>
+
+<<<FILE name=port_coc.toml lines=27 newline=yes>>>
+[common]
+insertAfterRemoval = true
+itagThreshold = 64
+shareBufferEn = true
+singleSplitEn = false
+doubleSplitEn = false
+splitBufferDepth = 0
+inLatency = 0
+outputBufferDepth = 8
+outLatency = 1
+broadcastSplitEn = true
+
+[req]
+shareBufferDepth = 14
+maxSplitNum = 1
+
+[rsp]
+shareBufferDepth = 14
+maxSplitNum = 2
+
+[snp]
+shareBufferDepth = 14
+maxSplitNum = 1
+
+[dat]
+shareBufferDepth = 22
+maxSplitNum = 1
+<<<END FILE>>>
+
+[END DATA]
+============================================================================
+END OF CONDENSED FILE
+============================================================================
