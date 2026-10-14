@@ -3348,30 +3348,42 @@
       }
      },
      "dstwin": {
-      "seeds": {},
-      "n": 0,
-      "mean": null,
-      "min": null,
-      "max": null,
+      "seeds": {
+       "0": 42263.2,
+       "1": 42256.0,
+       "2": 42328.0
+      },
+      "n": 3,
+      "mean": 42282.4,
+      "min": 42256.0,
+      "max": 42328.0,
       "expected_seeds": [
        0,
        1,
        2
       ],
-      "complete": false,
+      "complete": true,
       "vs_srcfc": {
-       "n": 0,
-       "seeds": [],
-       "mean_pct": null,
-       "worst_pct": null,
-       "best_pct": null
+       "n": 3,
+       "seeds": [
+        0,
+        1,
+        2
+       ],
+       "mean_pct": 95.30037043993975,
+       "worst_pct": 96.02349164525017,
+       "best_pct": 94.8636610938465
       },
       "vs_off": {
-       "n": 0,
-       "seeds": [],
-       "mean_pct": null,
-       "worst_pct": null,
-       "best_pct": null
+       "n": 3,
+       "seeds": [
+        0,
+        1,
+        2
+       ],
+       "mean_pct": 95.30037043993975,
+       "worst_pct": 96.02349164525017,
+       "best_pct": 94.8636610938465
       }
      },
      "etag_fc": {
@@ -3473,16 +3485,16 @@
     },
     "sensitivity": {
      "w8": {
-      "makespan": null,
-      "vs_rec_pct": null,
-      "vs_srcfc_pct": null,
-      "n": 0
+      "makespan": 56453.2,
+      "vs_rec_pct": 33.57530901588144,
+      "vs_srcfc_pct": 160.28973746576537,
+      "n": 1
      },
      "w16": {
-      "makespan": null,
-      "vs_rec_pct": null,
-      "vs_srcfc_pct": null,
-      "n": 0
+      "makespan": 37800.6,
+      "vs_rec_pct": -10.559067936171418,
+      "vs_srcfc_pct": 74.28787473603641,
+      "n": 1
      }
     },
     "data_json": {
@@ -3572,34 +3584,40 @@
      },
      "dstwin": {
       "seeds": {
-       "0": 8223.2
+       "0": 8223.2,
+       "1": 9448.6,
+       "2": 9546.6
       },
-      "n": 1,
-      "mean": 8223.2,
+      "n": 3,
+      "mean": 9072.800000000001,
       "min": 8223.2,
-      "max": 8223.2,
+      "max": 9546.6,
       "expected_seeds": [
        0,
        1,
        2
       ],
-      "complete": false,
+      "complete": true,
       "vs_srcfc": {
-       "n": 1,
+       "n": 3,
        "seeds": [
-        0
+        0,
+        1,
+        2
        ],
-       "mean_pct": 34.10306588388781,
+       "mean_pct": 26.996509956887692,
        "worst_pct": 34.10306588388781,
-       "best_pct": 34.10306588388781
+       "best_pct": 20.070655212728106
       },
       "vs_off": {
-       "n": 1,
+       "n": 3,
        "seeds": [
-        0
+        0,
+        1,
+        2
        ],
-       "mean_pct": 27.191734207758465,
-       "worst_pct": 27.191734207758465,
+       "mean_pct": 36.29917474561335,
+       "worst_pct": 43.70484104046244,
        "best_pct": 27.191734207758465
       }
      },
@@ -3702,16 +3720,16 @@
     },
     "sensitivity": {
      "w8": {
-      "makespan": null,
-      "vs_rec_pct": null,
-      "vs_srcfc_pct": null,
-      "n": 0
+      "makespan": 11041.2,
+      "vs_rec_pct": 34.26889775269968,
+      "vs_srcfc_pct": 80.05870841487281,
+      "n": 1
      },
      "w16": {
-      "makespan": null,
-      "vs_rec_pct": null,
-      "vs_srcfc_pct": null,
-      "n": 0
+      "makespan": 7420.599999999999,
+      "vs_rec_pct": -9.760190680027259,
+      "vs_srcfc_pct": 21.014350945857796,
+      "n": 1
      }
     },
     "data_json": {
@@ -3753,29 +3771,29 @@
    },
    "dstwin": {
     "vs_srcfc": {
-     "n_scenes": 10,
-     "geomean_pct": 25.9635216657917,
+     "n_scenes": 11,
+     "geomean_pct": 30.439601230307247,
      "worst_pct": 165.52091617623663,
      "worst_scene": "gather_c32",
      "best_pct": -15.401386404293383,
      "best_scene": "alltoall",
-     "min_n": 1,
+     "min_n": 3,
      "max_n": 3,
      "wins": 3,
-     "losses": 6,
+     "losses": 7,
      "ties": 1
     },
     "vs_off": {
-     "n_scenes": 10,
-     "geomean_pct": 26.777811123193572,
+     "n_scenes": 11,
+     "geomean_pct": 32.688604614553206,
      "worst_pct": 165.52091617623663,
      "worst_scene": "gather_c32",
      "best_pct": -4.308561425843416,
      "best_scene": "allgather",
-     "min_n": 1,
+     "min_n": 3,
      "max_n": 3,
      "wins": 3,
-     "losses": 6,
+     "losses": 7,
      "ties": 1
     }
    },
@@ -4048,9 +4066,9 @@
     }
    }
   },
-  "runs_found": 112,
+  "runs_found": 121,
   "runs_expected": 121,
-  "complete": false
+  "complete": true
  },
  "area": {
   "off": {

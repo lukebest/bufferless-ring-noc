@@ -104,7 +104,7 @@ const OFF_RATIO = (op) => S4(op, "off").mean / BOUND(op);       // off mean vs l
 const DW_RATIO = (op) => S4(op, "dstwin").mean / BOUND(op);
 const SRC_AREA_PROXY = AREA.srcfc.proxy, SRC_AREA_REF = AREA.srcfc.refined;
 const DW_W = 12;
-const NEED_U = (5761 * 195 / 512) / 120, NEED_H = (1444 * 116 / 512) / 120;   // Little: in-flight needed per core
+const NEED_U = (5761 * 195.3 / 512) / 120, NEED_H = (1444.5 * 116.4 / 512) / 120;   // must match fig_bdp in make_figs.py
 const OUT_XU = (512 / NEED_U).toFixed(0), OUT_XH = (512 / NEED_H).toFixed(0);
 const DW_BITS_W = Math.ceil(Math.log2(DW_W + 1));                // w = bit_length(W)
 const DW_BITS_CORE = (8 + 2 + 8) * DW_BITS_W;                    // 8 counters + 2 window regs + 8 comparators
@@ -665,7 +665,7 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   card(s, 0.45, 3.1, 4.5, 2.02, C.teal, "为什么有效", [
     `每核每链路在途有上限 W；一条热链路由一个 top die 的 10 个核共享，在途读数据 ≤ 10 × W × 512 B：W=${DW_W} 时 ${maxB.toLocaleString("en-US")} B，在 80 B/ns 下约 ${Math.round(maxB / 80)} ns 可排空`,
     "热链路对应的 DAT 无法在 bottom 环上大量堆积，偏转与重试随之消失",
-    "热链路只限制自己；其他链路各有独立计数器，不受影响。源端不需要拥塞反馈：计数本身就体现了拥塞",
+    `热链路只限制自己；其他链路各有独立计数器，不受影响。计数器只看在途量、不区分链路是否拥塞，单核对空闲链路的连续读也会被限速（第 ${PG.limits} 页）`,
   ], { size: 9.8, para: 4, titleGap: 0.28 });
   card(s, 5.05, 3.1, 4.5, 2.02, C.red, "与 srcfc 的区别", [
     ["srcfc：", "每核一个全局令牌桶，限制总注入速率，不区分目的链路；压得住热链路就压住冷流量"],
