@@ -22,6 +22,7 @@ int main(int argc, char** argv) {
     uint32_t outstanding = 0;
     uint32_t txns_per_pair = 4;
     uint32_t bytes_per_txn = 512;
+    uint32_t bottom_flit_bytes = 128;
     uint32_t sample_every = 500;
     uint32_t top_dies = 12;
     bool open_loop = false;
@@ -29,17 +30,36 @@ int main(int argc, char** argv) {
     uint32_t dst_win_read = 0;
     uint32_t dst_win_write = 0;
     uint32_t dst_win_port = 0;
+    uint32_t dst_win_lookahead = 0;
     uint32_t start_jitter_seed = 0;
     uint32_t dly_target_read = 0;
     uint32_t dly_target_write = 0;
     uint32_t dly_init = 16;
     uint32_t dly_min = 2;
     uint32_t dly_add = 1;
+    uint32_t alw_sig = 0;
+    uint32_t alw_wmin = 4;
+    uint32_t alw_wmax = 512;
+    uint32_t alw_winit = 0;
+    uint32_t alw_md_shift = 1;
+    uint32_t alw_ai = 1;
+    uint32_t alw_ai_shift = 0;
+    uint32_t alw_cut_gap = 500;
+    uint32_t alw_rtt_ns = 200;
+    uint32_t alw_rtt0_ns = 100;
+    uint32_t alw_share = 0;
+    double alw_share_frac = 0.5;
+    uint32_t alw_mux_mode = 1;
+    uint32_t alw_mux_k = 32;
+    uint32_t alw_bp_k = 1;
+    uint32_t alw_multi = 0;
+    uint32_t alw_multi_epoch = 100;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;
     double hotspot_frac = 0;
     uint32_t hotspot_partition = 0;
+    uint32_t hotspot_ha_count = 6;
     std::string cc_scheme = "none";
     std::string deficit_law = "drr";
     std::string deficit_side = "auto";
@@ -77,6 +97,8 @@ int main(int argc, char** argv) {
             collective_chunks = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--txns-per-pair")) txns_per_pair = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--bytes-per-txn")) bytes_per_txn = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--bottom-flit-bytes"))
+            bottom_flit_bytes = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--sample-every")) sample_every = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--top-dies")) top_dies = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--flow-control")) flow = argv[i];
@@ -88,6 +110,8 @@ int main(int argc, char** argv) {
             dst_win_write = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dst-win-port"))
             dst_win_port = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--dst-win-lookahead"))
+            dst_win_lookahead = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--start-jitter-seed"))
             start_jitter_seed = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dly-target-read"))
@@ -100,12 +124,43 @@ int main(int argc, char** argv) {
             dly_min = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dly-add"))
             dly_add = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-sig")) {
+            const std::string v = argv[i];
+            if (v == "off") alw_sig = 0;
+            else if (v == "rtt") alw_sig = 1;
+            else if (v == "mux") alw_sig = 2;
+            else { std::cerr << "--alw-sig must be off, rtt or mux\n"; return 2; }
+        }
+        else if (take("--alw-mux-mode")) {
+            const std::string v = argv[i];
+            if (v == "occ") alw_mux_mode = 1;
+            else if (v == "bp") alw_mux_mode = 2;
+            else if (v == "either") alw_mux_mode = 3;
+            else { std::cerr << "--alw-mux-mode must be occ, bp or either\n"; return 2; }
+        }
+        else if (take("--alw-wmin")) alw_wmin = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-winit")) alw_winit = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-bp-k")) alw_bp_k = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-wmax")) alw_wmax = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-md-shift")) alw_md_shift = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-ai")) alw_ai = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-ai-shift")) alw_ai_shift = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-cut-gap")) alw_cut_gap = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-rtt-ns")) alw_rtt_ns = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-rtt0-ns")) alw_rtt0_ns = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-share")) alw_share = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-share-frac")) alw_share_frac = std::strtod(argv[i], nullptr);
+        else if (take("--alw-mux-k")) alw_mux_k = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-multi")) alw_multi = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-multi-epoch")) alw_multi_epoch = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
         else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
         else if (take("--order-seed")) order_seed = std::strtoull(argv[i], nullptr, 10);
         else if (take("--hotspot-frac")) hotspot_frac = std::strtod(argv[i], nullptr);
         else if (take("--hotspot-partition"))
             hotspot_partition = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--hotspot-ha-count"))
+            hotspot_ha_count = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--cc-scheme")) cc_scheme = argv[i];
         else if (take("--deficit-law")) deficit_law = argv[i];
         else if (take("--deficit-side")) deficit_side = argv[i];
@@ -149,6 +204,14 @@ int main(int argc, char** argv) {
         std::cerr << "--op must be read or write\n";
         return 2;
     }
+    if (bottom_flit_bytes < soc_sim::kBeatBytes || bottom_flit_bytes % soc_sim::kBeatBytes) {
+        std::cerr << "--bottom-flit-bytes must be a multiple of " << soc_sim::kBeatBytes << "\n";
+        return 2;
+    }
+    if (bottom_flit_bytes > soc_sim::kBeatBytes && bytes_per_txn % bottom_flit_bytes) {
+        std::cerr << "--bytes-per-txn must be a multiple of --bottom-flit-bytes\n";
+        return 2;
+    }
     if (flow != "off" && flow != "on") {
         std::cerr << "--flow-control must be off or on\n";
         return 2;
@@ -182,6 +245,7 @@ int main(int argc, char** argv) {
     soc.txns_per_pair = txns_per_pair;
     soc.bytes_per_txn = bytes_per_txn;
     soc.beat_bytes = soc_sim::kBeatBytes;
+    soc.bottom_flit_bytes = bottom_flit_bytes;
     soc.sample_every = sample_every;
     soc.top_die_count = top_dies;
     soc.op_name = op;
@@ -194,17 +258,36 @@ int main(int argc, char** argv) {
     soc.dst_win_read = dst_win_read;
     soc.dst_win_write = dst_win_write;
     soc.dst_win_port = dst_win_port;
+    soc.dst_win_lookahead = dst_win_lookahead;
     soc.start_jitter_seed = start_jitter_seed;
     soc.dly_target_read = dly_target_read;
     soc.dly_target_write = dly_target_write;
     soc.dly_init = dly_init;
     soc.dly_min = dly_min;
     soc.dly_add = dly_add;
+    soc.alw_sig = alw_sig;
+    soc.alw_wmin = alw_wmin;
+    soc.alw_wmax = alw_wmax;
+    soc.alw_winit = alw_winit;
+    soc.alw_bp_k = alw_bp_k;
+    soc.alw_md_shift = alw_md_shift;
+    soc.alw_ai = alw_ai;
+    soc.alw_ai_shift = alw_ai_shift;
+    soc.alw_cut_gap = alw_cut_gap;
+    soc.alw_rtt_ns = alw_rtt_ns;
+    soc.alw_rtt0_ns = alw_rtt0_ns;
+    soc.alw_share = alw_share;
+    soc.alw_share_frac = alw_share_frac;
+    soc.alw_mux_mode = alw_mux_mode;
+    soc.alw_mux_k = alw_mux_k;
+    soc.alw_multi = alw_multi;
+    soc.alw_multi_epoch = alw_multi_epoch;
     soc.inject_prob = inject_prob;
     soc.inject_seed = inject_seed;
     soc.order_seed = order_seed;
     soc.hotspot_frac = hotspot_frac;
     soc.hotspot_partition = hotspot_partition;
+    soc.hotspot_ha_count = hotspot_ha_count;
     soc.cc_scheme = cc_scheme;
     soc.deficit_law = deficit_law;
     soc.deficit_side = deficit_side;

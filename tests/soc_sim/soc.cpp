@@ -442,7 +442,8 @@ void Soc::connect() {
                 (top ? "T" : "B") + std::to_string(die->die_id) + "_p" + std::to_string(raw),
                 role, die->die_id, raw, encoded, kSubs);
             ep->sub_rr = sub_rr;
-            ep->beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, beat_bytes));
+            ep->flit_bytes = top ? beat_bytes : bottom_flit_bytes;
+            ep->beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, ep->flit_bytes));
             ep->configure_rx();
             if (!die->ring->connectDevice(ep->port(), encoded, freq, ctype, cross)) {
                 abort_note = "connectDevice failed die=" + std::to_string(die->die_id);
@@ -514,6 +515,7 @@ void Soc::load_mux_cfg() {
 
 void Soc::wire_mux() {
     if (!connect_devices) return;
+    mux.bottom_flit_bytes = bottom_flit_bytes;
     for (uint32_t top : die_ids) {
         if (!chi_interface::is_top_die_id(top) || !find_die(top)) continue;
         uint32_t bot = chi_interface::soc_bottom_for_top(top);
@@ -604,10 +606,12 @@ void Soc::program_traffic() {
         static_cast<uint64_t>(traffic.cores.size()) * chi_interface::kHaCount * txns_per_pair;
     traffic.hotspot_frac = hotspot_frac;
     traffic.hotspot_partition = hotspot_partition;
+    traffic.hotspot_ha_count = hotspot_ha_count;
     traffic.collective_chunks = collective_chunks;
     traffic.dst_win_read = dst_win_read;
     traffic.dst_win_write = dst_win_write;
     traffic.dst_win_port = dst_win_port;
+    traffic.dst_win_lookahead = dst_win_lookahead;
     traffic.start_jitter_seed = start_jitter_seed;
     traffic.dly_target_read = dly_target_read;
     traffic.dly_target_write = dly_target_write;
@@ -615,6 +619,29 @@ void Soc::program_traffic() {
     traffic.dly_min = dly_min;
     traffic.dly_add = dly_add;
     traffic.dlywin_init();
+    traffic.alw_sig = alw_sig;
+    traffic.alw_wmin = alw_wmin;
+    traffic.alw_wmax = alw_wmax;
+    traffic.alw_winit = alw_winit;
+    traffic.alw_md_shift = std::min<uint32_t>(alw_md_shift, 31);
+    traffic.alw_ai = alw_ai;
+    traffic.alw_ai_shift = std::min<uint32_t>(alw_ai_shift, 31);
+    traffic.alw_cut_gap = alw_cut_gap;
+    traffic.alw_rtt_ns = alw_rtt_ns;
+    traffic.alw_rtt0_ns = alw_rtt0_ns;
+    traffic.alw_share = alw_share;
+    traffic.alw_share_frac = alw_share_frac;
+    traffic.alw_init();
+    if (alw_sig == 2) {
+        mux.alw_mode = alw_mux_mode;
+        mux.alw_k = alw_mux_k;
+        mux.alw_bp_k = alw_bp_k;
+        mux.alw_multi = alw_multi != 0;
+        mux.alw_epoch = std::max<uint64_t>(
+            1, static_cast<uint64_t>(std::llround(alw_multi_epoch / kMuxPeriodNs)));
+        mux.port_to_core = &port_to_core;
+        traffic.alw_marks = &mux.alw_mark_tab;
+    }
     traffic.congestion = &congestion;
     if (traffic_pattern != "uniform")
         traffic.build_collective(traffic_pattern, collective_root);
@@ -1045,10 +1072,21 @@ void Soc::dump_artifacts() {
     dump_cc_stats();
     dump_dbid_stats();
     uint64_t ha_rx_total = 0, aic_snp_total = 0;
+    uint64_t ha_tx_dat_total = 0, ha_rx_dat_total = 0, aic_tx_dat_total = 0, aic_rx_dat_total = 0;
+    uint64_t ha_tx_win_max = 0;
     for (auto& die : dies)
         for (auto& ep : die->endpoints) {
-            if (ep->role == EndpointRole::Ha) ha_rx_total += ep->rx_req;
-            if (ep->role == EndpointRole::Aic) aic_snp_total += ep->rx_snp;
+            if (ep->role == EndpointRole::Ha) {
+                ha_rx_total += ep->rx_req;
+                ha_tx_dat_total += ep->tx_dat;
+                ha_rx_dat_total += ep->rx_dat;
+                ha_tx_win_max = std::max(ha_tx_win_max, ep->tx_win_max);
+            }
+            if (ep->role == EndpointRole::Aic) {
+                aic_snp_total += ep->rx_snp;
+                aic_tx_dat_total += ep->tx_dat;
+                aic_rx_dat_total += ep->rx_dat;
+            }
         }
     compute_steady();
     std::ofstream summary(output_dir + "/summary.json");
@@ -1087,6 +1125,14 @@ void Soc::dump_artifacts() {
     summary << "  \"dst_win_read\": " << dst_win_read << ",\n";
     summary << "  \"dst_win_write\": " << dst_win_write << ",\n";
     summary << "  \"dst_win_port\": " << dst_win_port << ",\n";
+    summary << "  \"dst_win_lookahead\": " << dst_win_lookahead << ",\n";
+    summary << "  \"look_bypassed\": " << traffic.look_bypassed << ",\n";
+    summary << "  \"look_dist_max\": " << traffic.look_dist_max << ",\n";
+    summary << "  \"look_dist_mean\": "
+            << (traffic.look_bypassed ? static_cast<double>(traffic.look_dist_sum) /
+                                            static_cast<double>(traffic.look_bypassed)
+                                      : 0.0)
+            << ",\n";
     summary << "  \"start_jitter_seed\": " << start_jitter_seed << ",\n";
     summary << "  \"dstwin_blocked\": " << traffic.dstwin_blocked << ",\n";
     summary << "  \"dstwin_max_seen\": " << traffic.dstwin_max_seen << ",\n";
@@ -1108,6 +1154,47 @@ void Soc::dump_artifacts() {
             << ",\n";
     summary << "  \"dlywin_win_min_seen\": " << traffic.dlywin_win_min_seen << ",\n";
     summary << "  \"dlywin_win_max_seen\": " << traffic.dlywin_win_max_seen << ",\n";
+    {
+        double fmean = 0;
+        uint32_t fmin = 0, fmax = 0;
+        uint64_t fn = 0;
+        traffic.alw_final(fmean, fmin, fmax, fn);
+        const char* sig = alw_sig == 1 ? "rtt" : alw_sig == 2 ? "mux" : "off";
+        const char* mm = alw_mux_mode == 1 ? "occ" : alw_mux_mode == 2 ? "bp" : "either";
+        summary << "  \"alw\": {\"sig\": \"" << sig << "\", \"wmin\": " << alw_wmin
+                << ", \"wmax\": " << alw_wmax << ", \"winit\": " << alw_winit << ", \"bp_k\": " << alw_bp_k << ", \"md_shift\": " << alw_md_shift
+                << ", \"ai\": " << alw_ai << ", \"ai_shift\": " << alw_ai_shift
+                << ", \"cut_gap\": " << alw_cut_gap
+                << ", \"rtt_ns\": " << alw_rtt_ns << ", \"rtt0_ns\": " << alw_rtt0_ns
+                << ", \"share\": " << alw_share << ", \"share_frac\": " << alw_share_frac
+                << ", \"mux_mode\": \"" << mm << "\", \"mux_k\": " << alw_mux_k
+                << ", \"multi\": " << alw_multi << ", \"multi_epoch_ns\": " << alw_multi_epoch
+                << ",\n    \"issues\": " << traffic.alw_issues
+                << ", \"w_issue_mean\": "
+                << (traffic.alw_issues ? static_cast<double>(traffic.alw_issue_w_sum) /
+                                             static_cast<double>(traffic.alw_issues) : 0.0)
+                << ", \"samples\": " << traffic.alw_samples
+                << ", \"congested\": " << traffic.alw_congested
+                << ", \"cuts\": " << traffic.alw_cuts
+                << ", \"cut_gated\": " << traffic.alw_cut_gated
+                << ", \"incs\": " << traffic.alw_incs
+                << ", \"recoveries\": " << traffic.alw_recoveries
+                << ", \"probes\": " << traffic.alw_probes
+                << ", \"probes_over\": " << traffic.alw_probes_over
+                << ", \"share_suppressed\": " << traffic.alw_share_suppressed
+                << ", \"marked_txns\": " << traffic.alw_marked_txns
+                << ", \"mux_dat_seen\": " << mux.alw_dat_seen
+                << ", \"marks\": " << mux.alw_dat_marked
+                << ", \"mux_multi_gated\": " << mux.alw_dat_multi_gated
+                << ",\n    \"w_min_seen\": " << traffic.alw_w_min_seen
+                << ", \"w_max_seen\": " << traffic.alw_w_max_seen
+                << ", \"w_mean_upd\": "
+                << (traffic.alw_samples ? static_cast<double>(traffic.alw_w_sum) /
+                                              static_cast<double>(traffic.alw_samples) : 0.0)
+                << ", \"final_pairs\": " << fn << ", \"w_final_mean\": " << fmean
+                << ", \"w_final_min\": " << fmin << ", \"w_final_max\": " << fmax << "},";
+        summary << "\n";
+    }
     summary << "  \"inject_prob\": " << inject_prob << ",\n";
     summary << "  \"offered\": " << traffic.offered << ",\n";
     summary << "  \"offered_bytes\": " << (traffic.offered * bytes_per_txn) << ",\n";
@@ -1135,6 +1222,15 @@ void Soc::dump_artifacts() {
             << ", \"txns_per_pair\": " << txns_per_pair
             << ", \"bytes_per_txn\": " << bytes_per_txn
             << ", \"beats_per_txn\": " << traffic.beats_per_txn
+            << ", \"ha_tx_dat\": " << ha_tx_dat_total
+            << ", \"ha_rx_dat\": " << ha_rx_dat_total
+            << ", \"ha_tx_max_B_per_us_window\": " << ha_tx_win_max
+            << ", \"aic_tx_dat\": " << aic_tx_dat_total
+            << ", \"aic_rx_dat\": " << aic_rx_dat_total
+            << ", \"top_flit_bytes\": " << beat_bytes
+            << ", \"bottom_flit_bytes\": " << bottom_flit_bytes
+            << ", \"bottom_beats_per_txn\": "
+            << std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, bottom_flit_bytes))
             << ", \"outstanding\": " << traffic.outstanding_limit()
             << ", \"expected_txns\": "
             << (traffic.collective() ? traffic.expected_txns : traffic.expected_uniform)

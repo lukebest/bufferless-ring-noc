@@ -47,10 +47,19 @@ class Endpoint : public chi_public_modules::ChiModule {
     uint32_t raw_port = 0;
     uint32_t encoded_port = 0;
     uint32_t beats_per_txn = 1;
+    // DAT flit size on this endpoint's die: top die 64 B (kBeatBytes), bottom die 128 B by default.
+    // flit_paid on a request is always counted in top-die (kBeatBytes) beats; the HA converts it
+    // to its own flit count (txn_beats), and the DAT token bucket is charged flit_bytes per flit.
+    uint32_t flit_bytes = kBeatBytes;
     bool clock_due = true;
     uint64_t rx_req = 0, rx_rsp = 0, rx_snp = 0, rx_dat = 0;
     uint64_t tx_req = 0, tx_rsp = 0, tx_snp = 0, tx_dat = 0;
     uint64_t credit_grants = 0;
+    // DAT bytes sent per 1 us tumbling window (diagnostic: HA bandwidth check, no effect on behavior).
+    uint64_t tx_dat_bytes = 0;
+    uint64_t tx_win_idx = ~0ull;
+    uint64_t tx_win_bytes = 0;
+    uint64_t tx_win_max = 0;
     uint64_t blocked_sends = 0;
     double rd_bw = 0;
     double wr_bw = 0;
@@ -167,6 +176,13 @@ class Endpoint : public chi_public_modules::ChiModule {
         if (wr_bw + 1e-9 < bytes) return false;
         wr_bw -= bytes;
         return true;
+    }
+
+    // DAT flits this endpoint exchanges for one transaction. flit_paid is in kBeatBytes units.
+    uint32_t txn_beats(const chi_interface::CHIReqInfo& req) const {
+        if (!req.flit_paid) return beats_per_txn ? beats_per_txn : 1;
+        const uint32_t fb = flit_bytes ? flit_bytes : kBeatBytes;
+        return std::max<uint32_t>(1, (req.flit_paid * kBeatBytes + fb - 1) / fb);
     }
 
     static void reset_route(chi_interface::CHIFlitFields& f) {
@@ -325,8 +341,7 @@ class Endpoint : public chi_public_modules::ChiModule {
     }
 
     void accept_write_req(const chi_interface::CHIReqInfo& req) {
-        uint32_t beats = req.flit_paid ? req.flit_paid : beats_per_txn;
-        if (!beats) beats = 1;
+        uint32_t beats = txn_beats(req);
         auto early = early_write_dat_.find(req.flit_txnid);
         if (early != early_write_dat_.end()) {
             beats = beats > early->second ? beats - early->second : 0;
@@ -411,8 +426,7 @@ class Endpoint : public chi_public_modules::ChiModule {
             if (pw.req.flit_opcode == kWriteOp) {
                 accept_write_req(pw.req);
             } else {
-                uint32_t beats = pw.req.flit_paid ? pw.req.flit_paid : beats_per_txn;
-                if (!beats) beats = 1;
+                uint32_t beats = txn_beats(pw.req);
                 PendingReply reply;
                 reply.ready_ns = g_soc_time;
                 reply.dat_beats = beats;
@@ -491,8 +505,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                 accept_write_req(pw.req);
             } else {
                 ++outstanding_grants;
-                uint32_t beats = pw.req.flit_paid ? pw.req.flit_paid : beats_per_txn;
-                if (!beats) beats = 1;
+                uint32_t beats = txn_beats(pw.req);
                 PendingReply reply;
                 reply.ready_ns = g_soc_time;
                 reply.dat_beats = beats;
@@ -550,8 +563,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                 accept_write_req(held.req);
                 continue;
             }
-            uint32_t beats = held.req.flit_paid ? held.req.flit_paid : beats_per_txn;
-            if (!beats) beats = 1;
+            uint32_t beats = txn_beats(held.req);
             if (tx_queued(chi_interface::Dat_CHANNEL) + beats > tx_depth_[chi_interface::Dat_CHANNEL]) {
                 keep.push_back(held);
                 continue;
@@ -670,7 +682,7 @@ class Endpoint : public chi_public_modules::ChiModule {
             }
             if (!stalled && reply.dat_beats) {
                 const int sub = pick_sub(chi_interface::Dat_CHANNEL);
-                if (sub < 0 || !take_rd(kBeatBytes)) {
+                if (sub < 0 || !take_rd(flit_bytes)) {
                     stalled = true;
                 } else {
                     chi_interface::CHIDatInfo dat{};
@@ -681,6 +693,11 @@ class Endpoint : public chi_public_modules::ChiModule {
                     reset_route(dat);
                     send_dat_on(dat, sub);
                     ++tx_dat;
+                    tx_dat_bytes += flit_bytes;
+                    const uint64_t win = static_cast<uint64_t>(g_soc_time / 1000.0);
+                    if (win != tx_win_idx) { tx_win_idx = win; tx_win_bytes = 0; }
+                    tx_win_bytes += flit_bytes;
+                    if (tx_win_bytes > tx_win_max) tx_win_max = tx_win_bytes;
                     --reply.dat_beats;
                 }
             }

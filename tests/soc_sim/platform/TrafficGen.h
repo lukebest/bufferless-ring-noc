@@ -73,6 +73,7 @@ class TrafficGen {
     bool dbid_mode = false;
     double hotspot_frac = 0;
     uint32_t hotspot_partition = 0;
+    uint32_t hotspot_ha_count = 6;  // test knob: restrict the hotspot to the first N HAs of the partition (1..6)
     // Per-(core, 3DIO link) outstanding window at the AIC. 0 = unlimited for that op;
     // both 0 disables the feature (bit-identical to the unwindowed generator).
     uint32_t dst_win_read = 0;
@@ -80,6 +81,13 @@ class TrafficGen {
     // 1 = a window block holds only that port's head (per-port HOL); the other port
     // keeps issuing. 0 = whole-core HOL (legacy). Ignored when dstwin is off.
     uint32_t dst_win_port = 0;
+    // dstwin lookahead: a window-blocked head may be bypassed by the first later entry whose
+    // link has room, within L entries (collective plans) or a per-port queue of L generated
+    // targets (non-collective, dst_win_port 1). 0 or 1 = strictly in order (bit-identical).
+    uint32_t dst_win_lookahead = 0;
+    uint64_t look_bypassed = 0;
+    uint64_t look_dist_sum = 0;
+    uint32_t look_dist_max = 0;
     // Start-jitter perturbation: nonzero seed gives each core a deterministic start delay
     // in [0, 15] cycles (splitmix64 of seed, core index and collective phase), applied at the
     // start of every collective phase. 0 = off, bit-identical.
@@ -88,6 +96,41 @@ class TrafficGen {
     uint32_t dstwin_max_seen = 0;
     uint64_t dstwin_violations = 0;
     static constexpr uint32_t kMaxLinks = 8;
+    // alw: adaptive per-(core, 3DIO link) read window. Starts at alw_wmax and closes
+    // multiplicatively only on a congestion signal. 0 = off (bit-identical).
+    //   1 = rtt: one tagged probe read per link, congested if probe RTT > alw_rtt_ns
+    //   2 = mux: congestion mark set at the 3DIO Mux on read DAT flits (see Mux3dio.h)
+    // Issue/blocking is dstwin's (link_inflight, per-port HOL via dst_win_port, whole-core
+    // in-order for collectives, release on the last DAT beat); only the per-link limit W_L
+    // moves. Reads only; writes keep dst_win_write.
+    uint32_t alw_sig = 0;
+    uint32_t alw_wmin = 4;
+    uint32_t alw_wmax = 512;
+    uint32_t alw_winit = 0;        // initial W_L; 0 = alw_wmax (fully open)
+    uint32_t alw_md_shift = 1;     // cut: W -= W >> shift
+    uint32_t alw_ai = 1;           // add per clean sample
+    uint32_t alw_ai_shift = 0;     // >0: clean step is max(alw_ai, W >> alw_ai_shift)
+    uint32_t alw_cut_gap = 500;    // min sim cycles (0.2 ns each) between cuts on one link
+    uint32_t alw_rtt_ns = 200;     // rtt: congested if probe RTT above this
+    uint32_t alw_rtt0_ns = 100;    // rtt+share: unloaded RTT
+    uint32_t alw_share = 0;        // rtt: cut only if own in-flight < frac * estimated queue
+    double alw_share_frac = 0.5;
+    const std::vector<uint8_t>* alw_marks = nullptr;  // mux: per-txn-id mark table (Mux3dio)
+    uint64_t alw_issues = 0;
+    uint64_t alw_issue_w_sum = 0;
+    uint64_t alw_samples = 0;
+    uint64_t alw_congested = 0;    // congested samples (before cut-gap filtering)
+    uint64_t alw_cuts = 0;
+    uint64_t alw_cut_gated = 0;    // congested samples dropped by the cut gap
+    uint64_t alw_incs = 0;
+    uint64_t alw_recoveries = 0;   // increases that started below Wmax
+    uint64_t alw_probes = 0;       // rtt: completed probes
+    uint64_t alw_probes_over = 0;  // rtt: probes over threshold (before share filter)
+    uint64_t alw_share_suppressed = 0;
+    uint64_t alw_marked_txns = 0;  // mux: completed reads that carried a mark
+    uint64_t alw_w_sum = 0;        // sum of W_L after each sample
+    uint32_t alw_w_min_seen = 0;
+    uint32_t alw_w_max_seen = 0;
     // dlywin: delay-based adaptive per-core outstanding window. One RTT probe per core.
     // Targets are in ns (0 = disabled for that op; both 0 = feature off, bit-identical).
     // One TrafficGen cycle is one simulator step = kSimStepNs (0.2 ns), the same unit
@@ -164,6 +207,7 @@ class TrafficGen {
         uint32_t link_inflight[kMaxLinks] = {};
         bool pending_valid[2] = {false, false};
         HaTarget pending_tgt[2] = {};
+        std::vector<HaTarget> lookq[2];  // per-port generated, not yet issued targets (port_hol)
         struct PlannedTxn {
             TrafficOp op = TrafficOp::Read;
             HaTarget target{};
@@ -172,6 +216,14 @@ class TrafficGen {
         };
         std::vector<std::vector<PlannedTxn>> plans;
         uint32_t phase_cursor = 0;
+        // alw: per-link window, last cut time, per-link RTT probe, touched flag.
+        uint32_t alw_w[kMaxLinks] = {};
+        uint64_t alw_last_cut[kMaxLinks] = {};
+        bool alw_cut_valid[kMaxLinks] = {};
+        bool alw_probe_valid[kMaxLinks] = {};
+        uint32_t alw_probe_id[kMaxLinks] = {};
+        uint64_t alw_probe_t0[kMaxLinks] = {};
+        bool alw_touched[kMaxLinks] = {};
         // dlywin: current window and the single in-flight RTT probe.
         uint32_t win = 0;
         bool probe_valid = false;
@@ -207,9 +259,54 @@ class TrafficGen {
     }
 
     bool collective() const { return traffic_pattern != "uniform"; }
-    bool dstwin_enabled() const { return dst_win_read > 0 || dst_win_write > 0; }
+    bool alw_enabled() const { return alw_sig != 0; }
+    bool dstwin_enabled() const { return dst_win_read > 0 || dst_win_write > 0 || alw_sig != 0; }
     uint32_t dstwin_window(TrafficOp o) const {
         return o == TrafficOp::Read ? dst_win_read : dst_win_write;
+    }
+    // Window for (core, link, op): the adaptive W_L for alw reads, else the static dstwin one.
+    uint32_t link_window(const Core& core, uint32_t link, TrafficOp o) const {
+        if (alw_sig != 0 && o == TrafficOp::Read) return core.alw_w[link];
+        return dstwin_window(o);
+    }
+    // Room under the window for a txn of op o to the given link?
+    bool link_ok(const Core& core, uint32_t link, TrafficOp o) const {
+        const uint32_t l = link < kMaxLinks ? link : 0;
+        const uint32_t win = link_window(core, l, o);
+        return !win || core.link_inflight[l] < win;
+    }
+    void note_bypass(uint32_t dist) {
+        ++look_bypassed;
+        look_dist_sum += dist;
+        if (dist > look_dist_max) look_dist_max = dist;
+    }
+    // Call once after cores are added and the parameters are set.
+    void alw_init() {
+        if (!alw_enabled()) return;
+        alw_wmin = std::max<uint32_t>(1, alw_wmin);
+        alw_wmax = std::max(alw_wmax, alw_wmin);
+        const uint32_t w0 = alw_winit ? std::min(std::max(alw_winit, alw_wmin), alw_wmax) : alw_wmax;
+        for (auto& c : cores)
+            for (auto& w : c.alw_w) w = w0;
+        alw_w_min_seen = w0;
+        alw_w_max_seen = w0;
+    }
+    // Final W_L over (core, link) pairs that carried at least one windowed read.
+    void alw_final(double& mean, uint32_t& mn, uint32_t& mx, uint64_t& n) const {
+        uint64_t sum = 0;
+        n = 0;
+        mn = ~0u;
+        mx = 0;
+        for (const auto& c : cores)
+            for (uint32_t l = 0; l < kMaxLinks; ++l)
+                if (c.alw_touched[l]) {
+                    sum += c.alw_w[l];
+                    mn = std::min(mn, c.alw_w[l]);
+                    mx = std::max(mx, c.alw_w[l]);
+                    ++n;
+                }
+        if (!n) mn = 0;
+        mean = n ? static_cast<double>(sum) / static_cast<double>(n) : 0.0;
     }
     bool dlywin_enabled() const { return dly_target_read > 0 || dly_target_write > 0; }
     uint32_t dly_target_ns(TrafficOp o) const {
@@ -385,6 +482,60 @@ class TrafficGen {
         dlywin_win_max_seen = std::max(dlywin_win_max_seen, core.win);
     }
 
+    // A windowed read finished on link t.link (last DAT beat). Called before release_link,
+    // so link_inflight still counts this txn.
+    void alw_read_done(Core& core, const Transaction& t, uint64_t cycle) {
+        const uint32_t L = t.link;
+        bool cong = false;
+        if (alw_sig == 2) {
+            cong = alw_marks && t.id < alw_marks->size() && (*alw_marks)[t.id];
+            if (cong) ++alw_marked_txns;
+        } else {
+            if (!core.alw_probe_valid[L] || core.alw_probe_id[L] != t.id) return;
+            core.alw_probe_valid[L] = false;
+            ++alw_probes;
+            const double rtt_ns = static_cast<double>(cycle - core.alw_probe_t0[L]) * kSimStepNs;
+            cong = rtt_ns > static_cast<double>(alw_rtt_ns);
+            if (cong) {
+                ++alw_probes_over;
+                if (alw_share) {
+                    // 512 B per 80 B/ns link service time; queue estimated from RTT excess.
+                    const double q = std::max(0.0, (rtt_ns - static_cast<double>(alw_rtt0_ns)) / 6.4);
+                    if (static_cast<double>(core.link_inflight[L]) >= alw_share_frac * q) {
+                        cong = false;
+                        ++alw_share_suppressed;
+                    }
+                }
+            }
+        }
+        ++alw_samples;
+        uint32_t& w = core.alw_w[L];
+        const uint32_t old = w;
+        if (cong) {
+            ++alw_congested;
+            if (!core.alw_cut_valid[L] || cycle - core.alw_last_cut[L] >= alw_cut_gap) {
+                w = std::max(alw_wmin, old - (old >> alw_md_shift));
+                if (w > old) w = old;
+                core.alw_last_cut[L] = cycle;
+                core.alw_cut_valid[L] = true;
+                if (w < old) ++alw_cuts;
+            } else {
+                ++alw_cut_gated;
+            }
+        } else {
+            uint32_t step = alw_ai;
+            if (alw_ai_shift) step = std::max(step, old >> alw_ai_shift);
+            w = std::min(alw_wmax, old + step);
+            if (w > old) {
+                ++alw_incs;
+                if (old < alw_wmax) ++alw_recoveries;
+            }
+        }
+        alw_w_sum += w;
+        alw_w_min_seen = std::min(alw_w_min_seen, w);
+        alw_w_max_seen = std::max(alw_w_max_seen, w);
+    }
+
     static constexpr uint32_t kReadOp = 0;
     static constexpr uint32_t kWriteOp = 1;
 
@@ -483,6 +634,27 @@ class TrafficGen {
         return u < prob;
     }
 
+    HaTarget next_target(Core& core, int pick) const {
+        const auto n = static_cast<uint32_t>(core.targets[pick].size());
+        const uint32_t hot_lo = 0x200 + hotspot_partition * 6;
+        uint32_t hot[6];
+        uint32_t hot_n = 0;
+        if (hotspot_frac > 0 && bernoulli(core, hotspot_frac)) {
+            const uint32_t hot_cap = std::min<uint32_t>(6, std::max<uint32_t>(1, hotspot_ha_count));
+            for (uint32_t i = 0; i < n && hot_n < hot_cap; ++i) {
+                const uint32_t raw = core.targets[pick][i].raw;
+                if (raw >= hot_lo && raw < hot_lo + hot_cap) hot[hot_n++] = i;
+            }
+        }
+        HaTarget tgt;
+        if (hot_n)
+            tgt = core.targets[pick][hot[core.cursor[pick] % hot_n]];
+        else
+            tgt = core.targets[pick][core.cursor[pick] % n];
+        core.cursor[pick] = (core.cursor[pick] + 1) % n;
+        return tgt;
+    }
+
     uint32_t start_delay(const Core& core) const {
         uint64_t s = static_cast<uint64_t>(start_jitter_seed) * 0x9e3779b97f4a7c15ull + core.rank +
                      static_cast<uint64_t>(collective_phase) * 0xd1b54a32d192ed03ull;
@@ -505,6 +677,8 @@ class TrafficGen {
             }
         }
         const bool port_hol = dst_win_port && dstwin_enabled() && !collective();
+        const size_t look_cap = std::max<uint32_t>(1, dst_win_lookahead);
+        const bool coll_look = dst_win_lookahead > 1 && dstwin_enabled() && collective();
         unsigned win_blocked_mask = 0;  // ports found window-blocked in this call
         while (core.inflight < limit && dly_gate_ok(core) &&
                (open_loop || core.issued < core.quota)) {
@@ -523,13 +697,19 @@ class TrafficGen {
                     continue;
                 if (port_hol) {
                     if (win_blocked_mask & (1u << i)) continue;
-                    if (core.pending_valid[i]) {
-                        const uint32_t pl = core.pending_tgt[i].link < kMaxLinks
-                                                ? core.pending_tgt[i].link : 0;
-                        if (core.link_inflight[pl] >= dstwin_window(op)) {
-                            win_blocked_mask |= 1u << i;
-                            continue;
+                    const auto& q = core.lookq[i];
+                    bool room = false;
+                    for (const auto& e : q)
+                        if (link_ok(core, e.link, op)) {
+                            room = true;
+                            break;
                         }
+                    const bool can_grow =
+                        q.size() < look_cap &&
+                        (open_loop || core.issued_port[i] + q.size() < core.quota_port[i]);
+                    if (!room && !can_grow) {
+                        win_blocked_mask |= 1u << i;
+                        continue;
                     }
                 }
                 if (!core.ports[i]->chi_exist_credit(chi_interface::Req_CHANNEL)) {
@@ -550,45 +730,57 @@ class TrafficGen {
             TrafficOp txn_op = op;
             uint64_t address = 0;
             uint32_t peer = core.group;
+            int qi = -1;           // port_hol: index of the queued target being issued
+            bool gen_new = false;  // port_hol: target freshly generated this iteration
             if (collective()) {
-                const auto& planned = core.plans[collective_phase][core.phase_cursor];
+                auto& plan = core.plans[collective_phase];
+                if (coll_look) {
+                    const size_t cur = core.phase_cursor;
+                    const size_t end = std::min(cur + dst_win_lookahead, plan.size());
+                    size_t j = cur;
+                    while (j < end && !link_ok(core, plan[j].target.link, plan[j].op)) ++j;
+                    if (j < end && j > cur) {
+                        std::rotate(plan.begin() + cur, plan.begin() + j, plan.begin() + j + 1);
+                        note_bypass(static_cast<uint32_t>(j - cur));
+                    }
+                }
+                const auto& planned = plan[core.phase_cursor];
                 tgt = planned.target;
                 txn_op = planned.op;
                 address = planned.address;
                 peer = planned.peer;
+            } else if (port_hol) {
+                auto& q = core.lookq[pick];
+                for (size_t e = 0; e < q.size(); ++e)
+                    if (link_ok(core, q[e].link, op)) {
+                        qi = static_cast<int>(e);
+                        break;
+                    }
+                if (qi >= 0) {
+                    tgt = q[qi];
+                } else {
+                    tgt = next_target(core, pick);
+                    gen_new = true;
+                }
             } else if (dstwin && core.pending_valid[pick]) {
                 // Re-issue the held head exactly: no bernoulli re-roll, no cursor advance.
                 tgt = core.pending_tgt[pick];
                 core.pending_valid[pick] = false;
             } else {
-                const auto n = static_cast<uint32_t>(core.targets[pick].size());
-                const uint32_t hot_lo = 0x200 + hotspot_partition * 6;
-                uint32_t hot[6];
-                uint32_t hot_n = 0;
-                if (hotspot_frac > 0 && bernoulli(core, hotspot_frac)) {
-                    for (uint32_t i = 0; i < n && hot_n < 6; ++i) {
-                        const uint32_t raw = core.targets[pick][i].raw;
-                        if (raw >= hot_lo && raw < hot_lo + 6) hot[hot_n++] = i;
-                    }
-                }
-                if (hot_n)
-                    tgt = core.targets[pick][hot[core.cursor[pick] % hot_n]];
-                else
-                    tgt = core.targets[pick][core.cursor[pick] % n];
-                core.cursor[pick] = (core.cursor[pick] + 1) % n;
+                tgt = next_target(core, pick);
             }
-            const uint32_t win = dstwin ? dstwin_window(txn_op) : 0;
             const uint32_t link = tgt.link < kMaxLinks ? tgt.link : 0;
+            const uint32_t win = dstwin ? link_window(core, link, txn_op) : 0;
             if (win && core.link_inflight[link] >= win) {
                 ++dstwin_blocked;
+                if (port_hol) {
+                    // Per-port HOL: queue the target; try the other port this cycle.
+                    core.lookq[pick].push_back(tgt);
+                    continue;
+                }
                 if (!collective()) {
                     core.pending_valid[pick] = true;
                     core.pending_tgt[pick] = tgt;
-                }
-                if (port_hol) {
-                    // Per-port HOL: the head stays held; try the other port this cycle.
-                    win_blocked_mask |= 1u << pick;
-                    continue;
                 }
                 // In-order head-of-line stall: retry the same port first next cycle.
                 core.port_rr = static_cast<uint32_t>(pick) & 1u;
@@ -619,13 +811,22 @@ class TrafficGen {
                 ++blocked;
                 if (dstwin) {
                     // Hold the head: today's re-roll would change the workload mix.
-                    if (!collective()) {
+                    if (port_hol) {
+                        if (gen_new) core.lookq[pick].push_back(tgt);
+                    } else if (!collective()) {
                         core.pending_valid[pick] = true;
                         core.pending_tgt[pick] = tgt;
                     }
                     core.port_rr = static_cast<uint32_t>(pick) & 1u;
                 }
                 break;
+            }
+            if (port_hol) {
+                auto& q = core.lookq[pick];
+                const uint32_t dist = qi >= 0 ? static_cast<uint32_t>(qi)
+                                              : static_cast<uint32_t>(q.size());
+                if (dist) note_bypass(dist);
+                if (qi >= 0) q.erase(q.begin() + qi);
             }
             t.accepted = cycle;
             ++accepted;
@@ -638,6 +839,16 @@ class TrafficGen {
                 core.probe_valid = true;
                 core.probe_id = t.id;
                 core.probe_t0 = cycle;
+            }
+            if (alw_sig != 0 && txn_op == TrafficOp::Read) {
+                core.alw_touched[link] = true;
+                ++alw_issues;
+                alw_issue_w_sum += win;
+                if (alw_sig == 1 && !core.alw_probe_valid[link]) {
+                    core.alw_probe_valid[link] = true;
+                    core.alw_probe_id[link] = t.id;
+                    core.alw_probe_t0[link] = cycle;
+                }
             }
             if (win) {
                 t.link_counted = true;
@@ -698,6 +909,7 @@ class TrafficGen {
                 t.dat_at = cycle;
                 if (t.op == TrafficOp::Read && t.beats_done >= t.beats_total && !t.done_at) {
                     if (core.inflight) --core.inflight;
+                    if (alw_sig != 0 && t.link_counted) alw_read_done(core, t, cycle);
                     release_link(core, t);
                     mark_done(t, cycle);
                     if (dlywin_enabled()) dly_probe_done(core, t, cycle);

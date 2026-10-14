@@ -1,8 +1,12 @@
 #pragma once
 #include "Afifo.h"
 #include "Endpoint.h"
+#include <algorithm>
+#include <array>
 #include <cstdint>
+#include <deque>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -29,6 +33,38 @@ class Mux3dio {
     uint32_t bytes_per_cycle = 32;
     uint64_t now = 0;
 
+    // DAT re-flitization. The top die carries 64 B DAT flits, the bottom die carries
+    // bottom_flit_bytes (128 B by default). Both Afifo DAT queues (dat_ab, dat_ba) hold TOP-side
+    // 64 B flits, so their depth (5 + 20 + 15 = 40) is the same number of bytes as before:
+    //   bottom->top: one bottom flit is split on entry into `ratio` top flits (one link slot each,
+    //                the later halves arrive 2 mux cycles apart); the link is busy 128/32 = 4 cycles.
+    //   top->bottom: top flits are merged at the bottom end; every `ratio`-th flit of a txn
+    //                releases one bottom flit. The link is busy 64/32 = 2 cycles per top flit.
+    // Req/Rsp/Snp are single-flit messages and keep the 2-cycle slot. ratio 1 = the old model.
+    uint32_t bottom_flit_bytes = kBeatBytes;
+    uint32_t dat_ratio() const { return std::max<uint32_t>(1, bottom_flit_bytes / kBeatBytes); }
+    uint32_t cycles_for(uint32_t bytes) const {
+        return std::max<uint32_t>(1, (bytes + bytes_per_cycle - 1) / bytes_per_cycle);
+    }
+
+    // alw (adaptive link window) congestion mark. mode 0 = off (no code runs, bit-identical).
+    // 1 = occ: mark a read DAT flit when the bottom->top DAT FIFO holds >= alw_k flits after the push.
+    // 2 = bp : mark when the bottom-side DAT queue that feeds the link is still non-empty after the pop.
+    // 3 = either. alw_multi: mark only while >= 2 distinct top-die cores issued read REQs through
+    // this link within the last two epochs (two 10-bit bitmaps, swapped every alw_epoch mux cycles).
+    // The mark is kept in a per-txn-id table that the AIC-side window logic reads at completion
+    // (fallback of the plan: not carried on the flit).
+    uint32_t alw_mode = 0;
+    uint32_t alw_k = 32;
+    uint32_t alw_bp_k = 1;  // bp: mark if >= this many flits still wait in the bottom-side queue (rx depth 5)
+    bool alw_multi = false;
+    uint64_t alw_epoch = 250;  // mux cycles (0.4 ns)
+    const std::unordered_map<uint32_t, uint32_t>* port_to_core = nullptr;
+    std::vector<uint8_t> alw_mark_tab;
+    uint64_t alw_dat_seen = 0;
+    uint64_t alw_dat_marked = 0;
+    uint64_t alw_dat_multi_gated = 0;
+
     struct Link {
         Endpoint* a = nullptr;
         Endpoint* b = nullptr;
@@ -42,6 +78,14 @@ class Mux3dio {
         Afifo<chi_interface::CHIDatInfo> dat_ab, dat_ba;
         uint64_t busy_ab[4] = {};
         uint64_t busy_ba[4] = {};
+        // top->bottom DAT merge state (only used when dat_ratio() > 1)
+        std::unordered_map<uint32_t, uint32_t> merge_cnt;
+        std::deque<chi_interface::CHIDatInfo> merged_out;
+        // alw multi-core detector: current/previous epoch bitmaps over core ranks (<256).
+        std::array<uint64_t, 4> alw_cur{}, alw_prev{};
+        uint64_t alw_epoch_start = 0;
+        uint64_t alw_marks = 0;
+        uint64_t alw_dat = 0;
         MuxLinkStats stats;
     };
     std::vector<Link> links;
@@ -94,10 +138,29 @@ class Mux3dio {
  private:
     void pump_from(Endpoint* src, Link& link, bool ab) {
         if (!src) return;
+        // bottom->top DAT with 128 B bottom flits: split into top flits on entry (see dat_ratio()).
+        auto take_dat_split = [&](auto& q, auto& fifo, uint64_t& busy) {
+            const uint32_t ratio = dat_ratio();
+            fifo.depth = occupancy();
+            if (q.empty() || fifo.size() + ratio > occupancy() || now < busy) return;
+            const auto flit = q.front();
+            for (uint32_t k = 0; k < ratio; ++k) {
+                const uint64_t ready = now + hop_delay() + uint64_t(k) * beat_cycles();
+                if (!fifo.try_push(flit, ready)) return;
+            }
+            // One mark per bottom flit; the txn is congested if any of its flits was marked.
+            if (alw_mode != 0 || alw_multi) alw_observe(link, ab, 3, flit, fifo.size(), q.size() - 1);
+            q.pop_front();
+            busy = now + cycles_for(bottom_flit_bytes);
+            link.stats.enqueued += ratio;
+        };
         auto take_one = [&](uint32_t ch, auto& q, auto& fifo, uint64_t& busy) {
             fifo.depth = occupancy();
-            if (q.empty() || fifo.size() >= occupancy() || now < busy) return;
+            const uint32_t held_merged =
+                (ch == 3 && ab) ? static_cast<uint32_t>(link.merged_out.size()) * dat_ratio() : 0;
+            if (q.empty() || fifo.size() + held_merged >= occupancy() || now < busy) return;
             if (!fifo.try_push(q.front(), now + hop_delay())) return;
+            if (alw_mode != 0 || alw_multi) alw_observe(link, ab, ch, q.front(), fifo.size(), q.size() - 1);
             q.pop_front();
             busy = now + beat_cycles();
             ++link.stats.enqueued;
@@ -111,8 +174,56 @@ class Mux3dio {
             take_one(0, src->ingress_req, link.req_ba, link.busy_ba[0]);
             take_one(1, src->ingress_rsp, link.rsp_ba, link.busy_ba[1]);
             take_one(2, src->ingress_snp, link.snp_ba, link.busy_ba[2]);
-            take_one(3, src->ingress_dat, link.dat_ba, link.busy_ba[3]);
+            if (dat_ratio() > 1) take_dat_split(src->ingress_dat, link.dat_ba, link.busy_ba[3]);
+            else take_one(3, src->ingress_dat, link.dat_ba, link.busy_ba[3]);
         }
+    }
+
+    void alw_roll(Link& link) {
+        if (now - link.alw_epoch_start < alw_epoch) return;
+        if (now - link.alw_epoch_start >= 2 * alw_epoch) link.alw_prev = {};
+        else link.alw_prev = link.alw_cur;
+        link.alw_cur = {};
+        link.alw_epoch_start = now;
+    }
+    bool alw_multi_active(Link& link) {
+        alw_roll(link);
+        int n = 0;
+        for (int i = 0; i < 4; ++i) n += __builtin_popcountll(link.alw_cur[i] | link.alw_prev[i]);
+        return n >= 2;
+    }
+    // Called once per flit accepted into a link FIFO. fifo_after = FIFO size after the push,
+    // queue_left = flits still waiting in the sending endpoint's ingress queue for this channel.
+    template <class F>
+    void alw_observe(Link& link, bool ab, uint32_t ch, const F& flit, uint32_t fifo_after,
+                     size_t queue_left) {
+        if (ab && ch == 0) {
+            // REQ top->bottom: remember which core asked (reads only).
+            if (alw_multi && flit.flit_opcode == 0 && port_to_core) {
+                auto it = port_to_core->find(flit.flit_srcid);
+                if (it != port_to_core->end()) {
+                    alw_roll(link);
+                    link.alw_cur[(it->second >> 6) & 3] |= 1ull << (it->second & 63);
+                }
+            }
+            return;
+        }
+        if (ab || ch != 3 || alw_mode == 0) return;
+        ++alw_dat_seen;
+        ++link.alw_dat;
+        bool mark = false;
+        if (alw_mode == 1 || alw_mode == 3) mark = fifo_after >= alw_k;
+        if (alw_mode == 2 || alw_mode == 3) mark = mark || queue_left >= alw_bp_k;
+        if (mark && alw_multi && !alw_multi_active(link)) {
+            mark = false;
+            ++alw_dat_multi_gated;
+        }
+        if (!mark) return;
+        const uint32_t id = flit.flit_txnid;
+        if (id >= alw_mark_tab.size()) alw_mark_tab.resize(std::max<size_t>(id + 1, alw_mark_tab.size() * 2), 0);
+        alw_mark_tab[id] = 1;
+        ++alw_dat_marked;
+        ++link.alw_marks;
     }
 
     static Endpoint* bottom_for(const Link& link, uint32_t tgt) {
@@ -139,11 +250,34 @@ class Mux3dio {
         if (send(dst, flit)) ++stats.delivered;
         else fifo.push_front(flit, now);
     }
+    // top->bottom DAT with 128 B bottom flits: the first `ratio`-1 flits of a txn are absorbed, the
+    // last releases one merged bottom flit. A merged flit that cannot be sent stays in merged_out
+    // and stalls further pops (it still counts against the FIFO depth in pump_from).
+    void merge_dat_ab(Link& link) {
+        auto try_out = [&]() {
+            if (link.merged_out.empty()) return;
+            auto flit = link.merged_out.front();
+            Endpoint* dst = bottom_for(link, flit.flit_tgtid);
+            Endpoint::reset_route(flit);
+            if (dst->try_send_dat(flit)) link.merged_out.pop_front();
+        };
+        try_out();
+        if (!link.merged_out.empty() || !link.dat_ab.ready(now)) return;
+        auto flit = link.dat_ab.pop();
+        ++link.stats.delivered;
+        const uint32_t ratio = dat_ratio();
+        uint32_t& cnt = link.merge_cnt[flit.flit_txnid];
+        if (++cnt < ratio) return;
+        link.merge_cnt.erase(flit.flit_txnid);
+        link.merged_out.push_back(flit);
+        try_out();
+    }
     void deliver(Link& link) {
         pop_down(link.req_ab, link, [](Endpoint* e, auto f) { return e->try_send_req(f); }, link.stats);
         pop_down(link.rsp_ab, link, [](Endpoint* e, auto f) { return e->try_send_rsp(f); }, link.stats);
         pop_down(link.snp_ab, link, [](Endpoint* e, auto f) { return e->try_send_snp(f); }, link.stats);
-        pop_down(link.dat_ab, link, [](Endpoint* e, auto f) { return e->try_send_dat(f); }, link.stats);
+        if (dat_ratio() > 1) merge_dat_ab(link);
+        else pop_down(link.dat_ab, link, [](Endpoint* e, auto f) { return e->try_send_dat(f); }, link.stats);
         pop_one(link.req_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_req(f); }, link.stats);
         pop_one(link.rsp_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_rsp(f); }, link.stats);
         pop_one(link.snp_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_snp(f); }, link.stats);

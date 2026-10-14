@@ -43,12 +43,34 @@ ASSUMPTIONS = [
     "noc_setup.md 7.2 says the top die has no 3DIO ConnectDev. connectDevice asserts if the port is missing, so 0x50-0x57 are hung 1x2 DOWN on AIC CS 0,2,4,6,8,11,13,15. Those CS already have an AIC UP port; a DOWN-only CS null-dereferences in TCsHighWay::tryLocalToWay.",
     "noc_setup.md lists 10 AIC x 2 ports. topology.md and hardware_setup.md say 24 AI cores per die but give no port table. The ConnectDev table is used.",
     "Top AIC/COC ports are share-only (singleSplitEn and doubleSplitEn false), matching the real bottom HA/3DIO files. SLLC ports use the same setting.",
-    "Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency.",
     "SLLC maxSplitNum is 2 because the documented l1SwapDirection is 2 and TPortConfig asserts that pair.",
     "Bottom-to-bottom D2D is not wired; daw.cfg sllc_link_connect is not modeled.",
     "HBM access latency is 0 because no document gives it. HA clock is 1.8 GHz (bottom TopologyAndIDMap), not the 2.2 GHz in hardware_setup.md 2.11.",
     "mux resource_pool_size and interleave_size are parsed and unused.",
 ]
+
+
+ASSUMPTION_LATENCY_INFERRED = (
+"Inference, link latency: bottom Network_parameter files were not provided. Ring 0 copies topology.md 5.1 (3/6, 4/7, 3/6, wrap 3/50). Other H links use latency 3 and weight 6, with weight 50 on CS12-13 and on CS24-0 of 25-CS rings. V links use latency 4 and weight 8. Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. One H link is bumped by 1 when the LEFT-port sum would be odd, because TRingConfig asserts an even ring latency."
+)
+
+ASSUMPTION_LATENCY_REAL = (
+    "Bottom ring link latency, weighted latency, CS_NUM, Node_list and Topology FullRing are the real per-ring tables "
+    "docs/Network_parameter0..27.csv (Dat, Rsp) with the real docs/Network_parameterN.csv_Req and _Snp overlays "
+    "(commit 11284fe, 2026-10-12), copied verbatim. Their Special_Routing and Change_Ring_*_Slot lines are commented out in "
+    "the source and stay commented; reservedChangeRingSlot stays false. Only experiment overlays (e-tag flow control) are "
+    "appended after the real lines, and gen_config.py checks generated == docs when none is active."
+)
+
+ASSUMPTION_TOP_LATENCY = (
+    "Inference, top link latency: docs have no top-die Network_parameter files (noc_setup.md 3 gives link latency 1-3). "
+    "Top links use latency 2; weight 0 on CS9-10, CS10-11, CS20-0 and 1 elsewhere. Flat 2 is an inference, not a documented value."
+)
+
+ASSUMPTION_FLIT = (
+    "DAT flit size: top die 64 B (noc_setup.md:166 ai_flit_min_size 64), bottom die {bottom} B (noc_setup.md:307). "
+    "The 3DIO Mux re-flitizes ({ratio} top flit(s) per bottom flit) and keeps a 32 B/cycle, 2.5 GHz link (80 B/ns per direction)."
+)
 
 
 def write(path: Path, text: str):
@@ -415,7 +437,61 @@ def write_real_bottom_manyring(cfg: Path):
     return counts
 
 
-def generate_bottom(out: Path, itag=None, etag=None):
+def etag_lines(etag):
+    lines = [
+        "etagFcEn true",
+        f"etagMaxReserveSlots {etag['slots']}",
+        "etagFcLevel " + " ".join(str(v) for v in etag["levels"]),
+    ]
+    if etag.get("uarch"):
+        lines.append("etagUarch true")
+    return lines
+
+
+def real_bottom_table(ring: int, suffix: str = "") -> str:
+    path = DOCS / f"Network_parameter{ring}.csv{suffix}"
+    if not path.exists():
+        raise RuntimeError(f"missing real bottom ring table {path}")
+    return path.read_text()
+
+
+def _norm_lines(text: str):
+    return [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+
+
+def check_bottom_against_docs(cfg: Path, etag=None, rings=range(28)):
+    """Raise unless every generated bottom ring file equals docs/Network_parameterN.csv(_Req/_Snp).
+
+    Whitespace is ignored. With an active experiment overlay (e-tag flow control) the base
+    table may differ only by the appended overlay lines. Also checks the TRingConfig
+    asserts that depend only on the tables: even ring latency, < 200 per table.
+    """
+    expect_extra = _norm_lines("\n".join(etag_lines(etag))) if etag else []
+    problems = []
+    for ring in rings:
+        for suffix in ("", "_Req", "_Snp"):
+            name = f"Network_parameter{ring}.csv{suffix}"
+            gen = cfg / name
+            if not gen.exists():
+                problems.append(f"{name}: not generated")
+                continue
+            got = _norm_lines(gen.read_text())
+            want = _norm_lines(real_bottom_table(ring, suffix))
+            if suffix == "" and expect_extra:
+                if got[:len(want)] != want or got[len(want):] != expect_extra:
+                    problems.append(f"{name}: differs from docs beyond the e-tag overlay lines")
+            elif got != want:
+                problems.append(f"{name}: differs from docs")
+            # "Link (CS a 1) (CS b 0) <latency> <weighted latency>"
+            ring_sum = sum(int(l.split()[-2]) for l in got if l.startswith("Link"))
+            if ring_sum % 2 or ring_sum >= 200:
+                problems.append(f"{name}: ring latency sum {ring_sum} is odd or >= 200")
+    if problems:
+        raise RuntimeError("generated bottom config differs from docs:\n  " + "\n  ".join(problems))
+    return True
+
+
+def generate_bottom(out: Path, itag=None, etag=None, latency_source="real"):
     cfg = out / "parameter_AI_bottom" / "ring_cfg"
     write_port_tomls(cfg, itag)
     copy_real_bottom_tomls(cfg, itag)
@@ -423,8 +499,27 @@ def generate_bottom(out: Path, itag=None, etag=None):
     # noc_setup.md 4.2 common. No etagReserveCycle on the bottom die.
     write(cfg / "Network_parameter_common.csv",
           "reservedChangeRingSlot false\nreservedChangeRingSlotNum 2\nflowCtrl_En false\n")
+    if latency_source not in ("real", "inferred"):
+        raise RuntimeError("bottom latency source must be real or inferred")
+
+    if latency_source == "real":
+        for ring in range(28):
+            base = real_bottom_table(ring)
+            if etag:
+                base = base.rstrip("\n") + "\n" + "\n".join(etag_lines(etag)) + "\n"
+            # Written byte-for-byte (write() would only add a missing final newline).
+            write(cfg / f"Network_parameter{ring}.csv", base)
+            write(cfg / f"Network_parameter{ring}.csv_Req", real_bottom_table(ring, "_Req"))
+            write(cfg / f"Network_parameter{ring}.csv_Snp", real_bottom_table(ring, "_Snp"))
+        check_bottom_against_docs(cfg, etag)
+        stats["latency_source"] = "docs/Network_parameter0..27.csv + _Req/_Snp (commit 11284fe)"
+        return stats
 
     for ring in range(28):
+        for suffix in ("_Req", "_Snp"):
+            stale = cfg / f"Network_parameter{ring}.csv{suffix}"
+            if stale.exists():
+                stale.unlink()
         n = cs_num(ring)
         if ring == 0:
             lats = [3] * n
@@ -451,15 +546,10 @@ def generate_bottom(out: Path, itag=None, etag=None):
             lats = even_sum(lats, 1, 7, set())
         ring_lines = [f"CS_NUM {n}", f"Node_list  {node_list(n)}", "Topology FullRing"] + link_lines(n, lats, weights)
         if etag:
-            ring_lines += [
-                "etagFcEn true",
-                f"etagMaxReserveSlots {etag['slots']}",
-                "etagFcLevel " + " ".join(str(v) for v in etag["levels"]),
-            ]
-            if etag.get("uarch"):
-                ring_lines.append("etagUarch true")
+            ring_lines += etag_lines(etag)
         write(cfg / f"Network_parameter{ring}.csv", "\n".join(ring_lines))
 
+    stats["latency_source"] = "inferred (legacy gen_config.py tables)"
     return stats
 
 
@@ -480,6 +570,10 @@ def main():
     parser.add_argument("--etag-scope", choices=("all", "top", "bottom"), default="all",
                         help="dies whose ring parameters get e-tag flow control")
     parser.add_argument("--etag-uarch", action="store_true")
+    parser.add_argument("--bottom-latency-source", choices=("real", "inferred"), default="real",
+                        help="real: docs/Network_parameterN.csv(+_Req/_Snp); inferred: legacy flat tables")
+    parser.add_argument("--bottom-flit-bytes", type=int, default=128,
+                        help="bottom-die DAT flit bytes recorded in assumptions.json (the simulator flag sets the model)")
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -493,10 +587,17 @@ def main():
     bot_etag = etag if args.etag_scope in ("all", "bottom") else None
     top = generate_top(out, flow_req, fc_table, experiment,
                        itag if args.itag_scope in ("all", "top") else {}, top_etag)
-    bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag)
+    bot = generate_bottom(out, itag if args.itag_scope in ("all", "bottom") else {}, bot_etag,
+                          args.bottom_latency_source)
     record = {
         "source_documents": ["topology.md", "noc_setup.md", "flowcontrol_setup.md", "hardware_setup.md"],
-        "assumptions": ASSUMPTIONS,
+        "assumptions": ASSUMPTIONS + (
+            [ASSUMPTION_LATENCY_REAL, ASSUMPTION_TOP_LATENCY] if args.bottom_latency_source == "real"
+            else [ASSUMPTION_LATENCY_INFERRED]) + [ASSUMPTION_FLIT.format(
+                bottom=args.bottom_flit_bytes, ratio=max(1, args.bottom_flit_bytes // 64))],
+        "bottom_latency_source": args.bottom_latency_source,
+        "bottom_flit_bytes": args.bottom_flit_bytes,
+        "top_flit_bytes": 64,
         "flow_control": args.flow_control,
         "fc_profile": args.fc_profile,
         "itag_policy": args.itag_policy,
@@ -526,7 +627,7 @@ def main():
             "AIC clock 1.5 vs 1.6 vs 1.65 vs 2.0; using 1.5",
             "AIC count 10x2 ports vs Core_num 24",
             "3DIO count: topology 8 and 48, noc_setup text says 64 and 16 per top",
-            "beat 64 (top) vs 128 (bottom); using 64",
+            f"DAT flit 64 B (top) vs 128 B (bottom): using top 64, bottom {args.bottom_flit_bytes}",
             "topology.md says 48 bottom 3DIO ports; real manyring/daw have 48 idx x 2 ports",
         ],
         "sub_channel_cnt": {"req": 1, "rsp": 2, "snp": 1, "dat": 2},

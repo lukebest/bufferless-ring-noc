@@ -193,10 +193,16 @@ def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False
     return executable, build_dir, record
 
 
+# Set from --bottom-latency-source / --bottom-flit-bytes in main(); generate_config falls back to them
+# so the batch drivers (collapse_batch.py) inherit the command-line choice.
+DEFAULTS = {"bottom_latency_source": "real", "bottom_flit_bytes": 128}
+
+
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
                     itag_max_tags=1, itag_age_boost=4, itag_window=64,
                     etag_fc=False, etag_max_slots=1, itag_uarch=False, etag_uarch=False,
-                    itag_scope="all", etag_scope="all"):
+                    itag_scope="all", etag_scope="all", bottom_latency_source=None,
+                    bottom_flit_bytes=None):
     if flow not in ("off", "on"):
         raise RuntimeError("flow control must be off or on")
     command = [sys.executable, str(HERE / "gen_config.py"),
@@ -208,7 +214,9 @@ def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fi
                "--itag-window", str(itag_window),
                "--itag-scope", itag_scope,
                "--etag-scope", etag_scope,
-               "--etag-max-slots", str(etag_max_slots)]
+               "--etag-max-slots", str(etag_max_slots),
+               "--bottom-latency-source", bottom_latency_source or DEFAULTS["bottom_latency_source"],
+               "--bottom-flit-bytes", str(bottom_flit_bytes or DEFAULTS["bottom_flit_bytes"])]
     if etag_fc:
         command.append("--etag-fc")
     if itag_uarch:
@@ -241,6 +249,7 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                "--collective-chunks", str(getattr(args, "collective_chunks", 1)),
                "--txns-per-pair", str(args.txns_per_pair),
                "--bytes-per-txn", str(args.bytes_per_txn),
+               "--bottom-flit-bytes", str(getattr(args, "bottom_flit_bytes", DEFAULTS["bottom_flit_bytes"])),
                "--sample-every", str(args.sample_every),
                "--top-dies", str(args.top_dies),
                "--flow-control", args.flow_control]
@@ -256,6 +265,8 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
         command += ["--dst-win-write", str(args.dst_win_write)]
     if getattr(args, "dst_win_port", 0):
         command += ["--dst-win-port", str(args.dst_win_port)]
+    if getattr(args, "dst_win_lookahead", 0):
+        command += ["--dst-win-lookahead", str(args.dst_win_lookahead)]
     if getattr(args, "start_jitter_seed", 0):
         command += ["--start-jitter-seed", str(args.start_jitter_seed)]
     if getattr(args, "dly_target_read", 0):
@@ -266,6 +277,24 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
         command += ["--dly-init", str(getattr(args, "dly_init", 16)),
                     "--dly-min", str(getattr(args, "dly_min", 2)),
                     "--dly-add", str(getattr(args, "dly_add", 1))]
+    if getattr(args, "alw_sig", "off") != "off":
+        command += ["--alw-sig", args.alw_sig,
+                    "--alw-wmin", str(getattr(args, "alw_wmin", 4)),
+                    "--alw-wmax", str(getattr(args, "alw_wmax", 512)),
+                    "--alw-winit", str(getattr(args, "alw_winit", 0)),
+                    "--alw-bp-k", str(getattr(args, "alw_bp_k", 1)),
+                    "--alw-md-shift", str(getattr(args, "alw_md_shift", 1)),
+                    "--alw-ai", str(getattr(args, "alw_ai", 1)),
+                    "--alw-ai-shift", str(getattr(args, "alw_ai_shift", 0)),
+                    "--alw-cut-gap", str(getattr(args, "alw_cut_gap", 500)),
+                    "--alw-rtt-ns", str(getattr(args, "alw_rtt_ns", 200)),
+                    "--alw-rtt0-ns", str(getattr(args, "alw_rtt0_ns", 100)),
+                    "--alw-share", str(getattr(args, "alw_share", 0)),
+                    "--alw-share-frac", str(getattr(args, "alw_share_frac", 0.5)),
+                    "--alw-mux-mode", getattr(args, "alw_mux_mode", "occ"),
+                    "--alw-mux-k", str(getattr(args, "alw_mux_k", 32)),
+                    "--alw-multi", str(getattr(args, "alw_multi", 0)),
+                    "--alw-multi-epoch", str(getattr(args, "alw_multi_epoch", 100))]
     command += ["--inject-prob", str(args.inject_prob),
                 "--inject-seed", str(args.inject_seed),
                 "--hotspot-frac", str(getattr(args, "hotspot_frac", 0)),
@@ -286,6 +315,8 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                 "--dbid-min-depth", str(getattr(args, "dbid_min_depth", 1)),
                 "--dbid-max-depth", str(getattr(args, "dbid_max_depth", 32)),
                 "--dbid-policy", getattr(args, "dbid_policy", "fcfs")]
+    if getattr(args, "hotspot_ha_count", 6) != 6:
+        command += ["--hotspot-ha-count", str(args.hotspot_ha_count)]
     if getattr(args, "strict_validate", False):
         command.append("--strict-validate")
     command += ["--die-threads", str(getattr(args, "die_threads", 1))]
@@ -330,6 +361,12 @@ def main():
                         help="repeat each collective cell this many chunks")
     parser.add_argument("--txns-per-pair", type=int, default=4)
     parser.add_argument("--bytes-per-txn", type=int, default=512)
+    parser.add_argument("--bottom-flit-bytes", type=int, default=128,
+                        help="bottom-die DAT flit bytes (noc_setup.md:307: 128). The top die stays 64 B and the "
+                             "3DIO Mux re-flitizes. 64 reproduces the pre-2026-10-14 model")
+    parser.add_argument("--bottom-latency-source", choices=("real", "inferred"), default="real",
+                        help="bottom ring link tables: real = docs/Network_parameterN.csv(+_Req/_Snp); "
+                             "inferred = the legacy flat tables of gen_config.py")
     parser.add_argument("--sample-every", type=int, default=500)
     parser.add_argument("--top-dies", type=int, default=12)
     parser.add_argument("--open-loop", action="store_true")
@@ -341,6 +378,9 @@ def main():
                         help="per-(core, 3DIO link) outstanding write window; 0 = unlimited")
     parser.add_argument("--dst-win-port", type=int, default=0,
                         help="dstwin: 1 = per-port head-of-line blocking instead of per-core; 0 = off")
+    parser.add_argument("--dst-win-lookahead", type=int, default=0,
+                        help="dstwin: a window-blocked head may be bypassed by the first of the next L "
+                             "entries whose link has room; 0/1 = strictly in order")
     parser.add_argument("--start-jitter-seed", type=int, default=0,
                         help="per-core start delay in [0,15] cycles from this seed; 0 = off")
     parser.add_argument("--dly-target-read", type=int, default=0,
@@ -350,6 +390,30 @@ def main():
     parser.add_argument("--dly-init", type=int, default=16, help="dlywin initial window")
     parser.add_argument("--dly-min", type=int, default=2, help="dlywin minimum window")
     parser.add_argument("--dly-add", type=int, default=1, help="dlywin minimum additive step")
+    parser.add_argument("--alw-sig", choices=("off", "rtt", "mux"), default="off",
+                        help="alw: adaptive per-(core, 3DIO link) read window, congestion signal; off = disabled")
+    parser.add_argument("--alw-wmin", type=int, default=4, help="alw minimum window")
+    parser.add_argument("--alw-wmax", type=int, default=512, help="alw maximum / initial window")
+    parser.add_argument("--alw-winit", type=int, default=0, help="alw initial window; 0 = alw-wmax (fully open)")
+    parser.add_argument("--alw-bp-k", type=int, default=1,
+                        help="alw mux bp: mark if >= K flits still wait in the bottom-side DAT queue (rx depth 5)")
+    parser.add_argument("--alw-md-shift", type=int, default=1, help="alw cut: W -= W >> shift")
+    parser.add_argument("--alw-ai", type=int, default=1, help="alw additive increase per clean sample")
+    parser.add_argument("--alw-ai-shift", type=int, default=0,
+                        help="alw: >0 makes the clean step max(ai, W >> shift) (faster recovery on sparse samples)")
+    parser.add_argument("--alw-cut-gap", type=int, default=500,
+                        help="alw min sim cycles (0.2 ns) between cuts on one link; 500 = 100 ns")
+    parser.add_argument("--alw-rtt-ns", type=int, default=200, help="alw rtt: probe RTT threshold, ns")
+    parser.add_argument("--alw-rtt0-ns", type=int, default=100, help="alw rtt+share: unloaded RTT, ns")
+    parser.add_argument("--alw-share", type=int, default=0,
+                        help="alw rtt: 1 = cut only if own in-flight on the link < share-frac * estimated queue")
+    parser.add_argument("--alw-share-frac", type=float, default=0.5)
+    parser.add_argument("--alw-mux-mode", choices=("occ", "bp", "either"), default="occ",
+                        help="alw mux: mark on DAT FIFO occupancy >= K, bottom-side backpressure, or either")
+    parser.add_argument("--alw-mux-k", type=int, default=32, help="alw mux occ threshold (FIFO depth 40)")
+    parser.add_argument("--alw-multi", type=int, default=0,
+                        help="alw mux: 1 = mark only while >= 2 distinct cores read through the link")
+    parser.add_argument("--alw-multi-epoch", type=int, default=100, help="alw multi epoch, ns")
     parser.add_argument("--inject-prob", type=float, default=1.0)
     parser.add_argument("--inject-seed", type=int, default=1)
     parser.add_argument("--order-seed", type=int, default=0,
@@ -361,6 +425,8 @@ def main():
     parser.add_argument("--build-only", action="store_true")
     parser.add_argument("--hotspot-frac", type=float, default=0.0)
     parser.add_argument("--hotspot-partition", type=int, default=0)
+    parser.add_argument("--hotspot-ha-count", type=int, default=6,
+                        help="test knob: restrict the hotspot to the first N (1..6) HAs of the partition")
     parser.add_argument("--cc-scheme", default="none")
     parser.add_argument("--deficit-law", default="drr")
     parser.add_argument("--deficit-side", default="auto")
@@ -397,6 +463,8 @@ def main():
                         help="makespan robustness: several order/inject-seed samples per configuration")
     parser.add_argument("--batch-coll-dstwin", action="store_true",
                         help="collective scenes x {off,srcfc,dstwin} configs x start-jitter seeds")
+    parser.add_argument("--batch-alw-screen", action="store_true",
+                        help="alw screening: configs x scenes (env SOC_ALW_CONFIGS/SCENES/SEEDS)")
     parser.add_argument("--batch-dlywin", action="store_true",
                         help="delay-based adaptive per-core window makespan sweep")
     parser.add_argument("--batch-etag-scope", action="store_true",
@@ -410,6 +478,10 @@ def main():
         parser.error("--jobs must be 1..16")
     if args.top_dies < 1 or args.top_dies > 12:
         parser.error("--top-dies must be 1..12")
+    if args.bottom_flit_bytes < 64 or args.bottom_flit_bytes % 64:
+        parser.error("--bottom-flit-bytes must be a multiple of 64")
+    DEFAULTS["bottom_latency_source"] = args.bottom_latency_source
+    DEFAULTS["bottom_flit_bytes"] = args.bottom_flit_bytes
     exe, build_dir, record = build(args.sanitize, args.jobs, args.opt, args.march_native, args.lto)
     if args.build_only:
         print("Build ready: " + str(exe))
@@ -420,7 +492,8 @@ def main():
         args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
         or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
         or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope
-        or args.batch_dstwin or args.batch_dlywin or args.batch_robust or args.batch_coll_dstwin)
+        or args.batch_dstwin or args.batch_dlywin or args.batch_robust or args.batch_coll_dstwin
+        or args.batch_alw_screen)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -436,6 +509,8 @@ def main():
             "collective_root": args.collective_root,
             "txns_per_pair": extra.get("txns_per_pair", args.txns_per_pair),
             "bytes_per_txn": extra.get("bytes_per_txn", args.bytes_per_txn),
+            "bottom_flit_bytes": args.bottom_flit_bytes,
+            "bottom_latency_source": args.bottom_latency_source,
             "outstanding": extra.get("outstanding", args.outstanding),
             "top_dies": args.top_dies,
             "open_loop": extra.get("open_loop", args.open_loop),
@@ -445,9 +520,11 @@ def main():
             "dst_win_read": extra.get("dst_win_read", args.dst_win_read),
             "dst_win_write": extra.get("dst_win_write", args.dst_win_write),
             "dst_win_port": extra.get("dst_win_port", args.dst_win_port),
+            "dst_win_lookahead": extra.get("dst_win_lookahead", args.dst_win_lookahead),
             "start_jitter_seed": extra.get("start_jitter_seed", args.start_jitter_seed),
             "dly_target_read": extra.get("dly_target_read", args.dly_target_read),
             "dly_target_write": extra.get("dly_target_write", args.dly_target_write),
+            "alw_sig": extra.get("alw_sig", args.alw_sig),
             "inject_prob": extra.get("inject_prob", args.inject_prob),
             "sample_every": args.sample_every,
             "build": str(build_dir),
@@ -473,7 +550,8 @@ def main():
     if (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
             or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
             or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope
-            or args.batch_dstwin or args.batch_dlywin or args.batch_robust or args.batch_coll_dstwin):
+            or args.batch_dstwin or args.batch_dlywin or args.batch_robust or args.batch_coll_dstwin
+        or args.batch_alw_screen):
         from collapse_batch import run_mode
         return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
                         write_payload, emit_report)

@@ -75,7 +75,8 @@ class Soc {
     uint32_t max_outstanding = 0;
     uint32_t txns_per_pair = 4;
     uint32_t bytes_per_txn = 512;
-    uint32_t beat_bytes = kBeatBytes;
+    uint32_t beat_bytes = kBeatBytes;           // top-die DAT flit bytes
+    uint32_t bottom_flit_bytes = 128;           // bottom-die DAT flit bytes (noc_setup.md:307)
     uint32_t sample_every = 500;
     bool strict_validate = false;
     uint32_t die_threads = 1;
@@ -86,17 +87,37 @@ class Soc {
     uint32_t dst_win_read = 0;
     uint32_t dst_win_write = 0;
     uint32_t dst_win_port = 0;
+    uint32_t dst_win_lookahead = 0;
     uint32_t start_jitter_seed = 0;   // 0 = off; else per-core start delay in [0,15] cycles
     uint32_t dly_target_read = 0;
     uint32_t dly_target_write = 0;
     uint32_t dly_init = 16;
     uint32_t dly_min = 2;
     uint32_t dly_add = 1;
+    // alw: adaptive per-(core, link) read window (see TrafficGen.h / Mux3dio.h). 0 = off.
+    uint32_t alw_sig = 0;        // 0 off, 1 rtt, 2 mux
+    uint32_t alw_wmin = 4;
+    uint32_t alw_wmax = 512;
+    uint32_t alw_winit = 0;
+    uint32_t alw_md_shift = 1;
+    uint32_t alw_ai = 1;
+    uint32_t alw_ai_shift = 0;
+    uint32_t alw_cut_gap = 500;
+    uint32_t alw_rtt_ns = 200;
+    uint32_t alw_rtt0_ns = 100;
+    uint32_t alw_share = 0;
+    double alw_share_frac = 0.5;
+    uint32_t alw_mux_mode = 1;   // 1 occ, 2 bp, 3 either (mux signal only)
+    uint32_t alw_mux_k = 32;
+    uint32_t alw_bp_k = 1;
+    uint32_t alw_multi = 0;
+    uint32_t alw_multi_epoch = 100;  // ns
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;   // 0 = default HA walk order; else per-core cursor offset
     double hotspot_frac = 0;
     uint32_t hotspot_partition = 0;
+    uint32_t hotspot_ha_count = 6;
     std::string cc_scheme = "none";
     std::string deficit_law = "drr";
     std::string deficit_side = "auto";

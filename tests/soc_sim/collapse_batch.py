@@ -413,6 +413,85 @@ def coll_dstwin_jobs():
     return jobs
 
 
+# alw screening (adaptive per-(core, link) read window). Configs name:sig:opt=val+opt=val
+# (env SOC_ALW_CONFIGS, comma separated); opts are the alw_* argument names without the prefix.
+# Scenes SOC_ALW_SCENES; hotspot_read inject seeds SOC_ALW_SEEDS (1 = the baseline sample, labelled 0
+# in dstwin_raw.json); uniform_read uses order_seed 0; collectives use seed 0 (no jitter).
+# Scene list follows the current config: no broadcast/reduce, no *_c32 scenes.
+ALW_CONFIGS = ("rtt200:rtt:rtt_ns=200,rtt400:rtt:rtt_ns=400,rtt200s:rtt:rtt_ns=200+share=1,"
+               "muxocc:mux:mux_mode=occ+mux_k=32,muxbp:mux:mux_mode=bp,"
+               "muxbpm:mux:mux_mode=bp+multi=1,muxoccm:mux:mux_mode=occ+mux_k=32+multi=1,"
+               # additions beyond the plan: closed-loop cores issue all 384 reads before the first
+               # signal returns, so Wmax=512 never binds on non-collectives; start the window lower.
+               "muxocc_wi32:mux:mux_mode=occ+mux_k=32+winit=32,"
+               "muxbp4_wi32:mux:mux_mode=bp+bp_k=4+winit=32,"
+               "rtt200_wi32s2:rtt:rtt_ns=200+winit=32+ai_shift=2")
+ALW_SCENES = (
+    ("hotspot_read", "uniform", 1),      # longest first so the tail is short
+    ("allgather_c4", "allgather", 4),
+    ("uniform_read", "uniform", 1),
+    ("gather", "gather", 1),
+    ("alltoall", "alltoall", 1),
+    ("allgather", "allgather", 1),
+    ("allreduce", "allreduce", 1),
+)
+ALW_STR_KEYS = ("mux_mode",)
+ALW_FLOAT_KEYS = ("share_frac",)
+
+
+def alw_screen_jobs():
+    import os
+    configs = []
+    for spec in os.environ.get("SOC_ALW_CONFIGS", ALW_CONFIGS).split(","):
+        spec = spec.strip()
+        if not spec:
+            continue
+        name, sig, opts = (spec.split(":") + [""])[:3]
+        kv = {}
+        for o in opts.split("+"):
+            if not o:
+                continue
+            k, v = o.split("=")
+            if k == "base":      # reference scheme: SCHEMES key (e.g. srcfc)
+                kv["_base"] = v
+            elif k == "dwr":     # reference scheme: dst_win_read
+                kv["dst_win_read"] = int(v)
+            elif k == "la":      # dst_win_lookahead
+                kv["dst_win_lookahead"] = int(v)
+            else:
+                kv["alw_" + k] = v if k in ALW_STR_KEYS else (float(v) if k in ALW_FLOAT_KEYS else int(v))
+        configs.append((name, sig, kv))
+    schemes = dict(SCHEMES)
+    seeds = tuple(int(x) for x in os.environ.get("SOC_ALW_SEEDS", "1,2,3").split(",") if x)
+    scenes = tuple(x for x in os.environ.get("SOC_ALW_SCENES", "").split(",") if x)
+    jobs = []
+    for scene, traffic, chunks in ALW_SCENES:
+        if scenes and scene not in scenes:
+            continue
+        hot = scene == "hotspot_read"
+        for name, sig, kv in configs:
+            for seed in (seeds if hot else (0,)):
+                label = f"{scene}_{name}" + (f"_s{seed}" if hot else "")
+                item = _base(label, op="read", traffic_pattern=traffic,
+                             hotspot_frac=0.5 if hot else 0, hotspot_partition=0,
+                             txns_per_pair=4, outstanding=0, collective_chunks=chunks)
+                kv = dict(kv)
+                base = kv.pop("_base", None)
+                if base:
+                    item.update(schemes[base])
+                item["alw_sig"] = sig
+                item["dst_win_port"] = 1
+                item.update(kv)
+                if hot:
+                    item["inject_seed"] = seed
+                    item["order_seed"] = 0
+                item["scenario"] = scene
+                item["scheme"] = name
+                item["sample_seed"] = seed
+                jobs.append(item)
+    return jobs
+
+
 # dlywin sweep (delay-based adaptive per-core window). Override with
 # SOC_DLYWIN_TARGETS="150,250,400" / SOC_DLYWIN_BASES="off,srcfc".
 DLYWIN_TARGETS = (150, 250, 400)
@@ -560,9 +639,12 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "cc_target", "cc_alpha", "cc_beta", "cc_additive",
                     "dbid_depth", "dbid_read_depth", "dbid_min_depth", "dbid_max_depth",
                     "dbid_policy", "sub_rr", "etag_scope", "sample_every",
-                    "dst_win_read", "dst_win_write", "dst_win_port", "order_seed", "inject_seed",
+                    "dst_win_read", "dst_win_write", "dst_win_port", "dst_win_lookahead", "order_seed", "inject_seed",
                     "start_jitter_seed",
-                    "dly_target_read", "dly_target_write", "dly_init", "dly_min", "dly_add"):
+                    "dly_target_read", "dly_target_write", "dly_init", "dly_min", "dly_add",
+                    "alw_sig", "alw_wmin", "alw_wmax", "alw_winit", "alw_bp_k", "alw_md_shift", "alw_ai", "alw_ai_shift",
+                    "alw_cut_gap", "alw_rtt_ns", "alw_rtt0_ns", "alw_share", "alw_share_frac",
+                    "alw_mux_mode", "alw_mux_k", "alw_multi", "alw_multi_epoch"):
             if key in item:
                 setattr(local, key, item[key])
         cycles = item["cycles"] if "cycles" in item else args.cycles
@@ -631,6 +713,7 @@ def _write_settings(run_dir: Path, labeled):
 def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, write_payload, emit_report):
     args.top_dies = 12
     args.stages = ["C"]
+    skip_report = False
     if args.batch_pareto4:
         args.cycles = max(args.cycles, 600000)
         args.sample_every = 2000
@@ -679,6 +762,13 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         args.top_dies = 12
         jobs = coll_dstwin_jobs()
         mode_flag = "--collective-list"
+    elif getattr(args, "batch_alw_screen", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = alw_screen_jobs()
+        mode_flag = None
+        skip_report = True
     elif getattr(args, "batch_dlywin", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
@@ -716,9 +806,11 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         extra.append(mode_flag)
     for label, child, _result in labeled:
         extra += ["--run", f"{label}={child}"]
+    if getattr(args, "batch_alw_screen", False):
+        extra = []  # screening is analysed from summary.json / phase_summary.csv, no HTML report
     if args.batch_collapse_calib:
         _write_settings(run_dir, labeled)
-    report_rc = emit_report(run_dir, extra) if extra else 0
+    report_rc = emit_report(run_dir, extra) if extra and not skip_report else 0
     payload = write_payload(run_dir, {
         "batch": [str(child) for _label, child, _result in labeled],
         "labels": [label for label, _child, _result in labeled],
