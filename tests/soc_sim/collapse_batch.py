@@ -416,7 +416,9 @@ def coll_dstwin_jobs():
 # alw screening (adaptive per-(core, link) read window). Configs name:sig:opt=val+opt=val
 # (env SOC_ALW_CONFIGS, comma separated); opts are the alw_* argument names without the prefix.
 # Scenes SOC_ALW_SCENES; hotspot_read inject seeds SOC_ALW_SEEDS (1 = the baseline sample, labelled 0
-# in dstwin_raw.json); uniform_read uses order_seed 0; collectives use seed 0 (no jitter).
+# in dstwin_raw.json); uniform_read uses order_seed 0 (env SOC_ALW_UR_SEEDS: order_seed list, label
+# suffix _s<seed>); collectives use seed 0 (env SOC_ALW_COLL_SEEDS: start_jitter_seed list, 0 = no
+# jitter, label suffix _j<seed>).
 # Scene list follows the current config: no broadcast/reduce, no *_c32 scenes.
 ALW_CONFIGS = ("rtt200:rtt:rtt_ns=200,rtt400:rtt:rtt_ns=400,rtt200s:rtt:rtt_ns=200+share=1,"
                "muxocc:mux:mux_mode=occ+mux_k=32,muxbp:mux:mux_mode=bp,"
@@ -464,14 +466,24 @@ def alw_screen_jobs():
     schemes = dict(SCHEMES)
     seeds = tuple(int(x) for x in os.environ.get("SOC_ALW_SEEDS", "1,2,3").split(",") if x)
     scenes = tuple(x for x in os.environ.get("SOC_ALW_SCENES", "").split(",") if x)
+    ur_env = os.environ.get("SOC_ALW_UR_SEEDS")
+    coll_env = os.environ.get("SOC_ALW_COLL_SEEDS")
+    ur_seeds = tuple(int(x) for x in (ur_env or "0").split(",") if x)
+    coll_seeds = tuple(int(x) for x in (coll_env or "0").split(",") if x)
     jobs = []
     for scene, traffic, chunks in ALW_SCENES:
         if scenes and scene not in scenes:
             continue
         hot = scene == "hotspot_read"
+        ur = scene == "uniform_read"
         for name, sig, kv in configs:
-            for seed in (seeds if hot else (0,)):
-                label = f"{scene}_{name}" + (f"_s{seed}" if hot else "")
+            for seed in (seeds if hot else ur_seeds if ur else coll_seeds):
+                suffix = ""
+                if hot or (ur and ur_env):
+                    suffix = f"_s{seed}"
+                elif not ur and coll_env:
+                    suffix = f"_j{seed}"
+                label = f"{scene}_{name}{suffix}"
                 item = _base(label, op="read", traffic_pattern=traffic,
                              hotspot_frac=0.5 if hot else 0, hotspot_partition=0,
                              txns_per_pair=4, outstanding=0, collective_chunks=chunks)
@@ -485,6 +497,10 @@ def alw_screen_jobs():
                 if hot:
                     item["inject_seed"] = seed
                     item["order_seed"] = 0
+                elif ur:
+                    item["order_seed"] = seed
+                elif seed:
+                    item["start_jitter_seed"] = seed
                 item["scenario"] = scene
                 item["scheme"] = name
                 item["sample_seed"] = seed

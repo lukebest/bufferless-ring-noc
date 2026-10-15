@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """Generate the TOP-die (AI top die, shared by 12 dies) NoC topology figure.
 
-There is NO real top-die ring config in the repo (no parameter_AI_top manyring.csv / Network_parameter*.csv / daw.cfg).
-Every drawn fact is therefore tagged with its evidence tier:
+The rings, CS, devices and link latencies come from the real top-die ring_cfg in docs/top_ring_cfg/ring_cfg
+(copy of parameter_AI_top/ring_cfg; --top-cfg DIR overrides it). Every drawn fact is tagged with its evidence tier:
 
+  [真实 top ring_cfg] docs/top_ring_cfg/ring_cfg: manyring.csv, Network_parameter<N>.csv(+_Dat)
   [真实 cfg]    docs/bottom_daw.cfg: COB_Port_List (16 COC ports 0x40..0x4f per top die), 3Dio_link_connect (96 links)
   [源码]        src/TMultiRing.cpp devTypeByPort (top die: port<0x40 AIC, 0x40..0x7f COC; no 3DIO type),
                 src/TNetwork.cpp ~165 (reserved COC slots on the Dat static leaf-tag CS)
-  [md 未确认]   docs/noc_setup.md section 3 (parsed from the md tables, line numbers cited) - NOT a real config
+  [md 未确认]   docs/noc_setup.md section 3 (parsed from the md tables, line numbers cited); cross-checked against
+                the real ring_cfg, and the only data tier when that directory is missing
   [推断]        derived by reasoning (stated in the provenance)
   [md 冲突/错误] places where the md files contradict each other / the source
-
-If a real config is supplied with --top-cfg DIR (DIR/manyring.csv + DIR/Network_parameter0.csv ...), it is parsed
-(same formats as the bottom die), used as the data tier [真实] and cross-checked against the md tables.
 
 Outputs (default: this directory, or --out DIR):
   top_die_noc_topology.svg/.png   the figure
@@ -34,16 +33,17 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 DOCS = REPO / "docs"
 BOTTOM_FACTS = DOCS / "bottom_die_topology" / "bottom_die_topology_facts.json"
-DEFAULT_TOP_CFG = DOCS / "top_die" / "ring_cfg"
+DEFAULT_TOP_CFG = DOCS / "top_ring_cfg" / "ring_cfg"
 
 FONT = "Noto Sans CJK SC, Noto Sans CJK TC, sans-serif"
 TOP_DIES = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]
 RING_COL = {0: "#17479e", 1: "#b3430a"}
 DEV_COL = {"AIC": "#1098ad", "COC": "#2f9e44"}
 DIO_COL = "#8e44ad"
+LINK_COL = "#5c677d"
 TIER = {  # key -> (label, colour)
     "real": ("真实 cfg", "#2b8a3e"),
-    "real_dir": ("真实 --top-cfg", "#2b8a3e"),
+    "real_dir": ("真实 top ring_cfg", "#2b8a3e"),
     "src": ("源码", "#1864ab"),
     "md": ("md 未确认", "#d9480f"),
     "inf": ("推断", "#862e9c"),
@@ -180,7 +180,7 @@ def parse_md(path):
     md["leaf_cc"] = first(r"sta_leaf_tag_cc_cs\s+([\d ]+)", "leaf_cc", conv=lambda s: [int(x) for x in s.split()])
     md["leaf_cw"] = first(r"sta_leaf_tag_cw_cs\s+([\d ]+)", "leaf_cw", conv=lambda s: [int(x) for x in s.split()])
     for ln, t in sec:
-        m = re.search(r"\*\*(\d+) 个 AIC\*\*", t)
+        m = re.search(r"\*\*(\d+) 个 AIC\*\*", t) or re.search(r"(\d+) 个 AIC、每个 AIC", t)
         if m:
             md["aic_count_md"], md["line"]["aic_count"] = int(m.group(1)), ln
         m = re.search(r"\*\*(\d+) 个 COC\*\*", t)
@@ -189,8 +189,10 @@ def parse_md(path):
         if "UP 端口" in t and "挂载" in t:
             md["side_up_stated"], md["line"]["up"] = True, ln
         m = re.match(r"\s*portIdGroup\s+(\d+)\s+(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)", t)
-        if m:
-            md["portIdGroup"][int(m.group(1))] = (int(m.group(2), 16), int(m.group(3), 16))
+        rows = [m.groups()] if m else (
+            re.findall(r"\|\s*(\d+)\s*\|\s*(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s*\|", t) if t.startswith("|") else [])
+        for g, a, b in rows:
+            md["portIdGroup"][int(g)] = (int(a, 16), int(b, 16))
             md["line"].setdefault("portIdGroup", ln)
         m = re.search(r"ai_core_port_list\s+(0x[0-9a-fA-F]+)\s+\.\.\.\s+(0x[0-9a-fA-F]+)", t)
         if m:
@@ -251,20 +253,24 @@ def parse_daw_top(path):
 
 
 def parse_real_cfg(d):
-    """Optional real top-die config: manyring.csv + Network_parameter<N>.csv (same formats as the bottom die)."""
+    """Real top-die config: manyring.csv + Network_parameter<N>.csv(+_Dat) (same formats as the bottom die)."""
     mr = d / "manyring.csv"
     ring_cnt = hring_cnt = None
-    devs, groups = [], {}
-    for ln, line in enumerate(mr.read_text().splitlines(), 1):
-        t = line.split("#", 1)[0].split()
+    devs, groups, reserved, line = [], {}, {}, {}
+    for ln, raw in enumerate(mr.read_text().splitlines(), 1):
+        if "for RBIST" in raw:
+            reserved = {int(a): b for a, b in re.findall(r"CS(\d+) for (\w+)", raw)}
+            line["reserved"] = ln
+        t = raw.split("#", 1)[0].split()
         if not t:
             continue
         if t[0] == "ring_cnt":
-            ring_cnt = int(t[1])
+            ring_cnt, line["ring_cnt"] = int(t[1]), ln
         elif t[0] == "Hring_cnt":
-            hring_cnt = int(t[1])
+            hring_cnt, line["hring_cnt"] = int(t[1]), ln
         elif t[0] == "portIdGroup":
             groups[int(t[1])] = tuple(int(x, 16) for x in t[2:])
+            line.setdefault("portIdGroup", ln)
         elif t[0] == "ConnectDev":
             typ, port, body = t[1], int(t[2], 16), t[3:-1]
             check(len(body) in (12, 24), f"{mr.name}:{ln}: ConnectDev body length {len(body)}")
@@ -274,13 +280,14 @@ def parse_real_cfg(d):
                 check(len(set(trip)) == 1, f"{mr.name}:{ln}: per-channel triples differ")
                 att.append(dict(ring=trip[0][0], cs=trip[0][1], side=trip[0][2]))
             devs.append(dict(type=typ, port=port, attach=att, line=ln))
+    check(reserved, f"{mr.name}: reserved-CS comment ('CS9 for RBIST ...') not found")
     rings = {}
     for r in range(ring_cnt):
         p = d / f"Network_parameter{r}.csv"
         n = topo = nodes = None
-        chain = []
-        for line in p.read_text().splitlines():
-            body = line.split("#", 1)[0].strip()
+        chain, links = [], []
+        for ln, raw in enumerate(p.read_text().splitlines(), 1):
+            body = raw.split("#", 1)[0].strip()
             if body.startswith("CS_NUM"):
                 n = int(body.split()[1])
             elif body.startswith("Node_list"):
@@ -288,14 +295,34 @@ def parse_real_cfg(d):
             elif body.startswith("Topology"):
                 topo = body.split()[1]
             elif body.startswith("Link"):
-                m = re.fullmatch(r"Link\s*\(?\s*CS\s+(\d+)\s+(\d+)\s*\)?\s*\(?\s*CS\s+(\d+)\s+(\d+)\s*\)?\s+\d+\s+\d+", body)
+                m = re.fullmatch(r"Link\s*\(?\s*CS\s+(\d+)\s+(\d+)\s*\)?\s*\(?\s*CS\s+(\d+)\s+(\d+)\s*\)?\s+(\d+)(?:\s+(\d+))?", body)
                 check(m, f"{p.name}: bad Link line {body!r}")
-                chain.append(tuple(int(x) for x in m.groups()))
+                chain.append(tuple(int(x) for x in m.groups()[:4]))
+                lat = int(m.group(5))
+                links.append(dict(src=int(m.group(1)), dst=int(m.group(3)), latency=lat,
+                                  weighted=int(m.group(6)) if m.group(6) is not None else lat, line=ln))
         check(nodes == list(range(n)), f"{p.name}: Node_list is not 0..{n - 1}")
         hops = n if topo == "FullRing" else n - 1
         check(chain == [(i, 1, (i + 1) % n, 0) for i in range(hops)], f"{p.name}: Link chain does not match {topo}")
-        rings[r] = dict(cs_num=n, topology=topo)
-    return dict(dir=d, ring_cnt=ring_cnt, hring_cnt=hring_cnt, devices=devs, portIdGroup=groups, rings=rings)
+        leaf = {}
+        pd = d / f"Network_parameter{r}.csv_Dat"
+        if pd.exists():
+            for ln, raw in enumerate(pd.read_text().splitlines(), 1):
+                t = raw.split("#", 1)[0].split()
+                if t and t[0] in ("sta_leaf_tag_cc_cs", "sta_leaf_tag_cw_cs"):
+                    leaf[t[0][13:15]] = [int(x) for x in t[1:]]
+                    leaf[t[0][13:15] + "_line"] = ln
+        rings[r] = dict(cs_num=n, topology=topo, links=links, file=p.name, leaf=leaf)
+    check(all([(l["latency"], l["weighted"]) for l in v["links"]] == [(l["latency"], l["weighted"]) for l in rings[0]["links"]]
+              for v in rings.values()), "real cfg: the two rings have different link tables")
+    check(all({k: v for k, v in x["leaf"].items() if not k.endswith("_line")} == {k: v for k, v in rings[0]["leaf"].items() if not k.endswith("_line")}
+              for x in rings.values()), "real cfg: the two rings have different Dat leaf-tag CS")
+    try:
+        rel = d.resolve().relative_to(REPO).as_posix()
+    except ValueError:
+        rel = str(d)
+    return dict(dir=d, rel=rel, ring_cnt=ring_cnt, hring_cnt=hring_cnt, devices=devs, portIdGroup=groups, rings=rings,
+                reserved=reserved, line=line)
 
 
 def find_line(path, rx):
@@ -370,7 +397,10 @@ def build_model(md, real):
         groups.append(dict(group=g, ports=list(pair), cs=a["cs"], tier=tier))
     check(sorted(g["cs"] for g in groups) == sorted({d["cs"] for d in devs if d["type"] == "COC"}), "COC group CS set")
     M.update(rings=rings, devices=devs, other_devices=other, aic_cores=cores, coc_groups=groups, data_tier=data_tier,
-             reserved={cs: name for cs, name in md["reserved"].items()})
+             reserved=dict(real["reserved"] if real else md["reserved"]),
+             links=real["rings"][0]["links"] if real else None,
+             leaf=({k: v for k, v in real["rings"][0]["leaf"].items() if not k.endswith("_line")} if real
+                   else dict(cc=md["leaf_cc"], cw=md["leaf_cw"])))
     return M
 
 
@@ -393,6 +423,17 @@ def crosscheck(M, md, real):
     for g, pair in md["portIdGroup"].items():
         if real["portIdGroup"].get(g) != pair:
             diffs.append(f"portIdGroup {g}: real {real['portIdGroup'].get(g)} vs md {pair}")
+    if real["reserved"] != md["reserved"]:
+        diffs.append(f"reserved CS: real {real['reserved']} vs md {md['reserved']}")
+    lk = real["rings"][0]["links"]
+    lat = (min(l["latency"] for l in lk), max(l["latency"] for l in lk))
+    if md["link_latency"] and lat != tuple(md["link_latency"]):
+        diffs.append(f"link latency range: real {lat[0]}~{lat[1]} vs md {md['link_latency'][0]}~{md['link_latency'][1]}")
+    w0 = sorted((l["src"], l["dst"]) for l in lk if l["weighted"] == 0)
+    if w0 != sorted(md["weighted0_links"]) or any(l["weighted"] not in (0, 1) for l in lk):
+        diffs.append(f"weighted_latency: real 0 on {w0}, values {sorted({l['weighted'] for l in lk})} vs md 0 on {md['weighted0_links']}, 1 elsewhere")
+    if M["leaf"] != dict(cc=md["leaf_cc"], cw=md["leaf_cw"]):
+        diffs.append(f"Dat leaf-tag CS: real {M['leaf']} vs md cc {md['leaf_cc']} cw {md['leaf_cw']}")
     for d in M["other_devices"]:
         diffs.append(f"real config has a non-AIC/COC device {d['type']} {hex(d['port'])} (not drawn on the top-die rings)")
     return diffs
@@ -486,12 +527,12 @@ def build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir):
 
     # ---------------- header
     svg.text("header", 40, 62, "顶die (Top die, 12 颗共用 parameter_AI_top) NoC 拓扑 — 来源 docs/noc_setup.md §3 (无真实 top die ring_cfg)"
-             if not real_mode else "顶die (Top die, 12 颗共用 parameter_AI_top) NoC 拓扑 — 来源 --top-cfg 目录 (真实 ring_cfg) + docs/noc_setup.md §3 比对",
+             if not real_mode else f"顶die (Top die, 12 颗共用 parameter_AI_top) NoC 拓扑 — 来源 {real['rel']} (真实 parameter_AI_top/ring_cfg)",
              fs=34, weight="bold", fill="#111", kind="hdr")
     banner = ("注意: 仓库中没有 top die 的 manyring.csv / Network_parameter*.csv; 环/CS/挂载来自 md, 待用真实文件确认"
               if not real_mode else
-              f"已读取 top die ring_cfg: {real['dir']} — 与 noc_setup.md §3 比对: " + ("全部一致" if not diffs else f"{len(diffs)} 项差异 (见 Summary / JSON md_crosscheck)")
-              + "; 请确认该目录是真实 top die 配置 (tests/soc_sim/gen_config.py 的输出是合成的, 不是证据)")
+              f"环 / CS / 设备挂载 / 链路延迟均取自真实 top die ring_cfg ({real['rel']}); 与 docs/noc_setup.md §3 比对: "
+              + ("全部一致" if not diffs else f"{len(diffs)} 项差异 (见 Summary / JSON md_crosscheck)"))
     bcol = "#c92a2a" if not real_mode else ("#2b8a3e" if not diffs else "#d9480f")
     b_lines = wrap_text(banner, 22, W - 110)
     svg.rect("header", 30, 80, W - 60, 16 + 32 * len(b_lines), "#fff4e6" if bcol != "#2b8a3e" else "#ebfbee", bcol, 2.5)
@@ -521,8 +562,26 @@ def build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir):
         ("src", "3DIO 不是 top die 环上的设备: TMultiRing.cpp devTypeByPort 在 AI_TOP_DIE 上 port<0x40 → AIC, 0x40..0x7f → COC, 没有 3DIO 类型; noc_setup.md 7.2 也说 top die AIC/COC 无 ConnectDev 直连 3DIO"),
     ]
     if real_mode:
-        summary.insert(1, ("real_dir", f"数据层: {real['dir']} 的 manyring.csv / Network_parameter*.csv ({len(M['devices'])} 个 AIC/COC 端口, {len(M['rings'])} 环) 已作为 [真实] 数据绘制; "
-                                       + ("与 md §3 完全一致" if not diffs else "与 md 的差异: " + "; ".join(diffs[:6]) + (" …" if len(diffs) > 6 else ""))))
+        rl, r0 = real["line"], real["rings"][0]
+        lk = M["links"]
+        dev_lines = sorted(d["src_line"] for d in devs)
+        w0 = [f"CS{l['src']}→CS{l['dst']}" for l in lk if l["weighted"] == 0]
+        summary[0:4] = [
+            ("real_dir", f"Top die {len(TOP_DIES)} 颗 ({', '.join(map(str, TOP_DIES))}) 共用 parameter_AI_top; 每颗 ring_cnt {real['ring_cnt']} / Hring_cnt {real['hring_cnt']} "
+                         f"(ring0 / ring1), 无 VRing, 无 ConnectPoint (无 RBRG) [manyring.csv L{rl['ring_cnt']}-{rl['hring_cnt']}]"),
+            ("real_dir", f"两环拓扑完全一致: CS_NUM {cs_n} (CS0..{cs_n - 1}), {M['rings'][0]['topology']}, {len(lk)} 条 Link [{r0['file']} / Network_parameter1.csv]; "
+                         f"latency (CS0→CS1 … CS20→CS0) = {' '.join(str(l['latency']) for l in lk)}, 一圈 {sum(l['latency'] for l in lk)} 周期; "
+                         f"weighted_latency = 0 on {' / '.join(w0)}, 其余 1 (路由按跳数计)"),
+            ("real_dir", f"设备 (全部 1x1, 4 通道同一挂点, 全部 UP 口, 无 DOWN 挂载): {n_aic} 个 AIC 端口 (0x0..0x{max(d['port'] for d in devs if d['type'] == 'AIC'):x}) + "
+                         f"{n_coc} 个 COC 端口 (0x40..0x4f); 偶数端口挂 ring0, 奇数端口挂 ring1 [manyring.csv L{dev_lines[0]}-{dev_lines[-1]}]; "
+                         f"AIC CS {','.join(map(str, sorted({c['cs'] for c in cores})))}, COC CS {','.join(map(str, sorted({g['cs'] for g in groups})))}; "
+                         f"portIdGroup 0..7 = (0x40+2g, 0x41+2g) [L{rl['portIdGroup']}..]"),
+            ("real_dir", f"保留 CS: " + ", ".join(f"CS{cs} {nm}" for cs, nm in sorted(reserved.items())) + f" [manyring.csv L{rl['reserved']} 注释, 无 ConnectDev]; "
+                         f"Dat 静态 leaf-tag CS: cc {' '.join(map(str, M['leaf']['cc']))} / cw {' '.join(map(str, M['leaf']['cw']))} "
+                         f"[Network_parameter0.csv_Dat L{r0['leaf']['cc_line']}-{r0['leaf']['cw_line']}] (本图不画); 源码 TNetwork.cpp:165-181 在 AI_TOP_DIE 上为这些 CS 预留 COC 槽位"),
+            ("md", f"docs/noc_setup.md §3 与真实 ring_cfg 比对: " + ("环数 / CS_NUM / 拓扑 / 设备表 / portIdGroup / 保留 CS / 链路延迟范围 / weighted_latency / leaf-tag 全部一致"
+                   if not diffs else "差异: " + "; ".join(diffs[:6]) + (" …" if len(diffs) > 6 else ""))),
+        ]
     y = tier_lines(svg, 40, y, summary, 17, W - 80)
     y += 6
     svg.text("header", 40, y, "Provenance (证据分级)", fs=19, weight="bold", fill="#111", kind="hdr")
@@ -538,6 +597,15 @@ def build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir):
         ("inf", "COC portIdGroup g = (0x40+2g, 0x41+2g): md 只列出 group 0, 1, 7, group 2..6 按规律补全 [†]; 3DIO link g 落在 coalesce buf g [真实 cfg], 把它对应到 COC group g 是推断 "
                 "(8 个 coalesce buffer ↔ 8 个 portIdGroup; md 3.3 说 portIdGroup 是 COC 分组) [†]"),
     ]
+    if real_mode:
+        prov[2:5] = [
+            ("real_dir", f"{real['rel']}: manyring.csv (环数, 36 条 ConnectDev, 8 条 portIdGroup, 保留 CS 注释), Network_parameter0/1.csv (CS_NUM, Node_list, Topology, 21 条 Link 的 latency / weighted_latency), "
+                         "Network_parameter0/1.csv_Dat (leaf-tag CS) — 已解析并断言两环一致; 该目录取自 TOP/top_Davinci/export_dv200_12top_2bot/parameter_AI_top/ring_cfg"),
+            ("md", f"docs/noc_setup.md §3 (L{md['section'][0]}-{md['section'][1]}): 仅用于比对, 以及 ai_core_port_list 0x0..0x{md['ai_core_port_list'][1]:x}, "
+                   f"port_cnt_per_aic {md['port_cnt_per_aic']} (出自 TopologyAndIDMap.cfg, 不在 ring_cfg 中)"),
+            ("inf", f"AIC core k = 端口 2k (ring0) + 2k+1 (ring1), 在同一 CS (依据 port_cnt_per_aic {md['port_cnt_per_aic']} + 偶/奇端口分环 + 两环 CS 列表相同); 图中仍画成两个独立的 1x1 端口, 不合并 [†]"),
+            ("inf", "3DIO link g 落在 coalesce buf g [真实 cfg]; 把 coalesce buf g 对应到 COC portIdGroup g [真实 top ring_cfg] 是推断 (8 个 coalesce buffer ↔ 8 个 portIdGroup) [†]"),
+        ]
     for c in conflicts:
         prov.append(("conf", c))
     y = tier_lines(svg, 40, y, prov, 17, W - 80)
@@ -583,19 +651,25 @@ def build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir):
     leg_item(s_line(RING_COL[0]), "ring0 = 外圈 (HRing, 蓝)")
     leg_item(s_line(RING_COL[1]), "ring1 = 内圈 (HRing, 橙)")
     leg_item(s_cs("#fff", RING_COL[0]), "CrossStation (2 环 × 21 = 42 个), 方块旁 CSn = 编号")
-    leg_item(s_cs("#ced4da", "#495057"), "保留 CS (灰) [md 注释]")
+    leg_item(s_cs("#ced4da", "#495057"), "保留 CS (灰) [manyring.csv 注释]" if real_mode else "保留 CS (灰) [md 注释]")
     leg_item(s_aic, "AIC 端口 (1x1, UP)")
     leg_item(s_coc, "COC 端口 (1x1, UP)")
     leg_item(lambda x, y_: svg.line("header", x, y_, x + 50, y_, "#444", 2), "实线 stub = UP 挂载 (虚线 = DOWN)")
     leg_item(s_dio, "3DIO link g (不是环上设备)")
     leg_item(s_dot, "虚线引线 = 指向 COC group g 所在 CS (推断)")
     leg_item(s_tag, "保留 CS 标注")
+    if real_mode:
+        leg_item(lambda x, y_: svg.text("header", x + 4, y_ + 6, "2 / 3*", fs=16, weight="bold", fill=LINK_COL, kind="hdr"),
+                 "灰色数字 (ring0 直道内侧 / 两端弧外) = 两个 CS 之间的链路 latency (周期, 两环相同); * = weighted_latency 0 (其余为 1)", w_sample=70)
     ly += 34
     for s in (
-        "端口 id 写在图元内; 每个端口是一个独立节点: 同一 CS 的 ring0 端口 (靠外圈) 与 ring1 端口 (靠内圈) 叠放在双环之间; 双环之间的小字: AIC core k† = 端口 2k + 2k+1 (推断), COC grp g = portIdGroup g (md 列出 g = 0, 1, 7; 其余 †).",
+        "端口 id 写在图元内; 每个端口是一个独立节点: 同一 CS 的 ring0 端口 (靠外圈) 与 ring1 端口 (靠内圈) 叠放在双环之间; 双环之间的小字: AIC core k† = 端口 2k + 2k+1 (推断), COC grp g = portIdGroup g "
+        + ("(manyring.csv 列出 g = 0..7)." if real_mode else "(md 列出 g = 0, 1, 7; 其余 †)."),
         "lane A = 上直道 CS0..10 自左向右 (CW = 编号 +1), 右弧 = 链路 CS10→CS11; lane B = 下直道 CS11..20 自右向左, 左弧 = wrap 链路 CS20→CS0; lane B 的 CS 错开半个 pitch (CS11 在 CS9 与 CS10 之间, …, CS20 在 CS0 与 CS1 之间); 两环同号 CS 上下对齐.",
         "3DIO 不是 top die 环上的设备 (源码 devTypeByPort 无 3DIO; noc_setup.md 7.2); link g → coalesce buf g [真实 cfg daw.cfg] = COC portIdGroup g [推断]. 菱形标注: link g, 对端 bottom idx 8·k+g (top die 的序号 k: die 1..6 → bottom 0, die 8..13 → bottom 7), buf g · COC 端口.",
-        "证据分级标签: [真实 cfg] bottom_daw.cfg; [源码] src/*.cpp; [md 未确认] noc_setup.md §3 (非真实配置); [推断] 推理; [md 冲突/错误] md 间/源码间矛盾; † = 推断项.",
+        ("证据分级标签: [真实 top ring_cfg] docs/top_ring_cfg/ring_cfg; [真实 cfg] bottom_daw.cfg; [源码] src/*.cpp; [md 未确认] noc_setup.md §3 (仅比对); [推断] 推理; [md 冲突/错误] md 间/源码间矛盾; † = 推断项."
+         if real_mode else
+         "证据分级标签: [真实 cfg] bottom_daw.cfg; [源码] src/*.cpp; [md 未确认] noc_setup.md §3 (非真实配置); [推断] 推理; [md 冲突/错误] md 间/源码间矛盾; † = 推断项."),
     ):
         for l2 in wrap_text(s, 15, W - 80):
             svg.text("header", 40, ly, l2, fs=15, fill="#222", kind="hdr")
@@ -647,6 +721,21 @@ def build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir):
             svg.text("labels", x + 12, ty, f"CS{k}", fs=17, fill=RING_COL[ring], weight="bold", kind="cslabel", key=f"{ring}:{k}",
                      extra=f'data-kind="cslabel" data-ref="{ring}:{k}" data-x="{f1(x + 12)}" data-y="{f1(ty)}"')
 
+    # link latency (identical on both rings): inside the twin gap next to the ring0 lane, midway between the two CS
+    for l in M["links"] or []:
+        a, b = l["src"], l["dst"]
+        la, lb = geo.lane_of(a), geo.lane_of(b)
+        if la == lb:
+            x, yy, anchor = (geo.cs_x(a) + geo.cs_x(b)) / 2, geo.lane_y(0, la), "middle"
+            ty = yy + 24 if la == "A" else yy - 10
+        elif la == "A":
+            x, ty, anchor = x_r + RO + 12, Yc + 6, "start"
+        else:
+            x, ty, anchor = x_l - RO - 12, Yc + 6, "end"
+        svg.text("labels", x, ty, f"{l['latency']}{'*' if l['weighted'] == 0 else ''}", fs=16, anchor=anchor, fill=LINK_COL, weight="bold",
+                 kind="linklabel", key=f"{a}-{b}",
+                 extra=f'data-kind="link" data-src="{a}" data-dst="{b}" data-latency="{l["latency"]}" data-weighted="{l["weighted"]}" data-tier="real_dir"')
+
     # devices
     glyph_bb = {}
     for d in sorted(devs, key=lambda d: d["port"]):
@@ -689,7 +778,7 @@ def build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir):
         ty = y_ - 56 if lane == "A" else y_ + 56
         bb = (x - 42, ty - 14, x + 42, ty + 14)
         svg.reg("tag", name, bb)
-        svg.add("tags", f'<g data-kind="reserved" data-ring="0,1" data-cs="{cs}" data-name="{name}" data-tier="md">'
+        svg.add("tags", f'<g data-kind="reserved" data-ring="0,1" data-cs="{cs}" data-name="{name}" data-tier="{"real_dir" if real_mode else "md"}">'
                         f'<rect x="{f1(x - 42)}" y="{f1(ty - 14)}" width="84" height="28" rx="5" fill="#e9ecef" stroke="#868e96" stroke-width="1.6"/>'
                         f'<text x="{f1(x)}" y="{f1(ty + 6)}" font-size="17" font-weight="bold" text-anchor="middle" fill="#343a40">{name}</text></g>')
         svg.line("tags", x, y_ - 9 if lane == "A" else y_ + 9, x, ty + (14 if lane == "A" else -14), "#868e96", 1.4, 'stroke-dasharray="3 3"')
@@ -779,6 +868,7 @@ def build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir):
     svg_text_probe = "\n".join(sum((v for v in svg.layers.values()), []))
     n = lambda kind: len(re.findall(rf'data-kind="{kind}"', svg_text_probe))
     expect = dict(lane=4, arc=4, cs=42, dev=36, stub=36, reserved=3, **{"dio-link": 8, "dio-cell": 96, "cslabel": 42, "devlabel": 36})
+    expect["link"] = len(M["links"] or [])
     for kind, want in expect.items():
         check(n(kind) == want, f"drawn {kind}: {n(kind)} != {want}")
     check(sum(1 for d in devs if d["type"] == "AIC") == 20 and sum(1 for d in devs if d["type"] == "COC") == 16, "AIC/COC counts")
@@ -843,7 +933,7 @@ def build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir):
     log.append(f"canvas {W}x{H_total}; drawn: 2 rings (4 lanes + 4 arcs), 42 CS, 20 AIC + 16 COC ports with 36 stubs (0 lane crossings), 3 reserved CS, 8 dio-link markers, 96 dio-cells")
     log.append(f"self-checks: {len(items)} registered objects/texts, no overlaps, nothing on a lane/arc, every label nearest to its own element, all inside the canvas")
     drawn = dict(rings=2, lanes=4, arcs=4, cs=42, aic_ports=20, coc_ports=16, stubs=36, reserved=3, dio_links=8, dio_cells=cells,
-                 cs_labels=42, dev_labels=36)
+                 cs_labels=42, dev_labels=36, link_latency_labels=len(M["links"] or []))
     order = ["bg", "hdrbg", "lanes", "stubs", "cs", "tags", "dio", "devs", "labels", "header", "panel"]
     return svg.render(order), drawn, dict(canvas=(W, H_total), log=log, geo=geo, header_end=hdr_end)
 
@@ -854,9 +944,15 @@ def build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir):
 def build_json(M, md, cob, links, bottom_nodes, drawn, diffs, real):
     tier_name = {k: v[0] for k, v in TIER.items()}
     rings = [dict(id=r["id"], type="H", cs_num=r["cs_num"], topology=r["topology"], bidirectional=r["topology"] == "FullRing",
-                  tier=tier_name[r["tier"]], source=("--top-cfg Network_parameter*.csv" if real else f"{md['file']} L{md['line']['cs_num']}")) for r in M["rings"].values()]
+                  tier=tier_name[r["tier"]], source=(f"{real['rel']}/Network_parameter{r['id']}.csv" if real else f"{md['file']} L{md['line']['cs_num']}"))
+             for r in M["rings"].values()]
+    if real:
+        for r in rings:
+            r["links"] = [dict(src=l["src"], dst=l["dst"], latency=l["latency"], weighted_latency=l["weighted"], line=l["line"])
+                          for l in real["rings"][r["id"]]["links"]]
+            r["ring_latency"] = sum(l["latency"] for l in r["links"])
     devs = [dict(type=d["type"], port=f"0x{d['port']:x}", ring=d["ring"], cs=d["cs"], side=d["side"], tier=tier_name[d["tier"]],
-                 source=(f"{md['file']} L{d['src_line']}" if not real else f"--top-cfg manyring.csv L{d['src_line']}"))
+                 source=(f"{md['file']} L{d['src_line']}" if not real else f"{real['rel']}/manyring.csv L{d['src_line']}"))
             for d in sorted(M["devices"], key=lambda d: d["port"])]
     dio = []
     for l in links:
@@ -870,15 +966,18 @@ def build_json(M, md, cob, links, bottom_nodes, drawn, diffs, real):
         "real": ["docs/bottom_daw.cfg COB_Port_List: 16 COC ports 0x40..0x4f for each of the 12 top dies (parsed + asserted)",
                  "docs/bottom_daw.cfg 3Dio_link_connect: 96 lines, bottom 0 idx i -> top 1+i//8 io i%8, bottom 7 idx i -> top 8+i//8 io i%8, coalesceBufId == tgtIo, coalesceBufIoPortId == 0 (parsed + asserted)",
                  "bottom 3DIO idx -> (H pair, CS) / (V pair, CS): docs/bottom_die_topology/bottom_die_topology_facts.json three_dio_nodes"]
-        + (["--top-cfg directory: manyring.csv + Network_parameter*.csv (drawn as the data tier)"] if real else []),
+        + ([f"{real['rel']}: manyring.csv + Network_parameter*.csv (drawn as the data tier)"] if real else []),
         "source": ["src/TMultiRing.cpp:712-720 devTypeByPort: AI_TOP_DIE port<0x40 -> AIC, 0x40..0x7f -> COC (no 3DIO type on the top die)",
                    "src/TNetwork.cpp:165-181: on AI_TOP_DIE the Dat sta_leaf_tag_cc_cs / _cw_cs CS get reserved COC slots"],
-        "md_unconfirmed": [f"docs/noc_setup.md section 3 (L{md['section'][0]}-{md['section'][1]}): ring_cnt/Hring_cnt, CS_NUM, Node_list, Topology, weighted_latency links, "
-                           "AIC/COC device tables, reserved-CS comment, Dat leaf-tag CS, portIdGroup 0/1/7, ai_core_port_list, port_cnt_per_aic -- md content, NOT a real ring config"],
-        "inferred": ["AIC core k = ports 2k (ring0) + 2k+1 (ring1) at the same CS (port_cnt_per_aic 2 + even/odd ring split + identical CS lists); drawn as two separate 1x1 ports",
-                     "COC portIdGroup g = (0x40+2g, 0x41+2g): md lists only groups 0, 1, 7; groups 2..6 completed by the pattern",
-                     "3DIO link g -> coalesce buf g [real] -> COC portIdGroup g (8 coalesce buffers <-> 8 portIdGroups)",
-                     "the figure is generic: all 12 top dies share parameter_AI_top (noc_setup.md 1/3)"],
+        ("md_crosschecked" if real else "md_unconfirmed"): [
+            f"docs/noc_setup.md section 3 (L{md['section'][0]}-{md['section'][1]}): ring_cnt/Hring_cnt, CS_NUM, Node_list, Topology, weighted_latency links, "
+            "AIC/COC device tables, reserved-CS comment, Dat leaf-tag CS, portIdGroup, ai_core_port_list, port_cnt_per_aic -- "
+            + ("cross-checked against the real ring_cfg (see md_crosscheck); ai_core_port_list / port_cnt_per_aic come from TopologyAndIDMap.cfg, which is not in ring_cfg"
+               if real else "md content, NOT a real ring config")],
+        "inferred": ["AIC core k = ports 2k (ring0) + 2k+1 (ring1) at the same CS (port_cnt_per_aic 2 + even/odd ring split + identical CS lists); drawn as two separate 1x1 ports"]
+                    + ([] if real else ["COC portIdGroup g = (0x40+2g, 0x41+2g): md lists only groups 0, 1, 7; groups 2..6 completed by the pattern"])
+                    + ["3DIO link g -> coalesce buf g [real] -> COC portIdGroup g (8 coalesce buffers <-> 8 portIdGroups)",
+                       "the figure is generic: all 12 top dies share parameter_AI_top (noc_setup.md 1/3)"],
         "md_conflicts": M["conflicts"],
     }
     md_tables = dict(file=md["file"], section_lines=list(md["section"]), line=md["line"], ring_cnt=md["ring_cnt"], hring_cnt=md["hring_cnt"], cs_num=md["cs_num"],
@@ -892,11 +991,11 @@ def build_json(M, md, cob, links, bottom_nodes, drawn, diffs, real):
     return {
         "tier_legend": tier_name,
         "top_dies": TOP_DIES,
-        "data_source": "real --top-cfg directory" if real else "docs/noc_setup.md section 3 (md, unconfirmed)",
+        "data_source": f"real {real['rel']}" if real else "docs/noc_setup.md section 3 (md, unconfirmed)",
         "rings": rings,
         "devices": devs,
-        "reserved": [dict(cs=cs, name=nm, tier=tier_name["md"]) for cs, nm in sorted(M["reserved"].items())],
-        "dat_leaf_tag_cs": dict(cc=md["leaf_cc"], cw=md["leaf_cw"], tier=tier_name["md"], not_drawn=True),
+        "reserved": [dict(cs=cs, name=nm, tier=tier_name["real_dir" if real else "md"]) for cs, nm in sorted(M["reserved"].items())],
+        "dat_leaf_tag_cs": dict(cc=M["leaf"]["cc"], cw=M["leaf"]["cw"], tier=tier_name["real_dir" if real else "md"], not_drawn=True),
         "aic_cores": [dict(core=c["core"], ports=[f"0x{p:x}" for p in c["ports"]], cs=c["cs"], tier=tier_name["inf"]) for c in M["aic_cores"]],
         "coc_groups": [dict(group=g["group"], ports=[f"0x{p:x}" for p in g["ports"]], cs=g["cs"],
                             tier=(tier_name["md"] if g["tier"] == "md" else tier_name["real_dir"] if g["tier"] == "real_dir" else tier_name["inf"] + " (pattern completion)"),
@@ -911,18 +1010,22 @@ def build_json(M, md, cob, links, bottom_nodes, drawn, diffs, real):
     }
 
 
-def collect_conflicts(md):
+def collect_conflicts(md, real=None):
     cs_set = [i for i in range(32) if (0x55555 >> i) & 1]
     check(cs_set == list(range(0, 19, 2)), f"0x55555 bits {cs_set}")
     c = []
     l1 = find_line(DOCS / "topology.md", r"24 AI processing cores")
     l2 = find_line(DOCS / "topology.md", r"3Dio_daw_entry \(8, 0x50")
     l3 = find_line(DOCS / "flowcontrol_setup.md", r"flowCtrl_Static_CS.*0x55555.*偶数 CS")
-    c.append(f"topology.md L{l1} (2.1) says '24 AI cores', but noc_setup.md 3.3/3.4 (L{md['line']['aic_count']}, L{md['line']['ai_core_port_list']}) lists {sum(len(r['ports']) for r in md['aic_rows'])} AIC ports "
-             f"= {md.get('aic_count_md')} AIC x port_cnt_per_aic {md['port_cnt_per_aic']}" if l1 else "topology.md: AIC count line not found")
+    n_aic = sum(len(r["ports"]) for r in md["aic_rows"])
+    src = f"the real top manyring.csv ({real['rel']})" if real else f"noc_setup.md 3.3 (L{md['line']['aic_count']})"
+    c.append(f"topology.md L{l1} (2.1) says '24 AI cores', but {src} attaches {n_aic} AIC ports; noc_setup.md 3.4 (L{md['line']['ai_core_port_list']}) "
+             f"gives {md.get('aic_count_md')} AIC x port_cnt_per_aic {md['port_cnt_per_aic']}" if l1 else "topology.md: AIC count line not found")
     c.append(f"topology.md L{l2} (2.3) gives the top 3Dio_daw_entry as 0x50..0x57, which lies in the COC port range 0x40..0x7f of devTypeByPort (TMultiRing.cpp:712-720), and noc_setup.md 7.2 says the top AIC/COC have no ConnectDev to 3DIO; "
-             f"no 3DIO device is drawn on the top-die rings (tests/soc_sim/gen_config.py hangs 0x50-0x57 DOWN on AIC CS only to satisfy its harness - test inference, not drawn)")
-    c.append(f"flowcontrol_setup.md L{l3} (6.1) says flowCtrl_Static_CS 0x55555 = CS {{0,2,...,20}}, but 0x55555 has bits {cs_set[0]},{cs_set[1]},...,{cs_set[-1]} only (CS20 is not set)")
+             + (f"the real top manyring.csv has no ConnectDev for 0x50..0x57 either; " if real else "")
+             + "no 3DIO device is drawn on the top-die rings (tests/soc_sim/gen_config.py hangs 0x50-0x57 DOWN on AIC CS only to satisfy its harness - test inference, not drawn)")
+    if l3:
+        c.append(f"flowcontrol_setup.md L{l3} (6.1) says flowCtrl_Static_CS 0x55555 = CS {{0,2,...,20}}, but 0x55555 has bits {cs_set[0]},{cs_set[1]},...,{cs_set[-1]} only (CS20 is not set)")
     return c
 
 
@@ -935,7 +1038,7 @@ def png(svg_path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Generate the top-die NoC topology figure (+ facts JSON).")
     ap.add_argument("--top-cfg", default=None,
-                    help="directory with a real top-die manyring.csv + Network_parameter<N>.csv (default: docs/top_die/ring_cfg, used only if it exists)")
+                    help="directory with a real top-die manyring.csv + Network_parameter<N>.csv (default: docs/top_ring_cfg/ring_cfg, used only if it exists)")
     ap.add_argument("--out", default=str(HERE), help="output directory (default: this script's directory)")
     args = ap.parse_args(argv)
     cfg = Path(args.top_cfg) if args.top_cfg else DEFAULT_TOP_CFG
@@ -952,7 +1055,7 @@ def main(argv=None):
     bottom_nodes = {n["idx"]: n for n in bottom["three_dio_nodes"]}
     check(sorted(bottom_nodes) == list(range(48)), "bottom facts: three_dio_nodes idx")
     M = build_model(md, real)
-    M["conflicts"] = collect_conflicts(md)
+    M["conflicts"] = collect_conflicts(md, real)
     diffs = crosscheck(M, md, real)
     svg_text, drawn, info = build_figure(M, md, cob, links, bottom_nodes, real, diffs, out_dir)
     svg_path = out_dir / "top_die_noc_topology.svg"
@@ -968,10 +1071,10 @@ def main(argv=None):
         print(f" - AIC row L{r['line']}: ports {[hex(x) for x in r['ports']]} ring {r['ring']} cs {r['cs']}")
     for r in md["coc_rows"]:
         print(f" - COC row L{r['line']}: ports {[hex(x) for x in r['ports']]} ring {r['ring']} cs {r['cs']}")
-    print(f" - portIdGroup in md: { {g: [hex(x) for x in v] for g, v in md['portIdGroup'].items()} } (L{md['line']['portIdGroup']}...); groups not in md completed by pattern (inferred)")
+    print(f" - portIdGroup in md: { {g: [hex(x) for x in v] for g, v in md['portIdGroup'].items()} } (L{md['line']['portIdGroup']}...)" + ("" if len(md["portIdGroup"]) == 8 else "; groups not in md completed by pattern (inferred)"))
     print(f" - ai_core_port_list {[hex(x) for x in md['ai_core_port_list']]}, port_cnt_per_aic {md['port_cnt_per_aic']}, md counts: {md.get('aic_count_md')} AIC / {md.get('coc_count_md')} COC; UP stated L{md['line']['up']}")
     print(f"== daw.cfg: COB_Port_List {len(cob)} top dies x 16 COC ports; 3Dio_link_connect {len(links)} lines (asserted)")
-    print(f"== data source: {'REAL --top-cfg ' + str(cfg) if real else 'noc_setup.md (md, unconfirmed)'}; md cross-check differences: {len(diffs)}")
+    print(f"== data source: {'REAL ' + real['rel'] if real else 'noc_setup.md (md, unconfirmed)'}; md cross-check differences: {len(diffs)}")
     for d in diffs:
         print("   diff:", d)
     for l in info["log"]:

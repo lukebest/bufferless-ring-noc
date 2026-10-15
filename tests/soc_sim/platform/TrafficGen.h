@@ -82,8 +82,9 @@ class TrafficGen {
     // keeps issuing. 0 = whole-core HOL (legacy). Ignored when dstwin is off.
     uint32_t dst_win_port = 0;
     // dstwin lookahead: a window-blocked head may be bypassed by the first later entry whose
-    // link has room, within L entries (collective plans) or a per-port queue of L generated
-    // targets (non-collective, dst_win_port 1). 0 or 1 = strictly in order (bit-identical).
+    // link has room, within L entries (collective plans) or the first L entries of the core's
+    // pre-generated target sequence (non-collective closed loop, dst_win_port 1). The sequence
+    // is generated once, independent of L. 0 or 1 = strictly in order; ignored in open loop.
     uint32_t dst_win_lookahead = 0;
     uint64_t look_bypassed = 0;
     uint64_t look_dist_sum = 0;
@@ -207,7 +208,8 @@ class TrafficGen {
         uint32_t link_inflight[kMaxLinks] = {};
         bool pending_valid[2] = {false, false};
         HaTarget pending_tgt[2] = {};
-        std::vector<HaTarget> lookq[2];  // per-port generated, not yet issued targets (port_hol)
+        std::vector<HaTarget> lookq[2];  // port_hol: held targets per port; lookq[0] = L >= 2 sequence
+        bool look_ready = false;
         struct PlannedTxn {
             TrafficOp op = TrafficOp::Read;
             HaTarget target{};
@@ -677,8 +679,17 @@ class TrafficGen {
             }
         }
         const bool port_hol = dst_win_port && dstwin_enabled() && !collective();
-        const size_t look_cap = std::max<uint32_t>(1, dst_win_lookahead);
+        const bool look_pre = port_hol && dst_win_lookahead > 1 && !open_loop;
+        const size_t look_cap = look_pre ? dst_win_lookahead : 1;
         const bool coll_look = dst_win_lookahead > 1 && dstwin_enabled() && collective();
+        if (look_pre && !core.look_ready) {
+            // The whole core quota up front, alternating the two port generators.
+            core.look_ready = true;
+            for (uint32_t k = 0; k < core.quota; ++k) {
+                const int g = (k & 1) && !core.targets[1].empty() ? 1 : 0;
+                if (!core.targets[g].empty()) core.lookq[0].push_back(next_target(core, g));
+            }
+        }
         unsigned win_blocked_mask = 0;  // ports found window-blocked in this call
         while (core.inflight < limit && dly_gate_ok(core) &&
                (open_loop || core.issued < core.quota)) {
@@ -697,15 +708,16 @@ class TrafficGen {
                     continue;
                 if (port_hol) {
                     if (win_blocked_mask & (1u << i)) continue;
-                    const auto& q = core.lookq[i];
+                    const auto& q = core.lookq[look_pre ? 0 : i];
+                    const size_t nwin = std::min(q.size(), look_cap);
                     bool room = false;
-                    for (const auto& e : q)
-                        if (link_ok(core, e.link, op)) {
+                    for (size_t e = 0; e < nwin; ++e)
+                        if (link_ok(core, q[e].link, op)) {
                             room = true;
                             break;
                         }
                     const bool can_grow =
-                        q.size() < look_cap &&
+                        !look_pre && q.size() < look_cap &&
                         (open_loop || core.issued_port[i] + q.size() < core.quota_port[i]);
                     if (!room && !can_grow) {
                         win_blocked_mask |= 1u << i;
@@ -731,6 +743,7 @@ class TrafficGen {
             uint64_t address = 0;
             uint32_t peer = core.group;
             int qi = -1;           // port_hol: index of the queued target being issued
+            const int lq = look_pre ? 0 : pick;  // port_hol: queue holding it
             bool gen_new = false;  // port_hol: target freshly generated this iteration
             if (collective()) {
                 auto& plan = core.plans[collective_phase];
@@ -750,8 +763,9 @@ class TrafficGen {
                 address = planned.address;
                 peer = planned.peer;
             } else if (port_hol) {
-                auto& q = core.lookq[pick];
-                for (size_t e = 0; e < q.size(); ++e)
+                auto& q = core.lookq[lq];
+                const size_t nwin = std::min(q.size(), look_cap);
+                for (size_t e = 0; e < nwin; ++e)
                     if (link_ok(core, q[e].link, op)) {
                         qi = static_cast<int>(e);
                         break;
@@ -775,7 +789,7 @@ class TrafficGen {
                 ++dstwin_blocked;
                 if (port_hol) {
                     // Per-port HOL: queue the target; try the other port this cycle.
-                    core.lookq[pick].push_back(tgt);
+                    core.lookq[lq].push_back(tgt);
                     continue;
                 }
                 if (!collective()) {
@@ -812,7 +826,7 @@ class TrafficGen {
                 if (dstwin) {
                     // Hold the head: today's re-roll would change the workload mix.
                     if (port_hol) {
-                        if (gen_new) core.lookq[pick].push_back(tgt);
+                        if (gen_new) core.lookq[lq].push_back(tgt);
                     } else if (!collective()) {
                         core.pending_valid[pick] = true;
                         core.pending_tgt[pick] = tgt;
@@ -822,7 +836,7 @@ class TrafficGen {
                 break;
             }
             if (port_hol) {
-                auto& q = core.lookq[pick];
+                auto& q = core.lookq[lq];
                 const uint32_t dist = qi >= 0 ? static_cast<uint32_t>(qi)
                                               : static_cast<uint32_t>(q.size());
                 if (dist) note_bypass(dist);
