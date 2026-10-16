@@ -1,5 +1,5 @@
 {
- "generated": "2026-10-16T01:59:42",
+ "generated": "2026-10-16T10:13:09",
  "ops": [
   "uniform_read",
   "uniform_write",
@@ -131,6 +131,16 @@
     "dir": "out/noc_dstwin3_v3/uniform_read_off_dw24",
     "origin": "noc_dstwin3_v3",
     "W": 24
+   },
+   "offp1": {
+    "makespan": 4284.0,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_robust_v3/uniform_read_offp1_s0",
+    "origin": "noc_robust_v3",
+    "seed": 0
    },
    "rec": {
     "makespan": 4034.6,

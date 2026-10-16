@@ -16,10 +16,9 @@ completeness.issues (status missing | not_finished = queued/running | incomplete
 Metrics as make_data_v3: four ops = makespan_ns of phase row 0; collectives = max(last_done_ns) - min(first_issue_ns).
 
 Paired comparisons (% = cfg / ref - 1, same seed):
-  hotspot_read  vs offp1 (hotspot_read_offp1_s<inject seed>, out/noc_robust_v3): dst_win_port 1 changes the seeded workload
-  uniform_read  vs offp1 (uniform_read_offp1_s<order seed>, out/noc_robust_v3). offp1 was never scheduled for order seed 0
-                (robust_v3.json: offp1 UR seeds 1..5), so UR seed 0 has no matched reference: its cell is kept (makespan) with
-                pct null and is excluded from the paired statistics (n_paired records this).
+  hotspot_read  vs offp1 (hotspot_read_offp1_s<inject seed>, out/noc_robust_v3): port-1 control as a precaution
+  uniform_read  vs offp1c (uniform_read_offp1c_s<order seed>, out/noc_la_abl_ref_v3: same-batch control, 6 seeds; uniform_read is
+                not reproducible run-to-run, so the same-batch control is used instead of the older offp1 of noc_robust_v3).
   collectives   vs off, same start_jitter_seed (exactly the reference of make_coll_v3: noc_coll_dw_v3 j0, noc_coll_dw_j_v3 j1/j2).
 Per scene: paired mean_pct = sum(cfg)/sum(ref) - 1 over the paired seeds (as make_robust_v3.paired), plus per-seed pct.
 Per config summary: overall_mean_pct = mean of the per-cell % over ALL paired cells (each (scene, seed) cell counts once),
@@ -53,7 +52,9 @@ def cell_dir(sc, cfg, s):
 
 def ref_dir(sc, s):
     """(name, dir) of the paired reference of (scene, seed)"""
-    if sc in (HR, UR):
+    if sc == UR:   # same-batch reference (same alw-screen batch style, 6 workers): out/noc_la_abl_ref_v3
+        return "offp1", OUT / "noc_la_abl_ref_v3" / f"{sc}_offp1c_s{s}"
+    if sc == HR:
         return "offp1", ROBUST / f"{sc}_offp1_s{s}"
     root = ROOT0 if s == 0 else ROOTJ                  # make_coll_v3.run_dir for cfg off
     return "off", root / f"{sc}_off_j{s}"
@@ -137,7 +138,7 @@ def main():
         b = min(allc, key=lambda x: x[1]) if allc else None
         summary[cfg] = {
             "n_cells": sum(cells[cfg][sc]["n"] for sc in SCENES), "n_paired": len(allc),
-            "n_expected": sum(len(SEEDS[sc]) for sc in SCENES), "n_expected_paired": sum(len(SEEDS[sc]) for sc in SCENES) - 1,
+            "n_expected": sum(len(SEEDS[sc]) for sc in SCENES), "n_expected_paired": sum(len(SEEDS[sc]) for sc in SCENES),
             "overall_mean_pct": mean([x[1] for x in allc]) if allc else None,
             "worst_case_pct": w[1] if w else None, "worst_cell": w[0] if w else None,
             "best_case_pct": b[1] if b else None, "best_cell": b[0] if b else None,
@@ -168,13 +169,13 @@ def main():
         "scenes": SCENES, "expected_seeds": {sc: SEEDS[sc] for sc in SCENES}, "cells": cells, "summary": summary,
         "consistency_w16L16_vs_la16": consistency,
         "references": {"hotspot_read": "offp1 (noc_robust_v3, same inject seed)",
-                       "uniform_read": "offp1 (noc_robust_v3, same order seed; no offp1 run for seed 0 -> seed 0 unpaired)",
+                       "uniform_read": "offp1 (noc_la_abl_ref_v3, rerun in the same batch style, same order seed; uniform_read is not reproducible run-to-run, see limits)",
                        "collectives": "off (noc_coll_dw_v3 j0, noc_coll_dw_j_v3 j1/j2; as make_coll_v3)"},
         "ref_missing": ref_missing,
         "completeness": {"expected": n_exp, "ok": n_ok, "complete": not issues, "issues": issues,
                          "config_signature_issues": sig_issues, "unexpected_dirs": unexpected, "builds": builds},
         "notes": ["makespan null / missing_seeds list = not finished yet; statistics use finished cells only (n per cell recorded)",
-                  "UR seed 0 has no offp1 reference (never scheduled): kept as makespan, excluded from paired stats",
+                  "UR reference = offp1c of out/noc_la_abl_ref_v3 (6 seeds, same batch style as the ablation); HR reference = offp1 of noc_robust_v3 (hotspot_read is bit-reproducible)",
                   "overall_mean_pct = mean of per-cell pct over all paired cells; mean_of_scene_means_pct = mean of per-scene paired means"],
     }
     dump(JSON_DIR / "la_abl_v3.json", out)

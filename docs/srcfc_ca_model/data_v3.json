@@ -1,5 +1,5 @@
 {
- "generated": "2026-10-16T01:59:41",
+ "generated": "2026-10-16T10:13:09",
  "scenes": [
   "uniform_read",
   "uniform_write",
@@ -244,6 +244,7 @@
   },
   "hotspot_read": {
    "tagwin_ua": 26844.6,
+   "srcfc_ua": 29509.2,
    "etag_fc_ua": 23510.0
   },
   "hotspot_write": {
@@ -558,19 +559,11 @@
   },
   "uarch": {
    "expected": 30,
-   "ok": 29,
-   "issues": [
-    {
-     "dir": "out/noc_uarch_top3_v3/hotspot_read_srcfc_ua",
-     "status": "not_finished",
-     "detail": "",
-     "scene": "hotspot_read",
-     "scheme": "srcfc_ua"
-    }
-   ],
+   "ok": 30,
+   "issues": [],
    "unexpected_dirs": []
   },
-  "complete": false
+  "complete": true
  },
  "sources": {
   "four_ops": "out/noc_pareto4_v3/<scene>_<scheme> (order_seed 0, inject_seed 1)",

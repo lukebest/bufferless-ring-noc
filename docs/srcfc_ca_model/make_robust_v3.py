@@ -13,11 +13,12 @@ here hotspot seeds are the raw inject seeds 1,2,3 (hotspot seed 1 == the old "se
 Configs (run.json: dst_win_read, dst_win_port, dst_win_lookahead, cc_scheme):
   off, srcfc (port 0) | offp1, srcfcp1 (port 1, window 0) | rec (W12 port1) | la16 (W16 port1 lookahead16) |
   la16_64 (W16 port1 lookahead64) | etag_fc, itag_age, itag_deficit (port 0)
-REFERENCE RULE: dst_win_port 1 changes the order-seeded workload of uniform_read / hotspot_read (offp1 UR s1 = 3489.2 vs off
-s1 = 3942.6). A port-1 config (offp1, srcfcp1, rec, la16, la16_64) is therefore paired against offp1 (vs_off) and
-srcfcp1 (vs_srcfc) on uniform_read/hotspot_read AND (since the offp1 write controls exist) uniform_write/hotspot_write, over the
-common seeds. There is no srcfcp1 write run: a port-1 config's vs_srcfc on the write scenes falls back to srcfc and is flagged
-'confounded'. vs_off_unmatched / vs_srcfc_unmatched give the comparison against the port-0 reference for transparency.
+REFERENCE RULE: port-1 configs (offp1, srcfcp1, rec, la16, la16_64) are paired against the port-1 control offp1 (vs_off) and
+srcfcp1 (vs_srcfc) as a PRECAUTION (the control differs from off only by dst_win_port 1 / window 0). That port 1 changes the seeded
+workload is NOT established: uniform_read is not reproducible run-to-run (off s1 = 17450/19717/20300 ticks in different batches) and
+in out/noc_ctl_e6bf_v3 off and offp1 are bit-identical on seeds 1 and 4. The pairing is done on uniform_read/hotspot_read AND (since the
+offp1 write controls exist) uniform_write/hotspot_write, over the common seeds. There is no srcfcp1 write run: a port-1 config's vs_srcfc
+on the write scenes falls back to srcfc and is flagged 'confounded'. vs_off_unmatched / vs_srcfc_unmatched give the comparison against the port-0 reference for transparency.
 LA16 WRITE SCENES: the la16 write runs of noc_robust_v3 were produced by the pre-fix binary (8db82e46: a read-only window
 perturbed write traffic) and are INVALID. la16 write numbers are taken from out/la_wfix (<scene>_la16_s<seed>, new binary
 e6bfb0cd, TrafficGen op_windowed fix; uniform_write seeds 0..3, hotspot_write seeds 1..3). Their source dir is recorded per
@@ -46,7 +47,7 @@ SIG = {"off": (0, 0, 0, 0, "none"), "srcfc": (0, 0, 0, 0, "srcfc"), "offp1": (0,
        "srcfcp1": (0, 0, 1, 0, "srcfc"), "rec": (12, 0, 1, 0, "none"), "la16": (16, 0, 1, 16, "none"),
        "la16_64": (16, 0, 1, 64, "none"), "etag_fc": (0, 0, 0, 0, "none"), "itag_age": (0, 0, 0, 0, "none"),
        "itag_deficit": (0, 0, 0, 0, "none")}
-DESC = {"off": "baseline", "srcfc": "srcfc (port 0)", "offp1": "off with dst_win_port 1 (window 0): port-1 workload reference",
+DESC = {"off": "baseline", "srcfc": "srcfc (port 0)", "offp1": "off with dst_win_port 1 (window 0): port-1 control (precaution)",
         "srcfcp1": "srcfc with dst_win_port 1 (window 0)", "rec": "dstwin W12 port1 (old recommended)",
         "la16": "W16 port1 lookahead 16", "la16_64": "W16 port1 lookahead 64",
         "etag_fc": "etag_fc", "itag_age": "itag_age", "itag_deficit": "itag_deficit"}
@@ -184,9 +185,9 @@ def main():
         """reference config for the paired comparison of cfg against 'off' or 'srcfc'; -> (name, reason, confounded)"""
         pair = {"off": "offp1", "srcfc": "srcfcp1"}[base]
         if cfg not in PORT1:
-            return base, "same workload (dst_win_port 0)", False
+            return base, "same config family (dst_win_port 0)", False
         if sc in ("uniform_read", "hotspot_read") or base == "off":   # offp1 exists for all four ops
-            return pair, "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme", False
+            return pair, "precaution: compare port-1 configs with the port-1 control of the base scheme (a port-1 workload effect is not established; UR is not reproducible run-to-run)", False
         return base, ("no srcfcp1 write run exists: confounded if port 1 changes the write workload "
                       "(see checks.write_identity)"), True
 
@@ -219,11 +220,11 @@ def main():
                 p["confounded"] = conf
                 blk["vs_" + base] = p
                 if rn != base:      # transparency: against the port-0 reference of the same scheme
-                    blk["vs_" + base + "_unmatched"] = paired(smp, samples[(sc, base)], base, "port-0 reference: different workload")
-            if cfg == "offp1":      # the matched reference of offp1 is itself; the workload effect is vs_off_unmatched
-                blk["vs_off_unmatched"] = paired(smp, samples[(sc, "off")], "off", "port-0 reference: shows the workload change of port 1")
+                    blk["vs_" + base + "_unmatched"] = paired(smp, samples[(sc, base)], base, "port-0 reference (transparency; difference includes run-to-run variation)")
+            if cfg == "offp1":      # the matched reference of offp1 is itself; vs_off_unmatched is the port-0 comparison
+                blk["vs_off_unmatched"] = paired(smp, samples[(sc, "off")], "off", "port-0 reference (transparency; difference includes run-to-run variation)")
             if cfg == "srcfcp1":
-                blk["vs_srcfc_unmatched"] = paired(smp, samples[(sc, "srcfc")], "srcfc", "port-0 reference: shows the workload change of port 1")
+                blk["vs_srcfc_unmatched"] = paired(smp, samples[(sc, "srcfc")], "srcfc", "port-0 reference (transparency; difference includes run-to-run variation)")
             if cfg == "la16" and sc in LA_WRITE_FIX:
                 blk["source_root"] = rel(LAWFIX)
                 blk["source_note"] = ("post-fix binary (TrafficGen op_windowed fix, e6bfb0cd); the pre-fix noc_robust_v3 la16 write runs are "
@@ -242,7 +243,7 @@ def main():
                 "off": o0, "diff_vs_off_pct": None if o0 is None else (v / o0 - 1) * 100,
                 "source": sources[(sc, "la16")].get(s_),
                 "pre_fix": (superseded[sc].get(str(s_)) or {}).get("makespan")}
-    # off / srcfc vs port-1 twins (does port 1 change the workload?)
+    # off / srcfc vs port-1 twins (informational: not a demonstrated workload effect)
     port_effect = {}
     for sc in OPS:
         for a, b in (("off", "offp1"), ("srcfc", "srcfcp1")):
@@ -271,8 +272,8 @@ def main():
                                       "n_pairs": sum(1 for v in identity.values() if v["offp1"] is not None)},
                    "port1_vs_port0_twins": port_effect, "builds": builds},
         "notes": ["seed id = order_seed (uniform) / inject_seed (hotspot); hotspot seed 1 == old 'seed 0' == noc_pareto4_v3",
-                  "dst_win_port 1 changes the order/inject-seeded workload: port-1 configs are paired with offp1/srcfcp1 on read scenes",
-                  "write scenes: la16 comes from out/la_wfix (post-fix binary; noc_robust_v3 la16 write runs are pre-fix and invalid) and is paired with offp1 (same dst_win_port 1, window 0) -> identical (delta 0, max abs diff 0.0 ns, all 7 seeds); on writes offp1 == off too (port 1 does not change the write workload; it only changes the read workload)",
+                  "port-1 configs are paired with the port-1 controls offp1/srcfcp1 as a precaution (a port-1 workload effect is not established; uniform_read is not reproducible run-to-run, see the deck limits slide)",
+                  "write scenes: la16 comes from out/la_wfix (post-fix binary; noc_robust_v3 la16 write runs are pre-fix and invalid) and is paired with offp1 (same dst_win_port 1, window 0) -> identical (delta 0, max abs diff 0.0 ns, all 7 seeds); on writes offp1 == off too (all pairs identical)",
                   "offp1/srcfcp1 seed 0 (uniform_read) was not scheduled: port-1 vs port-1 pairs use seeds 1..5 only",
                   "rec/la16_64 are not scheduled for write scenes (window is read-only); srcfcp1 has no write runs"],
     }
@@ -308,7 +309,7 @@ def main():
             sd = "-" if b["std"] is None else f"{b['std']:.0f}"
             print(f"  {cfg:13}{b['n']:>3}{m:>9}{lo:>9}{hi:>9}{sd:>7}  {f(b['vs_off']):>11} {b['vs_off']['ref'] or '-':8}{f(b['vs_srcfc']):>11} {b['vs_srcfc']['ref'] or '-':8}"
                   f" {sorted(map(int, b['seeds']))} miss {b['missing_seeds']}")
-    print("\n[write identity] la16 (out/la_wfix) vs offp1 (write window 0 => must be identical); off shown for the port-1 workload effect:")
+    print("\n[write identity] la16 (out/la_wfix) vs offp1 (write window 0 => must be identical); off shown for comparison:")
     for k, v in identity.items():
         d1 = "n/a" if v["diff_vs_offp1_pct"] is None else f"{v['diff_vs_offp1_pct']:+.3f}%"
         d0 = "n/a" if v["diff_vs_off_pct"] is None else f"{v['diff_vs_off_pct']:+.2f}%"
