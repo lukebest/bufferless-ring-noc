@@ -1,0 +1,162 @@
+[
+ {
+  "name": "\u65e0\u4ef2\u88c1 (none)",
+  "scheme": "none",
+  "area": 1.0,
+  "perf": 1.0,
+  "p99": 1863.9828325389694,
+  "kind": "main"
+ },
+ {
+  "name": "DBID",
+  "scheme": "dbid",
+  "area": 2.536,
+  "perf": 1.0892513966600843,
+  "p99": 1783.9282496782207,
+  "kind": "main"
+ },
+ {
+  "name": "I-tag age",
+  "scheme": "itag_age",
+  "area": 1.1008,
+  "perf": 1.0052706375804041,
+  "p99": 1924.3820826436734,
+  "kind": "main"
+ },
+ {
+  "name": "CA-Credit",
+  "scheme": "ca_credit",
+  "area": 1.36846,
+  "perf": 1.0815862695725142,
+  "p99": 1194.6040515585066,
+  "kind": "main"
+ },
+ {
+  "name": "CA-GiSLIP",
+  "scheme": "ca_gislip",
+  "area": 1.74484,
+  "perf": 1.187229411376797,
+  "p99": 1633.3987755597232,
+  "kind": "main"
+ },
+ {
+  "name": "CA-Rate",
+  "scheme": "ca_rate",
+  "area": 1.54528,
+  "perf": 1.1890328526544744,
+  "p99": 1224.2944090373026,
+  "kind": "main"
+ },
+ {
+  "name": "credit_l24",
+  "scheme": "ca_credit",
+  "area": 1.36558,
+  "perf": 1.0440304594477583,
+  "p99": 1217.0653556814439,
+  "kind": "variant"
+ },
+ {
+  "name": "credit_l32",
+  "scheme": "ca_credit",
+  "area": 1.36846,
+  "perf": 1.063444526956383,
+  "p99": 1194.6040515585066,
+  "kind": "variant"
+ },
+ {
+  "name": "credit_l48",
+  "scheme": "ca_credit",
+  "area": 1.36846,
+  "perf": 1.0322423793550246,
+  "p99": 1411.4442248987384,
+  "kind": "variant"
+ },
+ {
+  "name": "credit_l64",
+  "scheme": "ca_credit",
+  "area": 1.37134,
+  "perf": 1.0164975926907065,
+  "p99": 1597.7664284869686,
+  "kind": "variant"
+ },
+ {
+  "name": "credit_l96",
+  "scheme": "ca_credit",
+  "area": 1.37134,
+  "perf": 0.9773740406329523,
+  "p99": 1673.608317378949,
+  "kind": "variant"
+ },
+ {
+  "name": "gislip_i0_core",
+  "scheme": "ca_gislip",
+  "area": 1.6248399999999998,
+  "perf": 1.0363293920822398,
+  "p99": 1859.39463266946,
+  "kind": "variant"
+ },
+ {
+  "name": "gislip_i0_group",
+  "scheme": "ca_gislip",
+  "area": 1.6258,
+  "perf": 1.0363293920822398,
+  "p99": 1859.39463266946,
+  "kind": "variant"
+ },
+ {
+  "name": "gislip_i1_core",
+  "scheme": "ca_gislip",
+  "area": 1.74484,
+  "perf": 1.1848743757484028,
+  "p99": 1633.3987755597232,
+  "kind": "variant"
+ },
+ {
+  "name": "gislip_i1_group",
+  "scheme": "ca_gislip",
+  "area": 1.70356,
+  "perf": 1.1824779199526727,
+  "p99": 1745.296880189728,
+  "kind": "variant"
+ },
+ {
+  "name": "gislip_i2_core",
+  "scheme": "ca_gislip",
+  "area": 1.86484,
+  "perf": 1.1859311047755476,
+  "p99": 1615.9865222210249,
+  "kind": "variant"
+ },
+ {
+  "name": "gislip_i2_group",
+  "scheme": "ca_gislip",
+  "area": 1.78132,
+  "perf": 1.1849994342551269,
+  "p99": 1663.163611915557,
+  "kind": "variant"
+ },
+ {
+  "name": "rate_p102",
+  "scheme": "ca_rate",
+  "area": 1.54528,
+  "perf": 1.1896209422111785,
+  "p99": 1195.9108829674558,
+  "kind": "variant"
+ },
+ {
+  "name": "rate_p26",
+  "scheme": "ca_rate",
+  "area": 1.54528,
+  "perf": 1.1896634069240977,
+  "p99": 1226.2988216580825,
+  "kind": "variant"
+ },
+ {
+  "name": "rate_p51",
+  "scheme": "ca_rate",
+  "area": 1.54528,
+  "perf": 1.1890328526544744,
+  "p99": 1224.2944090373026,
+  "kind": "variant"
+ }
+]

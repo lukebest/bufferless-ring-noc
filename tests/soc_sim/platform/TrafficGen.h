@@ -1,4 +1,5 @@
 #pragma once
+#include "CentralArb.h"
 #include "CongestionCtrl.h"
 #include "Endpoint.h"
 #include <algorithm>
@@ -37,6 +38,9 @@ struct Transaction {
     uint64_t rsp_at = 0;
     uint64_t dat_at = 0;
     uint64_t done_at = 0;
+    uint64_t sent = 0;  // central arbitration: cycle the REQ entered the NoC
+    uint32_t ca_ha = 0;
+    uint32_t ca_link = 0;  // global 3DIO link (die_local * 8 + link)
 };
 
 struct GroupSnap {
@@ -157,6 +161,13 @@ class TrafficGen {
     };
     std::vector<DlySample> dly_samples;
     CongestionCtrl* congestion = nullptr;
+    // Central arbitration (open loop, uniform only). nullptr = original path, bit-identical.
+    CentralArbiter* arb = nullptr;
+    uint64_t ca_dropped_q = 0;     // arrivals dropped because the source queue was full
+    uint64_t ca_sent = 0;
+    uint64_t ca_send_blocked = 0;  // granted txn held at the core (no REQ credit)
+    // (done cycle, latency in ticks) for every completed txn; used for steady-window p50/p99.
+    std::vector<std::pair<uint64_t, uint32_t>> lat_log;
     uint64_t expected_uniform = 0;
     std::vector<Transaction> txns;
     std::unordered_map<uint32_t, size_t> by_id;
@@ -418,7 +429,12 @@ class TrafficGen {
     void tick(uint64_t cycle) {
         if (dbid_mode) harvest_dbid();
         for (auto& core : cores) flush_write_data(core);
-        for (auto& core : cores) issue(core, cycle);
+        if (arb) {
+            arb->tick(cycle);
+            for (auto& core : cores) issue_central(core, cycle);
+        } else {
+            for (auto& core : cores) issue(core, cycle);
+        }
         for (auto& core : cores) complete(core, cycle);
         if (collective()) advance_collective_phase(cycle);
         if (dlywin_enabled()) {
@@ -564,6 +580,7 @@ class TrafficGen {
     void mark_done(Transaction& t, uint64_t cycle) {
         if (t.done_at) return;
         t.done_at = cycle;
+        if (arb) arb->on_done(t.ca_link, t.ca_ha, cycle);
         ++completed_txns;
         bytes_done += t.bytes;
         auto& g = groups[t.group];
@@ -572,6 +589,7 @@ class TrafficGen {
         if (g.inflight) --g.inflight;
         g.last_done = cycle;
         if (t.accepted) {
+            lat_log.emplace_back(cycle, static_cast<uint32_t>(cycle - t.accepted));
             g.latencies.push_back(cycle - t.accepted);
             lat_sum += cycle - t.accepted;
             ++lat_n;
@@ -882,6 +900,103 @@ class TrafficGen {
                 if (dbid_mode) ++core.awaiting_grant;
             }
         }
+    }
+
+    // Central arbitration path (open loop, uniform). A new arrival waits in the core's source
+    // queue until the arbiter grants it; the granted txn then goes out exactly like issue().
+    // t.accepted is the generation time, so latency includes queueing and the grant RTT.
+    void issue_central(Core& core, uint64_t cycle) {
+        if (bernoulli(core, inject_prob)) {
+            ++offered;
+            if (core.inflight + arb->backlog(core.rank) >= outstanding_limit()) {
+                ++blocked;
+            } else if (arb->backlog(core.rank) >= arb->p.qdepth) {
+                ++ca_dropped_q;
+                ++blocked;
+            } else {
+                int pick = -1;
+                for (int k = 0; k < 2; ++k) {
+                    const int i = static_cast<int>((core.port_rr + static_cast<uint32_t>(k)) & 1);
+                    if (core.ports[i] && !core.targets[i].empty()) {
+                        pick = i;
+                        break;
+                    }
+                }
+                if (pick >= 0) {
+                    core.port_rr = static_cast<uint32_t>(pick + 1) & 1u;
+                    const HaTarget tgt = next_target(core, pick);
+                    CaEntry e;
+                    e.core = core.rank;
+                    e.ha = tgt.raw - 0x200;
+                    e.tgt_link = tgt.link < kMaxLinks ? tgt.link : 0;
+                    e.link = (core.rank / arb->p.cores_per_die) * CaParams::kLinksPerDie + e.tgt_link;
+                    e.port = static_cast<uint32_t>(pick);
+                    e.tgt_enc = tgt.encoded;
+                    e.tgt_die = tgt.die;
+                    e.tgt_raw = tgt.raw;
+                    arb->note_arrival(core.rank, e.tgt_link);
+                    arb->enqueue(e, cycle);
+                    ++accepted;
+                }
+            }
+        }
+        // At most one REQ per core per AIC clock, like the original open-loop path. If the head
+        // granted txn has no REQ credit on its port, the next one (other port) may go first.
+        CaEntry e;
+        size_t idx = 0;
+        for (; idx < 2; ++idx) {
+            if (!arb->granted_at(core.rank, idx, cycle, e)) return;
+            Endpoint* port = core.ports[e.port];
+            if (port->chi_exist_credit(chi_interface::Req_CHANNEL) && admit(port)) break;
+            ++ca_send_blocked;
+        }
+        if (idx == 2) {
+            ++blocked;
+            return;
+        }
+        Endpoint* port = core.ports[e.port];
+        Transaction t;
+        t.id = next_id++;
+        t.link = e.tgt_link;
+        t.ca_link = e.link;
+        t.ca_ha = e.ha;
+        t.src_die = port->die_id;
+        t.src_port = port->encoded_port;
+        t.dst_die = e.tgt_die;
+        t.dst_port = e.tgt_enc;
+        t.group = core.group;
+        t.peer = core.group;
+        t.op = op;
+        t.bytes = bytes_per_txn;
+        t.beats_total = beats_per_txn;
+        t.offer = e.gen;
+        chi_interface::CHIReqInfo req{};
+        req.flit_srcid = port->encoded_port;
+        req.flit_tgtid = e.tgt_enc;
+        req.flit_txnid = t.id;
+        req.flit_addr = 0x100000ull + uint64_t(t.id) * 64;
+        req.flit_opcode = (op == TrafficOp::Write) ? kWriteOp : kReadOp;
+        req.flit_paid = beats_per_txn;
+        if (!port->try_send_req(req)) {
+            ++ca_send_blocked;
+            ++blocked;
+            return;
+        }
+        arb->erase_granted(core.rank, idx);
+        t.accepted = e.gen;
+        t.sent = cycle;
+        ++ca_sent;
+        ++core.issued;
+        ++core.issued_port[e.port];
+        ++core.inflight;
+        auto& g = groups[core.group];
+        ++g.inflight;
+        if (!g.first_issue) g.first_issue = cycle;
+        by_id[t.id] = txns.size();
+        txns.push_back(t);
+        record_event("accepted", cycle, t, 0, 0);
+        if (op == TrafficOp::Write)
+            core.write_q.push_back({port, e.tgt_enc, e.tgt_die, t.id, beats_per_txn, true});
     }
 
     void release_link(Core& core, Transaction& t) {

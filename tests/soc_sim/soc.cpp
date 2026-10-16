@@ -643,6 +643,30 @@ void Soc::program_traffic() {
         traffic.alw_marks = &mux.alw_mark_tab;
     }
     traffic.congestion = &congestion;
+    if (cc_scheme.rfind("ca_", 0) == 0) {
+        if (traffic_pattern != "uniform" || !open_loop)
+            abort_note = "ca_* schemes need uniform open-loop traffic";
+        const uint32_t tops = static_cast<uint32_t>(traffic.cores.size()) / 10;
+        if (traffic.cores.size() != size_t(tops) * 10 || tops == 0 || tops > 12)
+            abort_note = "ca_* expects 10 cores per top die";
+        ca.mode = cc_scheme.substr(3);
+        ca.n_cores = static_cast<uint32_t>(traffic.cores.size());
+        ca.cores_per_die = 10;
+        ca.n_dies = tops;
+        ca.one_way = std::max<uint64_t>(1, static_cast<uint64_t>(std::llround(ca_rtt_ns / 2 / kSimStepNs)));
+        ca.period = std::max<uint64_t>(1, static_cast<uint64_t>(std::llround(ca_period_ns / kSimStepNs)));
+        ca.rate_period =
+            std::max<uint64_t>(1, static_cast<uint64_t>(std::llround(ca_rate_period_ns / kSimStepNs)));
+        // 3DIO link: bytes_per_txn / 80 B/ns; HA: bytes_per_txn / kHaBandwidthBPerNs.
+        ca.link_service = bytes_per_txn / 80.0 / kSimStepNs;
+        ca.ha_service = bytes_per_txn / kHaBandwidthBPerNs / kSimStepNs;
+        if (ca.mode != "credit" && ca.mode != "gislip" && ca.mode != "rate")
+            abort_note = "unknown central scheme " + cc_scheme;
+        if (abort_note.empty()) {
+            central.init(ca);
+            traffic.arb = &central;
+        }
+    }
     if (traffic_pattern != "uniform")
         traffic.build_collective(traffic_pattern, collective_root);
     bind_control();
@@ -1203,6 +1227,25 @@ void Soc::dump_artifacts() {
     summary << "  \"offered_rate\": " << steady_offered_rate << ",\n";
     summary << "  \"goodput\": " << steady_goodput << ",\n";
     summary << "  \"avg_latency\": " << steady_avg_latency << ",\n";
+    {
+        std::vector<uint32_t> lats;
+        const uint64_t lo = ticks / 5, hi = ticks * 9 / 10;
+        for (const auto& rec : traffic.lat_log)
+            if (rec.first >= lo && rec.first <= hi) lats.push_back(rec.second);
+        std::sort(lats.begin(), lats.end());
+        auto pct = [&](double q) {
+            return lats.empty() ? 0.0 : lats[std::min(lats.size() - 1, size_t(q * lats.size()))] * 0.2;
+        };
+        summary << "  \"lat_p50\": " << pct(0.50) << ",\n";
+        summary << "  \"lat_p99\": " << pct(0.99) << ",\n";
+        summary << "  \"lat_n\": " << lats.size() << ",\n";
+    }
+    if (traffic.arb) {
+        summary << "  \"central\": " << central.json() << ",\n";
+        summary << "  \"central_traffic\": {\"sent\": " << traffic.ca_sent
+                << ", \"q_dropped\": " << traffic.ca_dropped_q
+                << ", \"send_blocked\": " << traffic.ca_send_blocked << "},\n";
+    }
     summary << "  \"target\": \"ha\",\n";
     summary << "  \"return_path\": \"HA chi_send DAT/RSP through bottom NoC to 3DIO\",\n";
     summary << "  \"ha_trackers\": " << kHaTrackers << ",\n";

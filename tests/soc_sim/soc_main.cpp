@@ -76,6 +76,10 @@ int main(int argc, char** argv) {
     uint32_t dbid_read_depth = 2;
     uint32_t dbid_min_depth = 1;
     uint32_t dbid_max_depth = 32;
+    double ca_rtt = 50.0, ca_period = 12.8, ca_rate_period = 51.2, ca_headroom = 1.0;
+    uint32_t ca_iters = 1, ca_look = 4, ca_link_credit = 96, ca_ha_credit = 64;
+    uint32_t ca_core_grants = 2, ca_qdepth = 64, ca_burst = 4;
+    bool ca_group = false;
     bool strict_validate = false;
     uint32_t die_threads = 1;
     for (int i = 1; i < argc; ++i) {
@@ -184,6 +188,21 @@ int main(int argc, char** argv) {
         else if (take("--dbid-max-depth"))
             dbid_max_depth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--dbid-policy")) dbid_policy = argv[i];
+        else if (take("--ca-rtt")) ca_rtt = std::strtod(argv[i], nullptr);
+        else if (take("--ca-period")) ca_period = std::strtod(argv[i], nullptr);
+        else if (take("--ca-rate-period")) ca_rate_period = std::strtod(argv[i], nullptr);
+        else if (take("--ca-headroom")) ca_headroom = std::strtod(argv[i], nullptr);
+        else if (take("--ca-iters")) ca_iters = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--ca-grain")) ca_group = std::strcmp(argv[i], "group") == 0;
+        else if (take("--ca-look")) ca_look = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--ca-link-credit"))
+            ca_link_credit = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--ca-ha-credit"))
+            ca_ha_credit = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--ca-core-grants"))
+            ca_core_grants = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--ca-qdepth")) ca_qdepth = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--ca-burst")) ca_burst = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (!std::strcmp(argv[i], "--strict-validate")) strict_validate = true;
         else if (take("--die-threads"))
             die_threads = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
@@ -304,6 +323,18 @@ int main(int argc, char** argv) {
     soc.dbid_min_depth = dbid_min_depth;
     soc.dbid_max_depth = dbid_max_depth;
     soc.dbid_policy = dbid_policy;
+    soc.ca_rtt_ns = ca_rtt;
+    soc.ca_period_ns = ca_period;
+    soc.ca_rate_period_ns = ca_rate_period;
+    soc.ca.iters = ca_iters;
+    soc.ca.group_grain = ca_group;
+    soc.ca.look = ca_look;
+    soc.ca.link_credit = ca_link_credit;
+    soc.ca.ha_credit = ca_ha_credit;
+    soc.ca.core_grants = ca_core_grants;
+    soc.ca.qdepth = ca_qdepth;
+    soc.ca.headroom = ca_headroom;
+    soc.ca.burst = ca_burst;
     soc.strict_validate = strict_validate;
     soc.die_threads = die_threads ? die_threads : 1;
     soc.configure(config, output, mode);

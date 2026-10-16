@@ -3285,6 +3285,73 @@ def pareto4_components(meta, summary):
     return rows
 
 
+def central_area_components(meta, summary):
+    """Weighted state bits for the 6 top + 1 bottom stack, same 1 + bits / 1e5 proxy.
+
+    Returns [(term, bits)]. Central schemes share one request-queue term; the baselines use
+    the pareto4_components formulas, rescaled to 6 top dies (i-tag counters live in every
+    top CS, so they scale with the number of top dies).
+    """
+    scheme = meta.get("scheme") or summary.get("cc_scheme") or "none"
+    aic, ha, links, tops = 60, 96, 48, 6
+    rows = []
+
+    def add(name, value):
+        rows.append((name, float(value)))
+
+    c = summary.get("central") or {}
+    credit_l = int(c.get("link_credit") or meta.get("ca_link_credit") or 64)
+    credit_h = int(c.get("ha_credit") or meta.get("ca_ha_credit") or 16)
+    look = int(c.get("look") or meta.get("ca_look") or 4)
+    iters = int(c.get("iters") if c.get("iters") is not None else meta.get("ca_iters", 1))
+    group = bool(c.get("group_grain") or meta.get("ca_grain") == "group")
+    qdepth = int(c.get("qdepth") or meta.get("ca_qdepth") or 64)
+    wl, wh = credit_l.bit_length(), credit_h.bit_length()
+
+    def common():
+        add("核内请求队列 (HA 7b + 端口 1b) x qdepth", aic * qdepth * 8)
+
+    def counters():
+        add("3DIO 链路在途计数", links * wl)
+        add("HA 在途计数", ha * wh)
+
+    if scheme == "ca_credit":
+        common()
+        counters()
+        add("FIFO 前瞻窗口请求项", aic * look * 8)
+        add("前瞻窗口比较器 (链路 + HA)", aic * look * (wl + wh))
+        add("核授权计数与轮转指针", aic * 2 + 6)
+    elif scheme == "ca_gislip":
+        common()
+        counters()
+        add("VOQ 位图 60 x 96", aic * ha)
+        add("每 VOQ 待决计数 (3 b)", aic * ha * 3)
+        ptr_ha = 3 + 4 if group else 6
+        add("HA 授权指针", ha * ptr_ha)
+        add("链路授权指针", links * 4)
+        add("核接受指针", aic * 7)
+        add("链路 / HA 每周期令牌计数", links * 6 + ha * 5)
+        arb = ha * (tops + 10 if group else aic) + links * 10 + aic * ha
+        add("授权/接受仲裁逻辑 (每轮)", arb * max(iters, 0))
+        add("填充扫描逻辑", aic * ha)
+    elif scheme == "ca_rate":
+        common()
+        add("每核每链路需求计数 (8 b)", aic * 8 * 8)
+        add("每核每链路到达计数 (8 b)", aic * 8 * 8)
+        add("每核每链路速率寄存器 (8 b)", aic * 8 * 8)
+        add("每核每链路令牌桶 (8 b)", aic * 8 * 8)
+        add("注水 (water-filling) 加法器/比较器", links * 10 * 16 + links * 16)
+    elif scheme == "dbid":
+        depth = max(1, int(summary.get("dbid_depth") or meta.get("dbid_depth") or 8))
+        rd = max(1, int(summary.get("dbid_read_depth") or meta.get("dbid_read_depth") or 2))
+        add("HA pending 队列项", ha * max(depth, rd) * 160)
+        add("授权数与游标", ha * (2 * 32 + 4 * 64))
+    elif scheme == "itag_age":
+        add("每 CS i-tag 计数 (6 个 top die)", tops * 2 * 21 * 2 * 16)
+        add("age 比较器 (6 个 top die)", tops * 2 * 21 * 8)
+    return rows
+
+
 def emit_pareto4_report(labeled, out: Path):
     import matplotlib
     matplotlib.use("Agg")

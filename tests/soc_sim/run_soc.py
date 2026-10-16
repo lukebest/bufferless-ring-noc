@@ -316,6 +316,19 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                 "--dbid-min-depth", str(getattr(args, "dbid_min_depth", 1)),
                 "--dbid-max-depth", str(getattr(args, "dbid_max_depth", 32)),
                 "--dbid-policy", getattr(args, "dbid_policy", "fcfs")]
+    if str(getattr(args, "cc_scheme", "none")).startswith("ca_"):
+        command += ["--ca-rtt", str(getattr(args, "ca_rtt", 50.0)),
+                    "--ca-period", str(getattr(args, "ca_period", 12.8)),
+                    "--ca-rate-period", str(getattr(args, "ca_rate_period", 51.2)),
+                    "--ca-headroom", str(getattr(args, "ca_headroom", 1.0)),
+                    "--ca-iters", str(getattr(args, "ca_iters", 1)),
+                    "--ca-grain", str(getattr(args, "ca_grain", "core")),
+                    "--ca-look", str(getattr(args, "ca_look", 4)),
+                    "--ca-link-credit", str(getattr(args, "ca_link_credit", 96)),
+                    "--ca-ha-credit", str(getattr(args, "ca_ha_credit", 64)),
+                    "--ca-core-grants", str(getattr(args, "ca_core_grants", 2)),
+                    "--ca-qdepth", str(getattr(args, "ca_qdepth", 64)),
+                    "--ca-burst", str(getattr(args, "ca_burst", 4))]
     if getattr(args, "hotspot_ha_count", 6) != 6:
         command += ["--hotspot-ha-count", str(args.hotspot_ha_count)]
     if getattr(args, "strict_validate", False):
@@ -447,6 +460,21 @@ def main():
     parser.add_argument("--dbid-min-depth", type=int, default=1)
     parser.add_argument("--dbid-max-depth", type=int, default=32)
     parser.add_argument("--dbid-policy", default="fcfs")
+    parser.add_argument("--ca-rtt", type=float, default=50.0, help="central arbiter control RTT, ns")
+    parser.add_argument("--ca-period", type=float, default=12.8, help="arbitration epoch, ns")
+    parser.add_argument("--ca-rate-period", type=float, default=51.2, help="ca_rate recompute period, ns")
+    parser.add_argument("--ca-headroom", type=float, default=1.0)
+    parser.add_argument("--ca-iters", type=int, default=1, help="ca_gislip iterations before the fill pass")
+    parser.add_argument("--ca-grain", choices=("core", "group"), default="core")
+    parser.add_argument("--ca-look", type=int, default=4, help="ca_credit FIFO lookahead")
+    parser.add_argument("--ca-link-credit", type=int, default=96, help="in-flight txns per 3DIO link")
+    parser.add_argument("--ca-ha-credit", type=int, default=64, help="in-flight txns per HA")
+    parser.add_argument("--ca-core-grants", type=int, default=2, help="grants per core per epoch")
+    parser.add_argument("--ca-qdepth", type=int, default=64, help="source queue depth per core")
+    parser.add_argument("--ca-burst", type=int, default=4, help="token bucket depth, txns")
+    parser.add_argument("--batch-central", action="store_true",
+                        help="central arbitration sweep (see central_batch.py)")
+    parser.add_argument("--central-set", default="main", help="central_batch job set: main, pareto, rtt, smoke, all")
     parser.add_argument("--strict-validate", action="store_true",
                         help="run CHIPort::validate_all on every cycle; default is every 4096 plus the last")
     parser.add_argument("--die-threads", type=int, default=1,
@@ -498,7 +526,7 @@ def main():
         or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
         or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope
         or args.batch_dstwin or args.batch_dlywin or args.batch_robust or args.batch_coll_dstwin
-        or args.batch_alw_screen)
+        or args.batch_alw_screen or args.batch_central)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -553,6 +581,10 @@ def main():
 
     if args.batch_uarch and args.top3 is None:
         args.top3 = REPO / "out/noc_collective11/top3.json"
+    if args.batch_central:
+        from central_batch import run_mode as run_central
+        return run_central(args, exe, env, timeouts, run_dir, generate_config, run_stage,
+                           write_payload, emit_report)
     if (args.batch_load_curve or args.batch_collapse_calib or args.batch_pareto4
             or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
             or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope

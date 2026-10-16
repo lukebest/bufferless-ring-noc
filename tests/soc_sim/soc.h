@@ -136,6 +136,12 @@ class Soc {
     uint32_t dbid_min_depth = 1;
     uint32_t dbid_max_depth = 32;
     CongestionCtrl congestion;
+    // Central arbitration (cc_scheme ca_credit | ca_gislip | ca_rate). Times in ns.
+    CaParams ca;
+    double ca_rtt_ns = 50.0;
+    double ca_period_ns = 12.8;
+    double ca_rate_period_ns = 51.2;
+    CentralArbiter central;
     std::unordered_map<uint32_t, uint32_t> port_to_core;
     double steady_offered_rate = 0;
     double steady_goodput = 0;

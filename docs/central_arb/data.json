@@ -1,0 +1,3469 @@
+{
+ "run": "../../out/central_6t1b",
+ "sat_ratio": 0.97,
+ "link_cap": 3840.0,
+ "schemes": [
+  "none",
+  "dbid",
+  "itag_age",
+  "ca_credit",
+  "ca_gislip",
+  "ca_rate"
+ ],
+ "main": {
+  "none/read": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2897.11,
+    "ratio": 0.9893251194350442,
+    "lat": 131.765,
+    "p50": 108.6,
+    "p99": 411.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 11089,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 3656.76,
+    "ratio": 0.9385163436268068,
+    "lat": 214.34,
+    "p50": 142.6,
+    "p99": 734,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 14020,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 3621.19,
+    "ratio": 0.7781581333780305,
+    "lat": 359.705,
+    "p50": 246.6,
+    "p99": 1273.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 13862,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 3654.87,
+    "ratio": 0.6326610097317283,
+    "lat": 462.154,
+    "p50": 272,
+    "p99": 1806.8,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 13915,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 3630.08,
+    "ratio": 0.47145916643180813,
+    "lat": 530.364,
+    "p50": 426,
+    "p99": 1872,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 13893,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3733.83,
+    "ratio": 0.32366203775940083,
+    "lat": 717.574,
+    "p50": 629.2,
+    "p99": 2009.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 12987,
+    "lat_n": 14220,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3704.99,
+    "ratio": 0.08040342881944444,
+    "lat": 1139.8,
+    "p50": 1046.8,
+    "p99": 2332.6,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 201938,
+    "lat_n": 14108,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   }
+  ],
+  "none/write": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2709.56,
+    "ratio": 0.9252792509143312,
+    "lat": 200.904,
+    "p50": 164,
+    "p99": 636.6,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 1844190,
+    "lat_n": 10367,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 2763.45,
+    "ratio": 0.709246160479632,
+    "lat": 449.626,
+    "p50": 397.4,
+    "p99": 1188.6,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 11248743,
+    "lat_n": 10597,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 2765.61,
+    "ratio": 0.5943024020423162,
+    "lat": 637.367,
+    "p50": 592.8,
+    "p99": 1441.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 20470800,
+    "lat_n": 10604,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 2767.49,
+    "ratio": 0.47905480025895886,
+    "lat": 816.248,
+    "p50": 785.2,
+    "p99": 1598,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 32693415,
+    "lat_n": 10569,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 2729.23,
+    "ratio": 0.35446064571598523,
+    "lat": 1022.78,
+    "p50": 1006,
+    "p99": 1856,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 44183911,
+    "lat_n": 10448,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 2638.96,
+    "ratio": 0.22875470258837396,
+    "lat": 1193.91,
+    "p50": 1181.4,
+    "p99": 2052.6,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 51807705,
+    "lat_n": 10074,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 2609.04,
+    "ratio": 0.05661979166666667,
+    "lat": 1445.61,
+    "p50": 1432,
+    "p99": 2358,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 59340607,
+    "lat_n": 10006,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   }
+  ],
+  "dbid/read": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2897.11,
+    "ratio": 0.9893251194350442,
+    "lat": 131.765,
+    "p50": 108.6,
+    "p99": 411.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 11089,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 3656.76,
+    "ratio": 0.9385163436268068,
+    "lat": 214.34,
+    "p50": 142.6,
+    "p99": 734,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 14020,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 3621.19,
+    "ratio": 0.7781581333780305,
+    "lat": 359.705,
+    "p50": 246.6,
+    "p99": 1273.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 13862,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 3654.87,
+    "ratio": 0.6326610097317283,
+    "lat": 462.154,
+    "p50": 272,
+    "p99": 1806.8,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 13915,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 3630.08,
+    "ratio": 0.47145916643180813,
+    "lat": 530.364,
+    "p50": 426,
+    "p99": 1872,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 13893,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3733.83,
+    "ratio": 0.32366203775940083,
+    "lat": 717.574,
+    "p50": 629.2,
+    "p99": 2009.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 12987,
+    "lat_n": 14220,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3704.99,
+    "ratio": 0.08040342881944444,
+    "lat": 1139.8,
+    "p50": 1046.8,
+    "p99": 2332.6,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 201938,
+    "lat_n": 14108,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   }
+  ],
+  "dbid/write": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2617.4,
+    "ratio": 0.8938078180011406,
+    "lat": 328.603,
+    "p50": 311.4,
+    "p99": 725.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 582063,
+    "lat_n": 10039,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 2815.19,
+    "ratio": 0.722525357260184,
+    "lat": 566.373,
+    "p50": 554.6,
+    "p99": 980.6,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 521554,
+    "lat_n": 10790,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 2690.69,
+    "ratio": 0.5782028305333144,
+    "lat": 707.215,
+    "p50": 666,
+    "p99": 1212,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 559006,
+    "lat_n": 10325,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 2698.24,
+    "ratio": 0.4670675681757597,
+    "lat": 857.032,
+    "p50": 817.4,
+    "p99": 1470,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 697560,
+    "lat_n": 10338,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 2852.65,
+    "ratio": 0.37048990411277366,
+    "lat": 1016.14,
+    "p50": 1000.8,
+    "p99": 1700,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 528136,
+    "lat_n": 10926,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3029.42,
+    "ratio": 0.2626012031691545,
+    "lat": 1174.38,
+    "p50": 1148.6,
+    "p99": 1896,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 442785,
+    "lat_n": 11633,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3283.54,
+    "ratio": 0.07125737847222222,
+    "lat": 1432.52,
+    "p50": 1426.8,
+    "p99": 2299.2,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 583242,
+    "lat_n": 12550,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   }
+  ],
+  "itag_age/read": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2897.11,
+    "ratio": 0.9893251194350442,
+    "lat": 131.765,
+    "p50": 108.6,
+    "p99": 411.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 11089,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 3659.18,
+    "ratio": 0.9391374425098554,
+    "lat": 214.462,
+    "p50": 142,
+    "p99": 736,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 14014,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 3620.38,
+    "ratio": 0.7779840723406267,
+    "lat": 368.463,
+    "p50": 255.4,
+    "p99": 1282,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 13871,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 3653.52,
+    "ratio": 0.6324273236189151,
+    "lat": 443.142,
+    "p50": 254.6,
+    "p99": 1747.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 13954,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 3668.61,
+    "ratio": 0.4764632769975856,
+    "lat": 521.758,
+    "p50": 406,
+    "p99": 1988,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 0,
+    "lat_n": 14032,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3714.69,
+    "ratio": 0.3220029125708639,
+    "lat": 716.514,
+    "p50": 607.4,
+    "p99": 2044.6,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 13057,
+    "lat_n": 14172,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3692.87,
+    "ratio": 0.0801404079861111,
+    "lat": 1155.17,
+    "p50": 1074.6,
+    "p99": 2311.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 201960,
+    "lat_n": 14073,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   }
+  ],
+  "itag_age/write": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2646.77,
+    "ratio": 0.9038372883208065,
+    "lat": 200.841,
+    "p50": 154.8,
+    "p99": 725.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 2191223,
+    "lat_n": 10150,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 2692.31,
+    "ratio": 0.6909879065374507,
+    "lat": 470.177,
+    "p50": 413.4,
+    "p99": 1304,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 12109457,
+    "lat_n": 10342,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 2699.86,
+    "ratio": 0.580173373388861,
+    "lat": 637.851,
+    "p50": 586.6,
+    "p99": 1493.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 21149005,
+    "lat_n": 10350,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 2811.15,
+    "ratio": 0.48661238224816433,
+    "lat": 798.9,
+    "p50": 764,
+    "p99": 1628,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 32471572,
+    "lat_n": 10749,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 2662.94,
+    "ratio": 0.3458511858300421,
+    "lat": 1029.68,
+    "p50": 1009.4,
+    "p99": 1862.8,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 44494100,
+    "lat_n": 10193,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 2711.17,
+    "ratio": 0.2350141294360361,
+    "lat": 1166.3,
+    "p50": 1150.6,
+    "p99": 2045.4,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 51817643,
+    "lat_n": 10344,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 2584.25,
+    "ratio": 0.05608181423611111,
+    "lat": 1473.77,
+    "p50": 1482,
+    "p99": 2365.2,
+    "q_dropped": null,
+    "wait_mean": null,
+    "wait_p99": null,
+    "blocked": 59408486,
+    "lat_n": 9883,
+    "req_msgs": null,
+    "grant_msgs": null,
+    "done_msgs": null,
+    "rate_updates": null,
+    "max_link_inflight": null,
+    "max_ha_inflight": null
+   }
+  ],
+  "ca_credit/read": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2877.98,
+    "ratio": 0.9827924749946216,
+    "lat": 189.577,
+    "p50": 168.6,
+    "p99": 491.4,
+    "q_dropped": 0,
+    "wait_mean": 71.3529,
+    "wait_p99": 349,
+    "blocked": 0,
+    "lat_n": 11015,
+    "req_msgs": 15918,
+    "grant_msgs": 15640,
+    "done_msgs": 14851,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 22
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 3681.28,
+    "ratio": 0.9448094612352168,
+    "lat": 267.455,
+    "p50": 230,
+    "p99": 650,
+    "q_dropped": 107,
+    "wait_mean": 130.027,
+    "wait_p99": 573,
+    "blocked": 107,
+    "lat_n": 14100,
+    "req_msgs": 21088,
+    "grant_msgs": 19885,
+    "done_msgs": 18793,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 36
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 3776.67,
+    "ratio": 0.8115692569527715,
+    "lat": 406.042,
+    "p50": 369.4,
+    "p99": 930.6,
+    "q_dropped": 1804,
+    "wait_mean": 258.862,
+    "wait_p99": 803.8,
+    "blocked": 1804,
+    "lat_n": 14462,
+    "req_msgs": 23528,
+    "grant_msgs": 20562,
+    "done_msgs": 19360,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 37
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 3783.14,
+    "ratio": 0.6548646524654751,
+    "lat": 546.889,
+    "p50": 538.8,
+    "p99": 1050.6,
+    "q_dropped": 7276,
+    "wait_mean": 376.941,
+    "wait_p99": 881.6,
+    "blocked": 7276,
+    "lat_n": 14484,
+    "req_msgs": 24245,
+    "grant_msgs": 20676,
+    "done_msgs": 19464,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 37
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 3796.08,
+    "ratio": 0.4930185319630581,
+    "lat": 609.027,
+    "p50": 580,
+    "p99": 1040.6,
+    "q_dropped": 17747,
+    "wait_mean": 422.41,
+    "wait_p99": 839,
+    "blocked": 17747,
+    "lat_n": 14553,
+    "req_msgs": 24363,
+    "grant_msgs": 20727,
+    "done_msgs": 19526,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 39
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3809.01,
+    "ratio": 0.3301789150673532,
+    "lat": 633.398,
+    "p50": 596.8,
+    "p99": 961.4,
+    "q_dropped": 38575,
+    "wait_mean": 445.498,
+    "wait_p99": 762.2,
+    "blocked": 38575,
+    "lat_n": 14592,
+    "req_msgs": 24493,
+    "grant_msgs": 20842,
+    "done_msgs": 19629,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 38
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3803.08,
+    "ratio": 0.08253211805555555,
+    "lat": 648.378,
+    "p50": 614.6,
+    "p99": 1019.4,
+    "q_dropped": 227484,
+    "wait_mean": 464.294,
+    "wait_p99": 831,
+    "blocked": 227484,
+    "lat_n": 14559,
+    "req_msgs": 24516,
+    "grant_msgs": 20874,
+    "done_msgs": 19687,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 36
+   }
+  ],
+  "ca_credit/write": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2847.26,
+    "ratio": 0.9723019973568915,
+    "lat": 211.546,
+    "p50": 188.8,
+    "p99": 556.6,
+    "q_dropped": 0,
+    "wait_mean": 79.6982,
+    "wait_p99": 426.4,
+    "blocked": 298701,
+    "lat_n": 10844,
+    "req_msgs": 15918,
+    "grant_msgs": 15513,
+    "done_msgs": 14607,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 22
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 3173.59,
+    "ratio": 0.8145095885348226,
+    "lat": 394.151,
+    "p50": 340,
+    "p99": 1012.8,
+    "q_dropped": 1274,
+    "wait_mean": 225.596,
+    "wait_p99": 874.4,
+    "blocked": 1408961,
+    "lat_n": 12150,
+    "req_msgs": 19921,
+    "grant_msgs": 17355,
+    "done_msgs": 16091,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 37
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 3101.1,
+    "ratio": 0.6663959050529275,
+    "lat": 557.087,
+    "p50": 510,
+    "p99": 1239.4,
+    "q_dropped": 4679,
+    "wait_mean": 370.397,
+    "wait_p99": 1119,
+    "blocked": 1539729,
+    "lat_n": 11850,
+    "req_msgs": 20653,
+    "grant_msgs": 17126,
+    "done_msgs": 15873,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 37
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 3050.71,
+    "ratio": 0.5280804157189397,
+    "lat": 679.122,
+    "p50": 640,
+    "p99": 1358,
+    "q_dropped": 10987,
+    "wait_mean": 460.838,
+    "wait_p99": 1261.6,
+    "blocked": 1574998,
+    "lat_n": 11648,
+    "req_msgs": 20534,
+    "grant_msgs": 16898,
+    "done_msgs": 15660,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 40
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 3078.47,
+    "ratio": 0.39981843377703197,
+    "lat": 725.848,
+    "p50": 680,
+    "p99": 1371.4,
+    "q_dropped": 21388,
+    "wait_mean": 496.076,
+    "wait_p99": 1177,
+    "blocked": 1601332,
+    "lat_n": 11800,
+    "req_msgs": 20722,
+    "grant_msgs": 17076,
+    "done_msgs": 15858,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 39
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3127.51,
+    "ratio": 0.2711040030512647,
+    "lat": 751.681,
+    "p50": 698.6,
+    "p99": 1357.4,
+    "q_dropped": 42202,
+    "wait_mean": 520.534,
+    "wait_p99": 1253.6,
+    "blocked": 1581613,
+    "lat_n": 11942,
+    "req_msgs": 20866,
+    "grant_msgs": 17201,
+    "done_msgs": 15969,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 42
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3149.34,
+    "ratio": 0.06834505208333333,
+    "lat": 764.045,
+    "p50": 717.2,
+    "p99": 1339.4,
+    "q_dropped": 230903,
+    "wait_mean": 532.892,
+    "wait_p99": 1253.6,
+    "blocked": 1762281,
+    "lat_n": 12051,
+    "req_msgs": 21097,
+    "grant_msgs": 17399,
+    "done_msgs": 16160,
+    "rate_updates": 0,
+    "max_link_inflight": 32,
+    "max_ha_inflight": 38
+   }
+  ],
+  "ca_gislip/read": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2884.99,
+    "ratio": 0.9851862981795333,
+    "lat": 188.007,
+    "p50": 172,
+    "p99": 395.4,
+    "q_dropped": 0,
+    "wait_mean": 83.2227,
+    "wait_p99": 269,
+    "blocked": 0,
+    "lat_n": 11041,
+    "req_msgs": 15918,
+    "grant_msgs": 15582,
+    "done_msgs": 14879,
+    "rate_updates": 0,
+    "max_link_inflight": 34,
+    "max_ha_inflight": 20
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 3732.48,
+    "ratio": 0.9579500657030223,
+    "lat": 259.32,
+    "p50": 229.4,
+    "p99": 614.8,
+    "q_dropped": 0,
+    "wait_mean": 143.189,
+    "wait_p99": 501,
+    "blocked": 0,
+    "lat_n": 14287,
+    "req_msgs": 21195,
+    "grant_msgs": 20083,
+    "done_msgs": 19068,
+    "rate_updates": 0,
+    "max_link_inflight": 33,
+    "max_ha_inflight": 28
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 3823.56,
+    "ratio": 0.8216454570069237,
+    "lat": 374.219,
+    "p50": 313.2,
+    "p99": 1201.2,
+    "q_dropped": 1923,
+    "wait_mean": 251.904,
+    "wait_p99": 1177,
+    "blocked": 1923,
+    "lat_n": 14638,
+    "req_msgs": 23409,
+    "grant_msgs": 20652,
+    "done_msgs": 19576,
+    "rate_updates": 0,
+    "max_link_inflight": 39,
+    "max_ha_inflight": 40
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 3820.6,
+    "ratio": 0.6613490093439826,
+    "lat": 484.606,
+    "p50": 410,
+    "p99": 1519.2,
+    "q_dropped": 7220,
+    "wait_mean": 348.032,
+    "wait_p99": 1469.6,
+    "blocked": 7220,
+    "lat_n": 14638,
+    "req_msgs": 24301,
+    "grant_msgs": 20739,
+    "done_msgs": 19686,
+    "rate_updates": 0,
+    "max_link_inflight": 36,
+    "max_ha_inflight": 41
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 3825.45,
+    "ratio": 0.49683298115373775,
+    "lat": 545.112,
+    "p50": 472,
+    "p99": 1635.4,
+    "q_dropped": 17694,
+    "wait_mean": 391.675,
+    "wait_p99": 1586.4,
+    "blocked": 17694,
+    "lat_n": 14643,
+    "req_msgs": 24416,
+    "grant_msgs": 20785,
+    "done_msgs": 19720,
+    "rate_updates": 0,
+    "max_link_inflight": 38,
+    "max_ha_inflight": 40
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3823.83,
+    "ratio": 0.33146356685910433,
+    "lat": 571.109,
+    "p50": 492.8,
+    "p99": 1728.6,
+    "q_dropped": 38611,
+    "wait_mean": 411.272,
+    "wait_p99": 1634.4,
+    "blocked": 38611,
+    "lat_n": 14630,
+    "req_msgs": 24457,
+    "grant_msgs": 20816,
+    "done_msgs": 19743,
+    "rate_updates": 0,
+    "max_link_inflight": 35,
+    "max_ha_inflight": 39
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3823.56,
+    "ratio": 0.0829765625,
+    "lat": 585.413,
+    "p50": 498,
+    "p99": 1838.6,
+    "q_dropped": 227469,
+    "wait_mean": 428.897,
+    "wait_p99": 1727,
+    "blocked": 227469,
+    "lat_n": 14651,
+    "req_msgs": 24531,
+    "grant_msgs": 20883,
+    "done_msgs": 19825,
+    "rate_updates": 0,
+    "max_link_inflight": 33,
+    "max_ha_inflight": 39
+   }
+  ],
+  "ca_gislip/write": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2894.96,
+    "ratio": 0.9885909225951639,
+    "lat": 188.754,
+    "p50": 175.4,
+    "p99": 387.4,
+    "q_dropped": 0,
+    "wait_mean": 83.2227,
+    "wait_p99": 269,
+    "blocked": 123050,
+    "lat_n": 11071,
+    "req_msgs": 15918,
+    "grant_msgs": 15582,
+    "done_msgs": 14863,
+    "rate_updates": 0,
+    "max_link_inflight": 36,
+    "max_ha_inflight": 21
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 3696.64,
+    "ratio": 0.9487516425755584,
+    "lat": 268.522,
+    "p50": 239.4,
+    "p99": 630,
+    "q_dropped": 0,
+    "wait_mean": 143.189,
+    "wait_p99": 501,
+    "blocked": 470479,
+    "lat_n": 14152,
+    "req_msgs": 21195,
+    "grant_msgs": 20083,
+    "done_msgs": 18813,
+    "rate_updates": 0,
+    "max_link_inflight": 65,
+    "max_ha_inflight": 33
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 3807.39,
+    "ratio": 0.8181706829639371,
+    "lat": 381.341,
+    "p50": 318,
+    "p99": 1202.6,
+    "q_dropped": 1923,
+    "wait_mean": 251.904,
+    "wait_p99": 1177,
+    "blocked": 366613,
+    "lat_n": 14551,
+    "req_msgs": 23409,
+    "grant_msgs": 20652,
+    "done_msgs": 19401,
+    "rate_updates": 0,
+    "max_link_inflight": 53,
+    "max_ha_inflight": 41
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 3788.53,
+    "ratio": 0.6557976659084851,
+    "lat": 496.844,
+    "p50": 421.2,
+    "p99": 1515.4,
+    "q_dropped": 7220,
+    "wait_mean": 348.032,
+    "wait_p99": 1469.6,
+    "blocked": 508238,
+    "lat_n": 14503,
+    "req_msgs": 24301,
+    "grant_msgs": 20739,
+    "done_msgs": 19453,
+    "rate_updates": 0,
+    "max_link_inflight": 48,
+    "max_ha_inflight": 41
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 3792.3,
+    "ratio": 0.49252760183228633,
+    "lat": 554.624,
+    "p50": 481.4,
+    "p99": 1631.4,
+    "q_dropped": 17694,
+    "wait_mean": 391.675,
+    "wait_p99": 1586.4,
+    "blocked": 514149,
+    "lat_n": 14528,
+    "req_msgs": 24416,
+    "grant_msgs": 20785,
+    "done_msgs": 19481,
+    "rate_updates": 0,
+    "max_link_inflight": 51,
+    "max_ha_inflight": 46
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3751.88,
+    "ratio": 0.32522667776217473,
+    "lat": 581.7,
+    "p50": 503.4,
+    "p99": 1720.6,
+    "q_dropped": 38611,
+    "wait_mean": 411.272,
+    "wait_p99": 1634.4,
+    "blocked": 693377,
+    "lat_n": 14386,
+    "req_msgs": 24457,
+    "grant_msgs": 20816,
+    "done_msgs": 19415,
+    "rate_updates": 0,
+    "max_link_inflight": 56,
+    "max_ha_inflight": 43
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3725.74,
+    "ratio": 0.08085373263888888,
+    "lat": 616.705,
+    "p50": 536.8,
+    "p99": 1854.8,
+    "q_dropped": 227469,
+    "wait_mean": 428.897,
+    "wait_p99": 1727,
+    "blocked": 1279045,
+    "lat_n": 14250,
+    "req_msgs": 24531,
+    "grant_msgs": 20883,
+    "done_msgs": 19163,
+    "rate_updates": 0,
+    "max_link_inflight": 78,
+    "max_ha_inflight": 43
+   }
+  ],
+  "ca_rate/read": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2998.7,
+    "ratio": 1.0240167738366395,
+    "lat": 259.066,
+    "p50": 218.8,
+    "p99": 648,
+    "q_dropped": 0,
+    "wait_mean": 149.356,
+    "wait_p99": 507.2,
+    "blocked": 0,
+    "lat_n": 11477,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 3778.29,
+    "ratio": 0.969707313567674,
+    "lat": 353.521,
+    "p50": 331.2,
+    "p99": 844.8,
+    "q_dropped": 21,
+    "wait_mean": 211.412,
+    "wait_p99": 654,
+    "blocked": 21,
+    "lat_n": 14445,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 3814.94,
+    "ratio": 0.8197931037446761,
+    "lat": 503.082,
+    "p50": 490,
+    "p99": 1054.8,
+    "q_dropped": 1635,
+    "wait_mean": 327.249,
+    "wait_p99": 850.6,
+    "blocked": 1635,
+    "lat_n": 14622,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 3809.55,
+    "ratio": 0.6594362452353999,
+    "lat": 603.38,
+    "p50": 584,
+    "p99": 1172.8,
+    "q_dropped": 7383,
+    "wait_mean": 382.845,
+    "wait_p99": 954,
+    "blocked": 7383,
+    "lat_n": 14588,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 3817.09,
+    "ratio": 0.49574722033541696,
+    "lat": 643.582,
+    "p50": 626.8,
+    "p99": 1228,
+    "q_dropped": 17701,
+    "wait_mean": 406.992,
+    "wait_p99": 1016.6,
+    "blocked": 17701,
+    "lat_n": 14638,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3808.74,
+    "ratio": 0.33015551048005404,
+    "lat": 664.809,
+    "p50": 650.6,
+    "p99": 1268.8,
+    "q_dropped": 38588,
+    "wait_mean": 422.834,
+    "wait_p99": 1022.6,
+    "blocked": 38588,
+    "lat_n": 14576,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3794.19,
+    "ratio": 0.08233919270833333,
+    "lat": 682.329,
+    "p50": 672.8,
+    "p99": 1274,
+    "q_dropped": 227520,
+    "wait_mean": 444.176,
+    "wait_p99": 1023.2,
+    "blocked": 227520,
+    "lat_n": 14524,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   }
+  ],
+  "ca_rate/write": [
+   {
+    "prob": 0.0625,
+    "offered": 2928.37,
+    "goodput": 2993.85,
+    "ratio": 1.0223605623606307,
+    "lat": 267.214,
+    "p50": 231.2,
+    "p99": 662,
+    "q_dropped": 0,
+    "wait_mean": 149.356,
+    "wait_p99": 507.2,
+    "blocked": 171614,
+    "lat_n": 11445,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.0833333,
+    "offered": 3896.32,
+    "goodput": 3693.41,
+    "ratio": 0.9479226552233903,
+    "lat": 386.291,
+    "p50": 365.4,
+    "p99": 864,
+    "q_dropped": 21,
+    "wait_mean": 211.412,
+    "wait_p99": 654,
+    "blocked": 949001,
+    "lat_n": 14107,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.1,
+    "offered": 4653.54,
+    "goodput": 3796.61,
+    "ratio": 0.8158541669352795,
+    "lat": 524.781,
+    "p50": 513.4,
+    "p99": 1056.8,
+    "q_dropped": 1635,
+    "wait_mean": 327.249,
+    "wait_p99": 850.6,
+    "blocked": 1342594,
+    "lat_n": 14524,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.125,
+    "offered": 5776.98,
+    "goodput": 3818.71,
+    "ratio": 0.661021848786044,
+    "lat": 615.383,
+    "p50": 600,
+    "p99": 1164,
+    "q_dropped": 7383,
+    "wait_mean": 382.845,
+    "wait_p99": 954,
+    "blocked": 1496737,
+    "lat_n": 14635,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.166667,
+    "offered": 7699.67,
+    "goodput": 3827.33,
+    "ratio": 0.49707714746216397,
+    "lat": 656.596,
+    "p50": 640.8,
+    "p99": 1220.6,
+    "q_dropped": 17701,
+    "wait_mean": 406.992,
+    "wait_p99": 1016.6,
+    "blocked": 1505043,
+    "lat_n": 14647,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 0.25,
+    "offered": 11536.2,
+    "goodput": 3816.29,
+    "ratio": 0.3308099720878625,
+    "lat": 661.154,
+    "p50": 650,
+    "p99": 1212.6,
+    "q_dropped": 38588,
+    "wait_mean": 422.834,
+    "wait_p99": 1022.6,
+    "blocked": 1145339,
+    "lat_n": 14621,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   },
+   {
+    "prob": 1,
+    "offered": 46080.0,
+    "goodput": 3797.42,
+    "ratio": 0.08240928819444444,
+    "lat": 670.838,
+    "p50": 663.4,
+    "p99": 1212,
+    "q_dropped": 227520,
+    "wait_mean": 444.176,
+    "wait_p99": 1023.2,
+    "blocked": 1234682,
+    "lat_n": 14571,
+    "req_msgs": 0,
+    "grant_msgs": 0,
+    "done_msgs": 0,
+    "rate_updates": 54,
+    "max_link_inflight": 0,
+    "max_ha_inflight": 0
+   }
+  ]
+ },
+ "summary": {
+  "none/read": {
+   "peak_goodput": 3733.83,
+   "peak_at": 0.25,
+   "knee_offered": 2928.37,
+   "knee_goodput": 2897.11,
+   "knee_prob": 0.0625
+  },
+  "none/write": {
+   "peak_goodput": 2767.49,
+   "peak_at": 0.125,
+   "knee_offered": 0.0,
+   "knee_goodput": 0.0,
+   "knee_prob": null
+  },
+  "dbid/read": {
+   "peak_goodput": 3733.83,
+   "peak_at": 0.25,
+   "knee_offered": 2928.37,
+   "knee_goodput": 2897.11,
+   "knee_prob": 0.0625
+  },
+  "dbid/write": {
+   "peak_goodput": 3283.54,
+   "peak_at": 1,
+   "knee_offered": 0.0,
+   "knee_goodput": 0.0,
+   "knee_prob": null
+  },
+  "itag_age/read": {
+   "peak_goodput": 3714.69,
+   "peak_at": 0.25,
+   "knee_offered": 2928.37,
+   "knee_goodput": 2897.11,
+   "knee_prob": 0.0625
+  },
+  "itag_age/write": {
+   "peak_goodput": 2811.15,
+   "peak_at": 0.125,
+   "knee_offered": 0.0,
+   "knee_goodput": 0.0,
+   "knee_prob": null
+  },
+  "ca_credit/read": {
+   "peak_goodput": 3809.01,
+   "peak_at": 0.25,
+   "knee_offered": 2928.37,
+   "knee_goodput": 2877.98,
+   "knee_prob": 0.0625
+  },
+  "ca_credit/write": {
+   "peak_goodput": 3173.59,
+   "peak_at": 0.0833333,
+   "knee_offered": 2928.37,
+   "knee_goodput": 2847.26,
+   "knee_prob": 0.0625
+  },
+  "ca_gislip/read": {
+   "peak_goodput": 3825.45,
+   "peak_at": 0.166667,
+   "knee_offered": 2928.37,
+   "knee_goodput": 2884.99,
+   "knee_prob": 0.0625
+  },
+  "ca_gislip/write": {
+   "peak_goodput": 3807.39,
+   "peak_at": 0.1,
+   "knee_offered": 2928.37,
+   "knee_goodput": 2894.96,
+   "knee_prob": 0.0625
+  },
+  "ca_rate/read": {
+   "peak_goodput": 3817.09,
+   "peak_at": 0.166667,
+   "knee_offered": 2928.37,
+   "knee_goodput": 2998.7,
+   "knee_prob": 0.0625
+  },
+  "ca_rate/write": {
+   "peak_goodput": 3827.33,
+   "peak_at": 0.166667,
+   "knee_offered": 2928.37,
+   "knee_goodput": 2993.85,
+   "knee_prob": 0.0625
+  }
+ },
+ "pareto": [
+  {
+   "variant": "credit_l24",
+   "scheme": "ca_credit",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3393.48,
+   "offered": 7699.67,
+   "p50": 568.6,
+   "p99": 1241.2,
+   "lat": 617.748,
+   "area": 1.36558,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 240.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 2880.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "credit_l24",
+   "scheme": "ca_credit",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3319.11,
+   "offered": 7699.67,
+   "p50": 616,
+   "p99": 1193.4,
+   "lat": 650.405,
+   "area": 1.36558,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 240.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 2880.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "credit_l32",
+   "scheme": "ca_credit",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3796.08,
+   "offered": 7699.67,
+   "p50": 580,
+   "p99": 1040.6,
+   "lat": 609.027,
+   "area": 1.36846,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 288.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 3120.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "credit_l32",
+   "scheme": "ca_credit",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3078.47,
+   "offered": 7699.67,
+   "p50": 680,
+   "p99": 1371.4,
+   "lat": 725.848,
+   "area": 1.36846,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 288.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 3120.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "credit_l48",
+   "scheme": "ca_credit",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3776.94,
+   "offered": 7699.67,
+   "p50": 628.6,
+   "p99": 1275.4,
+   "lat": 674.744,
+   "area": 1.36846,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 288.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 3120.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "credit_l48",
+   "scheme": "ca_credit",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 2915.17,
+   "offered": 7699.67,
+   "p50": 785.4,
+   "p99": 1562,
+   "lat": 822.43,
+   "area": 1.36846,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 288.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 3120.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "credit_l64",
+   "scheme": "ca_credit",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3702.3,
+   "offered": 7699.67,
+   "p50": 657.4,
+   "p99": 1553.4,
+   "lat": 732.412,
+   "area": 1.37134,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 3360.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "credit_l64",
+   "scheme": "ca_credit",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 2883.91,
+   "offered": 7699.67,
+   "p50": 846,
+   "p99": 1643.4,
+   "lat": 892.199,
+   "area": 1.37134,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 3360.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "credit_l96",
+   "scheme": "ca_credit",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3656.49,
+   "offered": 7699.67,
+   "p50": 718.8,
+   "p99": 1592,
+   "lat": 781.252,
+   "area": 1.37134,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 3360.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "credit_l96",
+   "scheme": "ca_credit",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 2699.59,
+   "offered": 7699.67,
+   "p50": 922.8,
+   "p99": 1759.4,
+   "lat": 956.932,
+   "area": 1.37134,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 3360.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i0_core",
+   "scheme": "ca_gislip",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3621.46,
+   "offered": 7699.67,
+   "p50": 314,
+   "p99": 1826,
+   "lat": 453.553,
+   "area": 1.6248399999999998,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 576.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 0.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i0_core",
+   "scheme": "ca_gislip",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3064.45,
+   "offered": 7699.67,
+   "p50": 416.8,
+   "p99": 1893.4,
+   "lat": 550.555,
+   "area": 1.6248399999999998,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 576.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 0.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i0_group",
+   "scheme": "ca_gislip",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3621.46,
+   "offered": 7699.67,
+   "p50": 314,
+   "p99": 1826,
+   "lat": 453.553,
+   "area": 1.6258,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 672.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 0.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i0_group",
+   "scheme": "ca_gislip",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3064.45,
+   "offered": 7699.67,
+   "p50": 416.8,
+   "p99": 1893.4,
+   "lat": 550.555,
+   "area": 1.6258,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 672.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 0.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i1_core",
+   "scheme": "ca_gislip",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3825.45,
+   "offered": 7699.67,
+   "p50": 472,
+   "p99": 1635.4,
+   "lat": 545.112,
+   "area": 1.74484,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 576.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 12000.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i1_core",
+   "scheme": "ca_gislip",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3792.3,
+   "offered": 7699.67,
+   "p50": 481.4,
+   "p99": 1631.4,
+   "lat": 554.624,
+   "area": 1.74484,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 576.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 12000.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i1_group",
+   "scheme": "ca_gislip",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3822.48,
+   "offered": 7699.67,
+   "p50": 447.4,
+   "p99": 1748.6,
+   "lat": 542.599,
+   "area": 1.70356,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 672.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 7776.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i1_group",
+   "scheme": "ca_gislip",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3779.91,
+   "offered": 7699.67,
+   "p50": 464,
+   "p99": 1742,
+   "lat": 557.017,
+   "area": 1.70356,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 672.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 7776.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i2_core",
+   "scheme": "ca_gislip",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3820.6,
+   "offered": 7699.67,
+   "p50": 480.6,
+   "p99": 1622.6,
+   "lat": 554.614,
+   "area": 1.86484,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 576.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 24000.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i2_core",
+   "scheme": "ca_gislip",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3803.89,
+   "offered": 7699.67,
+   "p50": 489.4,
+   "p99": 1609.4,
+   "lat": 562.714,
+   "area": 1.86484,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 576.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 24000.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i2_group",
+   "scheme": "ca_gislip",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3826.53,
+   "offered": 7699.67,
+   "p50": 471.4,
+   "p99": 1684.6,
+   "lat": 551.677,
+   "area": 1.78132,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 672.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 15552.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "gislip_i2_group",
+   "scheme": "ca_gislip",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3792.03,
+   "offered": 7699.67,
+   "p50": 482,
+   "p99": 1642,
+   "lat": 563.073,
+   "area": 1.78132,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 672.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 15552.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "rate_p102",
+   "scheme": "ca_rate",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3816.29,
+   "offered": 7699.67,
+   "p50": 626.6,
+   "p99": 1210.6,
+   "lat": 647.564,
+   "area": 1.54528,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u9700\u6c42\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u5230\u8fbe\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u901f\u7387\u5bc4\u5b58\u5668 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u4ee4\u724c\u6876 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6ce8\u6c34 (water-filling) \u52a0\u6cd5\u5668/\u6bd4\u8f83\u5668",
+     "bits": 8448.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "rate_p102",
+   "scheme": "ca_rate",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3831.92,
+   "offered": 7699.67,
+   "p50": 630.6,
+   "p99": 1181.4,
+   "lat": 649.881,
+   "area": 1.54528,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u9700\u6c42\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u5230\u8fbe\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u901f\u7387\u5bc4\u5b58\u5668 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u4ee4\u724c\u6876 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6ce8\u6c34 (water-filling) \u52a0\u6cd5\u5668/\u6bd4\u8f83\u5668",
+     "bits": 8448.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "rate_p26",
+   "scheme": "ca_rate",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3820.87,
+   "offered": 7699.67,
+   "p50": 626,
+   "p99": 1228,
+   "lat": 643.604,
+   "area": 1.54528,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u9700\u6c42\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u5230\u8fbe\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u901f\u7387\u5bc4\u5b58\u5668 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u4ee4\u724c\u6876 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6ce8\u6c34 (water-filling) \u52a0\u6cd5\u5668/\u6bd4\u8f83\u5668",
+     "bits": 8448.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "rate_p26",
+   "scheme": "ca_rate",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3827.6,
+   "offered": 7699.67,
+   "p50": 640.8,
+   "p99": 1224.6,
+   "lat": 657.454,
+   "area": 1.54528,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u9700\u6c42\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u5230\u8fbe\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u901f\u7387\u5bc4\u5b58\u5668 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u4ee4\u724c\u6876 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6ce8\u6c34 (water-filling) \u52a0\u6cd5\u5668/\u6bd4\u8f83\u5668",
+     "bits": 8448.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "rate_p51",
+   "scheme": "ca_rate",
+   "op": "read",
+   "prob": 0.166667,
+   "goodput": 3817.09,
+   "offered": 7699.67,
+   "p50": 626.8,
+   "p99": 1228,
+   "lat": 643.582,
+   "area": 1.54528,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u9700\u6c42\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u5230\u8fbe\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u901f\u7387\u5bc4\u5b58\u5668 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u4ee4\u724c\u6876 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6ce8\u6c34 (water-filling) \u52a0\u6cd5\u5668/\u6bd4\u8f83\u5668",
+     "bits": 8448.0
+    }
+   ],
+   "violations": 0
+  },
+  {
+   "variant": "rate_p51",
+   "scheme": "ca_rate",
+   "op": "write",
+   "prob": 0.166667,
+   "goodput": 3827.33,
+   "offered": 7699.67,
+   "p50": 640.8,
+   "p99": 1220.6,
+   "lat": 656.596,
+   "area": 1.54528,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u9700\u6c42\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u5230\u8fbe\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u901f\u7387\u5bc4\u5b58\u5668 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u4ee4\u724c\u6876 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6ce8\u6c34 (water-filling) \u52a0\u6cd5\u5668/\u6bd4\u8f83\u5668",
+     "bits": 8448.0
+    }
+   ],
+   "violations": 0
+  }
+ ],
+ "rtt": [
+  {
+   "scheme": "ca_credit",
+   "op": "read",
+   "rtt": 100,
+   "prob": 0.1,
+   "goodput": 3477.29,
+   "lat": 481.914,
+   "p50": 442.6,
+   "p99": 1186.8
+  },
+  {
+   "scheme": "ca_credit",
+   "op": "write",
+   "rtt": 100,
+   "prob": 0.1,
+   "goodput": 3154.73,
+   "lat": 580.695,
+   "p50": 548.6,
+   "p99": 1223.4
+  },
+  {
+   "scheme": "ca_gislip",
+   "op": "read",
+   "rtt": 100,
+   "prob": 0.1,
+   "goodput": 3825.72,
+   "lat": 411.276,
+   "p50": 350,
+   "p99": 1192
+  },
+  {
+   "scheme": "ca_gislip",
+   "op": "write",
+   "rtt": 100,
+   "prob": 0.1,
+   "goodput": 3726.01,
+   "lat": 434.366,
+   "p50": 371.4,
+   "p99": 1220
+  },
+  {
+   "scheme": "ca_rate",
+   "op": "read",
+   "rtt": 100,
+   "prob": 0.1,
+   "goodput": 3812.51,
+   "lat": 502.979,
+   "p50": 490,
+   "p99": 1056.8
+  },
+  {
+   "scheme": "ca_rate",
+   "op": "write",
+   "rtt": 100,
+   "prob": 0.1,
+   "goodput": 3800.39,
+   "lat": 523.761,
+   "p50": 513.2,
+   "p99": 1056.8
+  },
+  {
+   "scheme": "ca_credit",
+   "op": "read",
+   "rtt": 10,
+   "prob": 0.1,
+   "goodput": 3821.41,
+   "lat": 383.514,
+   "p50": 354.6,
+   "p99": 890
+  },
+  {
+   "scheme": "ca_credit",
+   "op": "write",
+   "rtt": 10,
+   "prob": 0.1,
+   "goodput": 3087.9,
+   "lat": 550.026,
+   "p50": 520,
+   "p99": 1266.8
+  },
+  {
+   "scheme": "ca_gislip",
+   "op": "read",
+   "rtt": 10,
+   "prob": 0.1,
+   "goodput": 3825.45,
+   "lat": 339.501,
+   "p50": 275.2,
+   "p99": 1170.6
+  },
+  {
+   "scheme": "ca_gislip",
+   "op": "write",
+   "rtt": 10,
+   "prob": 0.1,
+   "goodput": 3790.15,
+   "lat": 352.845,
+   "p50": 290,
+   "p99": 1180
+  },
+  {
+   "scheme": "ca_rate",
+   "op": "read",
+   "rtt": 10,
+   "prob": 0.1,
+   "goodput": 3814.13,
+   "lat": 503.006,
+   "p50": 490,
+   "p99": 1050
+  },
+  {
+   "scheme": "ca_rate",
+   "op": "write",
+   "rtt": 10,
+   "prob": 0.1,
+   "goodput": 3798.5,
+   "lat": 524.698,
+   "p50": 514,
+   "p99": 1049.4
+  },
+  {
+   "scheme": "ca_credit",
+   "op": "read",
+   "rtt": 200,
+   "prob": 0.1,
+   "goodput": 2526.85,
+   "lat": 710.849,
+   "p50": 668,
+   "p99": 1480
+  },
+  {
+   "scheme": "ca_credit",
+   "op": "write",
+   "rtt": 200,
+   "prob": 0.1,
+   "goodput": 2510.42,
+   "lat": 726.955,
+   "p50": 682.8,
+   "p99": 1396
+  },
+  {
+   "scheme": "ca_gislip",
+   "op": "read",
+   "rtt": 200,
+   "prob": 0.1,
+   "goodput": 3823.56,
+   "lat": 491.399,
+   "p50": 437.4,
+   "p99": 1152
+  },
+  {
+   "scheme": "ca_gislip",
+   "op": "write",
+   "rtt": 200,
+   "prob": 0.1,
+   "goodput": 3765.63,
+   "lat": 507.104,
+   "p50": 453.4,
+   "p99": 1171.4
+  },
+  {
+   "scheme": "ca_rate",
+   "op": "read",
+   "rtt": 200,
+   "prob": 0.1,
+   "goodput": 3815.48,
+   "lat": 503.779,
+   "p50": 490.6,
+   "p99": 1056
+  },
+  {
+   "scheme": "ca_rate",
+   "op": "write",
+   "rtt": 200,
+   "prob": 0.1,
+   "goodput": 3801.47,
+   "lat": 524.105,
+   "p50": 514,
+   "p99": 1057.2
+  }
+ ],
+ "area": {
+  "none": {
+   "area": 1.0,
+   "parts": []
+  },
+  "dbid": {
+   "area": 2.536,
+   "parts": [
+    {
+     "term": "HA pending \u961f\u5217\u9879",
+     "bits": 122880.0
+    },
+    {
+     "term": "\u6388\u6743\u6570\u4e0e\u6e38\u6807",
+     "bits": 30720.0
+    }
+   ]
+  },
+  "itag_age": {
+   "area": 1.1008,
+   "parts": [
+    {
+     "term": "\u6bcf CS i-tag \u8ba1\u6570 (6 \u4e2a top die)",
+     "bits": 8064.0
+    },
+    {
+     "term": "age \u6bd4\u8f83\u5668 (6 \u4e2a top die)",
+     "bits": 2016.0
+    }
+   ]
+  },
+  "ca_credit": {
+   "area": 1.36846,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 288.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "FIFO \u524d\u77bb\u7a97\u53e3\u8bf7\u6c42\u9879",
+     "bits": 1920.0
+    },
+    {
+     "term": "\u524d\u77bb\u7a97\u53e3\u6bd4\u8f83\u5668 (\u94fe\u8def + HA)",
+     "bits": 3120.0
+    },
+    {
+     "term": "\u6838\u6388\u6743\u8ba1\u6570\u4e0e\u8f6e\u8f6c\u6307\u9488",
+     "bits": 126.0
+    }
+   ]
+  },
+  "ca_gislip": {
+   "area": 1.74484,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "3DIO \u94fe\u8def\u5728\u9014\u8ba1\u6570",
+     "bits": 336.0
+    },
+    {
+     "term": "HA \u5728\u9014\u8ba1\u6570",
+     "bits": 672.0
+    },
+    {
+     "term": "VOQ \u4f4d\u56fe 60 x 96",
+     "bits": 5760.0
+    },
+    {
+     "term": "\u6bcf VOQ \u5f85\u51b3\u8ba1\u6570 (3 b)",
+     "bits": 17280.0
+    },
+    {
+     "term": "HA \u6388\u6743\u6307\u9488",
+     "bits": 576.0
+    },
+    {
+     "term": "\u94fe\u8def\u6388\u6743\u6307\u9488",
+     "bits": 192.0
+    },
+    {
+     "term": "\u6838\u63a5\u53d7\u6307\u9488",
+     "bits": 420.0
+    },
+    {
+     "term": "\u94fe\u8def / HA \u6bcf\u5468\u671f\u4ee4\u724c\u8ba1\u6570",
+     "bits": 768.0
+    },
+    {
+     "term": "\u6388\u6743/\u63a5\u53d7\u4ef2\u88c1\u903b\u8f91 (\u6bcf\u8f6e)",
+     "bits": 12000.0
+    },
+    {
+     "term": "\u586b\u5145\u626b\u63cf\u903b\u8f91",
+     "bits": 5760.0
+    }
+   ]
+  },
+  "ca_rate": {
+   "area": 1.54528,
+   "parts": [
+    {
+     "term": "\u6838\u5185\u8bf7\u6c42\u961f\u5217 (HA 7b + \u7aef\u53e3 1b) x qdepth",
+     "bits": 30720.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u9700\u6c42\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u5230\u8fbe\u8ba1\u6570 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u901f\u7387\u5bc4\u5b58\u5668 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6bcf\u6838\u6bcf\u94fe\u8def\u4ee4\u724c\u6876 (8 b)",
+     "bits": 3840.0
+    },
+    {
+     "term": "\u6ce8\u6c34 (water-filling) \u52a0\u6cd5\u5668/\u6bd4\u8f83\u5668",
+     "bits": 8448.0
+    }
+   ]
+  }
+ },
+ "checks": {
+  "n_runs": 130,
+  "n_central": 88,
+  "violations_total": 0,
+  "max_link_inflight": 96,
+  "max_ha_inflight": 64,
+  "q_dropped_total": 2343553,
+  "low_load": []
+ }
+}
