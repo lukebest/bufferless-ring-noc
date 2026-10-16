@@ -1,6 +1,7 @@
-// Builds docs/srcfc_ca_model/源端流控_CA_model_研究.pptx (21 slides).
+// Builds docs/srcfc_ca_model/源端流控_CA_model_研究.pptx (19 slides).
 // Inputs: data.json (old seed-0 study), dstwin_raw.json (make_dstwin_data.py), scope_raw.json,
 // etag_scope_raw.json, subrr_raw.json, figs/*.png.  Set DSTWIN_RAW=<file> to render with another dstwin_raw.json.
+// Scope: the four basic operations only (uniform / hotspot x read / write); collective communication is not covered.
 const fs = require("fs");
 const path = require("path");
 const pptxgen = require("pptxgenjs");
@@ -24,8 +25,8 @@ const C = {
 };
 
 // ------------------------------------------------------------ page numbers (computed, never hard-coded)
-const ORDER = ["cover", "summary", "hw", "bound", "curves", "mech", "little", "cands", "cmp4", "cmpcoll", "select",
-  "dstwin", "uarch", "param", "limits", "concl", "appA", "appB", "appC"];
+const ORDER = ["cover", "summary", "hw", "bound", "curves", "mech", "cands", "cmp4", "select",
+  "dstwin", "dsteg", "uarch", "wsel", "param", "limits", "concl", "appA", "appB", "appC"];
 const PG = {};
 ORDER.forEach((k, i) => { PG[k] = i + 1; });
 
@@ -44,25 +45,14 @@ function x2(v) { return v === null || v === undefined || !Number.isFinite(v) ? "
 function rel(scene, scheme) { return DATA.makespan[scene][scheme] / DATA.makespan[scene].off - 1; }
 
 const OP_LABEL = { uniform_read: "均匀读", uniform_write: "均匀写", hotspot_read: "hotspot 读", hotspot_write: "hotspot 写" };
-const SCENE_LABEL = Object.assign({
-  broadcast: "broadcast", gather: "gather", reduce: "reduce", allgather: "allgather",
-  allreduce: "allreduce", alltoall: "alltoall", broadcast_c32: "broadcast×32",
-  gather_c32: "gather×32", reduce_c32: "reduce×32", allgather_c4: "allgather×4",
-  allreduce_c32: "allreduce×32",
-}, OP_LABEL);
-function sceneLabel(k) { return SCENE_LABEL[k] || k || "—"; }
+function sceneLabel(k) { return OP_LABEL[k] || k || "—"; }
 const OPS = RAW.ops;
-const COLL = RAW.collective_scenes;
-const OLD = ["itag_age", "itag_deficit", "etag_fc"];
 
 // ------------------------------------------------------------ dstwin_raw accessors
 const S4 = (op, sch) => RAW.four_ops[op].schemes[sch];
 const BOUND = (op) => RAW.four_ops[op].bound_ns;
-const CS = (sc, sch) => RAW.collectives.scenes[sc].schemes[sch];
-const CSUM = (sch, ref) => ((RAW.collectives.summary[sch] || {})["vs_" + ref]) || { n_scenes: 0 };
 const AREA = RAW.area;
-const COLL_DONE = RAW.collectives.complete;
-const MISSING = () => (COLL_DONE ? "—" : "运行中");
+const MISSING = () => "—";
 function nRange(sch, ref) {
   const ns = OPS.map((op) => S4(op, sch)["vs_" + ref].n);
   const lo = Math.min(...ns), hi = Math.max(...ns);
@@ -76,9 +66,9 @@ function cellPct(p, o = {}) {
   return { text: t, options: { color: col, bold: Math.abs(v) >= 1, align: "center" } };
 }
 
-// 15-scene stats for the old single-sample study
+// four-operation stats for the old single-sample study (seed 0)
 function schemeStats(scheme) {
-  const scenes = DATA.scenes.filter((sc) => DATA.makespan[sc] && DATA.makespan[sc][scheme] != null);
+  const scenes = OPS.filter((sc) => DATA.makespan[sc] && DATA.makespan[sc][scheme] != null);
   const ratios = scenes.map((sc) => DATA.makespan[sc][scheme] / DATA.makespan[sc].off);
   let win = 0, tie = 0, loss = 0, best = Infinity, worst = -Infinity;
   ratios.forEach((r) => {
@@ -89,14 +79,6 @@ function schemeStats(scheme) {
   const geo = Math.exp(ratios.reduce((s, r) => s + Math.log(r), 0) / ratios.length) - 1;
   return { win, tie, loss, best, worst, geo, n: scenes.length };
 }
-function uarchGeo(scheme) {
-  const scs = Object.keys(DATA.uarch);
-  const r = scs.map((sc) => DATA.uarch[sc][`${scheme}_ua`] / DATA.makespan[sc].off);
-  if (r.some((v) => !Number.isFinite(v))) return null;
-  return Math.exp(r.reduce((s, v) => s + Math.log(v), 0) / r.length) - 1;
-}
-function frontCount(scheme) { return DATA.scenes.filter((sc) => (DATA.front[sc] || []).includes(scheme)).length; }
-
 // ------------------------------------------------------------ derived numbers used in several places
 const HOT_R = S4("hotspot_read", "dstwin");
 const UNI_R = S4("uniform_read", "dstwin");
@@ -104,8 +86,18 @@ const OFF_RATIO = (op) => S4(op, "off").mean / BOUND(op);       // off mean vs l
 const DW_RATIO = (op) => S4(op, "dstwin").mean / BOUND(op);
 const SRC_AREA_PROXY = AREA.srcfc.proxy, SRC_AREA_REF = AREA.srcfc.refined;
 const DW_W = 12;
-const NEED_U = (5761 * 195.3 / 512) / 120, NEED_H = (1444.5 * 116.4 / 512) / 120;   // must match fig_bdp in make_figs.py
-const OUT_XU = (512 / NEED_U).toFixed(0), OUT_XH = (512 / NEED_H).toFixed(0);
+// ---- window sizing (slide "wsel"): Little's law with the measured unloaded latency
+const LINK_BW = 80, TX_B = 512, RTT0 = 100;                      // B/ns per 3DIO link, B per transaction, unloaded RTT (ns; open-loop linear region 89–116 ns)
+const CORES_PER_DIE = 10, N_CORES = 120, UNI_CAP = 96 * LINK_BW; // cores sharing one link; uniform capacity 7680 B/ns
+const R_CORE = UNI_CAP / N_CORES;                                // fair share per core, 64 B/ns
+const INFL_CORE = R_CORE * RTT0 / TX_B;                          // in-flight per core needed to sustain R_CORE, 12.5
+const BDP_B = LINK_BW * RTT0, BDP_TX = BDP_B / TX_B;             // link bandwidth-delay product, 8000 B ≈ 15.6 transactions
+const HOT_CAP_B = (w) => CORES_PER_DIE * w * TX_B;               // max in-flight bytes on one link
+const SW0 = (op, w) => {                                         // seed-0 whole-core sweep point vs srcfc (%)
+  const sc = RAW.cc.scenes[op];
+  return (sc["off_dw" + w].makespan / sc.srcfc.makespan - 1) * 100;
+};
+const ROB = (op, k) => RAW.cc.robust[op][k];                     // multi-seed paired vs srcfc
 const DW_BITS_W = Math.ceil(Math.log2(DW_W + 1));                // w = bit_length(W)
 const DW_BITS_CORE = (8 + 2 + 8) * DW_BITS_W;                    // 8 counters + 2 window regs + 8 comparators
 const DW_BITS = DW_BITS_CORE * 120;
@@ -130,30 +122,12 @@ function boundX(op, sch) {
   const c = commonMeans(op, sch);
   return c ? c.cfg / BOUND(op) : null;
 }
-const nTag = (n, full = 3) => (n < full ? `（n=${n}）` : "");
-// dstwin collective results vs off (3 jitter seeds, paired); scenes without data are "运行中"
-const D_VS_OFF = (sc) => CS(sc, "dstwin").vs_off;
-const collWith = () => COLL.filter((sc) => D_VS_OFF(sc).n);
-const collPending = () => COLL.filter((sc) => !D_VS_OFF(sc).n);
-function collList(pred) {
-  return collWith().filter((sc) => pred(D_VS_OFF(sc).mean_pct))
-    .sort((a, b) => D_VS_OFF(a).mean_pct - D_VS_OFF(b).mean_pct)
-    .map((sc) => `${sceneLabel(sc)} ${pp(D_VS_OFF(sc).mean_pct)}${nTag(D_VS_OFF(sc).n)}`).join("、") || "无";
-}
-const isFast = (v) => v < -0.05, isSlow = (v) => v > 0.05, isSame = (v) => Math.abs(v) <= 0.05;
-const pendTxt = () => (collPending().length ? `；${collPending().map(sceneLabel).join("、")} 运行中` : "");
-const dSlowest = () => collWith().sort((a, b) => D_VS_OFF(b).mean_pct - D_VS_OFF(a).mean_pct);
-const slowTop = (k) => dSlowest().slice(0, k).map((sc) => `${sceneLabel(sc)} ${pp(D_VS_OFF(sc).mean_pct, 0)}${nTag(D_VS_OFF(sc).n)}`).join("、");
-const nLosers = () => collWith().filter((sc) => isSlow(D_VS_OFF(sc).mean_pct)).length;
-const nWinners = () => collWith().filter((sc) => isFast(D_VS_OFF(sc).mean_pct)).length;
 const hotRange = () => {   // other schemes' hotspot-read change vs off (paired)
   const v = OTHERS.map((k) => S4("hotspot_read", k).vs_off).filter((p) => p.n);
   const xs = OTHERS.map((k) => boundX("hotspot_read", k)).filter((x) => x !== null);
   return { lo: Math.min(...v.map((p) => p.mean_pct)), hi: Math.max(...v.map((p) => p.mean_pct)), n: Math.min(...v.map((p) => p.n)), xmin: Math.min(...xs) };
 };
 const etagHot = () => S4("hotspot_read", "etag_fc").vs_off;
-const RRR = RAW.collectives.root_read_rate.configs;   // gather_c32 read phase: off / rec (W=12) / w16
-const rrOk = () => RRR.off && RRR.rec && RRR.w16;
 
 // ============================================================================================
 // TEXT SLOTS — interpretive sentences (final wording); every number is computed from dstwin_raw.json.
@@ -162,13 +136,9 @@ const TXT_Q2 = (() => {
   const h = hotRange(), e = etagHot();
   return `6 个方案多种子配对：hotspot 读相对 off，dstwin ${pp(HOT_R.vs_off.mean_pct)}（n=${HOT_R.vs_off.n}，下限的 ${DW_RATIO("hotspot_read").toFixed(2)}×），其余 4 个方案在 ${pp(h.lo)}~${pp(h.hi)}（n=${h.n}），距下限 ≥ ${(Math.floor(h.xmin * 10) / 10).toFixed(1)}×；etag_fc 单样本 ${pp(e.best_pct)} 是种子 0 的偶然，${e.n} 个种子配对为 ${pp(e.mean_pct)}。`;
 })();
-const TXT_Q3 = (() => {
-  const slow = nLosers() ? `在 ${nLosers()} 个集合通信场景变慢（${slowTop(2)}）` : "集合通信暂无变慢场景";
-  return `选 dstwin：hotspot 读 ${pp(HOT_R.vs_srcfc.mean_pct)}（相对 srcfc）、均匀读 ${pp(UNI_R.vs_srcfc.mean_pct)}、写不变；但${slow}，需先加拥塞门控再默认开启（第 ${PG.limits} 页）。`;
-})();
 const TXT_SUMMARY_BANNER = (() => {
   const h = hotRange();
-  return `总体判断：读方向需要按目的链路区分的源端流控。6 个方案中只有 dstwin 把 hotspot 读压到下限附近（${DW_RATIO("hotspot_read").toFixed(2)}×，面积 ${fmtA(AREA.dstwin.proxy)}），其余方案多种子复核后均 ≥ ${(Math.floor(h.xmin * 10) / 10).toFixed(1)}×；但 dstwin 会限住单核对不拥塞链路的连续读，在 ${nLosers()} 个集合通信场景变慢（最差 ${slowTop(1)}），需先加拥塞门控再默认开启。`;
+  return `总体判断：读方向需要按目的链路区分的源端流控。6 个方案中只有 dstwin 把 hotspot 读压到下限附近（${DW_RATIO("hotspot_read").toFixed(2)}×，面积 ${fmtA(AREA.dstwin.proxy)}），其余方案多种子复核后均 ≥ ${(Math.floor(h.xmin * 10) / 10).toFixed(1)}×。窗口 W 用 Little 定律估出下限（≈ ${INFL_CORE.toFixed(1)} 笔 / 核）、再由多种子扫描定为 ${DW_W}（第 ${PG.wsel}–${PG.param} 页）；W 与地址遍历方式有关，换地址交织需重新估算。`;
 })();
 const TXT_CMP4 = (() => {
   const h = hotRange();
@@ -177,26 +147,12 @@ const TXT_CMP4 = (() => {
   const hs = OTHERS.map((k) => `${k} ${pp(S4("hotspot_read", k).vs_srcfc.mean_pct)}`).filter((_, i) => OTHERS[i] !== "srcfc").join("、");
   return `hotspot 读：dstwin ${pp(HOT_R.vs_off.mean_pct)}（相对 srcfc ${pp(HOT_R.vs_srcfc.mean_pct)}，n=${HOT_R.vs_off.n}），其余 4 个方案相对 off ${pp(h.lo)}~${pp(h.hi)}（相对 srcfc：${hs}，n=${h.n}）。均匀读：dstwin ${pp(UNI_R.vs_off.mean_pct)}（n=${UNI_R.vs_off.n}），其余 ${rg(u)}（n=${Math.min(...u.map((p) => p.n))}）；均匀写其余 ${rg(uw)}，hotspot 写 ${rg(hw)}，dstwin 写窗口为 0 = off。均匀负载单种子有 ±10% 混沌波动，n ≤ 4 的差异应谨慎对待。`;
 })();
-const TXT_COLL_TAKEAWAY = (() => {
-  const s = CSUM("srcfc", "off");
-  const o3 = ["itag_age", "itag_deficit", "etag_fc"].map((k) => { const d = CSUM(k, "off"); return d.n_scenes ? `${k} 最差 ${pp(d.worst_pct)}（${sceneLabel(d.worst_scene)}）` : `${k} 运行中`; }).join("，");
-  const dd = CSUM("dstwin", "off");
-  return `dstwin（3 个抖动种子配对）变快：${collList(isFast)}；持平：${collList(isSame)}；变慢：${collList(isSlow)}${pendTxt()}。srcfc（n=3）：变快 ${s.wins || 0} / 变慢 ${s.losses || 0}，最差 ${pp(s.worst_pct)}（${sceneLabel(s.worst_scene)}）。itag_age、itag_deficit、etag_fc 在集合通信上只有单样本（n=1）：${o3}。${dd.n_scenes ? `dstwin 几何平均 ${pp(dd.geomean_pct, 1)}，最差 ${pp(dd.worst_pct)}（${sceneLabel(dd.worst_scene)}）。` : ""}`;
-})();
 const TXT_SELECT = (() => {
   const h = hotRange();
-  return `选择 dstwin：它是 6 个方案中唯一满足三条设计要求（AIC 发 REQ 处、按目的链路区分、有界）且把 hotspot 读压到下限 ${DW_RATIO("hotspot_read").toFixed(2)}× 的方案（其余 ≥ ${(Math.floor(h.xmin * 10) / 10).toFixed(1)}×），面积 ${fmtA(AREA.dstwin.proxy)}（保守 ${fmtA(AREA.dstwin.conservative)}）< 1.3。代价：在 ${nLosers()} 个集合通信场景变慢（最差 ${slowTop(1)}），原因与适用范围见第 ${PG.limits} 页。`;
-})();
-const TXT_COLL_CAUSE = (() => {
-  const r = RRR;
-  const nums = rrOk()
-    ? `gather×32 读阶段（种子 0）：off ${num(r.off.rate_B_per_ns)} B/ns → W=12 ${num(r.rec.rate_B_per_ns)} B/ns，反推 RTT = 12 × 512 / ${num(r.rec.rate_B_per_ns)} ≈ ${num(r.rec.implied_rtt_ns)} ns，即空载往返，链路并不拥塞；W=16 ${num(r.w16.rate_B_per_ns)} B/ns（RTT ≈ ${num(r.w16.implied_rtt_ns)} ns）`
-    : "root_read_rate 数据缺失";
-  const w16 = (() => { const a = CS("gather_c32", "off").seeds["0"], b = RAW.collectives.scenes.gather_c32.sensitivity.w16.makespan; return b && a ? `；W=16 仍 ${pp((b / a - 1) * 100, 0)}（种子 0）` : ""; })();
-  return { mech: `集合通信按计划顺序发射（两个端口共用一个计划，按端口阻塞不起作用）。每核在一条链路上的在途量被限为 W，总在途被限为 8W = ${8 * DW_W} 笔（硬件 512）。一个核的请求流里连续落在同一链路上的请求数超过 W 时（gather×32：每个 HA 32 块连续、6 个 HA 同分区，同一链路连续 ${32 * 6} 笔），该核在这条链路上的吞吐被限为 W × 512 B / RTT，与链路是否拥塞无关。`, nums: nums + w16 };
+  return `选择 dstwin：它是 6 个方案中唯一满足三条设计要求（AIC 发 REQ 处、按目的链路区分、有界）且把 hotspot 读压到下限 ${DW_RATIO("hotspot_read").toFixed(2)}× 的方案（其余 ≥ ${(Math.floor(h.xmin * 10) / 10).toFixed(1)}×），面积 ${fmtA(AREA.dstwin.proxy)}（保守 ${fmtA(AREA.dstwin.conservative)}）< 1.3。写方向不受益（窗口为 0，与 off 一致）；窗口 W=${DW_W} 的选取见第 ${PG.wsel}、${PG.param} 页，局限见第 ${PG.limits} 页。`;
 })();
 const TXT_FINAL = (() => {
-  return `dstwin 方向正确：hotspot 读从下限的 ${OFF_RATIO("hotspot_read").toFixed(2)}×（off）降到 ${DW_RATIO("hotspot_read").toFixed(2)}×，均匀读 ${pp(UNI_R.vs_srcfc.mean_pct)}（相对 srcfc，n=${UNI_R.vs_srcfc.n}），写不变，面积 ${fmtA(AREA.dstwin.proxy)}；但会把单核对不拥塞链路的连续读限为 W×512 B/RTT，${nLosers()} 个集合通信场景变慢（最差 ${slowTop(1)}）${pendTxt()}。需先加拥塞门控再默认开启。`;
+  return `dstwin 方向正确：hotspot 读从下限的 ${OFF_RATIO("hotspot_read").toFixed(2)}×（off）降到 ${DW_RATIO("hotspot_read").toFixed(2)}×，均匀读 ${pp(UNI_R.vs_srcfc.mean_pct)}（相对 srcfc，n=${UNI_R.vs_srcfc.n}），写不变，面积 ${fmtA(AREA.dstwin.proxy)}。W=${DW_W} 来自 Little 定律估算 + 多种子扫描；窗口只看在途量、不看链路是否拥塞，且 W 依赖地址遍历方式，换地址交织或加拥塞门控前需重新标定。`;
 })();
 
 // ------------------------------------------------------------ pptx plumbing
@@ -366,7 +322,7 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
     text(s, t, tx, 3.75, w, 0.34, { fontSize: 10.5, bold: true, color: C.white, align: "center", valign: "middle" });
     tx += w + 0.15;
   });
-  text(s, "数据来源：tests/soc_sim 仿真结果（out/noc_load_curve_hw、noc_pareto4、noc_collective11、noc_collective_collapse、noc_uarch_top3、noc_itag_scope、noc_robust*、noc_dstwin*、noc_coll_dw*、noc_oldsch_robust）",
+  text(s, "数据来源：tests/soc_sim 仿真结果（out/noc_load_curve_hw、noc_pareto4、noc_uarch_top3、noc_itag_scope、noc_robust*、noc_dstwin*、noc_oldsch_robust）",
     0.8, 4.75, 8.7, 0.55, { fontSize: 9, color: "9FB3C8" });
 }
 
@@ -387,7 +343,7 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   bullets(s, [
     ["读：需要。", `下限 ${num(BOUND("hotspot_read"))} ns，off 实测 ${num(S4("hotspot_read", "off").mean)} ns，崩塌。`],
     ["写：不需要。", `hotspot 写 off 距下限仅 ${pp((OFF_RATIO("hotspot_write") - 1) * 100)}；均匀写瓶颈在环上搬运写数据。`],
-    ["依据：", `硬件 outstanding 512 是饱和所需的 ${OUT_XU}×（均匀）、${OUT_XH}×（hotspot）。`],
+    ["机理：", `读数据在 bottom 环上绕圈并反压 Req 环（第 ${PG.mech} 页）；写的多余流量停在 AIC 入口，不进环。`],
   ], cx(0) + 0.2, cy + 1.42, cw - 0.32, ch - 1.5, { fontSize: 10.3, paraSpaceAfter: 6 });
   // Q2: all schemes in one table
   frame(1, C.purple, "Q2 6 个方案比较结果？");
@@ -405,7 +361,7 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   bullets(s, [
     ["配置：", `读窗口 ${DW_W}、按端口阻塞、写不控、不叠加 srcfc。`],
     ["均匀读 / 写：", `${pp(UNI_R.vs_srcfc.mean_pct)}（n=${UNI_R.vs_srcfc.n}）；写与 off 一致（均匀写 ${pp(S4("uniform_write", "dstwin").vs_srcfc.mean_pct)}，hotspot 写 ${pp(S4("hotspot_write", "dstwin").vs_srcfc.mean_pct)}）。`],
-    ["代价：", TXT_Q3.replace(/^选 dstwin：/, "")],
+    ["W 的选法：", `Little 定律给下限（≈ ${INFL_CORE.toFixed(1)} 笔/核），多种子扫描定 W=${DW_W}（第 ${PG.wsel}–${PG.param} 页）。`],
     ["面积：", `${fmtA(AREA.dstwin.proxy)}（srcfc ${fmtA(SRC_AREA_PROXY)}）。`],
   ], cx(2) + 0.2, cy + 1.42, cw - 0.32, ch - 1.5, { fontSize: 8.8, paraSpaceAfter: 3 });
   banner(s, TXT_SUMMARY_BANNER, 4.55, 0.6, { size: 9.2 });
@@ -428,9 +384,9 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
     ["子通道", "Req 1 · Rsp 2 · Snp 1 · Dat 2"],
   ], 5.8, 1.08, 3.75, [1.05, 2.7], { size: 8.3, rowH: 0.34 });
   const m = [
-    [C.teal, "闭环 makespan", "4 种基本操作（均匀 / hotspot × 读 / 写，每 core 对 96 个 HA 各 4 笔）+ 11 个集合通信"],
+    [C.teal, "闭环 makespan", "4 种基本操作（均匀 / hotspot × 读 / 写），每 core 384 笔 × 512 B，一开始就把 outstanding 填满"],
     [C.navy, "开环负载曲线", "每拍以概率 P 注入，P = 1/512…1 共 10 点；取 20%–90% 时间窗"],
-    [C.purple, "多种子配对比较", "均匀：order_seed；hotspot：inject_seed；集合通信：start_jitter_seed（每个 core 在每个集合通信阶段开始时随机延迟 0–15 拍）；配对均值 = Σcfg/Σref − 1"],
+    [C.purple, "多种子配对比较", "均匀：order_seed（扰动每核起始游标）；hotspot：inject_seed（扰动热点抽样）；配对均值 = Σcfg/Σref − 1"],
     [C.amber, "面积代理", "1 + 新增状态位 / 10⁵，只计新增寄存器；上限 1.3；不是综合面积"],
   ];
   m.forEach(([col, t, b], i) => card(s, 0.45 + i * 2.31, 4.0, 2.2, 1.12, col, t, b, { size: 8.4, titleSize: 11, titleGap: 0.28 }));
@@ -517,25 +473,6 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
     { size: 8.8 });
 }
 
-// ---------------------------------------------------------------- 7 Little
-{
-  const s = base("little", "① 问题与上限", "Little 定律：硬件 outstanding 远高于饱和所需 → 设计要求",
-    "所需在途量 = 饱和点 goodput × 平均时延 / 512 B，再除以 120 个 core");
-  const needU = NEED_U, needH = NEED_H;
-  img(s, "bdp.png", 0.45, 1.1, 3.4, 2.85, "left");
-  card(s, 4.0, 1.1, 5.55, 1.45, C.teal, "计算", [
-    `均匀：5761 B/ns × 195 ns / 512 = 2194 笔 → ${needU.toFixed(1)} 笔/core；hotspot：1444 × 116 / 512 = 328 笔 → ${needH.toFixed(1)} 笔/core`,
-    `硬件允许 512 笔/core → 超出 ${OUT_XU}× / ${OUT_XH}×`,
-    "outstanding 只限制在途数量、不限制注入速率；在网络饱和前它根本触发不到，过了饱和点也没有别的机制限制注入。",
-  ], { size: 9, para: 2, titleGap: 0.28 });
-  card(s, 4.0, 2.65, 5.55, 1.3, C.red, "对源端流控的三条要求", [
-    ["作用在 AIC 发 REQ 处：", "多余流量必须在入网前被挡住（第 " + PG.mech + " 页）。"],
-    ["按目的地区分：", "hotspot 的瓶颈是特定链路；全局降速会压住冷流量，两种流量合适窗口相差约 7×。"],
-    ["有界且不依赖全局降速：", "窗口计数直接限制在途数量。"],
-  ], { size: 9, para: 2, titleGap: 0.28 });
-  banner(s, `结论①：读方向需要源端流控，且应当有界、感知目的地、作用在 AIC 发 REQ 处。这三条作为比较各方案的标准（第 ${PG.cands}–${PG.select} 页）。`, 4.15, 0.65, { size: 10.5 });
-}
-
 // ---------------------------------------------------------------- 8 candidates
 {
   const s = base("cands", "② 方案比较与选择", "6 个候选方案：作用位置、原理与面积",
@@ -551,14 +488,15 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
     row("itag_deficit", "环注入口（CS）", "i-tag 阈值随上一窗口注入成功率缩放，每 CS 1 个 tag", fmtA(a.itag_deficit.proxy), `全 ${fmtA(a.itag_deficit.all, 2)} / top ${fmtA(a.itag_deficit.top, 2)}`),
     row("etag_fc", "环弹出口（NI）", "e-tag 预约弹出槽 ≤ 2，按压力分级并入环级流控", fmtA(a.etag_fc.proxy), `全 ${fmtA(a.etag_fc.all, 2)} / top ${fmtA(a.etag_fc.top, 2)}`),
     row("dstwin", "AIC 发 REQ 处（每核）", "每核按目的 3DIO 链路计在途请求数，达到窗口 W 即阻塞该端口", fmtA(a.dstwin.proxy), `保守 ${fmtA(a.dstwin.conservative)}`, true),
-  ], 0.45, 1.08, 9.1, [1.15, 1.6, 4.05, 0.85, 1.45], { size: 8.8, rowH: 0.4 });
-  card(s, 0.45, 4.1, 4.45, 1.02, C.navy, "比较标准（第 " + PG.little + " 页）", [
-    "作用在 AIC 发 REQ 处；按目的链路区分；有界，不依赖全局降速",
-    "面积代理 < 1.3（i-tag、e-tag 另按部署计数）",
-  ], { size: 8.8, para: 2, titleGap: 0.28 });
-  card(s, 5.1, 4.1, 4.45, 1.02, C.gray, "未进入比较的方案", [
-    `deficit、aimd/hat/ecn、tagwin、dbid：单样本筛选中面积过大或进前沿不足 2 次（附录 B，第 ${PG.appB} 页）`,
-  ], { size: 8.8, para: 2, titleGap: 0.28 });
+  ], 0.45, 1.08, 9.1, [1.15, 1.6, 4.05, 0.85, 1.45], { size: 8.8, rowH: 0.38 });
+  card(s, 0.45, 3.98, 5.3, 1.14, C.navy, "比较标准：对读方向源端流控的三条要求", [
+    ["作用在 AIC 发 REQ 处：", `多余读流量须在入网前挡住，入网后就会在 bottom 环上绕圈（第 ${PG.mech} 页）`],
+    ["按目的链路区分：", "瓶颈是特定的 3DIO 链路，全局降速会同时压住发往冷链路的流量"],
+    ["有界：", "直接限制在途数量，不依赖全局速率；另要求面积代理 < 1.3"],
+  ], { size: 8.4, para: 2, titleGap: 0.27 });
+  card(s, 5.9, 3.98, 3.65, 1.14, C.gray, "未进入比较的方案", [
+    `deficit、aimd/hat/ecn、tagwin、dbid：单样本筛选中面积过大或收益不足（附录 B，第 ${PG.appB} 页）`,
+  ], { size: 8.4, para: 2, titleGap: 0.27 });
 }
 
 // ---------------------------------------------------------------- 9 comparison 1: four operations
@@ -583,26 +521,10 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   banner(s, TXT_CMP4, 4.2, 0.92, { size: 9 });
 }
 
-// ---------------------------------------------------------------- 10 comparison 2: collectives
-{
-  const s = base("cmpcoll", "② 方案比较与选择", "比较 2：集合通信（11 个场景 × 6 个方案，标 n）",
-    "相对 off 的配对均值；括号内 n：off / srcfc / dstwin 为 start_jitter_seed 种子数（每个 core 在每个集合通信阶段开始时随机延迟 0–15 拍），itag_age / itag_deficit / etag_fc 只有 1 个样本；makespan = 全部阶段 max(last_done) − min(first_issue)");
-  const rows = [["场景", "off ns（n）", "srcfc", "itag_age", "itag_deficit", "etag_fc", "dstwin"]];
-  COLL.forEach((sc) => {
-    const o = CS(sc, "off");
-    rows.push([sceneLabel(sc), ctr(o.n ? `${num(o.mean)}（${o.n}）` : MISSING(), { color: o.n ? C.ink : C.gray }),
-      ...["srcfc", "itag_age", "itag_deficit", "etag_fc", "dstwin"].map((k) => cellPct(CS(sc, k).vs_off, { n: true }))]);
-  });
-  const sm = (k) => { const d = CSUM(k, "off"); return d.n_scenes ? ctr(`${pp(d.geomean_pct, 1)} / ${pp(d.worst_pct)}`, { bold: true, color: d.worst_pct > 5 ? C.red : C.ink }) : ctr(MISSING(), { color: C.gray }); };
-  rows.push([{ text: "几何平均 / 最差", options: { bold: true } }, ctr(""), sm("srcfc"), sm("itag_age"), sm("itag_deficit"), sm("etag_fc"), sm("dstwin")]);
-  table(s, rows, 0.45, 1.05, 9.1, [1.2, 1.15, 1.2, 1.2, 1.4, 1.2, 1.75], { size: 7.8, rowH: 0.225, margin: 0.015 });
-  banner(s, TXT_COLL_TAKEAWAY, 4.38, 0.76, { size: 8.4 });
-}
-
 // ---------------------------------------------------------------- 11 comparison + selection
 {
-  const s = base("select", "② 方案比较与选择", "综合对比与选择：面积 × 读 × 集合通信",
-    "四种操作与集合通信均为相对 off 的配对均值，括号内 n 为公共种子数（集合通信中 itag_age / itag_deficit / etag_fc 为单样本 n=1）；面积代理与按部署口径分列，上限 1.3");
+  const s = base("select", "② 方案比较与选择", "综合对比与选择：面积 × 读 × 写",
+    "四种操作均为相对 off 的配对均值，括号内 n 为公共种子数；面积代理与按部署口径分列，上限 1.3");
   const depl = (k) => {
     const a = AREA[k];
     if (k === "off") return "1.000";
@@ -620,22 +542,19 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
     const a = S4("uniform_write", k).vs_off, b = S4("hotspot_write", k).vs_off;
     return ctr(`${pp(a.mean_pct)}(${a.n}) / ${pp(b.mean_pct)}(${b.n})`, { color: C.ink });
   };
-  const rows = [["方案", "面积代理", "面积按部署", "hotspot 读（× 下限）", "均匀读", "写：均匀 / hotspot", "集合通信 最差", "几何平均"]];
+  const rows = [["方案", "面积代理", "面积按部署", "hotspot 读（× 下限）", "均匀读", "写：均匀 / hotspot"]];
   SCHEMES.forEach((k) => {
     const rec = k === "dstwin";
     const bs = { bold: rec, color: rec ? C.teal : C.ink };
     const hr = k === "off" ? ctr(`0（${x2(OFF_RATIO("hotspot_read"))}）`, { color: C.gray }) : (() => { const c = cellPct(S4("hotspot_read", k).vs_off, { n: true }); c.text = `${c.text}（${x2(boundX("hotspot_read", k))}）`; return c; })();
-    const cs = k === "off" ? null : CSUM(k, "off");
-    const cw = k === "off" ? ctr("0（基线）", { color: C.gray }) : cs.n_scenes ? ctr(`${pp(cs.worst_pct)} ${sceneLabel(cs.worst_scene)}（n=${cs.min_n}${cs.max_n !== cs.min_n ? "–" + cs.max_n : ""}）`, { color: cs.worst_pct > 5 ? C.red : C.ink, bold: cs.worst_pct > 5 }) : ctr(MISSING(), { color: C.gray });
-    const cg = k === "off" ? ctr("0（基线）", { color: C.gray }) : cs.n_scenes ? ctr(`${pp(cs.geomean_pct, 1)}（${cs.n_scenes}/11）`) : ctr(MISSING(), { color: C.gray });
-    rows.push([{ text: k, options: bs }, ctr(fmtA(AREA[k].proxy), bs), ctr(depl(k), bs), hr, op("uniform_read", k), wr(k), cw, cg]);
+    rows.push([{ text: k, options: bs }, ctr(fmtA(AREA[k].proxy), bs), ctr(depl(k), bs), hr, op("uniform_read", k), wr(k)]);
   });
-  table(s, rows, 0.45, 1.05, 9.1, [0.9, 0.6, 1.1, 1.5, 0.9, 1.25, 1.85, 1.0], { size: 7.6, rowH: 0.34, margin: 0.02 });
+  table(s, rows, 0.45, 1.05, 9.1, [1.0, 0.8, 1.5, 2.2, 1.5, 2.1], { size: 8.4, rowH: 0.34, margin: 0.02 });
   card(s, 0.45, 3.75, 4.45, 0.75, C.teal, null, [
     `依据：三条要求中只有 dstwin 全部满足；hotspot 读 ${x2(DW_RATIO("hotspot_read"))} 下限，其余 ≥ ${(Math.floor(hotRange().xmin * 10) / 10).toFixed(1)}×；面积 ${fmtA(AREA.dstwin.proxy)} < 1.3`,
   ], { size: 8.6, para: 1 });
   card(s, 5.1, 3.75, 4.45, 0.75, C.red, null, [
-    `代价：集合通信 ${nWinners()} 个场景变快、${nLosers()} 个变慢${pendTxt()}；详见第 ${PG.limits} 页`,
+    `局限：写方向不受益（窗口 0）；均匀读的 ${pp(UNI_R.vs_off.mean_pct)} 在 ±10% 混沌波动量级内；W 依赖地址遍历方式（第 ${PG.limits} 页）`,
   ], { size: 8.6, para: 1 });
   banner(s, TXT_SELECT, 4.58, 0.54, { size: 8.8 });
 }
@@ -661,17 +580,58 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   s.addShape(pres.shapes.LINE, { x: 5.025, y: ry + 0.25, w: 1.12, h: 0, line: { color: C.teal, width: 1.5, dashType: "dash" } });
   arrow(s, 5.025, ry + 0.25, 5.025, y0 + bh + 0.01, C.teal, { dash: "dash" });
   text(s, "inflight[link] −1", 3.45, ry + 0.12, 1.5, 0.22, { fontSize: 9, color: C.teal, align: "right" });
-  const maxB = 10 * DW_W * 512;
+  const maxB = HOT_CAP_B(DW_W);
   card(s, 0.45, 3.1, 4.5, 2.02, C.teal, "为什么有效", [
-    `每核每链路在途有上限 W；一条热链路由一个 top die 的 10 个核共享，在途读数据 ≤ 10 × W × 512 B：W=${DW_W} 时 ${maxB.toLocaleString("en-US")} B，在 80 B/ns 下约 ${Math.round(maxB / 80)} ns 可排空`,
-    "热链路对应的 DAT 无法在 bottom 环上大量堆积，偏转与重试随之消失",
-    `热链路只限制自己；其他链路各有独立计数器，不受影响。计数器只看在途量、不区分链路是否拥塞，单核对空闲链路的连续读也会被限速（第 ${PG.limits} 页）`,
-  ], { size: 9.8, para: 4, titleGap: 0.28 });
+    ["不加窗口（off）：", "每核最多 512 笔在途，热链路上的读响应（DAT）没有上界，在 bottom 环上堆积、偏转、重试"],
+    ["加窗口：", `每核每链路 ≤ W；一条链路由一个 top die 的 10 个核共享，在途 ≤ 10 × W = ${10 * DW_W} 笔（${maxB.toLocaleString("en-US")} B，80 B/ns 下 ${Math.round(maxB / 80)} ns 可排空），堆积有了上界，偏转随之消失`],
+    ["只限制自己：", `其他链路有独立计数器，不受影响。W 的取值见第 ${PG.wsel}、${PG.param} 页`],
+  ], { size: 10, para: 4, titleGap: 0.28 });
   card(s, 5.05, 3.1, 4.5, 2.02, C.red, "与 srcfc 的区别", [
     ["srcfc：", "每核一个全局令牌桶，限制总注入速率，不区分目的链路；压得住热链路就压住冷流量"],
-    ["dstwin：", "每核 × 每链路一个在途计数，限制的是在途数量（有界），直接对应 Little 定律的设计要求（第 " + PG.little + " 页）"],
-    ["阻塞范围：", "只阻塞被挡住的那个端口，另一端口继续发射；集合通信按计划顺序发射、两个端口共用一个计划，按端口阻塞只对四种基本操作生效"],
-  ], { size: 9.8, para: 4, titleGap: 0.28 });
+    ["dstwin：", "每核 × 每链路一个在途计数，限制的是在途数量而不是速率，有界；拥塞的链路自己把计数占满，源端不需要知道哪条链路拥塞"],
+    ["阻塞范围：", `只阻塞被挡住的那个端口，另一端口继续发射（按端口阻塞，第 ${PG.uarch} 页）`],
+  ], { size: 10, para: 4, titleGap: 0.28 });
+}
+
+// ---------------------------------------------------------------- 13b worked example
+{
+  const s = base("dsteg", "③ 最优方案 dstwin", "dstwin 工作示例：一个核在 W=3 时的发射、阻塞与释放",
+    "示意：W 取 3 以便画图（实际 W=12）；L0、L2 表示本 top die 的 3DIO 链路 0、2；偶 / 奇为该核的两个 AIC 端口，共用同一组计数器");
+  const W3 = 3;
+  const rows = [
+    ["步", "端口", "队头目标", "该链路在途", "判定", "动作 / 结果"],
+    ["1", "偶", "L0", "0", "0 < 3", "发出，L0 → 1"],
+    ["2", "奇", "L2", "0", "0 < 3", "发出，L2 → 1"],
+    ["3", "偶", "L0", "1", "1 < 3", "发出，L0 → 2"],
+    ["4", "偶", "L0", "2", "2 < 3", "发出，L0 → 3"],
+    ["5", "偶", "L0", "3", { text: "3 ≥ 3", options: { color: C.red, bold: true } }, { text: "阻塞：保存队头，偶端口不发", options: { color: C.red } }],
+    ["6", "奇", "L2", "1", "1 < 3", "改试奇端口：发出，L2 → 2"],
+    ["7", "—", "—", "—", "—", { text: "L0 读完成（末个 DAT）：L0 → 2", options: { color: C.teal } }],
+    ["8", "偶", "L0（原队头）", "2", "2 < 3", "发出，L0 → 3；目标序列不变"],
+  ].map((r, i) => (i === 0 ? r : r.map((c, j) => (j === 5 || typeof c === "object" ? c : ctr(c)))));
+  table(s, rows, 0.45, 1.08, 5.0, [0.3, 0.45, 0.95, 0.75, 0.6, 1.95], { size: 8.4, rowH: 0.31, margin: 0.03 });
+  card(s, 0.45, 4.0, 5.0, 1.12, C.navy, "和不加窗口（off）对比", [
+    "off：偶端口会一直发，直到该核 512 笔的 outstanding 用完，第 5 步之后的 L0 请求仍然进入网络，在 bottom 环上排队",
+    "dstwin：第 5 步起 L0 的请求在源端等待，不进环；其他链路的请求照常发射",
+  ], { size: 8.6, para: 2, titleGap: 0.27 });
+  // counter bars after step 6
+  text(s, "第 6 步之后，该核 8 个在途计数器（W=3）", 5.7, 1.04, 3.85, 0.22, { fontSize: 9, bold: true, color: C.navy });
+  const cnt = [3, 0, 2, 0, 0, 0, 0, 0];
+  const bx = 5.8, bw = 0.31, gap = 0.08, base0 = 2.62, unit = 0.38;
+  cnt.forEach((v, i) => {
+    const x = bx + i * (bw + gap);
+    s.addShape(pres.shapes.RECTANGLE, { x, y: base0 - unit * W3, w: bw, h: unit * W3, fill: { color: "EEF2F6" }, line: { color: C.line, width: 0.5 } });
+    if (v > 0) s.addShape(pres.shapes.RECTANGLE, { x, y: base0 - unit * v, w: bw, h: unit * v, fill: { color: v >= W3 ? C.red : C.teal }, line: { color: v >= W3 ? C.red : C.teal } });
+    text(s, "L" + i, x - 0.03, base0 + 0.03, bw + 0.06, 0.2, { fontSize: 8.5, align: "center", color: C.gray });
+    text(s, String(v), x, base0 - unit * W3 - 0.22, bw, 0.2, { fontSize: 9, bold: true, align: "center", color: v >= W3 ? C.red : v > 0 ? C.teal : C.gray });
+  });
+  s.addShape(pres.shapes.LINE, { x: bx - 0.05, y: base0 - unit * W3, w: 8 * (bw + gap) + 0.0, h: 0, line: { color: C.amber, width: 1.5, dashType: "dash" } });
+  text(s, "W = 3", bx + 8 * (bw + gap) + 0.02, base0 - unit * W3 - 0.1, 0.6, 0.2, { fontSize: 8.5, color: C.amber, bold: true, valign: "middle" });
+  card(s, 5.7, 2.98, 3.85, 2.14, C.teal, "规则", [
+    ["计数：", "发出请求时 +1；读在最后一个 DAT beat 回到核、写在 RSP 回到核时 −1"],
+    ["上限：", `每核每链路 ≤ W；每核总在途 ≤ 8W（W=${DW_W} 时 ${8 * DW_W} 笔，硬件 512）；一条链路被 10 个核共享，≤ 10W = ${10 * DW_W} 笔`],
+    ["队头保持：", "被挡的请求原样等待，不重新抽目标，窗口只改变发射时间、不改变目标序列"],
+  ], { size: 8.6, para: 3, titleGap: 0.27 });
 }
 
 // ---------------------------------------------------------------- 14 microarchitecture, algorithm, area
@@ -695,7 +655,7 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   });
   card(s, 5.3, 1.08, 4.25, 1.12, C.amber, "按端口阻塞 vs 整核阻塞", [
     "整核：一个端口被挡，本核停发，另一端口也发不出 → 顺序遍历下产生掉队核",
-    "按端口：只阻塞被挡端口；不增加状态位，只改选端口逻辑（每周期 2 位组合掩码）；仅对四种基本操作生效，集合通信按计划顺序发射（第 " + PG.limits + " 页）",
+    "按端口：只阻塞被挡端口；不增加状态位，只改选端口逻辑（每周期 2 位组合掩码）",
   ], { size: 8.3, para: 2, titleGap: 0.27 });
   card(s, 5.3, 2.27, 4.25, 0.78, C.teal, "无死锁", "计数器只门控新发射；读的释放取决于 DAT 回到源核，写取决于 RSP，只依赖已发出事务的前进（bufferless 环偏转保证投递），无新资源等待环。", { size: 8.3, titleGap: 0.27 });
   table(s, [
@@ -713,9 +673,55 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   text(s, "默认关闭（读写窗口均为 0 时不进入 dstwin 分支）；关闭时与改动前的构建 9 个输出文件逐字节一致（4 用例，2 top die，30000 拍）。", 0.55, 4.14, 4.55, 0.5, { fontSize: 8.4, color: C.white, valign: "middle" });
 }
 
+// ---------------------------------------------------------------- 14b window sizing
+{
+  const s = base("wsel", "③ 最优方案 dstwin", "W 怎么选（一）：由 RTT、链路带宽和遍历方式推出下限，再看上限",
+    "RTT₀ 取开环线性区的请求时延 89–116 ns（第 " + PG.curves + " 页）；扫描点来自 docs/cc_dstwin/data.json（off + 整核窗口，种子 0，相对 srcfc）；推导中的 L、连续长度 6 来自本模型的遍历顺序（TrafficGen：每端口一个游标，同分区 6 个 HA 连续）");
+  // axis: W in [2, 32], log scale
+  const X0 = 0.6, X1 = 9.4;
+  const xw = (w) => X0 + (X1 - X0) * (Math.log2(w) - 1) / 4;
+  const by = 1.5, bh = 0.32;
+  const band = (a, b, fill, col, label, tcol) => {
+    s.addShape(pres.shapes.RECTANGLE, { x: xw(a), y: by, w: xw(b) - xw(a), h: bh, fill: { color: fill }, line: { color: col, width: 0.75 } });
+    text(s, label, xw(a) + 0.03, by, xw(b) - xw(a) - 0.06, bh, { fontSize: 8.4, bold: true, color: tcol || col, align: "center", valign: "middle" });
+  };
+  band(2, 6, C.redLight, C.red, `② 队头阻塞：W=2 ${pp(SW0("uniform_read", 2), 0)}，W=4 ${pp(SW0("uniform_read", 4), 0)}`);
+  band(6, 12, C.amberLight, C.amber, "① 吞吐不足：仅两端口在不同链路时够", "9A6A1F");
+  band(12, 16, C.tealLight, C.teal, "12–15");
+  band(16, 32, "EEF2F6", C.gray, "W ≥ 16：计数器 5 位；热点读收益缓降");
+  [2, 4, 6, 8, 12, 16, 32].forEach((w) => {
+    s.addShape(pres.shapes.LINE, { x: xw(w), y: by + bh, w: 0, h: 0.07, line: { color: C.gray, width: 0.75 } });
+    text(s, String(w), xw(w) - 0.2, by + bh + 0.07, 0.4, 0.18, { fontSize: 8.5, align: "center", color: C.ink });
+  });
+  text(s, "每链路窗口 W（对数轴）", X1 - 2.0, by + bh + 0.25, 2.0, 0.18, { fontSize: 8, color: C.gray, align: "right" });
+  s.addShape(pres.shapes.ISOSCELES_TRIANGLE, { x: xw(12) - 0.07, y: by - 0.16, w: 0.14, h: 0.12, fill: { color: C.teal }, line: { color: C.teal }, flipV: true });
+  text(s, "选定 W=12", xw(12) - 0.5, by - 0.38, 1.0, 0.2, { fontSize: 9, bold: true, color: C.teal, align: "center" });
+  const cw = 2.93, cy = 2.28, ch = 2.28;
+  const cx = (i) => 0.45 + i * 3.085;
+  card(s, cx(0), cy, cw, ch, C.amber, "① 下限：单核吞吐（Little）", [
+    `每核公平份额 R = ${UNI_CAP}/${N_CORES} = ${R_CORE} B/ns；空载 RTT₀ ≈ ${RTT0} ns`,
+    `在途需 ≥ R × RTT₀ / ${TX_B} = ${INFL_CORE.toFixed(1)} 笔`,
+    `每端口一个游标，同一时刻最多落在 L = 2 条链路：W ≥ ${INFL_CORE.toFixed(1)} / L，L=2 为 ${(INFL_CORE / 2).toFixed(1)}，L=1 为 ${INFL_CORE.toFixed(1)}`,
+    ["→ ", `W ≳ ${(INFL_CORE / 2).toFixed(1)}（L=2，乐观）~ ${INFL_CORE.toFixed(1)}（L=1，保守）`],
+  ], { size: 8.7, para: 3, titleGap: 0.27 });
+  card(s, cx(1), cy, cw, ch, C.red, "② 下限：队头阻塞", [
+    "顺序遍历下同一分区的 6 个 HA 连续，即同一链路连续 6 笔",
+    "计数达 W 就停该端口，队头之后发往其他 7 条链路的请求不能越过",
+    `实测均匀读（相对 srcfc，种子 0）：W=2 ${pp(SW0("uniform_read", 2))}、W=4 ${pp(SW0("uniform_read", 4))}、W=8 ${pp(SW0("uniform_read", 8))}、W=12 ${pp(SW0("uniform_read", 12))}`,
+    ["→ ", "W ≥ 6；实测 W ≥ 8 才脱离阻塞区"],
+  ], { size: 8.7, para: 3, titleGap: 0.27 });
+  card(s, cx(2), cy, cw, ch, C.teal, "③ 上限：热点读收益", [
+    `一条热链路由 10 核共享，在途 ≤ 10·W·${TX_B} B；链路带宽时延积 = ${LINK_BW} × ${RTT0} = ${BDP_B / 1000} KB ≈ ${BDP_TX.toFixed(0)} 笔`,
+    `W=${DW_W} 时上限 ${(HOT_CAP_B(DW_W) / 1000).toFixed(0)} KB ≈ ${(HOT_CAP_B(DW_W) / BDP_B).toFixed(1)}×BDP，多出的部分只能在 bottom 环上排队 / 偏转（推断）`,
+    `实测热点读 W=2/8/12/16/32：${[2, 8, 12, 16, 32].map((w) => pp(SW0("hotspot_read", w), 0).replace("%", "")).join(" / ")}%：W=2 喂不满链路，W 越大收益越小`,
+    ["→ ", "满足 ①② 的前提下取小"],
+  ], { size: 8.7, para: 3, titleGap: 0.27 });
+  banner(s, `取舍：① 保守估计 W ≈ ${INFL_CORE.toFixed(1)}（此时单核上限 ${DW_W} × ${TX_B} / ${RTT0} = ${(DW_W * TX_B / RTT0).toFixed(0)} B/ns ≈ 公平份额 ${R_CORE}），② 要求 ≥ 6–8，③ 要求尽量小，且 W < 16 时计数器只需 4 位（W=16 起 5 位，面积 ${fmtA(AREA.dstwin.proxy)} → ${fmtA(AREA.dstwin.w16)}）。取 W = ${DW_W}；W = 8、16 作对照做多种子扫描（下页）。`, 4.65, 0.47, { size: 8.8 });
+}
+
 // ---------------------------------------------------------------- 15 parameter choice
 {
-  const s = base("param", "③ 最优方案 dstwin", "参数选择：窗口大小与阻塞方式",
+  const s = base("param", "③ 最优方案 dstwin", "W 怎么选（二）：多种子扫描验证，选定读 W=12、按端口阻塞",
     "docs/cc_dstwin/data.json（robust：种子 0 + out/noc_robust*；均匀：order_seed，hotspot：inject_seed）。配对均值 = Σcfg/Σsrcfc − 1，括号内 n 为公共种子数");
   img(s, "dstwin_w_sweep.png", 0.45, 1.05, 9.1, 2.1, "center");
   const rb = RAW.cc.robust;
@@ -737,51 +743,43 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
     rowOf("按端口 W=12（选定）", "off_dwp12", true),
     rowOf("按端口 W=16", "off_dwp16"),
   ], 0.45, 3.22, 5.5, [1.75, 0.65, 0.65, 0.65, 0.65, 0.6, 0.55], { size: 8, rowH: 0.24, margin: 0.02 });
-  card(s, 6.1, 3.22, 3.45, 1.9, C.amber, "掉队核与结论", [
+  const u8 = ROB("uniform_read", "off_dwp8"), u12 = ROB("uniform_read", "off_dwp12"), u16 = ROB("uniform_read", "off_dwp16");
+  const h8 = ROB("hotspot_read", "off_dwp8"), h12 = ROB("hotspot_read", "off_dwp12"), h16 = ROB("hotspot_read", "off_dwp16");
+  card(s, 6.1, 3.22, 3.45, 1.9, C.amber, "读表与结论", [
     "种子 0 不能选窗口：整核 W=10 种子 0 为 −8.6%，4 种子均值 +3.8%（最差 +20.8%）",
-    "整核阻塞让另一端口也停，顺序遍历下少数核长时间只用 1–2 条链路：在途 ≈18 笔 × 512 B ÷ 170 ns ≈ 54 B/ns（Little）",
+    "整核阻塞让另一端口也停，少数核长时间只用 1–2 条链路而掉队；同 W 下按端口都更好（W=8：+14.0% → " + pp(u8.mean_vs_srcfc_pct) + "）",
+    `W=8 / 12 / 16 的差别在混沌波动量级（均匀读 ${pp(u8.mean_vs_srcfc_pct)} / ${pp(u12.mean_vs_srcfc_pct)} / ${pp(u16.mean_vs_srcfc_pct)}，热点读 ${pp(h8.mean_vs_srcfc_pct)} / ${pp(h12.mean_vs_srcfc_pct)} / ${pp(h16.mean_vs_srcfc_pct)}），不做更细的微调`,
     ["结论：", `读 W=${DW_W}、按端口；W=16 为更稳的备选（面积 ${fmtA(AREA.dstwin.w16)}）；写窗口无可靠收益，取 0`],
-  ], { size: 7.9, para: 2, titleGap: 0.27 });
-  text(s, "窗口 ≤ 4 产生队头阻塞（顺序遍历下同分区 6 个 HA 连续）。均值 / 最差为相对 srcfc 的配对均值与单种子最差；n 为公共种子数。表与图只覆盖四种基本操作；集合通信按计划顺序发射，W 的影响见第 " + PG.limits + " 页。",
-    0.45, 4.92, 5.5, 0.3, { fontSize: 7.8, color: C.gray });
+  ], { size: 7.6, para: 2, titleGap: 0.27 });
+  text(s, "均值 / 最差为相对 srcfc 的配对均值与单种子最差；n 为公共种子数；表与图只含四种基本操作。",
+    0.45, 4.96, 5.5, 0.2, { fontSize: 7.8, color: C.gray });
 }
 
 // ---------------------------------------------------------------- 15 applicability and limits
 {
-  const s = base("limits", "③ 最优方案 dstwin", "dstwin 适用范围与局限：集合通信回退的数据与原因",
-    "集合通信：out/noc_coll_dw（种子 0，W=8/12/16）、noc_coll_dw_j（抖动种子 1、2）；根核读速率 = phase_summary.csv 中 gather_c32 phase 1 的 bytes / makespan_ns，RTT = W × 512 B / 速率");
-  // left: W sensitivity on the scenes with the largest change (seed 0, single sample)
-  const seed0 = (sc, k) => (CS(sc, k).seeds || {})["0"];
-  const vs0 = (sc, ms) => (ms && seed0(sc, "off") ? pp((ms / seed0(sc, "off") - 1) * 100, 0) : MISSING());
-  const sc6 = ["gather", "allreduce", "gather_c32", "allgather_c4", "allgather", "alltoall"];
-  text(s, "dstwin 相对 off（种子 0，单样本）：窗口 W 的影响", 0.45, 1.04, 4.5, 0.2, { fontSize: 9, bold: true, color: C.navy });
-  table(s, [
-    ["场景", "W=8", "W=12", "W=16", "W=12（3 种子）"],
-    ...sc6.map((sc) => {
-      const sens = RAW.collectives.scenes[sc].sensitivity;
-      const p = D_VS_OFF(sc);
-      return [sceneLabel(sc), ctr(vs0(sc, sens.w8.makespan)), ctr(vs0(sc, seed0(sc, "dstwin"))), ctr(vs0(sc, sens.w16.makespan)),
-        p.n ? ctr(`${pp(p.mean_pct)}（n=${p.n}）`, { bold: true, color: p.mean_pct > 1 ? C.red : p.mean_pct < -1 ? C.teal : C.ink }) : ctr(MISSING(), { color: C.gray })];
-    }),
-  ], 0.45, 1.26, 4.5, [1.0, 0.65, 0.65, 0.65, 1.55], { size: 8.2, rowH: 0.26, margin: 0.02 });
-  card(s, 0.45, 3.45, 4.5, 1.67, C.teal, "适用范围", [
-    ["变快 / 持平：", `${collList((v) => isFast(v) || isSame(v))}；四种基本操作中读方向见第 ${PG.cmp4} 页（写窗口为 0，写不受影响）`],
-    ["变慢：", `${collList(isSlow)}${pendTxt()}`],
-    ["共同点：", "变慢的场景是单根读，或同一链路上连续请求数超过窗口的场景"],
-  ], { size: 8.4, para: 3, titleGap: 0.28 });
-  // right: root read rate + mechanism
-  text(s, "gather×32 读阶段（种子 0）：单根核读 3840 × 512 B", 5.1, 1.04, 4.45, 0.2, { fontSize: 9, bold: true, color: C.navy });
-  const rr = (k, label) => {
-    const c = RRR[k];
-    return c ? [label, ctr(c.window === null ? "—" : c.window), ctr(num(c.rate_B_per_ns)), ctr(c.implied_rtt_ns === null ? "—" : num(c.implied_rtt_ns))] : [label, ctr(MISSING()), ctr(MISSING()), ctr(MISSING())];
-  };
-  table(s, [["配置", "窗口 W", "读速率 B/ns", "反推 RTT ns"], rr("off", "off"), rr("rec", "dstwin W=12"), rr("w16", "dstwin W=16")],
-    5.1, 1.26, 4.45, [1.45, 0.8, 1.1, 1.1], { size: 8.4, rowH: 0.26, margin: 0.02 });
-  card(s, 5.1, 2.45, 4.45, 2.67, C.red, "原因", [
-    TXT_COLL_CAUSE.mech,
-    TXT_COLL_CAUSE.nums,
-    rrOk() ? `RTT ≈ ${num(RRR.rec.implied_rtt_ns)} ns 是空载往返时延：窗口在链路并不拥塞时也在限速；加大 W 只能缓解。` : "窗口在链路并不拥塞时也在限速；加大 W 只能缓解。",
-  ], { size: 8.4, para: 3, titleGap: 0.28 });
+  const s = base("limits", "③ 最优方案 dstwin", "dstwin 的适用范围与局限",
+    "docs/cc_dstwin/report.md §2.2、§10；单链路吞吐上限 = W × 512 B / RTT₀（Little 定律，RTT₀ ≈ 100 ns，链路 80 B/ns）");
+  const cap = (w) => (w * TX_B / RTT0).toFixed(0);
+  const ch = 1.92, y1 = 1.08, y2 = 3.2;
+  card(s, 0.45, y1, 4.45, ch, C.red, "写方向不受益", [
+    `写窗口取 0：均匀写的瓶颈是环上搬运写数据（3DIO 利用率约 63%），hotspot 写已在下限 ${pp((OFF_RATIO("hotspot_write") - 1) * 100)} 以内，源端流控改变不了`,
+    "写窗口 W=10–32 在多种子下都没有稳定收益（均匀写 off 与 srcfc 也只差 −0.1%）",
+  ], { size: 10, para: 5, titleGap: 0.3 });
+  card(s, 5.1, y1, 4.45, ch, C.amber, "窗口只看在途量，不看链路是否拥塞", [
+    `单核在一条链路上的持续吞吐上限 = W × ${TX_B} / RTT₀：W=8 → ${cap(8)} B/ns，W=${DW_W} → ${cap(DW_W)} B/ns，W=16 → ${cap(16)} B/ns（链路 ${LINK_BW} B/ns）`,
+    "所以单核对一条空闲链路的持续读也会被限速；加大 W 可放宽，但热点读收益缓降（第 " + PG.param + " 页）",
+    ["方向（未验证）：", "只在链路拥塞时才启用窗口，如每核一个 RTT 探针 + 每链路 1 位拥塞标记"],
+  ], { size: 10, para: 5, titleGap: 0.3 });
+  card(s, 0.45, y2, 4.45, ch, C.navy, "每端口按序发射，不能越过队头", [
+    "被窗口挡住的队头之后，发往其他链路的请求也不能越过它",
+    "允许越过需要每端口多个暂存项，面积更大，未评估",
+    "W 越小越严重：W ≤ 4 时同一链路连续 6 笔就会堵住队头（第 " + PG.wsel + " 页）",
+  ], { size: 10, para: 5, titleGap: 0.3 });
+  card(s, 5.1, y2, 4.45, ch, C.purple, "W 依赖地址遍历方式，结论的统计量有限", [
+    `本模型每端口顺序遍历 96 个 HA、同分区 6 个连续；真实 AIC 的地址交织不同，第 ${PG.wsel} 页的 L 和连续长度要换成真实值重算，W 需重新标定`,
+    "每核需要静态的“地址 → 分区 → 链路”表",
+    "均匀负载有 ±10% 混沌波动，hotspot 读只有 3 个种子；W=13–15 未扫描",
+  ], { size: 10, para: 5, titleGap: 0.3 });
 }
 
 // ---------------------------------------------------------------- 16 conclusions
@@ -790,11 +788,11 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   const h = hotRange();
   const items = [
     [C.red, "1 · 需要源端流控（读）", x2(OFF_RATIO("hotspot_read")), `hotspot 读 off / 下限（n=${S4("hotspot_read", "off").n}）`,
-      `越过饱和点后读 goodput 崩塌近一半；硬件 outstanding 是饱和所需的 ${OUT_XU}–${OUT_XH}×。写方向不需要：hotspot 写距下限 ${pp((OFF_RATIO("hotspot_write") - 1) * 100)}。`],
+      `越过饱和点后读 goodput 崩塌近一半，读数据在 bottom 环上绕圈并反压 Req 环。写方向不需要：hotspot 写距下限 ${pp((OFF_RATIO("hotspot_write") - 1) * 100)}，均匀写的瓶颈在环上搬运写数据。`],
     [C.purple, "2 · 其余方案收益有限", `${pp(h.lo)}~${pp(h.hi)}`, `srcfc、i-tag、etag_fc 的 hotspot 读相对 off（n=${h.n}）`,
-      `多种子复核后其余 4 个方案 hotspot 读距下限 ≥ ${(Math.floor(h.xmin * 10) / 10).toFixed(1)}×；均匀类场景（n=3–4）差异在混沌波动量级；srcfc 在集合通信上 ${(() => { const d = CSUM("srcfc", "off"); return d.n_scenes ? `最差 ${pp(d.worst_pct)}（${sceneLabel(d.worst_scene)}）` : "运行中"; })()}。`],
+      `多种子复核后其余 4 个方案 hotspot 读距下限 ≥ ${(Math.floor(h.xmin * 10) / 10).toFixed(1)}×；均匀类场景（n=3–4）差异在混沌波动量级；itag / etag 的单样本收益在多种子下大多消失。`],
     [C.teal, "3 · dstwin 方向正确", pp(HOT_R.vs_srcfc.mean_pct), `hotspot 读相对 srcfc（n=${HOT_R.vs_srcfc.n}，${DW_RATIO("hotspot_read").toFixed(2)}× 下限）；均匀读 ${pp(UNI_R.vs_srcfc.mean_pct)}（n=${UNI_R.vs_srcfc.n}）`,
-      `写不变，面积 ${fmtA(AREA.dstwin.proxy)}；但会把单核对不拥塞链路的连续读限为 W×512 B/RTT，${nLosers()} 个集合通信场景变慢（最差 ${slowTop(1)}）。`],
+      `写不变，面积 ${fmtA(AREA.dstwin.proxy)}。W=${DW_W} 由 Little 定律下限（≈ ${INFL_CORE.toFixed(1)} 笔/核）与多种子扫描共同定出；窗口只看在途量、不看拥塞，且依赖地址遍历方式。`],
   ];
   items.forEach(([col, t, v, lab, b], i) => {
     const x = 0.45 + (i % 2) * 4.6, y = 1.08 + Math.floor(i / 2) * 1.62;
@@ -809,7 +807,7 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   card(s, 5.05, 2.7, 4.5, 1.58, C.amber, "4 · 下一步（均未验证）", [
     ["(a) 拥塞门控（未验证）：", "只在链路往返时延高于阈值时启用窗口，例如每核一个探针测 RTT、每链路 1 位拥塞标记；估计约 40 位/核，面积约 +0.05"],
     ["(b) 越过队头（未验证）：", "允许发往其他链路的请求越过被窗口挡住的队头，每端口需多个暂存项"],
-    ["之后：", "在 15 个场景上重做多种子验证"],
+    ["之后：", "按真实地址交织重算 W 的下限，补扫 W=13–15 并增加种子数"],
   ], { size: 8.4, para: 2, titleGap: 0.28 });
   banner(s, TXT_FINAL, 4.38, 0.76, { size: 9 });
 }
@@ -842,18 +840,18 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
   text(s, "闭环 makespan：off（ns）与 etag_fc 相对 off（单样本）", 4.75, 2.6, 4.8, 0.2, { fontSize: 9, bold: true, color: C.navy });
   table(s, [
     ["场景", "off·子通道 0", "off·轮询", "etag_fc·子通道 0", "etag_fc·轮询"],
-    ...SUBRR.summary_rows.map((r) => [r.scene_label, ctr(num(r.off_sub0)), ctr(num(r.off_rr)), ctr(r.etag_sub0), ctr(r.etag_rr)]),
+    ...SUBRR.summary_rows.filter((r) => Object.values(OP_LABEL).includes(r.scene_label)).map((r) => [r.scene_label, ctr(num(r.off_sub0)), ctr(num(r.off_rr)), ctr(r.etag_sub0), ctr(r.etag_rr)]),
   ], 4.75, 2.82, 4.8, [0.95, 1.05, 0.9, 1.05, 0.85], { size: 8, rowH: 0.24, margin: 0.02 });
   const u = cv.find((r) => r.key === "uniform_read"), h = cv.find((r) => r.key === "hotspot_read");
   const rr = SUBRR.order;
-  text(s, `结论：轮询下读仍崩塌（P=1 相对峰值：均匀读 ${pct(u.rr_p1 / u.rr_peak - 1)}、hotspot 读 ${pct(h.rr_p1 / h.rr_peak - 1)}），写仍不崩塌；但各方案幅度与排序会变（srcfc 在 alltoall 由 ${pct(rr.alltoall.rel_sub0.srcfc)} 变为 ${pct(rr.alltoall.rel_rr.srcfc)}），单样本 Pareto 细节需按真实子通道规则重跑。`,
+  text(s, `结论：轮询下读仍崩塌（P=1 相对峰值：均匀读 ${pct(u.rr_p1 / u.rr_peak - 1)}、hotspot 读 ${pct(h.rr_p1 / h.rr_peak - 1)}），写仍不崩塌；但各方案幅度与排序会变（srcfc 在均匀读由 ${pct(rr.uniform_read.rel_sub0.srcfc)} 变为 ${pct(rr.uniform_read.rel_rr.srcfc)}），单样本 Pareto 细节需按真实子通道规则重跑。`,
     4.75, 4.68, 4.8, 0.5, { fontSize: 8.3 });
 }
 
 // ---------------------------------------------------------------- 18 appendix B: scheme details + single-sample screening
 {
   const s = base("appB", "附录 B", "其他方案的机制与单样本筛选",
-    "src/TCsHighWay.cpp wantItag/wantItagUarch；docs/flowcontrol_setup.md §2；src/TReserveState.cpp；out/noc_pareto4、noc_itag_scope、noc_etag_scope。效果为单样本（种子 0）；多种子比较见第 " + PG.cmp4 + "、" + PG.cmpcoll + " 页");
+    "src/TCsHighWay.cpp wantItag/wantItagUarch；docs/flowcontrol_setup.md §2；src/TReserveState.cpp；out/noc_pareto4、noc_itag_scope、noc_etag_scope。效果为单样本（种子 0）；多种子比较见第 " + PG.cmp4 + " 页");
   const sa = SCOPE.area;
   const ev = (k, names) => names.map((n) => `${sceneLabel(n)} ${pct(rel(n, k))}`).join("，");
   const er = ETAG_SCOPE.rows.find((r) => r.scene === "hotspot_read");
@@ -862,45 +860,45 @@ const ctr = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: "
     "基线：注入失败等待 > 128 拍 → 给经过的满槽打 i-tag，槽保持预约，绕回后注入；每 CS 1 个在途 tag",
     ["itag_age：", `阈值 ×4、在途上限 2；+2 位/highway；面积 全 ${fmtA(sa.itag_age.all)} / top ${fmtA(sa.itag_age.top)}`],
     ["itag_deficit：", `thr_eff = 128×succ/(succ+fail)，64 拍窗口；30 位/highway；面积 全 ${fmtA(sa.itag_deficit.all, 2)} / top ${fmtA(sa.itag_deficit.top)}`],
-    `单样本：itag_age ${ev("itag_age", ["hotspot_read", "uniform_write"])}；itag_deficit ${ev("itag_deficit", ["hotspot_read", "alltoall"])}`,
+    `单样本：itag_age ${ev("itag_age", ["hotspot_read", "uniform_write"])}；itag_deficit ${ev("itag_deficit", ["hotspot_read", "uniform_read"])}`,
   ], { size: 8.6, para: 3, titleGap: 0.27 });
   card(s, 3.55, 1.05, 2.95, 2.62, C.red, "srcfc", [
     "NI 统计注入失败（16 拍窗口）→ 映射 FC 等级 → FC flit 反向传播最多 3 跳 → 上游 NI 限速 112/128",
     "AIC 写令牌桶：rate 224/256，桶深 16；每 core 9+12+5 位",
     `面积代理 ${fmtA(AREA.srcfc.proxy, 4)}，细化 ${fmtA(AREA.srcfc.refined, 4)}`,
-    `每核全局速率，不区分目的链路；单样本：${ev("srcfc", ["uniform_read", "hotspot_read", "allgather_c4", "alltoall"])}`,
+    `每核全局速率，不区分目的链路；单样本：${ev("srcfc", ["uniform_read", "hotspot_read", "uniform_write"])}`,
   ], { size: 8.6, para: 3, titleGap: 0.27 });
   card(s, 6.65, 1.05, 2.9, 2.62, C.amber, "etag_fc", [
     "弹出失败 → 打 e-tag → NI 在绕回前预留输出位置（≤ 2 个）；e-tag 频度与停顿拍数并入 FC 等级，top 环限速 112/128",
     `面积 代理 ${fmtA(AREA.etag_fc.proxy, 2)}；全部署 ${fmtA(AREA.etag_fc.all, 2)} / 仅 top ${fmtA(AREA.etag_fc.top)}`,
     `部署范围实验（单种子）：hotspot 读 全部署 ${pct(er.all / er.off - 1)}、仅 top ${pct(er.top / er.off - 1)}、仅 bottom ${pct(er.bottom / er.off - 1)}；多种子下 ${e.n} 个种子配对相对 off 只有 ${pp(e.mean_pct)}，该结论不可靠`,
   ], { size: 8.6, para: 3, titleGap: 0.27 });
-  const rows = [["单样本筛选（15 个场景，相对 off）", "快 / 平 / 慢", "最好", "最差", "几何平均"]];
+  const rows = [["单样本筛选（4 个基本操作，相对 off）", "快 / 平 / 慢", "最好", "最差", "几何平均"]];
   ["srcfc", "itag_age", "itag_deficit", "etag_fc"].forEach((k) => {
     const st = schemeStats(k);
     rows.push([k, ctr(`${st.win} / ${st.tie} / ${st.loss}`), ctr(pct(st.best)), ctr(pct(st.worst)), ctr(pct2(st.geo))]);
   });
   table(s, rows, 0.45, 3.82, 5.6, [2.2, 1.0, 0.8, 0.8, 0.8], { size: 8, rowH: 0.26, margin: 0.02 });
-  card(s, 6.2, 3.82, 3.35, 1.3, C.purple, "筛选规则与结论", [
-    `15 个场景各 1 个样本；进前沿 ≥ 2 次且面积代理 < 1.3 入选：itag_deficit ${frontCount("itag_deficit")}、itag_age ${frontCount("itag_age")}、srcfc ${frontCount("srcfc")} 次；etag_fc ${frontCount("etag_fc")} 次、dbid 面积 ${fmtA(DATA.area.dbid, 2)}`,
+  const fr = (op) => (DATA.front[op] || []).join(" / ");
+  card(s, 6.2, 3.82, 3.35, 1.3, C.purple, "筛选结论", [
+    `单样本 Pareto 前沿（面积 × makespan）：均匀读 ${fr("uniform_read")}；均匀写 ${fr("uniform_write")}；hotspot 读 ${fr("hotspot_read")}；hotspot 写 ${fr("hotspot_write")}；dbid 面积 ${fmtA(DATA.area.dbid, 2)} 超过 1.3`,
     "单样本热图的收益在多种子复核中大多消失",
-  ], { size: 8.6, para: 3, titleGap: 0.27 });
+  ], { size: 8.2, para: 3, titleGap: 0.27 });
 }
 
 // ---------------------------------------------------------------- 19 appendix C
 {
   const s = base("appC", "附录 C", "数据来源、假设与局限");
   card(s, 0.45, 1.08, 4.45, 3.3, C.navy, "数据与脚本", [
-    "负载曲线：out/noc_load_curve_hw（40 点）；筛选：out/noc_pareto4、noc_collective11、noc_collective_collapse",
+    "负载曲线：out/noc_load_curve_hw（40 点）；筛选：out/noc_pareto4",
     "细化版：out/noc_uarch_top3；部署范围：out/noc_itag_scope、noc_etag_scope；子通道：out/noc_subrr",
     "dstwin 扫描与多种子：out/noc_dstwin*、noc_robust*；报告 docs/cc_dstwin/report.md",
-    "itag_age / itag_deficit / etag_fc 的多种子：out/noc_oldsch_robust；集合通信：out/noc_coll_dw、noc_coll_dw_j",
+    "itag_age / itag_deficit / etag_fc 的多种子：out/noc_oldsch_robust",
     "数据汇总：docs/srcfc_ca_model/make_dstwin_data.py → dstwin_raw.json；图：make_figs.py、make_dstwin_figs.py；本文件：build_deck.js",
   ], { size: 9.5, para: 5 });
   card(s, 5.1, 1.08, 4.45, 3.3, C.red, "假设与局限", [
     "均匀负载有约 ±10% 的混沌波动（均匀读 srcfc 10 种子 4225–5244 ns）：单种子差异小于该量级不可信；筛选阶段（附录 B，第 " + PG.appB + " 页）每场景单样本",
-    "hotspot 读只有 3 个种子；集合通信 3 个抖动种子，itag_age / itag_deficit / etag_fc 的集合通信为单样本",
-    "集合通信计划按序发射；×32 / ×4 场景让同一 HA 的块连续，是压力形态，真实地址交织粒度会改变连续长度",
+    "hotspot 读只有 3 个种子；W=13–15 未扫描",
     "模型按顺序遍历 96 个 HA，同一分区的 6 个 HA 连续，使窗口对队头阻塞敏感；真实 AIC 地址交织不同，最优 W 需重调",
     "每核每链路计数要求核知道地址 → 链路的静态表；面积代理不是综合面积，保持队头寄存器能否复用为推断",
     "SoC 框架为重构，非量产导出；HBM 延迟取 0；仅用 Rsp/Dat 子通道 0（第 " + PG.appA + " 页）；开环扫点为 2× 间隔",
