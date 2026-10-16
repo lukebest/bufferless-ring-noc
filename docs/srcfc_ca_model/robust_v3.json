@@ -1,0 +1,4186 @@
+{
+ "generated": "2026-10-16T01:59:41",
+ "ops": [
+  "uniform_read",
+  "uniform_write",
+  "hotspot_read",
+  "hotspot_write"
+ ],
+ "configs": [
+  "off",
+  "srcfc",
+  "offp1",
+  "srcfcp1",
+  "rec",
+  "la16",
+  "la16_64",
+  "etag_fc",
+  "itag_age",
+  "itag_deficit"
+ ],
+ "four_ops": {
+  "uniform_read": {
+   "bound_ns": 3072.0,
+   "seed_kind": "order_seed",
+   "schemes": {
+    "off": {
+     "seeds": {
+      "0": 4334.0,
+      "1": 3942.6,
+      "2": 4198.0,
+      "3": 3982.0,
+      "4": 4288.0,
+      "5": 4077.2
+     },
+     "n": 6,
+     "mean": 4136.966666666666,
+     "min": 3942.6,
+     "max": 4334.0,
+     "std": 161.69316209001133,
+     "description": "baseline",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_robust_v3/uniform_read_off_s0",
+      "1": "out/noc_robust_v3/uniform_read_off_s1",
+      "2": "out/noc_robust_v3/uniform_read_off_s2",
+      "3": "out/noc_robust_v3/uniform_read_off_s3",
+      "4": "out/noc_robust_v3/uniform_read_off_s4",
+      "5": "out/noc_robust_v3/uniform_read_off_s5"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.3466688368055555,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "0": 0.0,
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0,
+       "4": 0.0,
+       "5": 0.0
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 5.805676092720313,
+      "worst_pct": 14.344547563805099,
+      "best_pct": 1.8485211830535642,
+      "per_seed_pct": {
+       "0": 6.06950562897699,
+       "1": 14.344547563805099,
+       "2": 5.318615153035622,
+       "3": 6.0001064792631675,
+       "4": 2.583732057416266,
+       "5": 1.8485211830535642
+      },
+      "confounded": false
+     }
+    },
+    "srcfc": {
+     "seeds": {
+      "0": 4086.0,
+      "1": 3448.0,
+      "2": 3986.0,
+      "3": 3756.6,
+      "4": 4180.0,
+      "5": 4003.2
+     },
+     "n": 6,
+     "mean": 3909.9666666666667,
+     "min": 3448.0,
+     "max": 4180.0,
+     "std": 266.5759904167415,
+     "description": "srcfc (port 0)",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_pareto4_v3/uniform_read_srcfc",
+      "1": "out/noc_robust_v3/uniform_read_srcfc_s1",
+      "2": "out/noc_robust_v3/uniform_read_srcfc_s2",
+      "3": "out/noc_robust_v3/uniform_read_srcfc_s3",
+      "4": "out/noc_robust_v3/uniform_read_srcfc_s4",
+      "5": "out/noc_robust_v3/uniform_read_srcfc_s5"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.272775607638889,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -5.48711213530042,
+      "worst_pct": -1.8149710585696033,
+      "best_pct": -12.545021052097594,
+      "per_seed_pct": {
+       "0": -5.722196585140749,
+       "1": -12.545021052097594,
+       "2": -5.050023820867078,
+       "3": -5.660472124560522,
+       "4": -2.518656716417911,
+       "5": -1.8149710585696033
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "0": 0.0,
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0,
+       "4": 0.0,
+       "5": 0.0
+      },
+      "confounded": false
+     }
+    },
+    "offp1": {
+     "seeds": {
+      "1": 3489.2,
+      "2": 4198.0,
+      "3": 3982.0,
+      "4": 4239.2,
+      "5": 4248.0
+     },
+     "n": 5,
+     "mean": 4031.28,
+     "min": 3489.2,
+     "max": 4248.0,
+     "std": 321.8202479646053,
+     "description": "off with dst_win_port 1 (window 0): port-1 workload reference",
+     "port": 1,
+     "expected_seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_robust_v3/uniform_read_offp1_s1",
+      "2": "out/noc_robust_v3/uniform_read_offp1_s2",
+      "3": "out/noc_robust_v3/uniform_read_offp1_s3",
+      "4": "out/noc_robust_v3/uniform_read_offp1_s4",
+      "5": "out/noc_robust_v3/uniform_read_offp1_s5"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.312265625,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0,
+       "4": 0.0,
+       "5": 0.0
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: shows the workload change of port 1",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -1.617548004178082,
+      "worst_pct": 4.189149416266069,
+      "best_pct": -11.500025363973009,
+      "per_seed_pct": {
+       "1": -11.500025363973009,
+       "2": 0.0,
+       "3": 0.0,
+       "4": -1.1380597014925442,
+       "5": 4.189149416266069
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 4.03947599335186,
+      "worst_pct": 6.115107913669071,
+      "best_pct": 1.1948955916473158,
+      "per_seed_pct": {
+       "1": 1.1948955916473158,
+       "2": 5.318615153035622,
+       "3": 6.0001064792631675,
+       "4": 1.4162679425837377,
+       "5": 6.115107913669071
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 4.03947599335186,
+      "worst_pct": 6.115107913669071,
+      "best_pct": 1.1948955916473158,
+      "per_seed_pct": {
+       "1": 1.1948955916473158,
+       "2": 5.318615153035622,
+       "3": 6.0001064792631675,
+       "4": 1.4162679425837377,
+       "5": 6.115107913669071
+      }
+     }
+    },
+    "srcfcp1": {
+     "seeds": {
+      "1": 3448.0,
+      "2": 3986.0,
+      "3": 3756.6,
+      "4": 4180.0,
+      "5": 4003.2
+     },
+     "n": 5,
+     "mean": 3874.7599999999998,
+     "min": 3448.0,
+     "max": 4180.0,
+     "std": 282.0144109792973,
+     "description": "srcfc with dst_win_port 1 (window 0)",
+     "port": 1,
+     "expected_seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_robust_v3/uniform_read_srcfcp1_s1",
+      "2": "out/noc_robust_v3/uniform_read_srcfcp1_s2",
+      "3": "out/noc_robust_v3/uniform_read_srcfcp1_s3",
+      "4": "out/noc_robust_v3/uniform_read_srcfcp1_s4",
+      "5": "out/noc_robust_v3/uniform_read_srcfcp1_s5"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.2613151041666666,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -3.882637772618136,
+      "worst_pct": -1.180786426688063,
+      "best_pct": -5.762711864406789,
+      "per_seed_pct": {
+       "1": -1.180786426688063,
+       "2": -5.050023820867078,
+       "3": -5.660472124560522,
+       "4": -1.3964899037554268,
+       "5": -5.762711864406789
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -5.43738224699577,
+      "worst_pct": -1.8149710585696033,
+      "best_pct": -12.545021052097594,
+      "per_seed_pct": {
+       "1": -12.545021052097594,
+       "2": -5.050023820867078,
+       "3": -5.660472124560522,
+       "4": -2.518656716417911,
+       "5": -1.8149710585696033
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0,
+       "4": 0.0,
+       "5": 0.0
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: shows the workload change of port 1",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0,
+       "4": 0.0,
+       "5": 0.0
+      }
+     }
+    },
+    "rec": {
+     "seeds": {
+      "0": 4034.6,
+      "1": 3823.2,
+      "2": 4108.0,
+      "3": 4021.2,
+      "4": 3702.0,
+      "5": 3928.0
+     },
+     "n": 6,
+     "mean": 3936.1666666666665,
+     "min": 3702.0,
+     "max": 4108.0,
+     "std": 151.0686422348022,
+     "description": "dstwin W12 port1 (old recommended)",
+     "port": 1,
+     "expected_seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_robust_v3/uniform_read_rec_s0",
+      "1": "out/noc_robust_v3/uniform_read_rec_s1",
+      "2": "out/noc_robust_v3/uniform_read_rec_s2",
+      "3": "out/noc_robust_v3/uniform_read_rec_s3",
+      "4": "out/noc_robust_v3/uniform_read_rec_s4",
+      "5": "out/noc_robust_v3/uniform_read_rec_s5"
+     },
+     "signature": {
+      "dst_win_read": 12,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.281304253472222,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -2.8477307455696432,
+      "worst_pct": 9.572394818296459,
+      "best_pct": -12.672202302321189,
+      "per_seed_pct": {
+       "1": 9.572394818296459,
+       "2": -2.1438780371605515,
+       "3": 0.9844299347061769,
+       "4": -12.672202302321189,
+       "5": -7.532956685499059
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -4.853797871226096,
+      "worst_pct": 0.9844299347061769,
+      "best_pct": -13.666044776119401,
+      "per_seed_pct": {
+       "0": -6.90816797415782,
+       "1": -3.028458377720289,
+       "2": -2.1438780371605515,
+       "3": 0.9844299347061769,
+       "4": -13.666044776119401,
+       "5": -3.659374080251143
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 1.0767118479596327,
+      "worst_pct": 10.881670533642684,
+      "best_pct": -11.435406698564599,
+      "per_seed_pct": {
+       "1": 10.881670533642684,
+       "2": 3.060712493728057,
+       "3": 7.043603258265452,
+       "4": -11.435406698564599,
+       "5": -1.8784972022382052
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 0.6700824388954807,
+      "worst_pct": 10.881670533642684,
+      "best_pct": -11.435406698564599,
+      "per_seed_pct": {
+       "0": -1.2579539892315195,
+       "1": 10.881670533642684,
+       "2": 3.060712493728057,
+       "3": 7.043603258265452,
+       "4": -11.435406698564599,
+       "5": -1.8784972022382052
+      }
+     }
+    },
+    "la16": {
+     "seeds": {
+      "0": 3995.2,
+      "1": 3568.0,
+      "2": 3952.0,
+      "3": 3912.0,
+      "4": 4414.0,
+      "5": 3920.6
+     },
+     "n": 6,
+     "mean": 3960.2999999999997,
+     "min": 3568.0,
+     "max": 4414.0,
+     "std": 270.1624918451856,
+     "description": "W16 port1 lookahead 16",
+     "port": 1,
+     "expected_seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_robust_v3/uniform_read_la16_s0",
+      "1": "out/noc_robust_v3/uniform_read_la16_s1",
+      "2": "out/noc_robust_v3/uniform_read_la16_s2",
+      "3": "out/noc_robust_v3/uniform_read_la16_s3",
+      "4": "out/noc_robust_v3/uniform_read_la16_s4",
+      "5": "out/noc_robust_v3/uniform_read_la16_s5"
+     },
+     "signature": {
+      "dst_win_read": 16,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 16
+     },
+     "mean_over_bound": 1.28916015625,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -1.933877081224833,
+      "worst_pct": 4.123419513115678,
+      "best_pct": -7.707156308851227,
+      "per_seed_pct": {
+       "1": 2.2583973403645485,
+       "2": -5.859933301572173,
+       "3": -1.7579105976896048,
+       "4": 4.123419513115678,
+       "5": -7.707156308851227
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -4.270439694139827,
+      "worst_pct": 2.938432835820892,
+      "best_pct": -9.50134429056967,
+      "per_seed_pct": {
+       "0": -7.817258883248734,
+       "1": -9.50134429056967,
+       "2": -5.859933301572173,
+       "3": -1.7579105976896048,
+       "4": 2.938432835820892,
+       "5": -3.840871186108108
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 2.027480411690008,
+      "worst_pct": 5.598086124401913,
+      "best_pct": -2.0633493205435616,
+      "per_seed_pct": {
+       "1": 3.480278422273786,
+       "2": -0.8529854490717526,
+       "3": 4.1367193739019426,
+       "4": 5.598086124401913,
+       "5": -2.0633493205435616
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 1.2873085022037767,
+      "worst_pct": 5.598086124401913,
+      "best_pct": -2.2222222222222254,
+      "per_seed_pct": {
+       "0": -2.2222222222222254,
+       "1": 3.480278422273786,
+       "2": -0.8529854490717526,
+       "3": 4.1367193739019426,
+       "4": 5.598086124401913,
+       "5": -2.0633493205435616
+      }
+     }
+    },
+    "la16_64": {
+     "seeds": {
+      "0": 3554.6,
+      "1": 3542.0,
+      "2": 4521.2,
+      "3": 3978.0,
+      "4": 4358.0,
+      "5": 3990.6
+     },
+     "n": 6,
+     "mean": 3990.7333333333336,
+     "min": 3542.0,
+     "max": 4521.2,
+     "std": 401.99893863873154,
+     "description": "W16 port1 lookahead 64",
+     "port": 1,
+     "expected_seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_robust_v3/uniform_read_la16_64_s0",
+      "1": "out/noc_robust_v3/uniform_read_la16_64_s1",
+      "2": "out/noc_robust_v3/uniform_read_la16_64_s2",
+      "3": "out/noc_robust_v3/uniform_read_la16_64_s3",
+      "4": "out/noc_robust_v3/uniform_read_la16_64_s4",
+      "5": "out/noc_robust_v3/uniform_read_la16_64_s5"
+     },
+     "signature": {
+      "dst_win_read": 16,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 64
+     },
+     "mean_over_bound": 1.2990668402777779,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 1.1579448711079188,
+      "worst_pct": 7.698904240114346,
+      "best_pct": -6.059322033898306,
+      "per_seed_pct": {
+       "1": 1.5132408575031508,
+       "2": 7.698904240114346,
+       "3": -0.10045203415368631,
+       "4": 2.8024155501037873,
+       "5": -6.059322033898306
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -3.53479602607385,
+      "worst_pct": 7.698904240114346,
+      "best_pct": -17.983387171204434,
+      "per_seed_pct": {
+       "0": -17.983387171204434,
+       "1": -10.160807588900722,
+       "2": 7.698904240114346,
+       "3": -0.10045203415368631,
+       "4": 1.6324626865671599,
+       "5": -2.1240066712449712
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 5,
+      "seeds": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 5.244195769544446,
+      "worst_pct": 13.426994480682385,
+      "best_pct": -0.3147482014388414,
+      "per_seed_pct": {
+       "1": 2.7262180974477968,
+       "2": 13.426994480682385,
+       "3": 5.893627216099673,
+       "4": 4.258373205741628,
+       "5": -0.3147482014388414
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 2.0656612588342727,
+      "worst_pct": 13.426994480682385,
+      "best_pct": -13.005384238864416,
+      "per_seed_pct": {
+       "0": -13.005384238864416,
+       "1": 2.7262180974477968,
+       "2": 13.426994480682385,
+       "3": 5.893627216099673,
+       "4": 4.258373205741628,
+       "5": -0.3147482014388414
+      }
+     }
+    },
+    "etag_fc": {
+     "seeds": {
+      "0": 4086.0,
+      "1": 4073.2,
+      "2": 3986.0
+     },
+     "n": 3,
+     "mean": 4048.4,
+     "min": 3986.0,
+     "max": 4086.0,
+     "std": 54.41764419744754,
+     "description": "etag_fc",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_pareto4_v3/uniform_read_etag_fc",
+      "1": "out/noc_oldsch_robust_v3/uniform_read_etag_fc_s1",
+      "2": "out/noc_oldsch_robust_v3/uniform_read_etag_fc_s2"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.3178385416666667,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": -2.6405656293588597,
+      "worst_pct": 3.3125348754628803,
+      "best_pct": -5.722196585140749,
+      "per_seed_pct": {
+       "0": -5.722196585140749,
+       "1": 3.3125348754628803,
+       "2": -5.050023820867078
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": 5.427083333333349,
+      "worst_pct": 18.132250580046396,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "0": 0.0,
+       "1": 18.132250580046396,
+       "2": 0.0
+      },
+      "confounded": false
+     }
+    },
+    "itag_age": {
+     "seeds": {
+      "0": 3808.0,
+      "1": 4176.0,
+      "2": 4053.2
+     },
+     "n": 3,
+     "mean": 4012.4,
+     "min": 3808.0,
+     "max": 4176.0,
+     "std": 187.3618958059509,
+     "description": "itag_age",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_pareto4_v3/uniform_read_itag_age",
+      "1": "out/noc_oldsch_robust_v3/uniform_read_itag_age_s1",
+      "2": "out/noc_oldsch_robust_v3/uniform_read_itag_age_s2"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.3061197916666667,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": -3.5063248520994628,
+      "worst_pct": 5.919951301171822,
+      "best_pct": -12.136594370096908,
+      "per_seed_pct": {
+       "0": -12.136594370096908,
+       "1": 5.919951301171822,
+       "2": -3.4492615531205417
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": 4.489583333333336,
+      "worst_pct": 21.113689095127608,
+      "best_pct": -6.8037200195790515,
+      "per_seed_pct": {
+       "0": -6.8037200195790515,
+       "1": 21.113689095127608,
+       "2": 1.685900652282979
+      },
+      "confounded": false
+     }
+    },
+    "itag_deficit": {
+     "seeds": {
+      "0": 4355.2,
+      "1": 3505.2,
+      "2": 4053.2
+     },
+     "n": 3,
+     "mean": 3971.1999999999994,
+     "min": 3505.2,
+     "max": 4355.2,
+     "std": 430.8920978620982,
+     "description": "itag_deficit",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_pareto4_v3/uniform_read_itag_deficit",
+      "1": "out/noc_oldsch_robust_v3/uniform_read_itag_deficit_s1",
+      "2": "out/noc_oldsch_robust_v3/uniform_read_itag_deficit_s2"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.2927083333333331,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": -4.497138184791516,
+      "worst_pct": 0.4891555145362103,
+      "best_pct": -11.094201795769287,
+      "per_seed_pct": {
+       "0": 0.4891555145362103,
+       "1": -11.094201795769287,
+       "2": -3.4492615531205417
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": 3.4166666666666456,
+      "worst_pct": 6.588350465002435,
+      "best_pct": 1.6589327146171673,
+      "per_seed_pct": {
+       "0": 6.588350465002435,
+       "1": 1.6589327146171673,
+       "2": 1.685900652282979
+      },
+      "confounded": false
+     }
+    }
+   }
+  },
+  "uniform_write": {
+   "bound_ns": 3072.0,
+   "seed_kind": "order_seed",
+   "schemes": {
+    "off": {
+     "seeds": {
+      "0": 4769.2,
+      "1": 4807.2,
+      "2": 4665.2,
+      "3": 4734.0,
+      "4": 4842.6,
+      "5": 5025.2
+     },
+     "n": 6,
+     "mean": 4807.233333333334,
+     "min": 4665.2,
+     "max": 5025.2,
+     "std": 123.07996858411474,
+     "description": "baseline",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_pareto4_v3/uniform_write_off",
+      "1": "out/noc_robust_v3/uniform_write_off_s1",
+      "2": "out/noc_robust_v3/uniform_write_off_s2",
+      "3": "out/noc_robust_v3/uniform_write_off_s3",
+      "4": "out/noc_robust_v3/uniform_write_off_s4",
+      "5": "out/noc_robust_v3/uniform_write_off_s5"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.5648546006944446,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "0": 0.0,
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0,
+       "4": 0.0,
+       "5": 0.0
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": -1.3948050349726904,
+      "worst_pct": 3.586741424802109,
+      "best_pct": -4.503398018504868,
+      "per_seed_pct": {
+       "0": -2.970377604166663,
+       "1": -1.2733097839480845,
+       "2": -4.503398018504868,
+       "3": -1.4694251342463494,
+       "4": -1.693057247259433,
+       "5": 3.586741424802109
+      },
+      "confounded": false
+     }
+    },
+    "srcfc": {
+     "seeds": {
+      "0": 4915.2,
+      "1": 4869.2,
+      "2": 4885.2,
+      "3": 4804.6,
+      "4": 4926.0,
+      "5": 4851.2
+     },
+     "n": 6,
+     "mean": 4875.233333333334,
+     "min": 4804.6,
+     "max": 4926.0,
+     "std": 44.44545721068302,
+     "description": "srcfc (port 0)",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_pareto4_v3/uniform_write_srcfc",
+      "1": "out/noc_robust_v3/uniform_write_srcfc_s1",
+      "2": "out/noc_robust_v3/uniform_write_srcfc_s2",
+      "3": "out/noc_robust_v3/uniform_write_srcfc_s3",
+      "4": "out/noc_robust_v3/uniform_write_srcfc_s4",
+      "5": "out/noc_robust_v3/uniform_write_srcfc_s5"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.5869900173611111,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 1.4145350409452417,
+      "worst_pct": 4.715767812741145,
+      "best_pct": -3.4625487542784383,
+      "per_seed_pct": {
+       "0": 3.0613100729682152,
+       "1": 1.2897320685638203,
+       "2": 4.715767812741145,
+       "3": 1.4913392479932508,
+       "4": 1.7222153388675387,
+       "5": -3.4625487542784383
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 6,
+      "seeds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "0": 0.0,
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0,
+       "4": 0.0,
+       "5": 0.0
+      },
+      "confounded": false
+     }
+    },
+    "offp1": {
+     "seeds": {
+      "0": 4769.2,
+      "1": 4807.2,
+      "2": 4665.2,
+      "3": 4734.0
+     },
+     "n": 4,
+     "mean": 4743.9,
+     "min": 4665.2,
+     "max": 4807.2,
+     "std": 60.383993464051926,
+     "description": "off with dst_win_port 1 (window 0): port-1 workload reference",
+     "port": 1,
+     "expected_seeds": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_robust_v3/uniform_write_offp1_s0",
+      "1": "out/noc_robust_v3/uniform_write_offp1_s1",
+      "2": "out/noc_robust_v3/uniform_write_offp1_s2",
+      "3": "out/noc_robust_v3/uniform_write_offp1_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.54423828125,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 4,
+      "seeds": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "0": 0.0,
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: shows the workload change of port 1",
+      "n": 4,
+      "seeds": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "0": 0.0,
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 4,
+      "seeds": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -2.5603105647472146,
+      "worst_pct": -1.2733097839480845,
+      "best_pct": -4.503398018504868,
+      "per_seed_pct": {
+       "0": -2.970377604166663,
+       "1": -1.2733097839480845,
+       "2": -4.503398018504868,
+       "3": -1.4694251342463494
+      },
+      "confounded": true
+     }
+    },
+    "srcfcp1": {
+     "seeds": {},
+     "n": 0,
+     "mean": null,
+     "min": null,
+     "max": null,
+     "std": null,
+     "description": "srcfc with dst_win_port 1 (window 0)",
+     "port": 1,
+     "expected_seeds": [],
+     "scheduled": false,
+     "missing_seeds": [],
+     "complete": false,
+     "sources": {},
+     "signature": {},
+     "mean_over_bound": null,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {}
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": true
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: shows the workload change of port 1",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {}
+     }
+    },
+    "rec": {
+     "seeds": {},
+     "n": 0,
+     "mean": null,
+     "min": null,
+     "max": null,
+     "std": null,
+     "description": "dstwin W12 port1 (old recommended)",
+     "port": 1,
+     "expected_seeds": [],
+     "scheduled": false,
+     "missing_seeds": [],
+     "complete": false,
+     "sources": {},
+     "signature": {},
+     "mean_over_bound": null,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {}
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": true
+     }
+    },
+    "la16": {
+     "seeds": {
+      "0": 4769.2,
+      "1": 4807.2,
+      "2": 4665.2,
+      "3": 4734.0
+     },
+     "n": 4,
+     "mean": 4743.9,
+     "min": 4665.2,
+     "max": 4807.2,
+     "std": 60.383993464051926,
+     "description": "W16 port1 lookahead 16",
+     "port": 1,
+     "expected_seeds": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/la_wfix/uniform_write_la16_s0",
+      "1": "out/la_wfix/uniform_write_la16_s1",
+      "2": "out/la_wfix/uniform_write_la16_s2",
+      "3": "out/la_wfix/uniform_write_la16_s3"
+     },
+     "signature": {
+      "dst_win_read": 16,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 16
+     },
+     "mean_over_bound": 1.54423828125,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 4,
+      "seeds": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "0": 0.0,
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 4,
+      "seeds": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "0": 0.0,
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 4,
+      "seeds": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -2.5603105647472146,
+      "worst_pct": -1.2733097839480845,
+      "best_pct": -4.503398018504868,
+      "per_seed_pct": {
+       "0": -2.970377604166663,
+       "1": -1.2733097839480845,
+       "2": -4.503398018504868,
+       "3": -1.4694251342463494
+      },
+      "confounded": true
+     },
+     "source_root": "out/la_wfix",
+     "source_note": "post-fix binary (TrafficGen op_windowed fix, e6bfb0cd); the pre-fix noc_robust_v3 la16 write runs are invalid and listed in superseded_pre_fix only",
+     "superseded_pre_fix": {
+      "0": {
+       "dir": "out/noc_robust_v3/uniform_write_la16_s0",
+       "status": "ok",
+       "makespan": 5185.2,
+       "build": "8db82e46d7e968d9"
+      },
+      "1": {
+       "dir": "out/noc_robust_v3/uniform_write_la16_s1",
+       "status": "ok",
+       "makespan": 4550.6,
+       "build": "8db82e46d7e968d9"
+      },
+      "2": {
+       "dir": "out/noc_robust_v3/uniform_write_la16_s2",
+       "status": "ok",
+       "makespan": 4793.2,
+       "build": "8db82e46d7e968d9"
+      },
+      "3": {
+       "dir": "out/noc_robust_v3/uniform_write_la16_s3",
+       "status": "ok",
+       "makespan": 4856.0,
+       "build": "8db82e46d7e968d9"
+      }
+     }
+    },
+    "la16_64": {
+     "seeds": {},
+     "n": 0,
+     "mean": null,
+     "min": null,
+     "max": null,
+     "std": null,
+     "description": "W16 port1 lookahead 64",
+     "port": 1,
+     "expected_seeds": [],
+     "scheduled": false,
+     "missing_seeds": [],
+     "complete": false,
+     "sources": {},
+     "signature": {},
+     "mean_over_bound": null,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {}
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": true
+     }
+    },
+    "etag_fc": {
+     "seeds": {
+      "0": 4906.0,
+      "1": 5096.6,
+      "2": 4778.0
+     },
+     "n": 3,
+     "mean": 4926.866666666667,
+     "min": 4778.0,
+     "max": 5096.6,
+     "std": 160.32171822099897,
+     "description": "etag_fc",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_pareto4_v3/uniform_write_etag_fc",
+      "1": "out/noc_oldsch_robust_v3/uniform_write_etag_fc_s1",
+      "2": "out/noc_oldsch_robust_v3/uniform_write_etag_fc_s2"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.6037977430555557,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": 3.784687113807461,
+      "worst_pct": 6.020136461973724,
+      "best_pct": 2.4179027694418265,
+      "per_seed_pct": {
+       "0": 2.868405602616786,
+       "1": 6.020136461973724,
+       "2": 2.4179027694418265
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": 0.7566668484485062,
+      "worst_pct": 4.670171691448299,
+      "best_pct": -2.1943830344714588,
+      "per_seed_pct": {
+       "0": -0.18717447916666297,
+       "1": 4.670171691448299,
+       "2": -2.1943830344714588
+      },
+      "confounded": false
+     }
+    },
+    "itag_age": {
+     "seeds": {
+      "0": 5236.0,
+      "1": 5263.2,
+      "2": 5220.0
+     },
+     "n": 3,
+     "mean": 5239.733333333334,
+     "min": 5220.0,
+     "max": 5263.2,
+     "std": 21.84063491140606,
+     "description": "itag_age",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_pareto4_v3/uniform_write_itag_age",
+      "1": "out/noc_oldsch_robust_v3/uniform_write_itag_age_s1",
+      "2": "out/noc_oldsch_robust_v3/uniform_write_itag_age_s2"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.7056423611111111,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": 10.375238737220549,
+      "worst_pct": 11.89230901140359,
+      "best_pct": 9.485771342985515,
+      "per_seed_pct": {
+       "0": 9.787805082613431,
+       "1": 9.485771342985515,
+       "2": 11.89230901140359
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": 7.15493264983369,
+      "worst_pct": 8.091678304444262,
+      "best_pct": 6.526692708333348,
+      "per_seed_pct": {
+       "0": 6.526692708333348,
+       "1": 8.091678304444262,
+       "2": 6.8533529845246965
+      },
+      "confounded": false
+     }
+    },
+    "itag_deficit": {
+     "seeds": {
+      "0": 4992.6,
+      "1": 4992.0,
+      "2": 4955.2
+     },
+     "n": 3,
+     "mean": 4979.933333333333,
+     "min": 4955.2,
+     "max": 4992.6,
+     "std": 21.42179575416922,
+     "description": "itag_deficit",
+     "port": 0,
+     "expected_seeds": [
+      0,
+      1,
+      2
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "0": "out/noc_pareto4_v3/uniform_write_itag_deficit",
+      "1": "out/noc_oldsch_robust_v3/uniform_write_itag_deficit_s1",
+      "2": "out/noc_oldsch_robust_v3/uniform_write_itag_deficit_s2"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.6210720486111112,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": 4.902539040557241,
+      "worst_pct": 6.216239389522427,
+      "best_pct": 3.844233649525708,
+      "per_seed_pct": {
+       "0": 4.684223769185625,
+       "1": 3.844233649525708,
+       "2": 6.216239389522427
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       0,
+       1,
+       2
+      ],
+      "mean_pct": 1.8419043464034557,
+      "worst_pct": 2.5219748624004,
+      "best_pct": 1.4328993695242875,
+      "per_seed_pct": {
+       "0": 1.5747070312500222,
+       "1": 2.5219748624004,
+       "2": 1.4328993695242875
+      },
+      "confounded": false
+     }
+    }
+   }
+  },
+  "hotspot_read": {
+   "bound_ns": 13821.300527240774,
+   "seed_kind": "inject_seed",
+   "schemes": {
+    "off": {
+     "seeds": {
+      "1": 26844.6,
+      "2": 25143.2,
+      "3": 24434.0
+     },
+     "n": 3,
+     "mean": 25473.933333333334,
+     "min": 24434.0,
+     "max": 26844.6,
+     "std": 1238.865002061698,
+     "description": "baseline",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_read_off",
+      "2": "out/noc_robust_v3/hotspot_read_off_s2",
+      "3": "out/noc_robust_v3/hotspot_read_off_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.8430923546685114,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -8.604292937749047,
+      "worst_pct": -4.0321123618453525,
+      "best_pct": -12.229723597215713,
+      "per_seed_pct": {
+       "1": -9.029726322638377,
+       "2": -12.229723597215713,
+       "3": -4.0321123618453525
+      },
+      "confounded": false
+     }
+    },
+    "srcfc": {
+     "seeds": {
+      "1": 29509.2,
+      "2": 28646.6,
+      "3": 25460.6
+     },
+     "n": 3,
+     "mean": 27872.13333333333,
+     "min": 25460.6,
+     "max": 29509.2,
+     "std": 2132.519508312488,
+     "description": "srcfc (port 0)",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_read_srcfc",
+      "2": "out/noc_robust_v3/hotspot_read_srcfc_s2",
+      "3": "out/noc_robust_v3/hotspot_read_srcfc_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 2.0166071404351125,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 9.414329419092438,
+      "worst_pct": 13.933787266537268,
+      "best_pct": 4.201522468691166,
+      "per_seed_pct": {
+       "1": 9.926018640620459,
+       "2": 13.933787266537268,
+       "3": 4.201522468691166
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     }
+    },
+    "offp1": {
+     "seeds": {
+      "1": 26844.6,
+      "2": 26908.0,
+      "3": 24434.0
+     },
+     "n": 3,
+     "mean": 26062.2,
+     "min": 24434.0,
+     "max": 26908.0,
+     "std": 1410.4188455916203,
+     "description": "off with dst_win_port 1 (window 0): port-1 workload reference",
+     "port": 1,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_robust_v3/hotspot_read_offp1_s1",
+      "2": "out/noc_robust_v3/hotspot_read_offp1_s2",
+      "3": "out/noc_robust_v3/hotspot_read_offp1_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.8856546783447266,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: shows the workload change of port 1",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 2.3092887108128846,
+      "worst_pct": 7.01899519552005,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 7.01899519552005,
+       "3": 0.0
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -6.4937021923928695,
+      "worst_pct": -4.0321123618453525,
+      "best_pct": -9.029726322638377,
+      "per_seed_pct": {
+       "1": -9.029726322638377,
+       "2": -6.069132113409614,
+       "3": -4.0321123618453525
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -6.4937021923928695,
+      "worst_pct": -4.0321123618453525,
+      "best_pct": -9.029726322638377,
+      "per_seed_pct": {
+       "1": -9.029726322638377,
+       "2": -6.069132113409614,
+       "3": -4.0321123618453525
+      }
+     }
+    },
+    "srcfcp1": {
+     "seeds": {
+      "1": 29509.2,
+      "2": 28646.6,
+      "3": 25460.6
+     },
+     "n": 3,
+     "mean": 27872.13333333333,
+     "min": 25460.6,
+     "max": 29509.2,
+     "std": 2132.519508312488,
+     "description": "srcfc with dst_win_port 1 (window 0)",
+     "port": 1,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_robust_v3/hotspot_read_srcfcp1_s1",
+      "2": "out/noc_robust_v3/hotspot_read_srcfcp1_s2",
+      "3": "out/noc_robust_v3/hotspot_read_srcfcp1_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 2.0166071404351125,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 6.944668267964049,
+      "worst_pct": 9.926018640620459,
+      "best_pct": 4.201522468691166,
+      "per_seed_pct": {
+       "1": 9.926018640620459,
+       "2": 6.461275457113125,
+       "3": 4.201522468691166
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 9.414329419092438,
+      "worst_pct": 13.933787266537268,
+      "best_pct": 4.201522468691166,
+      "per_seed_pct": {
+       "1": 9.926018640620459,
+       "2": 13.933787266537268,
+       "3": 4.201522468691166
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: shows the workload change of port 1",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      }
+     }
+    },
+    "rec": {
+     "seeds": {
+      "1": 14162.6,
+      "2": 14092.0,
+      "3": 14169.2
+     },
+     "n": 3,
+     "mean": 14141.266666666668,
+     "min": 14092.0,
+     "max": 14169.2,
+     "std": 42.79361323063713,
+     "description": "dstwin W12 port1 (old recommended)",
+     "port": 1,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_robust_v3/hotspot_read_rec_s1",
+      "2": "out/noc_robust_v3/hotspot_read_rec_s2",
+      "3": "out/noc_robust_v3/hotspot_read_rec_s3"
+     },
+     "signature": {
+      "dst_win_read": 12,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.0231502193874784,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -45.7403186735323,
+      "worst_pct": -42.01031349758533,
+      "best_pct": -47.628957930726926,
+      "per_seed_pct": {
+       "1": -47.24227591396407,
+       "2": -47.628957930726926,
+       "3": -42.01031349758533
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -44.48730597813713,
+      "worst_pct": -42.01031349758533,
+      "best_pct": -47.24227591396407,
+      "per_seed_pct": {
+       "1": -47.24227591396407,
+       "2": -43.95303700404085,
+       "3": -42.01031349758533
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -49.26378078941451,
+      "worst_pct": -44.34852281564455,
+      "best_pct": -52.00615401298578,
+      "per_seed_pct": {
+       "1": -52.00615401298578,
+       "2": -50.80742566308043,
+       "3": -44.34852281564455
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -49.26378078941451,
+      "worst_pct": -44.34852281564455,
+      "best_pct": -52.00615401298578,
+      "per_seed_pct": {
+       "1": -52.00615401298578,
+       "2": -50.80742566308043,
+       "3": -44.34852281564455
+      }
+     }
+    },
+    "la16": {
+     "seeds": {
+      "1": 14162.0,
+      "2": 14038.0,
+      "3": 14150.6
+     },
+     "n": 3,
+     "mean": 14116.866666666667,
+     "min": 14038.0,
+     "max": 14162.0,
+     "std": 68.53797001176315,
+     "description": "W16 port1 lookahead 16",
+     "port": 1,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_robust_v3/hotspot_read_la16_s1",
+      "2": "out/noc_robust_v3/hotspot_read_la16_s2",
+      "3": "out/noc_robust_v3/hotspot_read_la16_s3"
+     },
+     "signature": {
+      "dst_win_read": 16,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 16
+     },
+     "mean_over_bound": 1.0213848283555773,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -45.833940854315195,
+      "worst_pct": -42.086436932143734,
+      "best_pct": -47.829641742232795,
+      "per_seed_pct": {
+       "1": -47.244511000350165,
+       "2": -47.829641742232795,
+       "3": -42.086436932143734
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -44.583090165371665,
+      "worst_pct": -42.086436932143734,
+      "best_pct": -47.244511000350165,
+      "per_seed_pct": {
+       "1": -47.244511000350165,
+       "2": -44.167806802634516,
+       "3": -42.086436932143734
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -49.35132342459134,
+      "worst_pct": -44.42157686778787,
+      "best_pct": -52.008187277188135,
+      "per_seed_pct": {
+       "1": -52.008187277188135,
+       "2": -50.99592970893578,
+       "3": -44.42157686778787
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -49.35132342459134,
+      "worst_pct": -44.42157686778787,
+      "best_pct": -52.008187277188135,
+      "per_seed_pct": {
+       "1": -52.008187277188135,
+       "2": -50.99592970893578,
+       "3": -44.42157686778787
+      }
+     }
+    },
+    "la16_64": {
+     "seeds": {
+      "1": 14166.6,
+      "2": 14288.6,
+      "3": 14160.0
+     },
+     "n": 3,
+     "mean": 14205.066666666666,
+     "min": 14160.0,
+     "max": 14288.6,
+     "std": 72.4172171056949,
+     "description": "W16 port1 lookahead 64",
+     "port": 1,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_robust_v3/hotspot_read_la16_64_s1",
+      "2": "out/noc_robust_v3/hotspot_read_la16_64_s2",
+      "3": "out/noc_robust_v3/hotspot_read_la16_64_s3"
+     },
+     "signature": {
+      "dst_win_read": 16,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 64
+     },
+     "mean_over_bound": 1.0277662828233507,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -45.495519692632755,
+      "worst_pct": -42.04796594908734,
+      "best_pct": -47.22737533805681,
+      "per_seed_pct": {
+       "1": -47.22737533805681,
+       "2": -46.89832020217035,
+       "3": -42.04796594908734
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -44.2368538820075,
+      "worst_pct": -42.04796594908734,
+      "best_pct": -47.22737533805681,
+      "per_seed_pct": {
+       "1": -47.22737533805681,
+       "2": -43.17111584842025,
+       "3": -42.04796594908734
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfcp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -49.03487832530461,
+      "worst_pct": -44.384657077995016,
+      "best_pct": -51.99259891830344,
+      "per_seed_pct": {
+       "1": -51.99259891830344,
+       "2": -50.12113130354039,
+       "3": -44.384657077995016
+      },
+      "confounded": false
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -49.03487832530461,
+      "worst_pct": -44.384657077995016,
+      "best_pct": -51.99259891830344,
+      "per_seed_pct": {
+       "1": -51.99259891830344,
+       "2": -50.12113130354039,
+       "3": -44.384657077995016
+      }
+     }
+    },
+    "etag_fc": {
+     "seeds": {
+      "1": 23510.0,
+      "2": 27642.6,
+      "3": 25152.0
+     },
+     "n": 3,
+     "mean": 25434.86666666667,
+     "min": 23510.0,
+     "max": 27642.6,
+     "std": 2080.7704951131277,
+     "description": "etag_fc",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_read_etag_fc",
+      "2": "out/noc_oldsch_robust_v3/hotspot_read_etag_fc_s2",
+      "3": "out/noc_oldsch_robust_v3/hotspot_read_etag_fc_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.8402657996283638,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -0.15335938174708685,
+      "worst_pct": 9.940659900092253,
+      "best_pct": -12.421865105086304,
+      "per_seed_pct": {
+       "1": -12.421865105086304,
+       "2": 9.940659900092253,
+       "3": 2.9385282802651957
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -8.74445682904309,
+      "worst_pct": -1.212068843625047,
+      "best_pct": -20.32993100456807,
+      "per_seed_pct": {
+       "1": -20.32993100456807,
+       "2": -3.5047789266440033,
+       "3": -1.212068843625047
+      },
+      "confounded": false
+     }
+    },
+    "itag_age": {
+     "seeds": {
+      "1": 27785.2,
+      "2": 27302.6,
+      "3": 23396.6
+     },
+     "n": 3,
+     "mean": 26161.466666666664,
+     "min": 23396.6,
+     "max": 27785.2,
+     "std": 2406.5725530998097,
+     "description": "itag_age",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_read_itag_age",
+      "2": "out/noc_oldsch_robust_v3/hotspot_read_itag_age_s2",
+      "3": "out/noc_oldsch_robust_v3/hotspot_read_itag_age_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.8928368292914495,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 2.698968095491061,
+      "worst_pct": 8.588405612650728,
+      "best_pct": -4.245723172628313,
+      "per_seed_pct": {
+       "1": 3.503870424591926,
+       "2": 8.588405612650728,
+       "3": -4.245723172628313
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -6.137551963490417,
+      "worst_pct": -4.691656252399934,
+      "best_pct": -8.106643205580388,
+      "per_seed_pct": {
+       "1": -5.8422458080869655,
+       "2": -4.691656252399934,
+       "3": -8.106643205580388
+      },
+      "confounded": false
+     }
+    },
+    "itag_deficit": {
+     "seeds": {
+      "1": 23586.6,
+      "2": 24917.2,
+      "3": 23586.0
+     },
+     "n": 3,
+     "mean": 24029.933333333334,
+     "min": 23586.0,
+     "max": 24917.2,
+     "std": 768.3955318280648,
+     "description": "itag_deficit",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_read_itag_deficit",
+      "2": "out/noc_oldsch_robust_v3/hotspot_read_itag_deficit_s2",
+      "3": "out/noc_oldsch_robust_v3/hotspot_read_itag_deficit_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.7386159345838759,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -5.668539605191192,
+      "worst_pct": -0.8988513792993702,
+      "best_pct": -12.136519076462305,
+      "per_seed_pct": {
+       "1": -12.136519076462305,
+       "2": -0.8988513792993702,
+       "3": -3.4705737906196243
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -13.785094790017261,
+      "worst_pct": -7.3627487176264435,
+      "best_pct": -20.070350941401337,
+      "per_seed_pct": {
+       "1": -20.070350941401337,
+       "2": -13.018647937277017,
+       "3": -7.3627487176264435
+      },
+      "confounded": false
+     }
+    }
+   }
+  },
+  "hotspot_write": {
+   "bound_ns": 13821.300527240774,
+   "seed_kind": "inject_seed",
+   "schemes": {
+    "off": {
+     "seeds": {
+      "1": 14104.6,
+      "2": 14080.6,
+      "3": 14288.6
+     },
+     "n": 3,
+     "mean": 14157.933333333334,
+     "min": 14080.6,
+     "max": 14288.6,
+     "std": 113.7951375645433,
+     "description": "baseline",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_write_off",
+      "2": "out/noc_robust_v3/hotspot_write_off_s2",
+      "3": "out/noc_robust_v3/hotspot_write_off_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.0243560875786675,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -0.012712103806089559,
+      "worst_pct": 0.7090499013250762,
+      "best_pct": -0.778040407451186,
+      "per_seed_pct": {
+       "1": -0.778040407451186,
+       "2": 0.03267973856209139,
+       "3": 0.7090499013250762
+      },
+      "confounded": false
+     }
+    },
+    "srcfc": {
+     "seeds": {
+      "1": 14215.2,
+      "2": 14076.0,
+      "3": 14188.0
+     },
+     "n": 3,
+     "mean": 14159.733333333332,
+     "min": 14076.0,
+     "max": 14215.2,
+     "std": 73.77949127862955,
+     "description": "srcfc (port 0)",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_write_srcfc",
+      "2": "out/noc_robust_v3/hotspot_write_srcfc_s2",
+      "3": "out/noc_robust_v3/hotspot_write_srcfc_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.0244863213433157,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.012713719987367256,
+      "worst_pct": 0.7841413439587219,
+      "best_pct": -0.704057780328371,
+      "per_seed_pct": {
+       "1": 0.7841413439587219,
+       "2": -0.03266906239791645,
+       "3": -0.704057780328371
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     }
+    },
+    "offp1": {
+     "seeds": {
+      "1": 14104.6,
+      "2": 14080.6,
+      "3": 14288.6
+     },
+     "n": 3,
+     "mean": 14157.933333333334,
+     "min": 14080.6,
+     "max": 14288.6,
+     "std": 113.7951375645433,
+     "description": "off with dst_win_port 1 (window 0): port-1 workload reference",
+     "port": 1,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_robust_v3/hotspot_write_offp1_s1",
+      "2": "out/noc_robust_v3/hotspot_write_offp1_s2",
+      "3": "out/noc_robust_v3/hotspot_write_offp1_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.0243560875786675,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: shows the workload change of port 1",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -0.012712103806089559,
+      "worst_pct": 0.7090499013250762,
+      "best_pct": -0.778040407451186,
+      "per_seed_pct": {
+       "1": -0.778040407451186,
+       "2": 0.03267973856209139,
+       "3": 0.7090499013250762
+      },
+      "confounded": true
+     }
+    },
+    "srcfcp1": {
+     "seeds": {},
+     "n": 0,
+     "mean": null,
+     "min": null,
+     "max": null,
+     "std": null,
+     "description": "srcfc with dst_win_port 1 (window 0)",
+     "port": 1,
+     "expected_seeds": [],
+     "scheduled": false,
+     "missing_seeds": [],
+     "complete": false,
+     "sources": {},
+     "signature": {},
+     "mean_over_bound": null,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {}
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": true
+     },
+     "vs_srcfc_unmatched": {
+      "ref": "srcfc",
+      "ref_reason": "port-0 reference: shows the workload change of port 1",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {}
+     }
+    },
+    "rec": {
+     "seeds": {},
+     "n": 0,
+     "mean": null,
+     "min": null,
+     "max": null,
+     "std": null,
+     "description": "dstwin W12 port1 (old recommended)",
+     "port": 1,
+     "expected_seeds": [],
+     "scheduled": false,
+     "missing_seeds": [],
+     "complete": false,
+     "sources": {},
+     "signature": {},
+     "mean_over_bound": null,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {}
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": true
+     }
+    },
+    "la16": {
+     "seeds": {
+      "1": 14104.6,
+      "2": 14080.6,
+      "3": 14288.6
+     },
+     "n": 3,
+     "mean": 14157.933333333334,
+     "min": 14080.6,
+     "max": 14288.6,
+     "std": 113.7951375645433,
+     "description": "W16 port1 lookahead 16",
+     "port": 1,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/la_wfix/hotspot_write_la16_s1",
+      "2": "out/la_wfix/hotspot_write_la16_s2",
+      "3": "out/la_wfix/hotspot_write_la16_s3"
+     },
+     "signature": {
+      "dst_win_read": 16,
+      "dst_win_write": 0,
+      "dst_win_port": 1,
+      "dst_win_lookahead": 16
+     },
+     "mean_over_bound": 1.0243560875786675,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      },
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.0,
+      "worst_pct": 0.0,
+      "best_pct": 0.0,
+      "per_seed_pct": {
+       "1": 0.0,
+       "2": 0.0,
+       "3": 0.0
+      }
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": -0.012712103806089559,
+      "worst_pct": 0.7090499013250762,
+      "best_pct": -0.778040407451186,
+      "per_seed_pct": {
+       "1": -0.778040407451186,
+       "2": 0.03267973856209139,
+       "3": 0.7090499013250762
+      },
+      "confounded": true
+     },
+     "source_root": "out/la_wfix",
+     "source_note": "post-fix binary (TrafficGen op_windowed fix, e6bfb0cd); the pre-fix noc_robust_v3 la16 write runs are invalid and listed in superseded_pre_fix only",
+     "superseded_pre_fix": {
+      "1": {
+       "dir": "out/noc_robust_v3/hotspot_write_la16_s1",
+       "status": "ok",
+       "makespan": 14178.6,
+       "build": "8db82e46d7e968d9"
+      },
+      "2": {
+       "dir": "out/noc_robust_v3/hotspot_write_la16_s2",
+       "status": "ok",
+       "makespan": 14118.0,
+       "build": "8db82e46d7e968d9"
+      },
+      "3": {
+       "dir": "out/noc_robust_v3/hotspot_write_la16_s3",
+       "status": "ok",
+       "makespan": 14396.0,
+       "build": "8db82e46d7e968d9"
+      }
+     }
+    },
+    "la16_64": {
+     "seeds": {},
+     "n": 0,
+     "mean": null,
+     "min": null,
+     "max": null,
+     "std": null,
+     "description": "W16 port1 lookahead 64",
+     "port": 1,
+     "expected_seeds": [],
+     "scheduled": false,
+     "missing_seeds": [],
+     "complete": false,
+     "sources": {},
+     "signature": {},
+     "mean_over_bound": null,
+     "vs_off": {
+      "ref": "offp1",
+      "ref_reason": "dst_win_port 1 changes the order/inject-seeded workload: compare with the port-1 run of the base scheme",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": false
+     },
+     "vs_off_unmatched": {
+      "ref": "off",
+      "ref_reason": "port-0 reference: different workload",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {}
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "no srcfcp1 write run exists: confounded if port 1 changes the write workload (see checks.write_identity)",
+      "n": 0,
+      "seeds": [],
+      "mean_pct": null,
+      "worst_pct": null,
+      "best_pct": null,
+      "per_seed_pct": {},
+      "confounded": true
+     }
+    },
+    "etag_fc": {
+     "seeds": {
+      "1": 14162.6,
+      "2": 14028.6,
+      "3": 14616.0
+     },
+     "n": 3,
+     "mean": 14269.066666666666,
+     "min": 14028.6,
+     "max": 14616.0,
+     "std": 307.83283342316366,
+     "description": "etag_fc",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_write_etag_fc",
+      "2": "out/noc_oldsch_robust_v3/hotspot_write_etag_fc_s2",
+      "3": "out/noc_oldsch_robust_v3/hotspot_write_etag_fc_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.0323968166775173,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.7849544895912164,
+      "worst_pct": 2.2913371498957114,
+      "best_pct": -0.36930244449809857,
+      "per_seed_pct": {
+       "1": 0.41121336301632727,
+       "2": -0.36930244449809857,
+       "3": 2.2913371498957114
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.772142601555581,
+      "worst_pct": 3.016633775021149,
+      "best_pct": -0.3700264505599682,
+      "per_seed_pct": {
+       "1": -0.3700264505599682,
+       "2": -0.3367433930093755,
+       "3": 3.016633775021149
+      },
+      "confounded": false
+     }
+    },
+    "itag_age": {
+     "seeds": {
+      "1": 14250.0,
+      "2": 14108.0,
+      "3": 14235.2
+     },
+     "n": 3,
+     "mean": 14197.733333333332,
+     "min": 14108.0,
+     "max": 14250.0,
+     "std": 78.06288063691578,
+     "description": "itag_age",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_write_itag_age",
+      "2": "out/noc_oldsch_robust_v3/hotspot_write_itag_age_s2",
+      "3": "out/noc_oldsch_robust_v3/hotspot_write_itag_age_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.0272357008192272,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.28111447527650046,
+      "worst_pct": 1.030869361768505,
+      "best_pct": -0.3737245076494533,
+      "per_seed_pct": {
+       "1": 1.030869361768505,
+       "2": 0.1945939803701613,
+       "3": -0.3737245076494533
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 0.2683666359065251,
+      "worst_pct": 0.3326755004229076,
+      "best_pct": 0.22733731173629756,
+      "per_seed_pct": {
+       "1": 0.24480837413471956,
+       "2": 0.22733731173629756,
+       "3": 0.3326755004229076
+      },
+      "confounded": false
+     }
+    },
+    "itag_deficit": {
+     "seeds": {
+      "1": 14648.0,
+      "2": 14362.0,
+      "3": 14140.6
+     },
+     "n": 3,
+     "mean": 14383.533333333333,
+     "min": 14140.6,
+     "max": 14648.0,
+     "std": 254.38445969306625,
+     "description": "itag_deficit",
+     "port": 0,
+     "expected_seeds": [
+      1,
+      2,
+      3
+     ],
+     "scheduled": true,
+     "missing_seeds": [],
+     "complete": true,
+     "sources": {
+      "1": "out/noc_pareto4_v3/hotspot_write_itag_deficit",
+      "2": "out/noc_oldsch_robust_v3/hotspot_write_itag_deficit_s2",
+      "3": "out/noc_oldsch_robust_v3/hotspot_write_itag_deficit_s3"
+     },
+     "signature": {
+      "dst_win_read": 0,
+      "dst_win_write": 0,
+      "dst_win_port": 0,
+      "dst_win_lookahead": 0
+     },
+     "mean_over_bound": 1.040678719414605,
+     "vs_off": {
+      "ref": "off",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 1.5934529050850132,
+      "worst_pct": 3.8526438183287715,
+      "best_pct": -1.035790770264411,
+      "per_seed_pct": {
+       "1": 3.8526438183287715,
+       "2": 1.9984943823416534,
+       "3": -1.035790770264411
+      },
+      "confounded": false
+     },
+     "vs_srcfc": {
+      "ref": "srcfc",
+      "ref_reason": "same workload (dst_win_port 0)",
+      "n": 3,
+      "seeds": [
+       1,
+       2,
+       3
+      ],
+      "mean_pct": 1.5805382398915269,
+      "worst_pct": 3.0446282852158113,
+      "best_pct": -0.33408514237383,
+      "per_seed_pct": {
+       "1": 3.0446282852158113,
+       "2": 2.031827223643079,
+       "3": -0.33408514237383
+      },
+      "confounded": false
+     }
+    }
+   }
+  }
+ },
+ "completeness": {
+  "scheduled_runs": 129,
+  "ok": 129,
+  "issues": [],
+  "unscheduled_runs_found": [],
+  "complete": true,
+  "by_scene": {
+   "uniform_read": {
+    "off": {
+     "n": 6,
+     "expected": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "missing": []
+    },
+    "srcfc": {
+     "n": 6,
+     "expected": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "missing": []
+    },
+    "offp1": {
+     "n": 5,
+     "expected": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "missing": []
+    },
+    "srcfcp1": {
+     "n": 5,
+     "expected": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "missing": []
+    },
+    "rec": {
+     "n": 6,
+     "expected": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "missing": []
+    },
+    "la16": {
+     "n": 6,
+     "expected": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "missing": []
+    },
+    "la16_64": {
+     "n": 6,
+     "expected": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "missing": []
+    },
+    "etag_fc": {
+     "n": 3,
+     "expected": [
+      0,
+      1,
+      2
+     ],
+     "missing": []
+    },
+    "itag_age": {
+     "n": 3,
+     "expected": [
+      0,
+      1,
+      2
+     ],
+     "missing": []
+    },
+    "itag_deficit": {
+     "n": 3,
+     "expected": [
+      0,
+      1,
+      2
+     ],
+     "missing": []
+    }
+   },
+   "uniform_write": {
+    "off": {
+     "n": 6,
+     "expected": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "missing": []
+    },
+    "srcfc": {
+     "n": 6,
+     "expected": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "missing": []
+    },
+    "offp1": {
+     "n": 4,
+     "expected": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "la16": {
+     "n": 4,
+     "expected": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "etag_fc": {
+     "n": 3,
+     "expected": [
+      0,
+      1,
+      2
+     ],
+     "missing": []
+    },
+    "itag_age": {
+     "n": 3,
+     "expected": [
+      0,
+      1,
+      2
+     ],
+     "missing": []
+    },
+    "itag_deficit": {
+     "n": 3,
+     "expected": [
+      0,
+      1,
+      2
+     ],
+     "missing": []
+    }
+   },
+   "hotspot_read": {
+    "off": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "srcfc": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "offp1": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "srcfcp1": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "rec": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "la16": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "la16_64": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "etag_fc": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "itag_age": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "itag_deficit": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    }
+   },
+   "hotspot_write": {
+    "off": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "srcfc": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "offp1": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "la16": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "etag_fc": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "itag_age": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    },
+    "itag_deficit": {
+     "n": 3,
+     "expected": [
+      1,
+      2,
+      3
+     ],
+     "missing": []
+    }
+   }
+  }
+ },
+ "checks": {
+  "off_anchor_seed0": {
+   "uniform_read": {
+    "value": 4334.0,
+    "expected": 4334.0,
+    "ok": true
+   },
+   "uniform_write": {
+    "value": 4769.2,
+    "expected": 4769.2,
+    "ok": true
+   },
+   "hotspot_read": {
+    "value": 26844.6,
+    "expected": 26844.6,
+    "ok": true
+   },
+   "hotspot_write": {
+    "value": 14104.6,
+    "expected": 14104.6,
+    "ok": true
+   }
+  },
+  "duplicate_sources": [
+   {
+    "scene": "uniform_read",
+    "cfg": "off",
+    "seed": 0,
+    "dirs": [
+     "out/noc_robust_v3/uniform_read_off_s0",
+     "out/noc_pareto4_v3/uniform_read_off"
+    ],
+    "makespans": [
+     4334.0,
+     4334.0
+    ],
+    "equal": true
+   }
+  ],
+  "duplicate_sources_all_equal": true,
+  "config_signature_issues": [],
+  "seed_field_mismatch": [],
+  "write_identity": {
+   "uniform_write_s0": {
+    "la16": 4769.2,
+    "offp1": 4769.2,
+    "diff_vs_offp1_pct": 0.0,
+    "identical_to_offp1": true,
+    "off": 4769.2,
+    "diff_vs_off_pct": 0.0,
+    "source": "out/la_wfix/uniform_write_la16_s0",
+    "pre_fix": 5185.2
+   },
+   "uniform_write_s1": {
+    "la16": 4807.2,
+    "offp1": 4807.2,
+    "diff_vs_offp1_pct": 0.0,
+    "identical_to_offp1": true,
+    "off": 4807.2,
+    "diff_vs_off_pct": 0.0,
+    "source": "out/la_wfix/uniform_write_la16_s1",
+    "pre_fix": 4550.6
+   },
+   "uniform_write_s2": {
+    "la16": 4665.2,
+    "offp1": 4665.2,
+    "diff_vs_offp1_pct": 0.0,
+    "identical_to_offp1": true,
+    "off": 4665.2,
+    "diff_vs_off_pct": 0.0,
+    "source": "out/la_wfix/uniform_write_la16_s2",
+    "pre_fix": 4793.2
+   },
+   "uniform_write_s3": {
+    "la16": 4734.0,
+    "offp1": 4734.0,
+    "diff_vs_offp1_pct": 0.0,
+    "identical_to_offp1": true,
+    "off": 4734.0,
+    "diff_vs_off_pct": 0.0,
+    "source": "out/la_wfix/uniform_write_la16_s3",
+    "pre_fix": 4856.0
+   },
+   "hotspot_write_s1": {
+    "la16": 14104.6,
+    "offp1": 14104.6,
+    "diff_vs_offp1_pct": 0.0,
+    "identical_to_offp1": true,
+    "off": 14104.6,
+    "diff_vs_off_pct": 0.0,
+    "source": "out/la_wfix/hotspot_write_la16_s1",
+    "pre_fix": 14178.6
+   },
+   "hotspot_write_s2": {
+    "la16": 14080.6,
+    "offp1": 14080.6,
+    "diff_vs_offp1_pct": 0.0,
+    "identical_to_offp1": true,
+    "off": 14080.6,
+    "diff_vs_off_pct": 0.0,
+    "source": "out/la_wfix/hotspot_write_la16_s2",
+    "pre_fix": 14118.0
+   },
+   "hotspot_write_s3": {
+    "la16": 14288.6,
+    "offp1": 14288.6,
+    "diff_vs_offp1_pct": 0.0,
+    "identical_to_offp1": true,
+    "off": 14288.6,
+    "diff_vs_off_pct": 0.0,
+    "source": "out/la_wfix/hotspot_write_la16_s3",
+    "pre_fix": 14396.0
+   }
+  },
+  "write_la16_fix": {
+   "source": "out/la_wfix",
+   "binary": "e6bfb0cd (TrafficGen op_windowed fix)",
+   "superseded_pre_fix": {
+    "uniform_write": {
+     "0": {
+      "dir": "out/noc_robust_v3/uniform_write_la16_s0",
+      "status": "ok",
+      "makespan": 5185.2,
+      "build": "8db82e46d7e968d9"
+     },
+     "1": {
+      "dir": "out/noc_robust_v3/uniform_write_la16_s1",
+      "status": "ok",
+      "makespan": 4550.6,
+      "build": "8db82e46d7e968d9"
+     },
+     "2": {
+      "dir": "out/noc_robust_v3/uniform_write_la16_s2",
+      "status": "ok",
+      "makespan": 4793.2,
+      "build": "8db82e46d7e968d9"
+     },
+     "3": {
+      "dir": "out/noc_robust_v3/uniform_write_la16_s3",
+      "status": "ok",
+      "makespan": 4856.0,
+      "build": "8db82e46d7e968d9"
+     }
+    },
+    "hotspot_write": {
+     "1": {
+      "dir": "out/noc_robust_v3/hotspot_write_la16_s1",
+      "status": "ok",
+      "makespan": 14178.6,
+      "build": "8db82e46d7e968d9"
+     },
+     "2": {
+      "dir": "out/noc_robust_v3/hotspot_write_la16_s2",
+      "status": "ok",
+      "makespan": 14118.0,
+      "build": "8db82e46d7e968d9"
+     },
+     "3": {
+      "dir": "out/noc_robust_v3/hotspot_write_la16_s3",
+      "status": "ok",
+      "makespan": 14396.0,
+      "build": "8db82e46d7e968d9"
+     }
+    }
+   },
+   "max_abs_diff_vs_offp1_ns": 0.0,
+   "n_pairs": 7
+  },
+  "port1_vs_port0_twins": {
+   "uniform_read:offp1_vs_off": {
+    "1": {
+     "off": 3942.6,
+     "offp1": 3489.2,
+     "equal": false
+    },
+    "2": {
+     "off": 4198.0,
+     "offp1": 4198.0,
+     "equal": true
+    },
+    "3": {
+     "off": 3982.0,
+     "offp1": 3982.0,
+     "equal": true
+    },
+    "4": {
+     "off": 4288.0,
+     "offp1": 4239.2,
+     "equal": false
+    },
+    "5": {
+     "off": 4077.2,
+     "offp1": 4248.0,
+     "equal": false
+    }
+   },
+   "uniform_read:srcfcp1_vs_srcfc": {
+    "1": {
+     "srcfc": 3448.0,
+     "srcfcp1": 3448.0,
+     "equal": true
+    },
+    "2": {
+     "srcfc": 3986.0,
+     "srcfcp1": 3986.0,
+     "equal": true
+    },
+    "3": {
+     "srcfc": 3756.6,
+     "srcfcp1": 3756.6,
+     "equal": true
+    },
+    "4": {
+     "srcfc": 4180.0,
+     "srcfcp1": 4180.0,
+     "equal": true
+    },
+    "5": {
+     "srcfc": 4003.2,
+     "srcfcp1": 4003.2,
+     "equal": true
+    }
+   },
+   "uniform_write:offp1_vs_off": {
+    "0": {
+     "off": 4769.2,
+     "offp1": 4769.2,
+     "equal": true
+    },
+    "1": {
+     "off": 4807.2,
+     "offp1": 4807.2,
+     "equal": true
+    },
+    "2": {
+     "off": 4665.2,
+     "offp1": 4665.2,
+     "equal": true
+    },
+    "3": {
+     "off": 4734.0,
+     "offp1": 4734.0,
+     "equal": true
+    }
+   },
+   "uniform_write:srcfcp1_vs_srcfc": {},
+   "hotspot_read:offp1_vs_off": {
+    "1": {
+     "off": 26844.6,
+     "offp1": 26844.6,
+     "equal": true
+    },
+    "2": {
+     "off": 25143.2,
+     "offp1": 26908.0,
+     "equal": false
+    },
+    "3": {
+     "off": 24434.0,
+     "offp1": 24434.0,
+     "equal": true
+    }
+   },
+   "hotspot_read:srcfcp1_vs_srcfc": {
+    "1": {
+     "srcfc": 29509.2,
+     "srcfcp1": 29509.2,
+     "equal": true
+    },
+    "2": {
+     "srcfc": 28646.6,
+     "srcfcp1": 28646.6,
+     "equal": true
+    },
+    "3": {
+     "srcfc": 25460.6,
+     "srcfcp1": 25460.6,
+     "equal": true
+    }
+   },
+   "hotspot_write:offp1_vs_off": {
+    "1": {
+     "off": 14104.6,
+     "offp1": 14104.6,
+     "equal": true
+    },
+    "2": {
+     "off": 14080.6,
+     "offp1": 14080.6,
+     "equal": true
+    },
+    "3": {
+     "off": 14288.6,
+     "offp1": 14288.6,
+     "equal": true
+    }
+   },
+   "hotspot_write:srcfcp1_vs_srcfc": {}
+  },
+  "builds": {
+   "8db82e46d7e968d9": 103,
+   "9c6f06eb234090ea": 19,
+   "e6bfb0cdc0f9a6e7": 7
+  }
+ },
+ "notes": [
+  "seed id = order_seed (uniform) / inject_seed (hotspot); hotspot seed 1 == old 'seed 0' == noc_pareto4_v3",
+  "dst_win_port 1 changes the order/inject-seeded workload: port-1 configs are paired with offp1/srcfcp1 on read scenes",
+  "write scenes: la16 comes from out/la_wfix (post-fix binary; noc_robust_v3 la16 write runs are pre-fix and invalid) and is paired with offp1 (same dst_win_port 1, window 0) -> identical (delta 0, max abs diff 0.0 ns, all 7 seeds); on writes offp1 == off too (port 1 does not change the write workload; it only changes the read workload)",
+  "offp1/srcfcp1 seed 0 (uniform_read) was not scheduled: port-1 vs port-1 pairs use seeds 1..5 only",
+  "rec/la16_64 are not scheduled for write scenes (window is read-only); srcfcp1 has no write runs"
+ ]
+}

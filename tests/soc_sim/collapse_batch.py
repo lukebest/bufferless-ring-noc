@@ -317,7 +317,8 @@ def robust_jobs():
         fields = spec.split(":")
         name, base, wr, ww = fields[:4]
         port = int(fields[4]) if len(fields) > 4 else 0
-        configs.append((name, base, int(wr), int(ww), port))
+        la = int(fields[5]) if len(fields) > 5 else 0  # optional 6th field = dst_win_lookahead
+        configs.append((name, base, int(wr), int(ww), port, la))
     order_seeds = tuple(int(x) for x in os.environ.get(
         "SOC_ROBUST_ORDER_SEEDS", "1,2,3").split(",") if x)
     inject_seeds = tuple(int(x) for x in os.environ.get(
@@ -333,7 +334,7 @@ def robust_jobs():
     ):
         if scenes and scene not in scenes:
             continue
-        for name, base, wr, ww, port in configs:
+        for name, base, wr, ww, port, la in configs:
             for seed in (order_seeds if hot == 0 else inject_seeds):
                 item = _base(f"{scene}_{name}_s{seed}", op=op, traffic_pattern="uniform",
                              hotspot_frac=hot, hotspot_partition=0, txns_per_pair=4,
@@ -345,6 +346,8 @@ def robust_jobs():
                     item["dst_win_write"] = ww
                 if port:
                     item["dst_win_port"] = port
+                if la:
+                    item["dst_win_lookahead"] = la
                 if hot == 0:
                     item["order_seed"] = seed
                 else:

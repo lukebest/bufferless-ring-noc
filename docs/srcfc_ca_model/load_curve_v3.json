@@ -1,0 +1,685 @@
+{
+ "generated": "2026-10-16T01:59:42",
+ "probs": [
+  0.001953125,
+  0.00390625,
+  0.0078125,
+  0.015625,
+  0.03125,
+  0.0625,
+  0.125,
+  0.25,
+  0.5,
+  1.0
+ ],
+ "ticks": 200000,
+ "curves": {
+  "uniform": {
+   "read": [
+    [
+     183.497,
+     183.259,
+     85.5399
+    ],
+    [
+     364.087,
+     364.032,
+     86.1673
+    ],
+    [
+     728.302,
+     728.302,
+     86.61
+    ],
+    [
+     1443.88,
+     1443.82,
+     87.7833
+    ],
+    [
+     2885.56,
+     2884.79,
+     95.1931
+    ],
+    [
+     5766.64,
+     5764.63,
+     149.212
+    ],
+    [
+     11527.6,
+     3713.08,
+     3770.63
+    ],
+    [
+     23034.2,
+     3657.27,
+     4386.29
+    ],
+    [
+     46085.3,
+     3616.84,
+     4699.58
+    ],
+    [
+     92160,
+     3192.19,
+     4361.03
+    ]
+   ],
+   "write": [
+    [
+     183.497,
+     183.278,
+     85.5541
+    ],
+    [
+     364.087,
+     364.032,
+     86.1468
+    ],
+    [
+     728.302,
+     728.21,
+     86.6827
+    ],
+    [
+     1443.88,
+     1443.97,
+     88.101
+    ],
+    [
+     2885.56,
+     2884.53,
+     99.427
+    ],
+    [
+     5766.64,
+     5478.45,
+     1112.04
+    ],
+    [
+     11527.6,
+     5460.44,
+     2839.56
+    ],
+    [
+     23034.2,
+     5528.76,
+     2797.12
+    ],
+    [
+     46085.3,
+     5502.17,
+     2829.39
+    ],
+    [
+     92160,
+     5503.84,
+     2830.52
+    ]
+   ]
+  },
+  "hotspot": {
+   "read": [
+    [
+     183.406,
+     183.296,
+     86.256
+    ],
+    [
+     364.215,
+     364.123,
+     86.9859
+    ],
+    [
+     728.411,
+     728.503,
+     88.2075
+    ],
+    [
+     1445.21,
+     1444.61,
+     100.624
+    ],
+    [
+     2886.82,
+     894.08,
+     4605.94
+    ],
+    [
+     5768.91,
+     855.095,
+     5217.04
+    ],
+    [
+     11531.4,
+     755.95,
+     6044.76
+    ],
+    [
+     23035.4,
+     713.527,
+     6207.5
+    ],
+    [
+     46086.7,
+     654.153,
+     5545.88
+    ],
+    [
+     92160,
+     923.538,
+     5276.34
+    ]
+   ],
+   "write": [
+    [
+     183.406,
+     183.278,
+     86.9052
+    ],
+    [
+     364.215,
+     364.123,
+     87.7287
+    ],
+    [
+     728.411,
+     728.521,
+     89.1567
+    ],
+    [
+     1445.21,
+     1444.28,
+     109.035
+    ],
+    [
+     2886.56,
+     1354.86,
+     5349.14
+    ],
+    [
+     5771.85,
+     1190.86,
+     6981.75
+    ],
+    [
+     11530.5,
+     1171.84,
+     7288.39
+    ],
+    [
+     23035.7,
+     1248.44,
+     6922.26
+    ],
+    [
+     46088,
+     1226.9,
+     6840.65
+    ],
+    [
+     92160,
+     1158.36,
+     7083.12
+    ]
+   ]
+  }
+ },
+ "points": {
+  "uniform_read": [
+   {
+    "p": 0.001953125,
+    "name": "read_p0.00195312",
+    "offered_rate": 183.497,
+    "goodput": 183.259,
+    "avg_latency": 85.5399,
+    "ticks": 200000,
+    "done": 14260,
+    "accepted": 14287,
+    "dir": "out/noc_load_curve_hw_v3/read_p0.00195312"
+   },
+   {
+    "p": 0.00390625,
+    "name": "read_p0.00390625",
+    "offered_rate": 364.087,
+    "goodput": 364.032,
+    "avg_latency": 86.1673,
+    "ticks": 200000,
+    "done": 28417,
+    "accepted": 28482,
+    "dir": "out/noc_load_curve_hw_v3/read_p0.00390625"
+   },
+   {
+    "p": 0.0078125,
+    "name": "read_p0.0078125",
+    "offered_rate": 728.302,
+    "goodput": 728.302,
+    "avg_latency": 86.61,
+    "ticks": 200000,
+    "done": 56567,
+    "accepted": 56687,
+    "dir": "out/noc_load_curve_hw_v3/read_p0.0078125"
+   },
+   {
+    "p": 0.015625,
+    "name": "read_p0.015625",
+    "offered_rate": 1443.88,
+    "goodput": 1443.82,
+    "avg_latency": 87.7833,
+    "ticks": 200000,
+    "done": 112579,
+    "accepted": 112816,
+    "dir": "out/noc_load_curve_hw_v3/read_p0.015625"
+   },
+   {
+    "p": 0.03125,
+    "name": "read_p0.03125",
+    "offered_rate": 2885.56,
+    "goodput": 2884.79,
+    "avg_latency": 95.1931,
+    "ticks": 200000,
+    "done": 225034,
+    "accepted": 225534,
+    "dir": "out/noc_load_curve_hw_v3/read_p0.03125"
+   },
+   {
+    "p": 0.0625,
+    "name": "read_p0.0625",
+    "offered_rate": 5766.64,
+    "goodput": 5764.63,
+    "avg_latency": 149.212,
+    "ticks": 200000,
+    "done": 448920,
+    "accepted": 450453,
+    "dir": "out/noc_load_curve_hw_v3/read_p0.0625"
+   },
+   {
+    "p": 0.125,
+    "name": "read_p0.125",
+    "offered_rate": 11527.6,
+    "goodput": 3713.08,
+    "avg_latency": 3770.63,
+    "ticks": 200000,
+    "done": 336751,
+    "accepted": 355141,
+    "dir": "out/noc_load_curve_hw_v3/read_p0.125"
+   },
+   {
+    "p": 0.25,
+    "name": "read_p0.25",
+    "offered_rate": 23034.2,
+    "goodput": 3657.27,
+    "avg_latency": 4386.29,
+    "ticks": 200000,
+    "done": 328991,
+    "accepted": 349066,
+    "dir": "out/noc_load_curve_hw_v3/read_p0.25"
+   },
+   {
+    "p": 0.5,
+    "name": "read_p0.5",
+    "offered_rate": 46085.3,
+    "goodput": 3616.84,
+    "avg_latency": 4699.58,
+    "ticks": 200000,
+    "done": 325585,
+    "accepted": 347168,
+    "dir": "out/noc_load_curve_hw_v3/read_p0.5"
+   },
+   {
+    "p": 1.0,
+    "name": "read_p1",
+    "offered_rate": 92160,
+    "goodput": 3192.19,
+    "avg_latency": 4361.03,
+    "ticks": 200000,
+    "done": 298273,
+    "accepted": 315581,
+    "dir": "out/noc_load_curve_hw_v3/read_p1"
+   }
+  ],
+  "uniform_write": [
+   {
+    "p": 0.001953125,
+    "name": "write_p0.00195312",
+    "offered_rate": 183.497,
+    "goodput": 183.278,
+    "avg_latency": 85.5541,
+    "ticks": 200000,
+    "done": 14260,
+    "accepted": 14287,
+    "dir": "out/noc_load_curve_hw_v3/write_p0.00195312"
+   },
+   {
+    "p": 0.00390625,
+    "name": "write_p0.00390625",
+    "offered_rate": 364.087,
+    "goodput": 364.032,
+    "avg_latency": 86.1468,
+    "ticks": 200000,
+    "done": 28416,
+    "accepted": 28482,
+    "dir": "out/noc_load_curve_hw_v3/write_p0.00390625"
+   },
+   {
+    "p": 0.0078125,
+    "name": "write_p0.0078125",
+    "offered_rate": 728.302,
+    "goodput": 728.21,
+    "avg_latency": 86.6827,
+    "ticks": 200000,
+    "done": 56568,
+    "accepted": 56687,
+    "dir": "out/noc_load_curve_hw_v3/write_p0.0078125"
+   },
+   {
+    "p": 0.015625,
+    "name": "write_p0.015625",
+    "offered_rate": 1443.88,
+    "goodput": 1443.97,
+    "avg_latency": 88.101,
+    "ticks": 200000,
+    "done": 112579,
+    "accepted": 112816,
+    "dir": "out/noc_load_curve_hw_v3/write_p0.015625"
+   },
+   {
+    "p": 0.03125,
+    "name": "write_p0.03125",
+    "offered_rate": 2885.56,
+    "goodput": 2884.53,
+    "avg_latency": 99.427,
+    "ticks": 200000,
+    "done": 225005,
+    "accepted": 225534,
+    "dir": "out/noc_load_curve_hw_v3/write_p0.03125"
+   },
+   {
+    "p": 0.0625,
+    "name": "write_p0.0625",
+    "offered_rate": 5766.64,
+    "goodput": 5478.45,
+    "avg_latency": 1112.04,
+    "ticks": 200000,
+    "done": 425411,
+    "accepted": 441302,
+    "dir": "out/noc_load_curve_hw_v3/write_p0.0625"
+   },
+   {
+    "p": 0.125,
+    "name": "write_p0.125",
+    "offered_rate": 11527.6,
+    "goodput": 5460.44,
+    "avg_latency": 2839.56,
+    "ticks": 200000,
+    "done": 426551,
+    "accepted": 457109,
+    "dir": "out/noc_load_curve_hw_v3/write_p0.125"
+   },
+   {
+    "p": 0.25,
+    "name": "write_p0.25",
+    "offered_rate": 23034.2,
+    "goodput": 5528.76,
+    "avg_latency": 2797.12,
+    "ticks": 200000,
+    "done": 429972,
+    "accepted": 460652,
+    "dir": "out/noc_load_curve_hw_v3/write_p0.25"
+   },
+   {
+    "p": 0.5,
+    "name": "write_p0.5",
+    "offered_rate": 46085.3,
+    "goodput": 5502.17,
+    "avg_latency": 2829.39,
+    "ticks": 200000,
+    "done": 430044,
+    "accepted": 460740,
+    "dir": "out/noc_load_curve_hw_v3/write_p0.5"
+   },
+   {
+    "p": 1.0,
+    "name": "write_p1",
+    "offered_rate": 92160,
+    "goodput": 5503.84,
+    "avg_latency": 2830.52,
+    "ticks": 200000,
+    "done": 428465,
+    "accepted": 459175,
+    "dir": "out/noc_load_curve_hw_v3/write_p1"
+   }
+  ],
+  "hotspot_read": [
+   {
+    "p": 0.001953125,
+    "name": "hotspot_read_p0.00195312",
+    "offered_rate": 183.406,
+    "goodput": 183.296,
+    "avg_latency": 86.256,
+    "ticks": 200000,
+    "done": 14254,
+    "accepted": 14278,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p0.00195312"
+   },
+   {
+    "p": 0.00390625,
+    "name": "hotspot_read_p0.00390625",
+    "offered_rate": 364.215,
+    "goodput": 364.123,
+    "avg_latency": 86.9859,
+    "ticks": 200000,
+    "done": 28408,
+    "accepted": 28477,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p0.00390625"
+   },
+   {
+    "p": 0.0078125,
+    "name": "hotspot_read_p0.0078125",
+    "offered_rate": 728.411,
+    "goodput": 728.503,
+    "avg_latency": 88.2075,
+    "ticks": 200000,
+    "done": 56541,
+    "accepted": 56670,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p0.0078125"
+   },
+   {
+    "p": 0.015625,
+    "name": "hotspot_read_p0.015625",
+    "offered_rate": 1445.21,
+    "goodput": 1444.61,
+    "avg_latency": 100.624,
+    "ticks": 200000,
+    "done": 112502,
+    "accepted": 112774,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p0.015625"
+   },
+   {
+    "p": 0.03125,
+    "name": "hotspot_read_p0.03125",
+    "offered_rate": 2886.82,
+    "goodput": 894.08,
+    "avg_latency": 4605.94,
+    "ticks": 200000,
+    "done": 83380,
+    "accepted": 92673,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p0.03125"
+   },
+   {
+    "p": 0.0625,
+    "name": "hotspot_read_p0.0625",
+    "offered_rate": 5768.91,
+    "goodput": 855.095,
+    "avg_latency": 5217.04,
+    "ticks": 200000,
+    "done": 82111,
+    "accepted": 91984,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p0.0625"
+   },
+   {
+    "p": 0.125,
+    "name": "hotspot_read_p0.125",
+    "offered_rate": 11531.4,
+    "goodput": 755.95,
+    "avg_latency": 6044.76,
+    "ticks": 200000,
+    "done": 75679,
+    "accepted": 85830,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p0.125"
+   },
+   {
+    "p": 0.25,
+    "name": "hotspot_read_p0.25",
+    "offered_rate": 23035.4,
+    "goodput": 713.527,
+    "avg_latency": 6207.5,
+    "ticks": 200000,
+    "done": 69440,
+    "accepted": 80593,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p0.25"
+   },
+   {
+    "p": 0.5,
+    "name": "hotspot_read_p0.5",
+    "offered_rate": 46086.7,
+    "goodput": 654.153,
+    "avg_latency": 5545.88,
+    "ticks": 200000,
+    "done": 67926,
+    "accepted": 77319,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p0.5"
+   },
+   {
+    "p": 1.0,
+    "name": "hotspot_read_p1",
+    "offered_rate": 92160,
+    "goodput": 923.538,
+    "avg_latency": 5276.34,
+    "ticks": 200000,
+    "done": 80801,
+    "accepted": 91046,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_read_p1"
+   }
+  ],
+  "hotspot_write": [
+   {
+    "p": 0.001953125,
+    "name": "hotspot_write_p0.00195312",
+    "offered_rate": 183.406,
+    "goodput": 183.278,
+    "avg_latency": 86.9052,
+    "ticks": 200000,
+    "done": 14255,
+    "accepted": 14278,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p0.00195312"
+   },
+   {
+    "p": 0.00390625,
+    "name": "hotspot_write_p0.00390625",
+    "offered_rate": 364.215,
+    "goodput": 364.123,
+    "avg_latency": 87.7287,
+    "ticks": 200000,
+    "done": 28408,
+    "accepted": 28477,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p0.00390625"
+   },
+   {
+    "p": 0.0078125,
+    "name": "hotspot_write_p0.0078125",
+    "offered_rate": 728.411,
+    "goodput": 728.521,
+    "avg_latency": 89.1567,
+    "ticks": 200000,
+    "done": 56543,
+    "accepted": 56670,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p0.0078125"
+   },
+   {
+    "p": 0.015625,
+    "name": "hotspot_write_p0.015625",
+    "offered_rate": 1445.21,
+    "goodput": 1444.28,
+    "avg_latency": 109.035,
+    "ticks": 200000,
+    "done": 112479,
+    "accepted": 112774,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p0.015625"
+   },
+   {
+    "p": 0.03125,
+    "name": "hotspot_write_p0.03125",
+    "offered_rate": 2886.56,
+    "goodput": 1354.86,
+    "avg_latency": 5349.14,
+    "ticks": 200000,
+    "done": 109181,
+    "accepted": 125806,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p0.03125"
+   },
+   {
+    "p": 0.0625,
+    "name": "hotspot_write_p0.0625",
+    "offered_rate": 5771.85,
+    "goodput": 1190.86,
+    "avg_latency": 6981.75,
+    "ticks": 200000,
+    "done": 97803,
+    "accepted": 115973,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p0.0625"
+   },
+   {
+    "p": 0.125,
+    "name": "hotspot_write_p0.125",
+    "offered_rate": 11530.5,
+    "goodput": 1171.84,
+    "avg_latency": 7288.39,
+    "ticks": 200000,
+    "done": 96316,
+    "accepted": 114448,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p0.125"
+   },
+   {
+    "p": 0.25,
+    "name": "hotspot_write_p0.25",
+    "offered_rate": 23035.7,
+    "goodput": 1248.44,
+    "avg_latency": 6922.26,
+    "ticks": 200000,
+    "done": 100972,
+    "accepted": 118919,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p0.25"
+   },
+   {
+    "p": 0.5,
+    "name": "hotspot_write_p0.5",
+    "offered_rate": 46088,
+    "goodput": 1226.9,
+    "avg_latency": 6840.65,
+    "ticks": 200000,
+    "done": 99468,
+    "accepted": 117571,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p0.5"
+   },
+   {
+    "p": 1.0,
+    "name": "hotspot_write_p1",
+    "offered_rate": 92160,
+    "goodput": 1158.36,
+    "avg_latency": 7083.12,
+    "ticks": 200000,
+    "done": 95573,
+    "accepted": 113836,
+    "dir": "out/noc_load_curve_hw_v3/hotspot_write_p1"
+   }
+  ]
+ },
+ "points_found": 40,
+ "points_expected": 40,
+ "complete": true,
+ "missing": [],
+ "note": "curves[pattern][op] = [[offered_rate, goodput, avg_latency], ...] in make_figs.load_curves() order; unfinished points are omitted (see missing)"
+}

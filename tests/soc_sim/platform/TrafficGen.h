@@ -678,10 +678,16 @@ class TrafficGen {
                 return;
             }
         }
-        const bool port_hol = dst_win_port && dstwin_enabled() && !collective();
+        // Closed/open-loop traffic is single-op: with no window for that op (e.g. writes under a
+        // read-only window) the whole dstwin machinery, lookahead queue included, is bypassed so
+        // the run is bit-identical to the same config with no window at all.
+        const bool op_windowed =
+            collective() || (alw_sig != 0 && op == TrafficOp::Read) || dstwin_window(op) > 0;
+        const bool dstwin_on = dstwin_enabled() && op_windowed;
+        const bool port_hol = dst_win_port && dstwin_on && !collective();
         const bool look_pre = port_hol && dst_win_lookahead > 1 && !open_loop;
         const size_t look_cap = look_pre ? dst_win_lookahead : 1;
-        const bool coll_look = dst_win_lookahead > 1 && dstwin_enabled() && collective();
+        const bool coll_look = dst_win_lookahead > 1 && dstwin_on && collective();
         if (look_pre && !core.look_ready) {
             // The whole core quota up front, alternating the two port generators.
             core.look_ready = true;
@@ -737,7 +743,7 @@ class TrafficGen {
             }
             core.port_rr = static_cast<uint32_t>(pick + 1) & 1u;
             Endpoint* port = core.ports[pick];
-            const bool dstwin = dstwin_enabled();
+            const bool dstwin = dstwin_on;
             HaTarget tgt;
             TrafficOp txn_op = op;
             uint64_t address = 0;

@@ -1,0 +1,72 @@
+{
+ "generated": "2026-10-16T01:59:42",
+ "rows": [
+  {
+   "scheme": "itag_age",
+   "scene": "hotspot_read",
+   "label": "hotspot 读",
+   "off": 26844.6,
+   "all": 27785.2,
+   "top": 26146.0,
+   "bottom": 24357.2
+  },
+  {
+   "scheme": "itag_age",
+   "scene": "allgather",
+   "label": "allgather",
+   "off": 1428.0,
+   "all": 1460.6000000000001,
+   "top": 1470.6000000000001,
+   "bottom": 1434.6000000000001
+  },
+  {
+   "scheme": "itag_age",
+   "scene": "alltoall",
+   "label": "alltoall",
+   "off": 3742.0,
+   "all": 3949.2,
+   "top": 3895.2,
+   "bottom": 3751.2
+  },
+  {
+   "scheme": "itag_deficit",
+   "scene": "hotspot_read",
+   "label": "hotspot 读",
+   "off": 26844.6,
+   "all": 23586.6,
+   "top": 23552.6,
+   "bottom": 25092.6
+  }
+ ],
+ "complete": true,
+ "keep": {
+  "itag_age": {
+   "top": 0,
+   "bottom": 0
+  },
+  "itag_deficit": {
+   "top": 1,
+   "bottom": 1
+  }
+ },
+ "area": {
+  "itag_age": {
+   "all": 1.156,
+   "top": 1.0518399999999999,
+   "bottom": 1.10416
+  },
+  "itag_deficit": {
+   "all": 3.34,
+   "top": 1.7776,
+   "bottom": 2.5624000000000002
+  }
+ },
+ "hw": {
+  "top": 2592,
+  "bottom": 5208
+ },
+ "runs_found": 8,
+ "runs_expected": 8,
+ "missing": [],
+ "note": "keep = rows where the partial deployment retains >= 50% of the full-deployment gain; counted over rows with data only"
+}

@@ -64,17 +64,23 @@ def save(fig, name):
 
 
 def load_curves():
-    root = REPO / "out/noc_load_curve_hw"
-    probs = [1 / 512, 1 / 256, 1 / 128, 1 / 64, 1 / 32, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 1.0]
-    out = {}
-    for pre, pat in (("", "uniform"), ("hotspot_", "hotspot")):
-        for op in ("read", "write"):
-            pts = []
-            for p in probs:
-                s = json.loads((root / f"{pre}{op}_p{p:.6g}" / "C" / "summary.json").read_text())
-                pts.append((s["offered_rate"], s["goodput"], s["avg_latency"]))
-            out[(pat, op)] = pts
-    return out
+    """curves[(pattern, op)] = [(offered, goodput, avg_latency), ...] over P = 2^-9..1, from load_curve_v3.json."""
+    lc = json.loads((HERE / "load_curve_v3.json").read_text())
+    if not lc.get("complete"):
+        raise SystemExit("load_curve_v3.json is incomplete: " + str(lc.get("missing")))
+    return {(pat, op): [tuple(p) for p in lc["curves"][pat][op]] for pat in ("uniform", "hotspot") for op in ("read", "write")}
+
+
+def peak_point(pts):
+    """(index, offered, goodput, latency) of the highest-goodput point of an open-loop curve."""
+    i = max(range(len(pts)), key=lambda k: pts[k][1])
+    return (i,) + tuple(pts[i])
+
+
+def closed_loop_rate(op_key):
+    """Closed-loop off baseline (data_v3.json seed 0) as throughput = total bytes / makespan (B/ns)."""
+    d3 = json.loads((HERE / "data_v3.json").read_text())
+    return TOTAL_BYTES / d3["makespan"][op_key]["off"]
 
 
 def fig_curves():
@@ -82,32 +88,102 @@ def fig_curves():
     style = {"uniform": dict(color=NAVY, marker="o", ls="-"),
              "hotspot": dict(color=RED, marker="s", ls="--")}
     label = {"uniform": "均匀", "hotspot": "hotspot"}
-    # Shorter figures so the deck can show them full-width beside definition text.
+    cap = {"uniform": MUX_CAP, "hotspot": HOT_CAP}
+    xcl = {"uniform": 1.7e5, "hotspot": 3.0e5}      # closed-loop markers sit right of the open-loop axis end
     for kind, idx, ylab, figsize in (
-            ("goodput", 1, "goodput (B/ns)", (11.2, 3.2)),
-            ("latency", 2, "平均时延 (ns)", (11.4, 2.9))):
+            ("goodput", 1, "goodput (B/ns)", (7.6, 3.3)),
+            ("latency", 2, "平均时延 (ns)", (7.6, 2.2))):
         fig, axes = plt.subplots(1, 2, figsize=figsize, sharey=True)
         for ax, op in zip(axes, ("read", "write")):
             for pat in ("uniform", "hotspot"):
                 pts = curves[(pat, op)]
-                ax.plot([p[0] for p in pts], [p[idx] for p in pts], lw=2, ms=5,
+                ax.plot([p[0] for p in pts], [p[idx] for p in pts], lw=1.8, ms=4.2,
                         label=label[pat], **style[pat])
+                i, off, g, lat = peak_point(pts)
+                ax.plot([off], [pts[i][idx]], marker="*", ms=13, color=style[pat]["color"], mec="black",
+                        mew=0.6, ls="none", zorder=5)
+                if kind == "goodput":
+                    # P = 1 end point and the sampled peak, labelled as % of the capacity bound
+                    ax.annotate(f"P=1: {pts[-1][1]:,.0f} ({pts[-1][1] / cap[pat]:.0%})",
+                                xy=(pts[-1][0], pts[-1][1]),
+                                xytext=(8, (-20 if op == "write" else 9) if pat == "hotspot" else (-17 if op == "read" else 9)),
+                                textcoords="offset points", ha="right", fontsize=7.8,
+                                color=style[pat]["color"])
+                    ax.annotate(f"峰值 {g:,.0f} ({g / cap[pat]:.0%})",
+                                xy=(off, g), xytext=(-8, 16) if pat == "hotspot" else ((0, -20) if op == "write" else (-8, 10)),
+                                textcoords="offset points", ha="center" if (pat == "uniform" and op == "write") else "right", fontsize=7.8,
+                                color=style[pat]["color"])
+                    cl = closed_loop_rate(f"{pat}_{op}")
+                    ax.plot([xcl[pat]], [cl], marker="D", ms=6, mfc="white", mec=style[pat]["color"], mew=1.6,
+                            ls="none", zorder=5)
+                    ax.annotate(f"{cl:,.0f}", xy=(xcl[pat], cl), xytext=(0, 7), textcoords="offset points",
+                                ha="center", fontsize=7.5, color=style[pat]["color"])
             if kind == "goodput":
-                ax.axhline(MUX_CAP, color=NAVY, lw=1, ls=":", alpha=0.8)
-                ax.text(150, MUX_CAP * 1.03, f"Mux 上限 {MUX_CAP:.0f}", color=NAVY, fontsize=9)
-                ax.axhline(HOT_CAP, color=RED, lw=1, ls=":", alpha=0.8)
-                ax.text(150, HOT_CAP * 1.06, f"hotspot 热链路上限 {HOT_CAP:.0f}", color=RED, fontsize=9)
-                ax.plot([150, 1e5], [150, 1e5], color=LIGHT, lw=1, zorder=0, label="goodput = 注入率")
-                ax.set_ylim(0, 8600)
+                for pat in ("uniform", "hotspot"):
+                    ax.hlines(cap[pat], 150, 1.05e5, color=style[pat]["color"], lw=1, ls=":", alpha=0.85)
+                ax.text(160, MUX_CAP * 1.02, f"均匀上限 {MUX_CAP:,.0f}", color=NAVY, fontsize=7.8, va="bottom")
+                ax.text(1.0e5, HOT_CAP * 1.04, f"hotspot 上限 {HOT_CAP:,.0f}", color=RED, fontsize=7.8, va="bottom", ha="right")
+                ax.plot([150, 1e4], [150, 1e4], color=LIGHT, lw=1, zorder=0, label="goodput = 注入率")
+                ax.set_ylim(0, 8700)
+                ax.axvline(1.25e5, color=GRAY, lw=0.8, ls="-", alpha=0.5)
+                ax.text(2.2e5, 8300, "闭环 off", ha="center", fontsize=7.8, color=GRAY)
+                ax.set_xlim(150, 4.5e5)
+            else:
+                ax.set_ylim(0, 8000)
+                ax.set_xlim(150, 1.4e5)
             ax.set_xscale("log")
-            ax.set_xlabel("注入率 offered (B/ns，对数)")
-            ax.set_title(("读" if op == "read" else "写") + (" goodput" if kind == "goodput" else " 时延"))
+            ax.set_xlabel("注入率 offered (B/ns，对数；P=1 为 92,160)" if kind == "latency" else "")
+            ax.set_title(("读" if op == "read" else "写") + (" goodput" if kind == "goodput" else " 平均时延"),
+                         fontsize=11)
             ax.grid(alpha=0.25)
-            ax.legend(loc="upper left" if kind == "latency" else "center right", frameon=False)
-        axes[0].set_ylabel(ylab)
-        fig.tight_layout()
+            ax.tick_params(labelsize=8.5)
+            if kind == "goodput":
+                ax.set_xticklabels([])
+        axes[0].set_ylabel(ylab, fontsize=9.5)
+        if kind == "goodput":
+            h, l = axes[0].get_legend_handles_labels()
+            from matplotlib.lines import Line2D
+            h += [Line2D([], [], marker="*", ms=11, color="w", mfc=GRAY, mec="black", mew=0.6),
+                  Line2D([], [], marker="D", ms=6, color="w", mfc="white", mec=GRAY, mew=1.6)]
+            l += ["开环采样峰值", "闭环 off：总字节 ÷ makespan"]
+            fig.legend(h, l, loc="lower center", ncol=5, frameon=False, fontsize=8,
+                       bbox_to_anchor=(0.5, -0.02))
+            fig.tight_layout(rect=(0, 0.07, 1, 1))
+        else:
+            fig.tight_layout()
         save(fig, f"curve_{kind}.png")
     return curves
+
+
+def fig_mech():
+    """Time series of the uniform-read collapse (from mech_v3.json, built by make_mech_v3.py)."""
+    m = json.loads((HERE / "mech_v3.json").read_text())["runs"]
+    sel = [("ur_p16", "P=1/16（注入 5,767）", TEAL), ("ur_p8", "P=1/8（注入 11,528）", AMBER),
+           ("ur_p1", "P=1（注入 92,160）", RED)]
+    fig, (a1, a2) = plt.subplots(2, 1, figsize=(5.8, 3.0), sharex=True)
+    for key, lab, c in sel:
+        ts = m[key]["series"]
+        t = [x["t_ns"] / 1000 for x in ts]
+        a1.plot(t, [x["goodput"] for x in ts], color=c, lw=1.5, label=lab)
+        a2.plot(t, [x["live_mean"] for x in ts], color=c, lw=1.5)
+    a1.axhline(MUX_CAP, color=NAVY, lw=1, ls=":")
+    a1.text(39.8, MUX_CAP * 1.015, f"上限 {MUX_CAP:,.0f}", color=NAVY, fontsize=8, ha="right", va="bottom")
+    a1.set_ylim(0, 9000)
+    a1.set_ylabel("goodput (B/ns)\n每 1 µs 窗口", fontsize=9)
+    h, l = a1.get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=3, frameon=False, fontsize=7.4, bbox_to_anchor=(0.5, 1.02),
+               handlelength=1.4, columnspacing=1.0)
+    a2.axhline(120 * 512, color=NAVY, lw=1, ls=":")
+    a2.text(39.8, 120 * 512 * 1.02, "120 × 512 = 61,440（outstanding 上限）", color=NAVY, fontsize=8,
+            ha="right", va="bottom")
+    a2.set_ylim(0, 72000)
+    a2.set_ylabel("在途事务数\n（已发出未完成）", fontsize=9)
+    a2.set_xlabel("时间 (µs)", fontsize=9)
+    for ax in (a1, a2):
+        ax.grid(alpha=0.25)
+        ax.tick_params(labelsize=8.5)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    save(fig, "mech_time.png")
 
 
 def fig_funnel():
@@ -135,10 +211,14 @@ def fig_funnel():
 
 
 def fig_bdp():
-    cases = [("均匀读", 5761 * 195.3 / 512 / 120), ("hotspot 读", 1444.5 * 116.4 / 512 / 120)]
+    curves = load_curves()
+    cases = []
+    for name, key in (("均匀读", ("uniform", "read")), ("hotspot 读", ("hotspot", "read"))):
+        _, _, g, lat = peak_point(curves[key])
+        cases.append((name, g * lat / 512 / 120))      # in-flight txns per core at the sampled peak (Little)
     fig, ax = plt.subplots(figsize=(5.6, 4.6))
     x = range(len(cases))
-    ax.bar([i - 0.2 for i in x], [c[1] for c in cases], width=0.38, color=TEAL, label="饱和点所需在途事务 / core")
+    ax.bar([i - 0.2 for i in x], [c[1] for c in cases], width=0.38, color=TEAL, label="峰值点所需在途事务 / core")
     ax.bar([i + 0.2 for i in x], [512, 512], width=0.38, color=GRAY, label="硬件允许（读 outstanding 512）")
     for i, (name, v) in enumerate(cases):
         ax.text(i - 0.2, v * 1.15, f"{v:.1f}", ha="center", fontsize=11, color=TEAL, fontweight="bold")
@@ -461,36 +541,418 @@ def fig_area():
 
 
 def fig_topology():
-    fig, ax = plt.subplots(figsize=(8.6, 4.1))
+    # Pass 1 redesign: fewer words, larger fonts (the picture is shown ~4.5 in wide on slide 3).
+    fig, ax = plt.subplots(figsize=(6.6, 3.5))
     ax.set_xlim(0, 20)
-    ax.set_ylim(0, 9)
+    ax.set_ylim(0, 10.2)
     ax.axis("off")
-    for g, (x0, bot, tops) in enumerate(((0.6, 0, range(1, 7)), (10.6, 7, range(8, 14)))):
-        ax.add_patch(FancyBboxPatch((x0, 0.6), 8.8, 2.6, boxstyle="round,pad=0.05",
+    ax.text(10, 9.75, "Top die ×12：每颗 2 条 H 环（21 CS，2.5 GHz），20 AIC 端口 + 16 COC 端口",
+            ha="center", fontsize=9.6, color=TEAL, fontweight="bold")
+    for g, (x0, bot, tops) in enumerate(((0.3, 0, range(1, 7)), (10.4, 7, range(8, 14)))):
+        ax.add_patch(FancyBboxPatch((x0, 0.3), 9.3, 3.4, boxstyle="round,pad=0.05",
                                     fc="#E8EEF5", ec=NAVY, lw=1.5))
-        ax.text(x0 + 4.4, 2.75, f"Bottom die {bot}", ha="center", fontsize=12, fontweight="bold", color=NAVY)
-        ax.text(x0 + 4.4, 2.1, "28 环（12 H + 16 V）·96 HA·48 个 3DIO idx", ha="center", fontsize=9.5)
-        ax.text(x0 + 4.4, 1.5, "HA 134 B/ns·trackers 512·1.8 GHz", ha="center", fontsize=9.5, color=GRAY)
-        ax.text(x0 + 4.4, 0.95, "每个 idx = H 环口 + V 环口，共享一条 Mux", ha="center", fontsize=9, color=GRAY)
+        ax.text(x0 + 4.65, 3.05, f"Bottom die {bot}", ha="center", fontsize=12, fontweight="bold", color=NAVY)
+        ax.text(x0 + 4.65, 2.2, "28 环（12 H + 16 V），1.8 GHz", ha="center", fontsize=9.6)
+        ax.text(x0 + 4.65, 1.4, "96 HA · 48 条 3DIO 链路", ha="center", fontsize=9.6)
+        ax.text(x0 + 4.65, 0.7, "每条链路 = H 环口 + V 环口，共用一个 Mux", ha="center", fontsize=8.6, color=GRAY)
         for k, t in enumerate(tops):
-            x = x0 + 0.1 + k * 1.47
-            ax.add_patch(FancyBboxPatch((x, 5.6), 1.25, 2.6, boxstyle="round,pad=0.04",
+            x = x0 + 0.1 + k * 1.52
+            ax.add_patch(FancyBboxPatch((x, 7.1), 1.3, 2.0, boxstyle="round,pad=0.04",
                                         fc="white", ec=TEAL, lw=1.3))
-            ax.text(x + 0.62, 7.65, f"T{t}", ha="center", fontsize=10, fontweight="bold", color=TEAL)
-            ax.text(x + 0.62, 6.95, "20 AIC", ha="center", fontsize=8.5)
-            ax.text(x + 0.62, 6.35, "16 COC", ha="center", fontsize=8.5, color=GRAY)
+            ax.text(x + 0.65, 8.1, f"T{t}", ha="center", va="center", fontsize=11, fontweight="bold", color=TEAL)
             for j in range(8):
-                xx = x + 0.12 + j * 0.145
-                ax.plot([xx, xx], [3.25, 5.55], color=AMBER, lw=1.0, alpha=0.9)
-        ax.text(x0 + 4.4, 4.35, "每颗 top 8 条 3DIO Mux 链路", ha="center", fontsize=9.5, color="#9A6A1F",
-                bbox=dict(fc="white", ec="none", pad=1.5))
-    ax.text(10, 8.7, "共 96 条 Mux 链路，每条每方向 80 B/ns；每颗 top：2 个 H 环 × 21 CS",
-            ha="center", fontsize=11, color=NAVY)
+                xx = x + 0.14 + j * 0.145
+                ax.plot([xx, xx], [3.75, 7.05], color=AMBER, lw=1.0, alpha=0.9)
+        ax.text(x0 + 4.65, 6.0, "每颗 top 8 条 3DIO Mux 链路", ha="center", va="center", fontsize=9.6,
+                color="#9A6A1F", bbox=dict(fc="white", ec="none", pad=1.5))
+    ax.text(10, 4.7, "共 96 条链路\n每条每方向 80 B/ns", ha="center", va="center", fontsize=10,
+            color=NAVY, fontweight="bold", bbox=dict(fc="white", ec=NAVY, lw=0.8, pad=2))
     save(fig, "topology.png")
 
 
+# ---------------------------------------------------------------- pass 2b: collective heatmap + selection scatter
+# (all numbers come from coll_v3.json / robust_v3.json / data_v3.json / dstwin_sweep_v3.json)
+def _j(name):
+    return json.loads((HERE / name).read_text())
+
+
+# display name -> (coll_v3 config, data_v3 scheme or None)
+SCHEME_ROWS = [
+    ("srcfc", "srcfc"), ("deficit", "deficit"), ("aimd", "aimd_t20"), ("hat", "hat_t50"), ("ecn", "ecn_t25"),
+    ("tagwin", "tagwin"), ("dbid", "dbid"), ("itag_age", "itag_age"), ("itag_deficit", "itag_deficit"),
+    ("etag_fc", "etag_fc"), ("dstwin8", "w8"), ("dstwin12", "rec"), ("dstwin16", "w16"), ("la16", "la16"),
+]
+
+
+def fig_coll_heat():
+    """Heatmap: collective scene x scheme, % vs off (paired mean over jitter seeds, n=1 for 9 schemes)."""
+    from matplotlib.colors import LinearSegmentedColormap
+    cv = _j("coll_v3.json")
+    scenes = cv["collective_scenes"]
+    lab = {"broadcast": "broadcast", "gather": "gather", "reduce": "reduce", "allgather": "allgather",
+           "allreduce": "allreduce", "alltoall": "alltoall", "allgather_c4": "allgather×4"}
+    cmap = LinearSegmentedColormap.from_list("tr", [TEAL, "#F7F9FB", RED])
+    vlim = 20.0
+    ncol = len(scenes) + 2
+    nrow = len(SCHEME_ROWS)
+    fig, ax = plt.subplots(figsize=(6.1, 3.75))
+    for i, (disp, cfg) in enumerate(SCHEME_ROWS):
+        n = max(cv["scenes"][sc]["schemes"][cfg]["n"] for sc in scenes)
+        single = n < 3
+        sm = cv["summary"][cfg]["vs_off"]
+        vals = [cv["scenes"][sc]["schemes"][cfg]["vs_off"]["mean_pct"] for sc in scenes] + [sm["geomean_pct"], sm["worst_pct"]]
+        for j, v in enumerate(vals):
+            x = j + (0.35 if j >= len(scenes) else 0)           # gap before the two summary columns
+            vv = max(-vlim, min(vlim, v))
+            col = cmap((vv + vlim) / (2 * vlim))
+            ax.add_patch(Rectangle((x, i), 1, 1, fc=col, ec="white", lw=1.2, alpha=0.55 if single else 1.0))
+            txt = "0" if abs(v) < 0.05 else f"{v:+.1f}".replace("-", "−")
+            ax.text(x + 0.5, i + 0.5, txt, ha="center", va="center", fontsize=7.2,
+                    color="white" if (abs(v) > 13 and not single) else "black",
+                    fontweight="bold" if j >= len(scenes) else "normal", style="italic" if single else "normal")
+    ax.set_xlim(0, ncol + 0.35)
+    ax.set_ylim(nrow, 0)
+    ax.set_xticks([j + 0.5 + (0.35 if j >= len(scenes) else 0) for j in range(ncol)])
+    ax.set_xticklabels([lab[s] for s in scenes] + ["几何平均", "最差场景"], rotation=28, ha="right", fontsize=8)
+    ns = [max(cv["scenes"][sc]["schemes"][cfg]["n"] for sc in scenes) for _, cfg in SCHEME_ROWS]
+    ax.set_yticks([i + 0.5 for i in range(nrow)])
+    ax.set_yticklabels([f"{d}  n={n}" for (d, _), n in zip(SCHEME_ROWS, ns)], fontsize=8)
+    for t, (d, _) in zip(ax.get_yticklabels(), SCHEME_ROWS):
+        if d.startswith("dstwin") or d == "la16":
+            t.set_color(TEAL)
+            t.set_fontweight("bold")
+    ax.axhline(10, color=NAVY, lw=1.2)        # pareto4 schemes above, window schemes below
+    ax.tick_params(length=0)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    fig.tight_layout(pad=0.3)
+    save(fig, "coll_heat.png")
+
+
+def fig_select():
+    """Decision chart: x = collective geomean % vs off, y = hotspot-read % vs the same-port control."""
+    rb = _j("robust_v3.json")
+    cv = _j("coll_v3.json")
+    d3 = _j("data_v3.json")
+    sw = _j("dstwin_sweep_v3.json")
+    S = rb["four_ops"]["hotspot_read"]["schemes"]
+    off_s0 = d3["makespan"]["hotspot_read"]["off"]
+
+    def coll(cfg):
+        return cv["summary"][cfg]["vs_off"]
+
+    pts = {}
+    for disp, cfg in [("srcfc", "srcfc"), ("itag_age", "itag_age"), ("itag_deficit", "itag_deficit"),
+                      ("etag_fc", "etag_fc"), ("dstwin12", "rec"), ("la16", "la16")]:
+        pts[disp] = (coll(cfg)["geomean_pct"], S[cfg]["vs_off"]["mean_pct"], coll(cfg)["worst_pct"], True)
+    for disp, sch in [("deficit", "deficit"), ("aimd", "aimd_t20"), ("hat", "hat_t50"), ("ecn", "ecn_t25"),
+                      ("tagwin", "tagwin"), ("dbid", "dbid")]:
+        pts[disp] = (coll(sch)["geomean_pct"], (d3["makespan"]["hotspot_read"][sch] / off_s0 - 1) * 100, coll(sch)["worst_pct"], False)
+    for disp, cfg, key in [("dstwin8", "w8", "off_dw8"), ("dstwin16", "w16", "off_dw16")]:   # four-op: port-0 seed-0 sweep
+        y = (sw["scenes"]["hotspot_read"][key]["makespan"] / sw["scenes"]["hotspot_read"]["off"]["makespan"] - 1) * 100
+        pts[disp] = (coll(cfg)["geomean_pct"], y, coll(cfg)["worst_pct"], False)
+
+    fig, ax = plt.subplots(figsize=(5.2, 3.7))
+    xmax = 26
+    ax.axhline(0, color=GRAY, lw=0.7)
+    ax.axvline(0, color=GRAY, lw=0.7)
+    ax.text(-2.8, -60.5, "← 集合通信更快", fontsize=7, color=GRAY, va="bottom")
+    ax.text(xmax - 0.3, -60.5, "更慢 →", fontsize=7, color=GRAY, va="bottom", ha="right")
+    ax.text(xmax - 0.3, -14, "下方 = hotspot 读更快", fontsize=7, color=GRAY, va="bottom", ha="right")
+    col = {"srcfc": AMBER, "deficit": AMBER, "aimd": AMBER, "hat": AMBER, "ecn": AMBER, "tagwin": GRAY, "dbid": "#3B82F6",
+           "itag_age": TEAL, "itag_deficit": PURPLE, "etag_fc": "#B45A4A", "dstwin8": NAVY, "dstwin12": NAVY, "dstwin16": NAVY, "la16": RED}
+    for name, (x, y, worst, multi) in pts.items():
+        c = col[name]
+        ax.plot([x, min(worst, xmax)], [y, y], color=c, lw=1.0, alpha=0.5, zorder=1)
+        ax.plot([min(worst, xmax)], [y], marker="|", color=c, ms=5, alpha=0.7, zorder=1)
+        ax.scatter([x], [y], s=70 if name == "la16" else 34, marker="*" if name == "la16" else "o",
+                   facecolor=c if multi else "white", edgecolor=c, lw=1.4, zorder=3)
+    ax.scatter([0], [0], s=34, marker="s", facecolor="white", edgecolor=GRAY, lw=1.4, zorder=3)
+
+    def lab(name, text, tx, ty, ha="left"):
+        x, y = pts[name][0], pts[name][1]
+        ax.annotate(text, (x, y), xytext=(tx, ty), fontsize=7.5, color=col[name], ha=ha, va="center",
+                    arrowprops=dict(arrowstyle="-", color=col[name], lw=0.5, shrinkA=1, shrinkB=3),
+                    fontweight="bold" if name == "la16" else "normal")
+    w8worst = pts["dstwin8"][2]
+    lab("la16", "la16", -2.7, -37.5)
+    lab("dstwin16", "dstwin16", 1.5, -55.5)
+    lab("dstwin12", "dstwin12", 5.0, -37.5)
+    lab("dstwin8", f"dstwin8（最差 +{w8worst:.1f}% →）", 11.0, -37.5)
+    lab("srcfc", "srcfc", 6.0, 13.5)
+    lab("deficit", "deficit / aimd / hat / ecn（4 点重合）", -2.7, 16.0)
+    lab("dbid", "dbid", 13.5, 4.5)
+    lab("itag_age", "itag_age", 7.5, 4.5)
+    lab("itag_deficit", "itag_deficit", 4.0, -10.5)
+    lab("etag_fc", "etag_fc", 7.5, -4.0)
+    ax.annotate("off / tagwin", (0, 0), xytext=(7.5, -8.0), fontsize=7.5, color=GRAY, ha="left", va="center",
+                arrowprops=dict(arrowstyle="-", color=GRAY, lw=0.5, shrinkA=1, shrinkB=3))
+    ax.set_xlim(-3, xmax)
+    ax.set_ylim(-62, 19)
+    ax.set_xlabel("集合通信 7 场景几何平均，相对 off（%）；横线到 | = 最差场景", fontsize=8)
+    ax.set_ylabel("hotspot 读，相对同端口对照（%）", fontsize=8)
+    ax.tick_params(labelsize=8)
+    ax.scatter([], [], s=34, facecolor=GRAY, edgecolor=GRAY, label="hotspot 读 n=3 多种子（配对）")
+    ax.scatter([], [], s=34, facecolor="white", edgecolor=GRAY, label="hotspot 读单种子（种子 0）")
+    ax.legend(frameon=False, loc="center right", bbox_to_anchor=(1.0, 0.36), fontsize=7, handletextpad=0.2, borderaxespad=0.1)
+    fig.tight_layout(pad=0.3)
+    save(fig, "select_scatter.png")
+
+
+# ---------------------------------------------------------------- pass 2c-1: la16 principle / result / ablation
+# Numbers: coll_v3.json, robust_v3.json, dstwin_sweep_v3.json, la_abl_v3.json (schematic panels carry no data).
+def fig_la_idea():
+    """Schematic: dstwin head-of-line blocking vs la16 lookahead (no data; W/L are the configured values)."""
+    from matplotlib.patches import FancyBboxPatch, Rectangle
+    LINK = {"A": RED, "B": TEAL, "C": AMBER, "D": NAVY}
+    seq = ["A", "A", "B", "A", "C", "B", "D", "A"]
+    fill = {"A": "#F8E5E1", "B": "#E3F2F2", "C": "#FBF0DF", "D": "#E8EEF5"}
+    fig, axs = plt.subplots(1, 2, figsize=(9.1, 2.55))
+    bw, gap, x0, y0, bh = 9.2, 1.3, 3.0, 29.0, 9.0
+    meters_x = {"A": 3.0, "B": 27.0, "C": 51.0, "D": 75.0}
+    for k, ax in enumerate(axs):
+        la = k == 1
+        ax.set_xlim(0, 100)
+        ax.set_ylim(0, 60)
+        ax.axis("off")
+        ax.text(1.5, 59.5, "la16：越过队头，发首个有空位的请求" if la else "dstwin：队头链路窗口已满 → 整个端口停发",
+                fontsize=9.5, fontweight="bold", color=RED if la else NAVY, va="top")
+        ax.text(1.5, 53.5, "core 的待发队列（计划顺序）：每格 = 一笔读，字母 = 目的 3DIO 链路", fontsize=7.8, color=GRAY, va="top")
+        for i, lk in enumerate(seq):
+            x = x0 + i * (bw + gap)
+            blocked_la = la and i in (0, 1)
+            chosen = la and i == 2
+            dim = (not la) and i > 0
+            ax.add_patch(FancyBboxPatch((x, y0), bw, bh, boxstyle="round,pad=0.0,rounding_size=1.0",
+                                        fc=fill[lk], ec=LINK[lk], lw=2.4 if chosen else 1.2,
+                                        ls="--" if blocked_la else "-", alpha=0.45 if dim else 1.0))
+            ax.text(x + bw / 2, y0 + bh * 0.68, f"#{i + 1}", ha="center", va="center", fontsize=7.8, color="#9CA3AF" if dim else GRAY)
+            ax.text(x + bw / 2, y0 + bh * 0.30, lk, ha="center", va="center", fontsize=10, fontweight="bold",
+                    color="#9CA3AF" if dim else LINK[lk])
+        ax.text(x0 + bw / 2, y0 + bh + 1.0, "队头", ha="center", va="bottom", fontsize=7.8, color=NAVY, fontweight="bold")
+        for lk, mx in meters_x.items():
+            frac = {"A": 1.0, "B": 0.35, "C": 0.2, "D": 0.0}[lk]
+            ax.add_patch(Rectangle((mx, 10.0), 21.0, 5.0, fc="white", ec=GRAY, lw=0.9))
+            if frac > 0:
+                ax.add_patch(Rectangle((mx, 10.0), 21.0 * frac, 5.0, fc=LINK[lk], ec="none", alpha=0.85))
+            ax.text(mx + 10.5, 8.3, f"链路 {lk}：已满" if lk == "A" else f"链路 {lk}：有空位", ha="center", va="top",
+                    fontsize=7.8, color=LINK[lk], fontweight="bold" if lk == "A" else "normal")
+        ax.text(1.5, 1.8, "底部 = 每核每链路的在途读计数（示意，非实测）；满 = 在途达到窗口 W", fontsize=7.4, color=GRAY, va="center")
+        if not la:
+            ax.annotate("", xy=(meters_x["A"] + 6, 15.3), xytext=(x0 + bw / 2, y0 - 0.8),
+                        arrowprops=dict(arrowstyle="-|>", color=RED, lw=1.4, shrinkA=0, shrinkB=0))
+            ax.text(18, 25.2, "× 队头 #1 的链路 A 在途已达 W，不能发", fontsize=8.2, color=RED, fontweight="bold", va="center")
+            ax.text(18, 20.6, "#2–#8 一并被挡住，即使 #3、#6（链路 B）、#5（C）、#7（D）有空位", fontsize=7.6, color=GRAY, va="center")
+        else:
+            xs, xe = x0, x0 + 8 * bw + 7 * gap
+            ax.plot([xs, xs, xe, xe], [y0 + bh + 4.6, y0 + bh + 5.8, y0 + bh + 5.8, y0 + bh + 4.6], color=NAVY, lw=1.1)
+            ax.text((xs + xe) / 2, y0 + bh + 6.4, "前瞻窗口：队头起向后 ≤ L 项（L=16；图中只画 8 项）", ha="center", va="bottom",
+                    fontsize=7.8, color=NAVY, fontweight="bold")
+            ax.text(x0 + bw / 2, y0 - 1.4, "跳过", ha="center", va="top", fontsize=7.6, color=RED)
+            ax.text(x0 + 1.0 * (bw + gap) + bw / 2, y0 - 1.4, "跳过", ha="center", va="top", fontsize=7.6, color=RED)
+            ax.text(x0 + 2.0 * (bw + gap) + bw / 2, y0 - 1.4, "发出", ha="center", va="top", fontsize=8.0, color=TEAL, fontweight="bold")
+            ax.annotate("", xy=(meters_x["B"] + 8, 15.3), xytext=(x0 + 2 * (bw + gap) + bw / 2, y0 - 6.0),
+                        arrowprops=dict(arrowstyle="-|>", color=TEAL, lw=1.5, shrinkA=0, shrinkB=0))
+            ax.text(40, 21.0, "首个目的链路有空位的项发出，被跳过的项保持原序", fontsize=7.8, color=TEAL, va="center", fontweight="bold")
+    fig.subplots_adjust(left=0.0, right=1.0, top=1.0, bottom=0.0, wspace=0.0)
+    save(fig, "la_idea.png")
+
+
+def fig_la_result():
+    """Per-collective-scene paired % vs off (jitter seeds as dots, bar = mean): dstwin12 vs la16 (coll_v3.json)."""
+    cv = _j("coll_v3.json")
+    scenes = cv["collective_scenes"]
+    lab = {"broadcast": "broadcast", "gather": "gather", "reduce": "reduce", "allgather": "allgather",
+           "allreduce": "allreduce", "alltoall": "alltoall", "allgather_c4": "allgather×4"}
+    fig, ax = plt.subplots(figsize=(3.6, 1.9))
+    ypos = {sc: i for i, sc in enumerate(scenes)}
+    for off, cfg, c, name in [(-0.17, "rec", NAVY, "dstwin12"), (0.17, "la16", RED, "la16")]:
+        for sc in scenes:
+            p = cv["scenes"][sc]["schemes"][cfg]["vs_off"]
+            y = ypos[sc] + off
+            ax.barh(y, p["mean_pct"], height=0.3, color=c, alpha=0.75, zorder=2)
+            ax.scatter(list(p["per_seed_pct"].values()), [y] * len(p["per_seed_pct"]), s=9, color=c, edgecolor="white",
+                       lw=0.4, zorder=3)
+    ax.axvline(0, color=GRAY, lw=0.8)
+    ax.set_yticks(range(len(scenes)))
+    ax.set_yticklabels([lab[s] for s in scenes], fontsize=8)
+    ax.invert_yaxis()
+    ax.set_xlabel("相对 off（%），条 = 3 个 jitter 种子的配对均值，点 = 单个种子", fontsize=7.4)
+    ax.tick_params(axis="x", labelsize=8)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=NAVY, alpha=0.75, label="dstwin12"), Patch(color=RED, alpha=0.75, label="la16")],
+              frameon=False, fontsize=8, loc="lower right", handlelength=1.2, bbox_to_anchor=(1.0, 0.18))
+    for sp in ("left",):
+        ax.spines[sp].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    fig.tight_layout(pad=0.3)
+    save(fig, "la_result.png")
+
+
+def fig_param_w():
+    """Window-size panels: (a) seed-0 W sweep of reads, port 0 (dstwin_sweep_v3.json); (b) collectives vs W (coll_v3.json)."""
+    sw = _j("dstwin_sweep_v3.json")
+    cv = _j("coll_v3.json")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(9.1, 1.62), gridspec_kw={"width_ratios": [1.15, 1.0]})
+    clip = 50.0
+    for op, c, name in [("uniform_read", NAVY, "均匀读"), ("hotspot_read", RED, "hotspot 读")]:
+        base0 = sw["scenes"][op]["off"]["makespan"]
+        pts = [(w, (m / base0 - 1) * 100) for w, m in sw["w_sweep"][op]["off_dw"]]
+        xs = [w for w, _ in pts]
+        ys = [max(-100, min(clip, v)) for _, v in pts]
+        a.plot(xs, ys, marker="o", ms=3.2, lw=1.3, color=c, label=name)
+        for w, v in pts:
+            if v > clip:
+                a.annotate(f"W={w}: {v:+.0f}%", (w, clip), xytext=(w * 1.12, clip - 7), fontsize=6.8, color=c, va="top")
+    hr = sw["scenes"]["hotspot_read"]
+    for key, w, mk, name in [("rec", 12, "s", "dstwin12（port 1）"), ("la16", 16, "*", "la16（port 1）")]:
+        v = (hr[key]["makespan"] / hr["offp1"]["makespan"] - 1) * 100
+        a.scatter([w], [v], marker=mk, s=40 if mk == "*" else 22, color=RED if key == "la16" else NAVY, zorder=4,
+                  edgecolor="white", lw=0.5, label=name)
+    a.axhline(0, color=GRAY, lw=0.7)
+    a.set_xscale("log", base=2)
+    a.set_xticks([2, 4, 8, 12, 16, 32])
+    a.set_xticklabels(["2", "4", "8", "12", "16", "32"], fontsize=8)
+    a.set_ylim(-60, clip + 38)
+    a.set_xlabel("读窗口 W", fontsize=8, labelpad=1)
+    a.set_ylabel("相对 off（%）", fontsize=8)
+    a.tick_params(axis="y", labelsize=8)
+    a.set_title("(a) 四操作读：W 扫描（port 0 整核阻塞，种子 0，单样本）", fontsize=8.6, loc="left")
+    a.legend(frameon=False, fontsize=7.2, loc="upper right", ncol=2, handletextpad=0.3, columnspacing=0.8, labelspacing=0.2)
+    rows = [("W=8\nL=0", "w8"), ("W=12\nL=0", "rec"), ("W=16\nL=0", "w16"), ("W=16\nL=16\n(la16)", "la16")]
+    xs = range(len(rows))
+    for i, (_, cfg) in enumerate(rows):
+        s = cv["summary"][cfg]["vs_off"]
+        col = RED if cfg == "la16" else NAVY
+        b.bar(i, s["geomean_pct"], width=0.5, color=col, alpha=0.6)
+        b.scatter([i], [s["worst_pct"]], marker="D", s=16, color=col, zorder=3, edgecolor="white", lw=0.4)
+        g, w = s["geomean_pct"], s["worst_pct"]
+        b.text(i, g + (1.2 if g >= 0 else -1.2), f"{g:+.1f}".replace("-", "−"), fontsize=7.8, color=col, ha="center",
+               va="bottom" if g >= 0 else "top", fontweight="bold")
+        b.text(i, w + 2.2, f"{w:+.1f}".replace("-", "−"), fontsize=7.8, color=col, ha="center", va="bottom")
+    b.axhline(0, color=GRAY, lw=0.7)
+    b.set_xticks(list(xs))
+    b.set_xticklabels([r for r, _ in rows], fontsize=7.4)
+    b.set_ylim(-9, 56)
+    b.set_xlim(-0.95, 3.95)
+    b.tick_params(axis="y", labelsize=8)
+    b.set_title("(b) 集合通信 7 场景（n=3，port 1）：条 = 几何平均，◆ = 最差场景（%）", fontsize=8.6, loc="left")
+    fig.tight_layout(pad=0.3, w_pad=1.2)
+    save(fig, "param_w.png")
+
+
+def _la_cells():
+    """Reference rows (existing robust/coll data) + ablation rows, each cell {pct, n, exp, seeds[]} (null tolerant)."""
+    import os
+    la = json.loads(Path(os.environ.get("LA_ABL_JSON", str(HERE / "la_abl_v3.json"))).read_text())
+    rb, cv = _j("robust_v3.json"), _j("coll_v3.json")
+    scenes = la["scenes"]
+    exp = {}
+    for sc in scenes:
+        miss = sum(1 for r in la.get("ref_missing", []) if r["scene"] == sc)
+        exp[sc] = len(la["expected_seeds"][sc]) - miss
+
+    def ref_row(cfg):
+        row = {}
+        for sc in scenes:
+            if sc in ("hotspot_read", "uniform_read"):
+                p = rb["four_ops"][sc]["schemes"][cfg]["vs_off"]
+            else:
+                p = cv["scenes"][sc]["schemes"][cfg]["vs_off"]
+            row[sc] = {"pct": p["mean_pct"], "n": p["n"], "exp": exp[sc], "seeds": list((p.get("per_seed_pct") or {}).values())}
+        return row
+
+    def abl_row(cfg):
+        row = {}
+        for sc in scenes:
+            c = la["cells"][cfg][sc]
+            row[sc] = {"pct": c["mean_pct"], "n": c["n_paired"], "exp": exp[sc], "seeds": list((c.get("per_seed_pct") or {}).values())}
+        return row
+
+    def summ(row):
+        v = [x for c in row.values() for x in c["seeds"]]
+        return (sum(v) / len(v), max(v), len(v)) if v else (None, None, 0)
+
+    rows = [("dstwin12\nW=12, L=0（既有）", ref_row("rec")), ("la16\nW=16, L=16（既有）", ref_row("la16"))]
+    names = {"w16L0": "W=16, L=0（仅窗口）", "w16L4": "W=16, L=4", "w16L8": "W=16, L=8", "w16L16": "W=16, L=16（= la16）",
+             "w12L16": "W=12, L=16", "w8L16": "W=8, L=16"}
+    for cfg in ["w16L0", "w16L4", "w16L8", "w16L16", "w12L16", "w8L16"]:
+        rows.append((names[cfg] if cfg != "w16L16" else names[cfg], abl_row(cfg)))
+    return la, scenes, rows, summ
+
+
+def fig_la_abl():
+    """Ablation heatmap: rows = (W, L) configs, columns = scenes + overall; null tolerant ('待定' when no cell finished)."""
+    import os
+    from matplotlib.colors import LinearSegmentedColormap
+    la, scenes, rows, summ = _la_cells()
+    lab = {"hotspot_read": "hotspot 读", "uniform_read": "均匀读", "allgather_c4": "allgather×4", "gather": "gather",
+           "alltoall": "alltoall", "allgather": "allgather", "allreduce": "allreduce"}
+    cmap = LinearSegmentedColormap.from_list("tr", [TEAL, "#F7F9FB", RED])
+    vlim = 20.0
+    ncol = len(scenes) + 2
+    fig, ax = plt.subplots(figsize=(9.1, 2.3))
+    for i, (name, row) in enumerate(rows):
+        pend_row = False
+        vals = [row[sc] for sc in scenes]
+        m, w, n = summ(row)
+        vals += [{"pct": m, "n": n, "exp": sum(row[sc]["exp"] for sc in scenes), "seeds": []},
+                 {"pct": w, "n": n, "exp": sum(row[sc]["exp"] for sc in scenes), "seeds": []}]
+        for j, c in enumerate(vals):
+            x = j + (0.3 if j >= len(scenes) else 0)
+            summary_col = j >= len(scenes)
+            if c["pct"] is None:
+                ax.add_patch(Rectangle((x, i), 1, 1, fc="#EEF1F5", ec="white", lw=1.2, hatch="////", alpha=0.9))
+                ax.text(x + 0.5, i + 0.38, "待定", ha="center", va="center", fontsize=7.8, color=GRAY)
+                ax.text(x + 0.5, i + 0.76, f"{c['n']}/{c['exp']}", ha="center", va="center", fontsize=6.8, color=GRAY)
+                continue
+            vv = max(-vlim, min(vlim, c["pct"]))
+            partial = (not summary_col) and c["n"] < c["exp"]
+            ax.add_patch(Rectangle((x, i), 1, 1, fc=cmap((vv + vlim) / (2 * vlim)), ec="white", lw=1.2, alpha=0.55 if partial else 1.0))
+            txt = "0" if abs(c["pct"]) < 0.05 else f"{c['pct']:+.1f}".replace("-", "−")
+            ax.text(x + 0.5, i + 0.38, txt, ha="center", va="center", fontsize=8.2,
+                    color="white" if abs(c["pct"]) > 13 and not partial else "black",
+                    fontweight="bold" if summary_col else "normal", style="italic" if partial else "normal")
+            ax.text(x + 0.5, i + 0.76, f"n={c['n']}/{c['exp']}" if not summary_col else f"{c['n']}格",
+                    ha="center", va="center", fontsize=6.8, color="white" if abs(c["pct"]) > 13 and not partial else GRAY)
+    ax.set_xlim(0, ncol + 0.3)
+    ax.set_ylim(len(rows), 0)
+    ax.set_xticks([j + 0.5 + (0.3 if j >= len(scenes) else 0) for j in range(ncol)])
+    ax.set_xticklabels([lab[s] for s in scenes] + ["23 格均值", "最差格"], fontsize=8)
+    ax.xaxis.tick_top()
+    ax.set_yticks([i + 0.5 for i in range(len(rows))])
+    ax.set_yticklabels([r[0].replace("\n", " ") for r in rows], fontsize=8)
+    for t in ax.get_yticklabels():
+        if "la16" in t.get_text() or "L=16" in t.get_text() and "既有" not in t.get_text():
+            pass
+    ax.axhline(2, color=NAVY, lw=1.3)
+    ax.axhline(5, color=GRAY, lw=0.9, ls="--")
+    ax.tick_params(length=0)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    done = la["completeness"]["ok"]
+    ax.text(ncol + 0.3, len(rows) + 0.28, f"消融批 {done}/{la['completeness']['expected']} 个作业完成；灰斜线格 = 尚无数据（待定）；斜体 = 部分种子",
+            ha="right", va="top", fontsize=7.2, color=GRAY)
+    fig.tight_layout(pad=0.3)
+    out = os.environ.get("LA_ABL_PNG")
+    if out:
+        fig.savefig(out, dpi=200, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+    else:
+        save(fig, "la_abl.png")
+
+
 def main():
+    # `make_figs.py topology` rebuilds only the named figures (pass 1 of the rebuild only changes topology;
+    # the data-dependent figures are regenerated in pass 2).
+    only = [a for a in sys.argv[1:] if a in globals() and a.startswith("fig_")] or \
+           [("fig_" + a) for a in sys.argv[1:] if ("fig_" + a) in globals()]
+    if only:
+        for name in only:
+            globals()[name]()
+        return
     fig_curves()
+    fig_mech()
     fig_funnel()
     fig_bdp()
     fig_operating()

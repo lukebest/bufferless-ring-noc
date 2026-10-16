@@ -1,0 +1,2401 @@
+{
+ "generated": "2026-10-16T01:59:42",
+ "configs": [
+  "w8L16",
+  "w12L16",
+  "w16L16",
+  "w16L0",
+  "w16L4",
+  "w16L8"
+ ],
+ "config_defs": {
+  "w8L16": {
+   "dst_win_read": 8,
+   "dst_win_write": 0,
+   "dst_win_port": 1,
+   "dst_win_lookahead": 16,
+   "description": ""
+  },
+  "w12L16": {
+   "dst_win_read": 12,
+   "dst_win_write": 0,
+   "dst_win_port": 1,
+   "dst_win_lookahead": 16,
+   "description": ""
+  },
+  "w16L16": {
+   "dst_win_read": 16,
+   "dst_win_write": 0,
+   "dst_win_port": 1,
+   "dst_win_lookahead": 16,
+   "description": "= la16 (final scheme)"
+  },
+  "w16L0": {
+   "dst_win_read": 16,
+   "dst_win_write": 0,
+   "dst_win_port": 1,
+   "dst_win_lookahead": 0,
+   "description": "window 16 only, no lookahead"
+  },
+  "w16L4": {
+   "dst_win_read": 16,
+   "dst_win_write": 0,
+   "dst_win_port": 1,
+   "dst_win_lookahead": 4,
+   "description": ""
+  },
+  "w16L8": {
+   "dst_win_read": 16,
+   "dst_win_write": 0,
+   "dst_win_port": 1,
+   "dst_win_lookahead": 8,
+   "description": ""
+  }
+ },
+ "scenes": [
+  "hotspot_read",
+  "uniform_read",
+  "allgather_c4",
+  "gather",
+  "alltoall",
+  "allgather",
+  "allreduce"
+ ],
+ "expected_seeds": {
+  "hotspot_read": [
+   1,
+   2,
+   3
+  ],
+  "uniform_read": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "allgather_c4": [
+   0,
+   1,
+   2
+  ],
+  "gather": [
+   0,
+   1,
+   2
+  ],
+  "alltoall": [
+   0,
+   1,
+   2
+  ],
+  "allgather": [
+   0,
+   1,
+   2
+  ],
+  "allreduce": [
+   0,
+   1,
+   2
+  ]
+ },
+ "cells": {
+  "w8L16": {
+   "hotspot_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     1,
+     2,
+     3
+    ],
+    "missing_seeds": [
+     1,
+     2,
+     3
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "uniform_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather_c4": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "gather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "alltoall": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allreduce": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   }
+  },
+  "w12L16": {
+   "hotspot_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     1,
+     2,
+     3
+    ],
+    "missing_seeds": [
+     1,
+     2,
+     3
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "uniform_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather_c4": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "gather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "alltoall": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allreduce": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   }
+  },
+  "w16L16": {
+   "hotspot_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     1,
+     2,
+     3
+    ],
+    "missing_seeds": [
+     1,
+     2,
+     3
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "uniform_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather_c4": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "gather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "alltoall": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allreduce": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   }
+  },
+  "w16L0": {
+   "hotspot_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     1,
+     2,
+     3
+    ],
+    "missing_seeds": [
+     1,
+     2,
+     3
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "uniform_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather_c4": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "gather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "alltoall": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allreduce": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   }
+  },
+  "w16L4": {
+   "hotspot_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     1,
+     2,
+     3
+    ],
+    "missing_seeds": [
+     1,
+     2,
+     3
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "uniform_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather_c4": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "gather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "alltoall": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allreduce": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   }
+  },
+  "w16L8": {
+   "hotspot_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     1,
+     2,
+     3
+    ],
+    "missing_seeds": [
+     1,
+     2,
+     3
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "uniform_read": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "offp1",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather_c4": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "gather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "alltoall": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allgather": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   },
+   "allreduce": {
+    "seeds": {},
+    "n": 0,
+    "expected_seeds": [
+     0,
+     1,
+     2
+    ],
+    "missing_seeds": [
+     0,
+     1,
+     2
+    ],
+    "mean": null,
+    "sources": {},
+    "ref": "off",
+    "ref_seeds": {},
+    "n_paired": 0,
+    "paired_seeds": [],
+    "per_seed_pct": {},
+    "mean_pct": null
+   }
+  }
+ },
+ "summary": {
+  "w8L16": {
+   "n_cells": 0,
+   "n_paired": 0,
+   "n_expected": 24,
+   "n_expected_paired": 23,
+   "overall_mean_pct": null,
+   "worst_case_pct": null,
+   "worst_cell": null,
+   "best_case_pct": null,
+   "best_cell": null,
+   "scene_mean_pct": {
+    "hotspot_read": null,
+    "uniform_read": null,
+    "allgather_c4": null,
+    "gather": null,
+    "alltoall": null,
+    "allgather": null,
+    "allreduce": null
+   },
+   "mean_of_scene_means_pct": null,
+   "n_scenes": 0
+  },
+  "w12L16": {
+   "n_cells": 0,
+   "n_paired": 0,
+   "n_expected": 24,
+   "n_expected_paired": 23,
+   "overall_mean_pct": null,
+   "worst_case_pct": null,
+   "worst_cell": null,
+   "best_case_pct": null,
+   "best_cell": null,
+   "scene_mean_pct": {
+    "hotspot_read": null,
+    "uniform_read": null,
+    "allgather_c4": null,
+    "gather": null,
+    "alltoall": null,
+    "allgather": null,
+    "allreduce": null
+   },
+   "mean_of_scene_means_pct": null,
+   "n_scenes": 0
+  },
+  "w16L16": {
+   "n_cells": 0,
+   "n_paired": 0,
+   "n_expected": 24,
+   "n_expected_paired": 23,
+   "overall_mean_pct": null,
+   "worst_case_pct": null,
+   "worst_cell": null,
+   "best_case_pct": null,
+   "best_cell": null,
+   "scene_mean_pct": {
+    "hotspot_read": null,
+    "uniform_read": null,
+    "allgather_c4": null,
+    "gather": null,
+    "alltoall": null,
+    "allgather": null,
+    "allreduce": null
+   },
+   "mean_of_scene_means_pct": null,
+   "n_scenes": 0
+  },
+  "w16L0": {
+   "n_cells": 0,
+   "n_paired": 0,
+   "n_expected": 24,
+   "n_expected_paired": 23,
+   "overall_mean_pct": null,
+   "worst_case_pct": null,
+   "worst_cell": null,
+   "best_case_pct": null,
+   "best_cell": null,
+   "scene_mean_pct": {
+    "hotspot_read": null,
+    "uniform_read": null,
+    "allgather_c4": null,
+    "gather": null,
+    "alltoall": null,
+    "allgather": null,
+    "allreduce": null
+   },
+   "mean_of_scene_means_pct": null,
+   "n_scenes": 0
+  },
+  "w16L4": {
+   "n_cells": 0,
+   "n_paired": 0,
+   "n_expected": 24,
+   "n_expected_paired": 23,
+   "overall_mean_pct": null,
+   "worst_case_pct": null,
+   "worst_cell": null,
+   "best_case_pct": null,
+   "best_cell": null,
+   "scene_mean_pct": {
+    "hotspot_read": null,
+    "uniform_read": null,
+    "allgather_c4": null,
+    "gather": null,
+    "alltoall": null,
+    "allgather": null,
+    "allreduce": null
+   },
+   "mean_of_scene_means_pct": null,
+   "n_scenes": 0
+  },
+  "w16L8": {
+   "n_cells": 0,
+   "n_paired": 0,
+   "n_expected": 24,
+   "n_expected_paired": 23,
+   "overall_mean_pct": null,
+   "worst_case_pct": null,
+   "worst_cell": null,
+   "best_case_pct": null,
+   "best_cell": null,
+   "scene_mean_pct": {
+    "hotspot_read": null,
+    "uniform_read": null,
+    "allgather_c4": null,
+    "gather": null,
+    "alltoall": null,
+    "allgather": null,
+    "allreduce": null
+   },
+   "mean_of_scene_means_pct": null,
+   "n_scenes": 0
+  }
+ },
+ "consistency_w16L16_vs_la16": {
+  "n_compared": 0,
+  "max_abs_diff_ns": null,
+  "identical": null,
+  "nonzero": {},
+  "cells": {},
+  "reference": "HR/UR: out/noc_robust_v3 <scene>_la16_s<seed>; collectives: out/noc_coll_la_v3 <scene>_la16_j<seed>"
+ },
+ "references": {
+  "hotspot_read": "offp1 (noc_robust_v3, same inject seed)",
+  "uniform_read": "offp1 (noc_robust_v3, same order seed; no offp1 run for seed 0 -> seed 0 unpaired)",
+  "collectives": "off (noc_coll_dw_v3 j0, noc_coll_dw_j_v3 j1/j2; as make_coll_v3)"
+ },
+ "ref_missing": [
+  {
+   "scene": "uniform_read",
+   "seed": 0,
+   "ref": "offp1",
+   "dir": "out/noc_robust_v3/uniform_read_offp1_s0",
+   "status": "missing"
+  }
+ ],
+ "completeness": {
+  "expected": 144,
+  "ok": 0,
+  "complete": false,
+  "issues": [
+   {
+    "scene": "hotspot_read",
+    "cfg": "w8L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w8L16_s1",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w8L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w8L16_s2",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w8L16",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w8L16_s3",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w8L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/uniform_read_w8L16_s0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w8L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/uniform_read_w8L16_s1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w8L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/uniform_read_w8L16_s2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w8L16",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/uniform_read_w8L16_s3",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w8L16",
+    "seed": 4,
+    "dir": "out/noc_la_abl_v3/uniform_read_w8L16_s4",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w8L16",
+    "seed": 5,
+    "dir": "out/noc_la_abl_v3/uniform_read_w8L16_s5",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w8L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w8L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w8L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w8L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w8L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w8L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w8L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/gather_w8L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w8L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/gather_w8L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w8L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/gather_w8L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w8L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/alltoall_w8L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w8L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/alltoall_w8L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w8L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/alltoall_w8L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w8L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_w8L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w8L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_w8L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w8L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_w8L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w8L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allreduce_w8L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w8L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allreduce_w8L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w8L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allreduce_w8L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w12L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w12L16_s1",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w12L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w12L16_s2",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w12L16",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w12L16_s3",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w12L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/uniform_read_w12L16_s0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w12L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/uniform_read_w12L16_s1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w12L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/uniform_read_w12L16_s2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w12L16",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/uniform_read_w12L16_s3",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w12L16",
+    "seed": 4,
+    "dir": "out/noc_la_abl_v3/uniform_read_w12L16_s4",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w12L16",
+    "seed": 5,
+    "dir": "out/noc_la_abl_v3/uniform_read_w12L16_s5",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w12L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w12L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w12L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w12L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w12L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w12L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w12L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/gather_w12L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w12L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/gather_w12L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w12L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/gather_w12L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w12L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/alltoall_w12L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w12L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/alltoall_w12L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w12L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/alltoall_w12L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w12L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_w12L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w12L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_w12L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w12L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_w12L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w12L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allreduce_w12L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w12L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allreduce_w12L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w12L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allreduce_w12L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L16_s1",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L16_s2",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L16",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L16_s3",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L16_s0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L16_s1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L16_s2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L16",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L16_s3",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L16",
+    "seed": 4,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L16_s4",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L16",
+    "seed": 5,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L16_s5",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/gather_w16L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/gather_w16L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/gather_w16L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_w16L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_w16L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_w16L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L16",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L16_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L16",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L16_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L16",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L16_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L0",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L0_s1",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L0",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L0_s2",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L0",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L0_s3",
+    "status": "not_finished",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L0",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L0_s0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L0",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L0_s1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L0",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L0_s2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L0",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L0_s3",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L0",
+    "seed": 4,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L0_s4",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L0",
+    "seed": 5,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L0_s5",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L0",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L0_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L0",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L0_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L0",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L0_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L0",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/gather_w16L0_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L0",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/gather_w16L0_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L0",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/gather_w16L0_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L0",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L0_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L0",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L0_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L0",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L0_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L0",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_w16L0_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L0",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_w16L0_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L0",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_w16L0_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L0",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L0_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L0",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L0_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L0",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L0_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L4",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L4_s1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L4",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L4_s2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L4",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L4_s3",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L4",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L4_s0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L4",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L4_s1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L4",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L4_s2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L4",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L4_s3",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L4",
+    "seed": 4,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L4_s4",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L4",
+    "seed": 5,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L4_s5",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L4",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L4_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L4",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L4_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L4",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L4_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L4",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/gather_w16L4_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L4",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/gather_w16L4_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L4",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/gather_w16L4_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L4",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L4_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L4",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L4_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L4",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L4_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L4",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_w16L4_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L4",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_w16L4_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L4",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_w16L4_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L4",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L4_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L4",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L4_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L4",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L4_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L8",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L8_s1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L8",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L8_s2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "hotspot_read",
+    "cfg": "w16L8",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/hotspot_read_w16L8_s3",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L8",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L8_s0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L8",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L8_s1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L8",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L8_s2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L8",
+    "seed": 3,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L8_s3",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L8",
+    "seed": 4,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L8_s4",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "uniform_read",
+    "cfg": "w16L8",
+    "seed": 5,
+    "dir": "out/noc_la_abl_v3/uniform_read_w16L8_s5",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L8",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L8_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L8",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L8_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather_c4",
+    "cfg": "w16L8",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_c4_w16L8_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L8",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/gather_w16L8_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L8",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/gather_w16L8_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "gather",
+    "cfg": "w16L8",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/gather_w16L8_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L8",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L8_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L8",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L8_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "alltoall",
+    "cfg": "w16L8",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/alltoall_w16L8_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L8",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allgather_w16L8_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L8",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allgather_w16L8_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allgather",
+    "cfg": "w16L8",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allgather_w16L8_j2",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L8",
+    "seed": 0,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L8_j0",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L8",
+    "seed": 1,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L8_j1",
+    "status": "missing",
+    "detail": ""
+   },
+   {
+    "scene": "allreduce",
+    "cfg": "w16L8",
+    "seed": 2,
+    "dir": "out/noc_la_abl_v3/allreduce_w16L8_j2",
+    "status": "missing",
+    "detail": ""
+   }
+  ],
+  "config_signature_issues": [],
+  "unexpected_dirs": [],
+  "builds": {}
+ },
+ "notes": [
+  "makespan null / missing_seeds list = not finished yet; statistics use finished cells only (n per cell recorded)",
+  "UR seed 0 has no offp1 reference (never scheduled): kept as makespan, excluded from paired stats",
+  "overall_mean_pct = mean of per-cell pct over all paired cells; mean_of_scene_means_pct = mean of per-scene paired means"
+ ]
+}

@@ -1,0 +1,713 @@
+{
+ "generated": "2026-10-16T01:59:42",
+ "ops": [
+  "uniform_read",
+  "uniform_write",
+  "hotspot_read",
+  "hotspot_write"
+ ],
+ "bound_ns": {
+  "uniform_read": 3072.0,
+  "uniform_write": 3072.0,
+  "hotspot_read": 13821.300527240774,
+  "hotspot_write": 13821.300527240774
+ },
+ "scenes": {
+  "uniform_read": {
+   "off": {
+    "makespan": 4334.0,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_pareto4_v3/uniform_read_off",
+    "origin": "noc_pareto4_v3"
+   },
+   "srcfc": {
+    "makespan": 4086.0,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_pareto4_v3/uniform_read_srcfc",
+    "origin": "noc_pareto4_v3"
+   },
+   "off_dw2": {
+    "makespan": 15526.6,
+    "dst_win_read": 2,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/uniform_read_off_dw2",
+    "origin": "noc_dstwin_v3",
+    "W": 2
+   },
+   "off_dw4": {
+    "makespan": 7373.2,
+    "dst_win_read": 4,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/uniform_read_off_dw4",
+    "origin": "noc_dstwin_v3",
+    "W": 4
+   },
+   "off_dw8": {
+    "makespan": 4262.0,
+    "dst_win_read": 8,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/uniform_read_off_dw8",
+    "origin": "noc_dstwin_v3",
+    "W": 8
+   },
+   "off_dw12": {
+    "makespan": 3942.0,
+    "dst_win_read": 12,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/uniform_read_off_dw12",
+    "origin": "noc_dstwin2_v3",
+    "W": 12
+   },
+   "off_dw16": {
+    "makespan": 3748.6,
+    "dst_win_read": 16,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/uniform_read_off_dw16",
+    "origin": "noc_dstwin2_v3",
+    "W": 16
+   },
+   "off_dw32": {
+    "makespan": 4464.0,
+    "dst_win_read": 32,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/uniform_read_off_dw32",
+    "origin": "noc_dstwin2_v3",
+    "W": 32
+   },
+   "off_dw10": {
+    "makespan": 3628.6,
+    "dst_win_read": 10,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/uniform_read_off_dw10",
+    "origin": "noc_dstwin3_v3",
+    "W": 10
+   },
+   "off_dw14": {
+    "makespan": 3742.0,
+    "dst_win_read": 14,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/uniform_read_off_dw14",
+    "origin": "noc_dstwin3_v3",
+    "W": 14
+   },
+   "off_dw20": {
+    "makespan": 3748.0,
+    "dst_win_read": 20,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/uniform_read_off_dw20",
+    "origin": "noc_dstwin3_v3",
+    "W": 20
+   },
+   "off_dw24": {
+    "makespan": 3733.2,
+    "dst_win_read": 24,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/uniform_read_off_dw24",
+    "origin": "noc_dstwin3_v3",
+    "W": 24
+   },
+   "rec": {
+    "makespan": 4034.6,
+    "dst_win_read": 12,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_robust_v3/uniform_read_rec_s0",
+    "origin": "noc_robust_v3",
+    "seed": 0
+   },
+   "la16": {
+    "makespan": 3995.2,
+    "dst_win_read": 16,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 16,
+    "dir": "out/noc_robust_v3/uniform_read_la16_s0",
+    "origin": "noc_robust_v3",
+    "seed": 0
+   },
+   "la16_64": {
+    "makespan": 3554.6,
+    "dst_win_read": 16,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 64,
+    "dir": "out/noc_robust_v3/uniform_read_la16_64_s0",
+    "origin": "noc_robust_v3",
+    "seed": 0
+   }
+  },
+  "uniform_write": {
+   "off": {
+    "makespan": 4769.2,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_pareto4_v3/uniform_write_off",
+    "origin": "noc_pareto4_v3"
+   },
+   "srcfc": {
+    "makespan": 4915.2,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_pareto4_v3/uniform_write_srcfc",
+    "origin": "noc_pareto4_v3"
+   },
+   "off_dw2": {
+    "makespan": 15523.2,
+    "dst_win_read": 0,
+    "dst_win_write": 2,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/uniform_write_off_dw2",
+    "origin": "noc_dstwin_v3",
+    "W": 2
+   },
+   "off_dw4": {
+    "makespan": 7522.0,
+    "dst_win_read": 0,
+    "dst_win_write": 4,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/uniform_write_off_dw4",
+    "origin": "noc_dstwin_v3",
+    "W": 4
+   },
+   "off_dw8": {
+    "makespan": 4730.6,
+    "dst_win_read": 0,
+    "dst_win_write": 8,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/uniform_write_off_dw8",
+    "origin": "noc_dstwin_v3",
+    "W": 8
+   },
+   "off_dw12": {
+    "makespan": 4882.6,
+    "dst_win_read": 0,
+    "dst_win_write": 12,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/uniform_write_off_dw12",
+    "origin": "noc_dstwin2_v3",
+    "W": 12
+   },
+   "off_dw16": {
+    "makespan": 5022.0,
+    "dst_win_read": 0,
+    "dst_win_write": 16,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/uniform_write_off_dw16",
+    "origin": "noc_dstwin2_v3",
+    "W": 16
+   },
+   "off_dw32": {
+    "makespan": 4845.2,
+    "dst_win_read": 0,
+    "dst_win_write": 32,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/uniform_write_off_dw32",
+    "origin": "noc_dstwin2_v3",
+    "W": 32
+   },
+   "off_dw10": {
+    "makespan": 4552.0,
+    "dst_win_read": 0,
+    "dst_win_write": 10,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/uniform_write_off_dw10",
+    "origin": "noc_dstwin3_v3",
+    "W": 10
+   },
+   "off_dw14": {
+    "makespan": 5062.6,
+    "dst_win_read": 0,
+    "dst_win_write": 14,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/uniform_write_off_dw14",
+    "origin": "noc_dstwin3_v3",
+    "W": 14
+   },
+   "off_dw20": {
+    "makespan": 4837.2,
+    "dst_win_read": 0,
+    "dst_win_write": 20,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/uniform_write_off_dw20",
+    "origin": "noc_dstwin3_v3",
+    "W": 20
+   },
+   "off_dw24": {
+    "makespan": 4761.2,
+    "dst_win_read": 0,
+    "dst_win_write": 24,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/uniform_write_off_dw24",
+    "origin": "noc_dstwin3_v3",
+    "W": 24
+   },
+   "offp1": {
+    "makespan": 4769.2,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_robust_v3/uniform_write_offp1_s0",
+    "origin": "noc_robust_v3",
+    "seed": 0
+   },
+   "la16": {
+    "makespan": 4769.2,
+    "dst_win_read": 16,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 16,
+    "dir": "out/la_wfix/uniform_write_la16_s0",
+    "origin": "la_wfix",
+    "seed": 0
+   }
+  },
+  "hotspot_read": {
+   "off": {
+    "makespan": 26844.6,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_pareto4_v3/hotspot_read_off",
+    "origin": "noc_pareto4_v3"
+   },
+   "srcfc": {
+    "makespan": 29509.2,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_pareto4_v3/hotspot_read_srcfc",
+    "origin": "noc_pareto4_v3"
+   },
+   "off_dw2": {
+    "makespan": 16740.0,
+    "dst_win_read": 2,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/hotspot_read_off_dw2",
+    "origin": "noc_dstwin_v3",
+    "W": 2
+   },
+   "off_dw4": {
+    "makespan": 14760.6,
+    "dst_win_read": 4,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/hotspot_read_off_dw4",
+    "origin": "noc_dstwin_v3",
+    "W": 4
+   },
+   "off_dw8": {
+    "makespan": 14201.2,
+    "dst_win_read": 8,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/hotspot_read_off_dw8",
+    "origin": "noc_dstwin_v3",
+    "W": 8
+   },
+   "off_dw12": {
+    "makespan": 14157.2,
+    "dst_win_read": 12,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/hotspot_read_off_dw12",
+    "origin": "noc_dstwin2_v3",
+    "W": 12
+   },
+   "off_dw16": {
+    "makespan": 14166.6,
+    "dst_win_read": 16,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/hotspot_read_off_dw16",
+    "origin": "noc_dstwin2_v3",
+    "W": 16
+   },
+   "off_dw32": {
+    "makespan": 15673.2,
+    "dst_win_read": 32,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/hotspot_read_off_dw32",
+    "origin": "noc_dstwin2_v3",
+    "W": 32
+   },
+   "off_dw10": {
+    "makespan": 14202.6,
+    "dst_win_read": 10,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/hotspot_read_off_dw10",
+    "origin": "noc_dstwin3_v3",
+    "W": 10
+   },
+   "offp1": {
+    "makespan": 26844.6,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_robust_v3/hotspot_read_offp1_s1",
+    "origin": "noc_robust_v3",
+    "seed": 1
+   },
+   "rec": {
+    "makespan": 14162.6,
+    "dst_win_read": 12,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_robust_v3/hotspot_read_rec_s1",
+    "origin": "noc_robust_v3",
+    "seed": 1
+   },
+   "la16": {
+    "makespan": 14162.0,
+    "dst_win_read": 16,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 16,
+    "dir": "out/noc_robust_v3/hotspot_read_la16_s1",
+    "origin": "noc_robust_v3",
+    "seed": 1
+   },
+   "la16_64": {
+    "makespan": 14166.6,
+    "dst_win_read": 16,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 64,
+    "dir": "out/noc_robust_v3/hotspot_read_la16_64_s1",
+    "origin": "noc_robust_v3",
+    "seed": 1
+   }
+  },
+  "hotspot_write": {
+   "off": {
+    "makespan": 14104.6,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_pareto4_v3/hotspot_write_off",
+    "origin": "noc_pareto4_v3"
+   },
+   "srcfc": {
+    "makespan": 14215.2,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_pareto4_v3/hotspot_write_srcfc",
+    "origin": "noc_pareto4_v3"
+   },
+   "off_dw2": {
+    "makespan": 16632.0,
+    "dst_win_read": 0,
+    "dst_win_write": 2,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/hotspot_write_off_dw2",
+    "origin": "noc_dstwin_v3",
+    "W": 2
+   },
+   "off_dw4": {
+    "makespan": 14698.0,
+    "dst_win_read": 0,
+    "dst_win_write": 4,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/hotspot_write_off_dw4",
+    "origin": "noc_dstwin_v3",
+    "W": 4
+   },
+   "off_dw8": {
+    "makespan": 14238.6,
+    "dst_win_read": 0,
+    "dst_win_write": 8,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin_v3/hotspot_write_off_dw8",
+    "origin": "noc_dstwin_v3",
+    "W": 8
+   },
+   "off_dw12": {
+    "makespan": 14167.2,
+    "dst_win_read": 0,
+    "dst_win_write": 12,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/hotspot_write_off_dw12",
+    "origin": "noc_dstwin2_v3",
+    "W": 12
+   },
+   "off_dw16": {
+    "makespan": 14156.6,
+    "dst_win_read": 0,
+    "dst_win_write": 16,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/hotspot_write_off_dw16",
+    "origin": "noc_dstwin2_v3",
+    "W": 16
+   },
+   "off_dw32": {
+    "makespan": 14117.2,
+    "dst_win_read": 0,
+    "dst_win_write": 32,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin2_v3/hotspot_write_off_dw32",
+    "origin": "noc_dstwin2_v3",
+    "W": 32
+   },
+   "off_dw10": {
+    "makespan": 14207.2,
+    "dst_win_read": 0,
+    "dst_win_write": 10,
+    "dst_win_port": 0,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_dstwin3_v3/hotspot_write_off_dw10",
+    "origin": "noc_dstwin3_v3",
+    "W": 10
+   },
+   "offp1": {
+    "makespan": 14104.6,
+    "dst_win_read": 0,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 0,
+    "dir": "out/noc_robust_v3/hotspot_write_offp1_s1",
+    "origin": "noc_robust_v3",
+    "seed": 1
+   },
+   "la16": {
+    "makespan": 14104.6,
+    "dst_win_read": 16,
+    "dst_win_write": 0,
+    "dst_win_port": 1,
+    "dst_win_lookahead": 16,
+    "dir": "out/la_wfix/hotspot_write_la16_s1",
+    "origin": "la_wfix",
+    "seed": 1
+   }
+  }
+ },
+ "w_sweep": {
+  "uniform_read": {
+   "off_dw": [
+    [
+     2,
+     15526.6
+    ],
+    [
+     4,
+     7373.2
+    ],
+    [
+     8,
+     4262.0
+    ],
+    [
+     10,
+     3628.6
+    ],
+    [
+     12,
+     3942.0
+    ],
+    [
+     14,
+     3742.0
+    ],
+    [
+     16,
+     3748.6
+    ],
+    [
+     20,
+     3748.0
+    ],
+    [
+     24,
+     3733.2
+    ],
+    [
+     32,
+     4464.0
+    ]
+   ]
+  },
+  "uniform_write": {
+   "off_dw": [
+    [
+     2,
+     15523.2
+    ],
+    [
+     4,
+     7522.0
+    ],
+    [
+     8,
+     4730.6
+    ],
+    [
+     10,
+     4552.0
+    ],
+    [
+     12,
+     4882.6
+    ],
+    [
+     14,
+     5062.6
+    ],
+    [
+     16,
+     5022.0
+    ],
+    [
+     20,
+     4837.2
+    ],
+    [
+     24,
+     4761.2
+    ],
+    [
+     32,
+     4845.2
+    ]
+   ]
+  },
+  "hotspot_read": {
+   "off_dw": [
+    [
+     2,
+     16740.0
+    ],
+    [
+     4,
+     14760.6
+    ],
+    [
+     8,
+     14201.2
+    ],
+    [
+     10,
+     14202.6
+    ],
+    [
+     12,
+     14157.2
+    ],
+    [
+     16,
+     14166.6
+    ],
+    [
+     32,
+     15673.2
+    ]
+   ]
+  },
+  "hotspot_write": {
+   "off_dw": [
+    [
+     2,
+     16632.0
+    ],
+    [
+     4,
+     14698.0
+    ],
+    [
+     8,
+     14238.6
+    ],
+    [
+     10,
+     14207.2
+    ],
+    [
+     12,
+     14167.2
+    ],
+    [
+     16,
+     14156.6
+    ],
+    [
+     32,
+     14117.2
+    ]
+   ]
+  }
+ },
+ "sweep_runs_found": 34,
+ "sweep_runs_expected": 34,
+ "complete": true,
+ "missing": [],
+ "config_signature_issues": [],
+ "notes": [
+  "base off, port 0, seed 0 (order_seed 0 / inject_seed 1); the srcfc-based sweep of the old study was dropped",
+  "key convention of the old docs/cc_dstwin data.json: off_dw<W>; port-1 seed-0 points are keyed by config name (offp1, rec, la16, la16_64)",
+  "uniform_read offp1 seed 0 was not scheduled",
+  "la16 on write scenes comes from out/la_wfix (post write-fix binary); the old noc_robust_v3 la16 write runs are invalid",
+  "multi-seed window tables (old robust{} block) are not reproducible; see robust_v3.json"
+ ]
+}

@@ -1,0 +1,123 @@
+{
+ "generated": "2026-10-16T01:59:42",
+ "rows": [
+  {
+   "scene": "uniform_read",
+   "label": "均匀读",
+   "off": 4334.0,
+   "all": 4086.0,
+   "top": 4364.0,
+   "bottom": null
+  },
+  {
+   "scene": "uniform_write",
+   "label": "均匀写",
+   "off": 4769.2,
+   "all": 4906.0,
+   "top": 4906.0,
+   "bottom": null
+  },
+  {
+   "scene": "hotspot_read",
+   "label": "hotspot 读",
+   "off": 26844.6,
+   "all": 23510.0,
+   "top": 23510.0,
+   "bottom": 29509.2
+  },
+  {
+   "scene": "hotspot_write",
+   "label": "hotspot 写",
+   "off": 14104.6,
+   "all": 14162.6,
+   "top": 14162.6,
+   "bottom": null
+  },
+  {
+   "scene": "broadcast",
+   "label": "broadcast",
+   "off": 442.0,
+   "all": 442.0,
+   "top": 442.0,
+   "bottom": null
+  },
+  {
+   "scene": "gather",
+   "label": "gather",
+   "off": 536.0,
+   "all": 534.0,
+   "top": 534.0,
+   "bottom": null
+  },
+  {
+   "scene": "reduce",
+   "label": "reduce",
+   "off": 536.0,
+   "all": 534.0,
+   "top": 534.0,
+   "bottom": null
+  },
+  {
+   "scene": "allgather",
+   "label": "allgather",
+   "off": 1428.0,
+   "all": 1453.2,
+   "top": 1453.2,
+   "bottom": 1453.2
+  },
+  {
+   "scene": "allreduce",
+   "label": "allreduce",
+   "off": 941.2,
+   "all": 942.0,
+   "top": 942.0,
+   "bottom": null
+  },
+  {
+   "scene": "alltoall",
+   "label": "alltoall",
+   "off": 3742.0,
+   "all": 3917.2,
+   "top": 3917.2,
+   "bottom": null
+  },
+  {
+   "scene": "allgather_c4",
+   "label": "allgather ×4",
+   "off": 6701.2,
+   "all": 6282.0,
+   "top": 6331.2,
+   "bottom": null
+  }
+ ],
+ "complete": true,
+ "stats": {
+  "all": {
+   "n": 11,
+   "worst": 0.04681988241582036,
+   "best": -0.12421865105086305,
+   "geomean": -0.015080975994801737,
+   "wins": 5,
+   "losses": 5
+  },
+  "top": {
+   "n": 11,
+   "worst": 0.04681988241582036,
+   "best": -0.12421865105086305,
+   "geomean": -0.008466716605314173,
+   "wins": 4,
+   "losses": 6
+  }
+ },
+ "area": {
+  "all": 2.1112,
+  "top": 1.1248,
+  "bottom": 1.9864000000000002
+ },
+ "conclusion": "只部署在 top：11 个场景最差 +4.7%，最好 −12.4%，几何平均 −0.85%，面积按部署计 1.125 < 1.3。只部署在 bottom 时 hotspot 读仅 +9.9%：收益来自 top 的 Dat 环。",
+ "scenes_total": 11,
+ "runs_found": 13,
+ "runs_expected": 13,
+ "missing": [],
+ "note": "stats are over rows with data (stats.*.n); the conclusion text uses that n (old text said 15 scenes)"
+}
