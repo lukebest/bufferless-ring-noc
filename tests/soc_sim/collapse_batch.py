@@ -508,6 +508,71 @@ def alw_screen_jobs():
     return jobs
 
 
+# lw screen: adaptive dstwin on the per-link read in-flight at the top-side 3DIO (S0-S4).
+# Configs name:opt=val+opt=val (env SOC_LW_CONFIGS); opts dwr (dst_win_read), la (lookahead),
+# mode (off/gate/share/pool) and the lw_* names without the prefix. Every config uses per-port HOL.
+# Scenes (env SOC_LW_SCENES):
+#   e1: one core (rank 0) reads the 12 HAs behind link 4 of its die, 384 reads, rest idle
+#   e2: the 10 cores of the first top die read all 96 HAs (txns_per_pair 2), rest idle
+#   e2l: e2 with txns_per_pair 4
+#   e3: hotspot_read background (txns_per_pair 1) + core 0 reads only link 4 (256 reads, no hotspot);
+#       link 4 is cold on core 0's die (partition 0 crosses link 0 there). Seeds SOC_LW_SEEDS.
+LW_CONFIGS = ("off:,dw12:dwr=12,dw12L16:dwr=12+la=16,s0_dw16L16:dwr=16+la=16,"
+              "s1_hi32:mode=gate+hi=32+lo=12+thi=64+tlo=40+la=16,"
+              "s1_hi48:mode=gate+hi=48+lo=12+thi=96+tlo=64+la=16,"
+              "s2_cap48:mode=share+cap=48+wmin=12+winit=12+la=16,"
+              "s2_cap96:mode=share+cap=96+wmin=12+winit=12+la=16,"
+              "s3_p48:mode=pool+pool=48+la=16,s3_p96:mode=pool+pool=96+la=16,"
+              "s4_b4p32:mode=pool+base=4+pool=32+la=16,s4_b8p48:mode=pool+base=8+pool=48+la=16")
+LW_SCENES = ("e3", "e2", "e1")
+
+
+def lw_jobs():
+    import os
+    configs = []
+    for spec in os.environ.get("SOC_LW_CONFIGS", LW_CONFIGS).split(","):
+        spec = spec.strip()
+        if not spec:
+            continue
+        name, opts = (spec.split(":") + [""])[:2]
+        kv = {"dst_win_port": 1}
+        for o in opts.split("+"):
+            if not o:
+                continue
+            k, v = o.split("=")
+            if k == "dwr":
+                kv["dst_win_read"] = int(v)
+            elif k == "la":
+                kv["dst_win_lookahead"] = int(v)
+            elif k == "mode":
+                kv["lw_mode"] = v
+            else:
+                kv["lw_" + k] = int(v)
+        if name == "off":
+            kv = {}
+        configs.append((name, kv))
+    scenes = tuple(x for x in os.environ.get("SOC_LW_SCENES", ",".join(LW_SCENES)).split(",") if x)
+    seeds = tuple(int(x) for x in os.environ.get("SOC_LW_SEEDS", "1").split(",") if x)
+    jobs = []
+    for scene in scenes:
+        for name, kv in configs:
+            for seed in (seeds if scene == "e3" else (1,)):
+                label = f"{scene}_{name}" + (f"_s{seed}" if scene == "e3" else "")
+                if scene == "e1":
+                    item = _base(label, txns_per_pair=32, active_dies=1, active_cores=1, target_link=4)
+                elif scene in ("e2", "e2l"):
+                    item = _base(label, txns_per_pair=2 if scene == "e2" else 4, active_dies=1)
+                else:
+                    item = _base(label, txns_per_pair=1, hotspot_frac=0.5, hotspot_partition=0,
+                                 probe_core=0, probe_link=4, probe_txns=256, inject_seed=seed)
+                item.update(kv)
+                item["scenario"] = scene
+                item["scheme"] = name
+                item["sample_seed"] = seed
+                jobs.append(item)
+    return jobs
+
+
 # dlywin sweep (delay-based adaptive per-core window). Override with
 # SOC_DLYWIN_TARGETS="150,250,400" / SOC_DLYWIN_BASES="off,srcfc".
 DLYWIN_TARGETS = (150, 250, 400)
@@ -660,7 +725,10 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "dly_target_read", "dly_target_write", "dly_init", "dly_min", "dly_add",
                     "alw_sig", "alw_wmin", "alw_wmax", "alw_winit", "alw_bp_k", "alw_md_shift", "alw_ai", "alw_ai_shift",
                     "alw_cut_gap", "alw_rtt_ns", "alw_rtt0_ns", "alw_share", "alw_share_frac",
-                    "alw_mux_mode", "alw_mux_k", "alw_multi", "alw_multi_epoch"):
+                    "alw_mux_mode", "alw_mux_k", "alw_multi", "alw_multi_epoch",
+                    "lw_mode", "lw_hi", "lw_lo", "lw_thi", "lw_tlo", "lw_cap", "lw_wmin", "lw_winit",
+                    "lw_pool", "lw_base", "active_dies", "active_cores", "target_link", "probe_core",
+                    "probe_link", "probe_txns"):
             if key in item:
                 setattr(local, key, item[key])
         cycles = item["cycles"] if "cycles" in item else args.cycles
@@ -785,6 +853,13 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         jobs = alw_screen_jobs()
         mode_flag = None
         skip_report = True
+    elif getattr(args, "batch_lw", False):
+        args.cycles = max(args.cycles, 2000000)
+        args.sample_every = 2000
+        args.top_dies = 12
+        jobs = lw_jobs()
+        mode_flag = None
+        skip_report = True
     elif getattr(args, "batch_dlywin", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
@@ -822,7 +897,7 @@ def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, writ
         extra.append(mode_flag)
     for label, child, _result in labeled:
         extra += ["--run", f"{label}={child}"]
-    if getattr(args, "batch_alw_screen", False):
+    if getattr(args, "batch_alw_screen", False) or getattr(args, "batch_lw", False):
         extra = []  # screening is analysed from summary.json / phase_summary.csv, no HTML report
     if args.batch_collapse_calib:
         _write_settings(run_dir, labeled)

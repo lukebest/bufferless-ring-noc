@@ -553,11 +553,15 @@ void Soc::program_traffic() {
     traffic.inject_prob = inject_prob;
     traffic.inject_seed = inject_seed;
     uint32_t group = 0;
+    uint32_t top_index = 0;
+    const bool scene = active_dies || active_cores || target_link >= 0 || probe_core >= 0;
     for (auto& die : dies) {
         if (die->type != soc_platform::DIE_TYPE::AI_TOP_DIE) continue;
         uint32_t bot = chi_interface::soc_bottom_for_top(die->die_id);
         auto* bottom = find_die(bot);
         if (!bottom) continue;
+        const bool die_active = !active_dies || top_index < active_dies;
+        ++top_index;
         std::vector<TrafficGen::HaTarget> targets;
         for (uint32_t i = 0; i < chi_interface::kHaCount; ++i) {
             uint32_t ha_raw = 0x200 + i;
@@ -599,11 +603,37 @@ void Soc::program_traffic() {
             core.quota = per;
             core.quota_port[0] = per;
             core.quota_port[1] = per;
+            if (scene) {
+                const bool probe = probe_core >= 0 && core.rank == static_cast<uint32_t>(probe_core);
+                const bool active = die_active && (!active_cores || c < active_cores);
+                if (probe || (active && target_link >= 0)) {
+                    const uint32_t want = probe ? probe_link : static_cast<uint32_t>(target_link);
+                    std::vector<TrafficGen::HaTarget> sub;
+                    for (const auto& t : targets)
+                        if (t.link == want) sub.push_back(t);
+                    if (sub.empty() && abort_note.empty())
+                        abort_note = "scene link " + std::to_string(want) + " has no HA";
+                    core.targets[0] = core.targets[1] = sub;
+                    core.cursor[0] = core.cursor[1] = sub.empty() ? 0 : start % sub.size();
+                }
+                uint32_t q = 0;
+                if (probe && probe_txns) q = probe_txns;
+                else if (probe || active)
+                    q = static_cast<uint32_t>(core.targets[0].size()) * txns_per_pair;
+                core.quota = q;
+                core.quota_port[0] = q;
+                core.quota_port[1] = q;
+                core.no_hot = probe;
+            }
             ++group;
         }
     }
     traffic.expected_uniform =
         static_cast<uint64_t>(traffic.cores.size()) * chi_interface::kHaCount * txns_per_pair;
+    if (scene) {
+        traffic.expected_uniform = 0;
+        for (const auto& core : traffic.cores) traffic.expected_uniform += core.quota;
+    }
     traffic.hotspot_frac = hotspot_frac;
     traffic.hotspot_partition = hotspot_partition;
     traffic.hotspot_ha_count = hotspot_ha_count;
@@ -641,6 +671,23 @@ void Soc::program_traffic() {
             1, static_cast<uint64_t>(std::llround(alw_multi_epoch / kMuxPeriodNs)));
         mux.port_to_core = &port_to_core;
         traffic.alw_marks = &mux.alw_mark_tab;
+    }
+    if (lw_mode) {
+        if (alw_sig) abort_note = "lw and alw are exclusive";
+        traffic.lw_mode = lw_mode;
+        traffic.lw_hi = std::max<uint32_t>(1, lw_hi);
+        traffic.lw_lo = std::max<uint32_t>(1, lw_lo);
+        traffic.lw_winit = lw_winit;
+        traffic.lw_base = lw_base;
+        traffic.lw_init();
+        traffic.lw_tab = &mux.lw_tab;
+        mux.lw_mode = lw_mode;
+        mux.lw_thi = lw_thi;
+        mux.lw_tlo = lw_tlo;
+        mux.lw_cap = lw_cap;
+        mux.lw_wmin = std::max<uint32_t>(1, lw_wmin);
+        mux.lw_pool = std::max<uint32_t>(1, lw_pool);
+        mux.port_to_core = &port_to_core;
     }
     traffic.congestion = &congestion;
     if (cc_scheme.rfind("ca_", 0) == 0) {
@@ -1218,6 +1265,33 @@ void Soc::dump_artifacts() {
                 << ", \"final_pairs\": " << fn << ", \"w_final_mean\": " << fmean
                 << ", \"w_final_min\": " << fmin << ", \"w_final_max\": " << fmax << "},";
         summary << "\n";
+    }
+    if (lw_mode) {
+        const char* m = lw_mode == 1 ? "gate" : lw_mode == 2 ? "share" : "pool";
+        summary << "  \"lw\": {\"mode\": \"" << m << "\", \"hi\": " << lw_hi << ", \"lo\": " << lw_lo
+                << ", \"thi\": " << lw_thi << ", \"tlo\": " << lw_tlo << ", \"cap\": " << lw_cap
+                << ", \"wmin\": " << lw_wmin << ", \"winit\": " << lw_winit
+                << ", \"pool\": " << lw_pool << ", \"base\": " << lw_base
+                << ",\n    \"mux_reads\": " << mux.lw_reads << ", \"mux_borrowed\": " << mux.lw_borrowed
+                << ", \"retry\": " << mux.lw_retry << ", \"grant\": " << mux.lw_grant
+                << ", \"cong_marks\": " << mux.lw_cong_marks
+                << ", \"inflight_max\": " << mux.lw_inflight_max << ", \"pool_max\": " << mux.lw_pool_max
+                << ", \"wait_max\": " << mux.lw_wait_max << ", \"pool_over\": " << mux.lw_pool_over
+                << ",\n    \"samples\": " << traffic.lw_samples
+                << ", \"cong_samples\": " << traffic.lw_cong_samples
+                << ", \"w_mean_upd\": "
+                << (traffic.lw_samples ? static_cast<double>(traffic.lw_w_sum) /
+                                             static_cast<double>(traffic.lw_samples) : 0.0)
+                << ", \"floor_sent\": " << traffic.lw_floor_sent
+                << ", \"borrow_sent\": " << traffic.lw_borrow_sent
+                << ", \"retried\": " << traffic.lw_retried << ", \"granted\": " << traffic.lw_granted
+                << ", \"resent\": " << traffic.lw_resent
+                << ", \"early_grants\": " << traffic.lw_early_grants << "},\n";
+    }
+    if (active_dies || active_cores || target_link >= 0 || probe_core >= 0) {
+        summary << "  \"scene\": {\"active_dies\": " << active_dies << ", \"active_cores\": " << active_cores
+                << ", \"target_link\": " << target_link << ", \"probe_core\": " << probe_core
+                << ", \"probe_link\": " << probe_link << ", \"probe_txns\": " << probe_txns << "},\n";
     }
     summary << "  \"inject_prob\": " << inject_prob << ",\n";
     summary << "  \"offered\": " << traffic.offered << ",\n";

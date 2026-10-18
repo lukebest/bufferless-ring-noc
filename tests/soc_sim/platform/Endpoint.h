@@ -85,6 +85,11 @@ class Endpoint : public chi_public_modules::ChiModule {
     std::string dbid_policy = "fcfs";
     static constexpr uint32_t kMaxSrc = 160;
     static constexpr uint32_t kDbidOp = 2;
+    // lw pool (Mux3dio lw_mode 3): top-side 3DIO -> AIC. RetryAck carries the REQ TxnID,
+    // PCrdGrant carries the 3DIO link index in TxnID.
+    static constexpr uint32_t kRetryAckOp = 3;
+    static constexpr uint32_t kPCrdGrantOp = 4;
+    std::deque<std::pair<uint32_t, uint32_t>> lw_rsp;  // (opcode, txnid)
     uint32_t my_cs = 0;
     const std::unordered_map<uint32_t, uint32_t>* port_to_core = nullptr;
     struct PendingWrite {
@@ -604,6 +609,8 @@ class Endpoint : public chi_public_modules::ChiModule {
                 ++rx_rsp;
                 if (role == EndpointRole::Aic || role == EndpointRole::Coc) {
                     if (rsp.flit_opcode == kDbidOp) dbid_grants.push_back(rsp.flit_txnid);
+                    else if (rsp.flit_opcode == kRetryAckOp || rsp.flit_opcode == kPCrdGrantOp)
+                        lw_rsp.emplace_back(rsp.flit_opcode, rsp.flit_txnid);
                     else completed_rsp_.push_back(rsp.flit_txnid);
                 }
                 else if (role == EndpointRole::Dio || role == EndpointRole::Sllc)

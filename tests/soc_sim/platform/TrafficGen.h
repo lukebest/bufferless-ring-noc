@@ -2,10 +2,12 @@
 #include "CentralArb.h"
 #include "CongestionCtrl.h"
 #include "Endpoint.h"
+#include "Mux3dio.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -29,6 +31,8 @@ struct Transaction {
     // 3DIO link (index on the source top die) that the data of this txn crosses.
     uint32_t link = 0;
     bool link_counted = false;
+    uint32_t port_idx = 0;  // core port (0 even, 1 odd) that sent the REQ
+    uint64_t addr = 0;
     TrafficOp op = TrafficOp::Read;
     uint32_t bytes = 0;
     uint32_t beats_total = 1;
@@ -136,6 +140,30 @@ class TrafficGen {
     uint64_t alw_w_sum = 0;        // sum of W_L after each sample
     uint32_t alw_w_min_seen = 0;
     uint32_t alw_w_max_seen = 0;
+    // lw: adaptive dstwin variants on the per-link read in-flight counted at the top-side 3DIO
+    // (Mux3dio lw_*). 0 = off (bit-identical). Reads only; issue/blocking is dstwin's.
+    //   1 = gate : W_L = lw_hi, or lw_lo after a completion whose last DAT carried the
+    //              congestion bit (starts at lw_lo)
+    //   2 = share: W_L = the fair share carried by the last completion on L (starts at lw_winit)
+    //   3 = pool : up to lw_base reads per (core, link) go out under the local window; beyond that
+    //              a read borrows from the 3DIO pool (REQ flag). A RetryAck'ed read waits for its
+    //              PCrdGrant and is re-sent; while a core holds an ungranted retry on L it does not
+    //              borrow on L.
+    uint32_t lw_mode = 0;
+    uint32_t lw_hi = 32;
+    uint32_t lw_lo = 12;
+    uint32_t lw_winit = 12;
+    uint32_t lw_base = 0;
+    const std::vector<uint8_t>* lw_tab = nullptr;
+    uint64_t lw_samples = 0;
+    uint64_t lw_cong_samples = 0;
+    uint64_t lw_w_sum = 0;
+    uint64_t lw_floor_sent = 0;
+    uint64_t lw_borrow_sent = 0;
+    uint64_t lw_retried = 0;
+    uint64_t lw_granted = 0;
+    uint64_t lw_resent = 0;
+    uint64_t lw_early_grants = 0;  // PCrdGrant overtook its RetryAck (two Rsp subchannels)
     // dlywin: delay-based adaptive per-core outstanding window. One RTT probe per core.
     // Targets are in ns (0 = disabled for that op; both 0 = feature off, bit-identical).
     // One TrafficGen cycle is one simulator step = kSimStepNs (0.2 ns), the same unit
@@ -237,6 +265,14 @@ class TrafficGen {
         uint32_t alw_probe_id[kMaxLinks] = {};
         uint64_t alw_probe_t0[kMaxLinks] = {};
         bool alw_touched[kMaxLinks] = {};
+        // lw: window (gate/share); pool: RetryAck'ed txn ids per (port, link), grants that
+        // arrived before their RetryAck, granted txns to re-send per port, ungranted retries per link.
+        uint32_t lw_w[kMaxLinks] = {};
+        std::deque<uint32_t> lw_retry_q[2][kMaxLinks];
+        uint32_t lw_spare[2][kMaxLinks] = {};
+        std::deque<uint32_t> lw_resend[2];
+        uint32_t lw_wait[kMaxLinks] = {};
+        bool no_hot = false;  // scene probe core: never draws a hotspot target
         // dlywin: current window and the single in-flight RTT probe.
         uint32_t win = 0;
         bool probe_valid = false;
@@ -273,20 +309,37 @@ class TrafficGen {
 
     bool collective() const { return traffic_pattern != "uniform"; }
     bool alw_enabled() const { return alw_sig != 0; }
-    bool dstwin_enabled() const { return dst_win_read > 0 || dst_win_write > 0 || alw_sig != 0; }
+    bool dstwin_enabled() const {
+        return dst_win_read > 0 || dst_win_write > 0 || alw_sig != 0 || lw_mode != 0;
+    }
     uint32_t dstwin_window(TrafficOp o) const {
         return o == TrafficOp::Read ? dst_win_read : dst_win_write;
     }
-    // Window for (core, link, op): the adaptive W_L for alw reads, else the static dstwin one.
+    // Window for (core, link, op): the adaptive W_L for alw/lw reads, else the static dstwin one.
+    // lw pool has no blocking window (lw_pool_blocked); link_inflight counts its floor reads.
     uint32_t link_window(const Core& core, uint32_t link, TrafficOp o) const {
         if (alw_sig != 0 && o == TrafficOp::Read) return core.alw_w[link];
+        if (lw_mode != 0 && o == TrafficOp::Read) return lw_mode == 3 ? 0 : core.lw_w[link];
         return dstwin_window(o);
+    }
+    bool lw_floor(const Core& core, uint32_t link, TrafficOp o) const {
+        return lw_mode == 3 && o == TrafficOp::Read && core.link_inflight[link] < lw_base;
+    }
+    bool lw_pool_blocked(const Core& core, uint32_t link, TrafficOp o) const {
+        return lw_mode == 3 && o == TrafficOp::Read && !lw_floor(core, link, o) && core.lw_wait[link];
     }
     // Room under the window for a txn of op o to the given link?
     bool link_ok(const Core& core, uint32_t link, TrafficOp o) const {
         const uint32_t l = link < kMaxLinks ? link : 0;
         const uint32_t win = link_window(core, l, o);
-        return !win || core.link_inflight[l] < win;
+        return (!win || core.link_inflight[l] < win) && !lw_pool_blocked(core, l, o);
+    }
+    // Call once after cores are added and the parameters are set.
+    void lw_init() {
+        if (lw_mode != 1 && lw_mode != 2) return;
+        const uint32_t w0 = std::max<uint32_t>(1, lw_mode == 1 ? lw_lo : lw_winit);
+        for (auto& c : cores)
+            for (auto& w : c.lw_w) w = w0;
     }
     void note_bypass(uint32_t dist) {
         ++look_bypassed;
@@ -428,6 +481,8 @@ class TrafficGen {
 
     void tick(uint64_t cycle) {
         if (dbid_mode) harvest_dbid();
+        if (lw_mode == 3)
+            for (auto& core : cores) lw_pool_tick(core);
         for (auto& core : cores) flush_write_data(core);
         if (arb) {
             arb->tick(cycle);
@@ -557,6 +612,78 @@ class TrafficGen {
     static constexpr uint32_t kReadOp = 0;
     static constexpr uint32_t kWriteOp = 1;
 
+    // lw gate/share: the value the 3DIO wrote for this read when its last DAT left the link.
+    void lw_read_done(Core& core, const Transaction& t) {
+        if (!lw_tab || t.id >= lw_tab->size()) return;
+        const uint8_t v = (*lw_tab)[t.id];
+        if (!v) return;
+        uint32_t& w = core.lw_w[t.link];
+        if (lw_mode == 1) {
+            w = v == 2 ? lw_lo : lw_hi;
+            if (v == 2) ++lw_cong_samples;
+        } else {
+            w = v;
+        }
+        ++lw_samples;
+        lw_w_sum += w;
+    }
+
+    // lw pool: take RetryAck/PCrdGrant from both ports, then re-send granted reads (allowed
+    // without a pool check: the 3DIO reserved the credit when it sent the PCrdGrant).
+    void lw_pool_tick(Core& core) {
+        for (uint32_t p = 0; p < 2; ++p) {
+            Endpoint* port = core.ports[p];
+            if (!port) continue;
+            while (!port->lw_rsp.empty()) {
+                const auto [opc, x] = port->lw_rsp.front();
+                port->lw_rsp.pop_front();
+                if (opc == Endpoint::kRetryAckOp) {
+                    auto it = by_id.find(x);
+                    if (it == by_id.end()) continue;
+                    const uint32_t L = txns[it->second].link;
+                    ++lw_retried;
+                    if (core.lw_spare[p][L]) {
+                        --core.lw_spare[p][L];
+                        core.lw_resend[p].push_back(x);
+                        continue;
+                    }
+                    core.lw_retry_q[p][L].push_back(x);
+                    ++core.lw_wait[L];
+                } else {
+                    const uint32_t L = x % kMaxLinks;
+                    ++lw_granted;
+                    auto& q = core.lw_retry_q[p][L];
+                    if (q.empty()) {
+                        ++core.lw_spare[p][L];
+                        ++lw_early_grants;
+                        continue;
+                    }
+                    core.lw_resend[p].push_back(q.front());
+                    q.pop_front();
+                    --core.lw_wait[L];
+                }
+            }
+            while (!core.lw_resend[p].empty()) {
+                auto it = by_id.find(core.lw_resend[p].front());
+                if (it == by_id.end()) {
+                    core.lw_resend[p].pop_front();
+                    continue;
+                }
+                const auto& t = txns[it->second];
+                chi_interface::CHIReqInfo req{};
+                req.flit_srcid = port->encoded_port;
+                req.flit_tgtid = t.dst_port;
+                req.flit_txnid = t.id;
+                req.flit_addr = t.addr;
+                req.flit_opcode = kReadOp | Mux3dio::kLwPcrd;
+                req.flit_paid = beats_per_txn;
+                if (!admit(port) || !port->try_send_req(req)) break;
+                core.lw_resend[p].pop_front();
+                ++lw_resent;
+            }
+        }
+    }
+
     void advance_collective_phase(uint64_t cycle) {
         if (collective_phase >= collective_phases) return;
         for (const auto& core : cores) {
@@ -659,7 +786,7 @@ class TrafficGen {
         const uint32_t hot_lo = 0x200 + hotspot_partition * 6;
         uint32_t hot[6];
         uint32_t hot_n = 0;
-        if (hotspot_frac > 0 && bernoulli(core, hotspot_frac)) {
+        if (hotspot_frac > 0 && !core.no_hot && bernoulli(core, hotspot_frac)) {
             const uint32_t hot_cap = std::min<uint32_t>(6, std::max<uint32_t>(1, hotspot_ha_count));
             for (uint32_t i = 0; i < n && hot_n < hot_cap; ++i) {
                 const uint32_t raw = core.targets[pick][i].raw;
@@ -803,7 +930,7 @@ class TrafficGen {
             }
             const uint32_t link = tgt.link < kMaxLinks ? tgt.link : 0;
             const uint32_t win = dstwin ? link_window(core, link, txn_op) : 0;
-            if (win && core.link_inflight[link] >= win) {
+            if ((win && core.link_inflight[link] >= win) || lw_pool_blocked(core, link, txn_op)) {
                 ++dstwin_blocked;
                 if (port_hol) {
                     // Per-port HOL: queue the target; try the other port this cycle.
@@ -818,9 +945,12 @@ class TrafficGen {
                 core.port_rr = static_cast<uint32_t>(pick) & 1u;
                 break;
             }
+            const bool floor_read = lw_floor(core, link, txn_op);
+            const bool borrow_read = lw_mode == 3 && txn_op == TrafficOp::Read && !floor_read;
             Transaction t;
             t.id = next_id++;
             t.link = link;
+            t.port_idx = static_cast<uint32_t>(pick);
             t.src_die = port->die_id;
             t.src_port = port->encoded_port;
             t.dst_die = tgt.die;
@@ -838,7 +968,9 @@ class TrafficGen {
             req.flit_txnid = t.id;
             req.flit_addr = collective() ? address : 0x100000ull + uint64_t(t.id) * 64;
             req.flit_opcode = (txn_op == TrafficOp::Write) ? kWriteOp : kReadOp;
+            if (borrow_read) req.flit_opcode |= Mux3dio::kLwBorrow;
             req.flit_paid = beats_per_txn;
+            t.addr = req.flit_addr;
             if (!admit(port) || !port->try_send_req(req)) {
                 ++blocked;
                 if (dstwin) {
@@ -882,12 +1014,14 @@ class TrafficGen {
                     core.alw_probe_t0[link] = cycle;
                 }
             }
-            if (win) {
+            if (win || floor_read) {
                 t.link_counted = true;
                 const uint32_t now_in = ++core.link_inflight[link];
                 if (now_in > dstwin_max_seen) dstwin_max_seen = now_in;
-                if (now_in > win) ++dstwin_violations;
+                if (win && now_in > win) ++dstwin_violations;
             }
+            if (floor_read) ++lw_floor_sent;
+            if (borrow_read) ++lw_borrow_sent;
             auto& g = groups[core.group];
             ++g.inflight;
             if (!g.first_issue) g.first_issue = cycle;
@@ -1039,6 +1173,7 @@ class TrafficGen {
                 if (t.op == TrafficOp::Read && t.beats_done >= t.beats_total && !t.done_at) {
                     if (core.inflight) --core.inflight;
                     if (alw_sig != 0 && t.link_counted) alw_read_done(core, t, cycle);
+                    if (lw_mode == 1 || lw_mode == 2) lw_read_done(core, t);
                     release_link(core, t);
                     mark_done(t, cycle);
                     if (dlywin_enabled()) dly_probe_done(core, t, cycle);

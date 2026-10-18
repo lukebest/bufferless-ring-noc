@@ -54,6 +54,10 @@ int main(int argc, char** argv) {
     uint32_t alw_bp_k = 1;
     uint32_t alw_multi = 0;
     uint32_t alw_multi_epoch = 100;
+    uint32_t lw_mode = 0, lw_hi = 32, lw_lo = 12, lw_thi = 64, lw_tlo = 40, lw_cap = 48;
+    uint32_t lw_wmin = 12, lw_winit = 12, lw_pool = 48, lw_base = 0;
+    uint32_t active_dies = 0, active_cores = 0, probe_link = 0, probe_txns = 0;
+    int32_t target_link = -1, probe_core = -1;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;
@@ -157,6 +161,29 @@ int main(int argc, char** argv) {
         else if (take("--alw-mux-k")) alw_mux_k = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-multi")) alw_multi = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-multi-epoch")) alw_multi_epoch = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--lw-mode")) {
+            const std::string v = argv[i];
+            if (v == "off") lw_mode = 0;
+            else if (v == "gate") lw_mode = 1;
+            else if (v == "share") lw_mode = 2;
+            else if (v == "pool") lw_mode = 3;
+            else { std::cerr << "--lw-mode must be off, gate, share or pool\n"; return 2; }
+        }
+        else if (take("--lw-hi")) lw_hi = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--lw-lo")) lw_lo = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--lw-thi")) lw_thi = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--lw-tlo")) lw_tlo = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--lw-cap")) lw_cap = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--lw-wmin")) lw_wmin = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--lw-winit")) lw_winit = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--lw-pool")) lw_pool = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--lw-base")) lw_base = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--active-dies")) active_dies = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--active-cores")) active_cores = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--target-link")) target_link = static_cast<int32_t>(std::strtol(argv[i], nullptr, 10));
+        else if (take("--probe-core")) probe_core = static_cast<int32_t>(std::strtol(argv[i], nullptr, 10));
+        else if (take("--probe-link")) probe_link = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--probe-txns")) probe_txns = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
         else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
         else if (take("--order-seed")) order_seed = std::strtoull(argv[i], nullptr, 10);
@@ -301,6 +328,22 @@ int main(int argc, char** argv) {
     soc.alw_mux_k = alw_mux_k;
     soc.alw_multi = alw_multi;
     soc.alw_multi_epoch = alw_multi_epoch;
+    soc.lw_mode = lw_mode;
+    soc.lw_hi = lw_hi;
+    soc.lw_lo = lw_lo;
+    soc.lw_thi = lw_thi;
+    soc.lw_tlo = lw_tlo;
+    soc.lw_cap = lw_cap;
+    soc.lw_wmin = lw_wmin;
+    soc.lw_winit = lw_winit;
+    soc.lw_pool = lw_pool;
+    soc.lw_base = lw_base;
+    soc.active_dies = active_dies;
+    soc.active_cores = active_cores;
+    soc.target_link = target_link;
+    soc.probe_core = probe_core;
+    soc.probe_link = probe_link;
+    soc.probe_txns = probe_txns;
     soc.inject_prob = inject_prob;
     soc.inject_seed = inject_seed;
     soc.order_seed = order_seed;

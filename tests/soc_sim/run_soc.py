@@ -296,6 +296,16 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                     "--alw-mux-k", str(getattr(args, "alw_mux_k", 32)),
                     "--alw-multi", str(getattr(args, "alw_multi", 0)),
                     "--alw-multi-epoch", str(getattr(args, "alw_multi_epoch", 100))]
+    if getattr(args, "lw_mode", "off") != "off":
+        command += ["--lw-mode", args.lw_mode]
+        for key in ("hi", "lo", "thi", "tlo", "cap", "wmin", "winit", "pool", "base"):
+            command += ["--lw-" + key, str(getattr(args, "lw_" + key))]
+    for key in ("active_dies", "active_cores", "probe_link", "probe_txns"):
+        if getattr(args, key, 0):
+            command += ["--" + key.replace("_", "-"), str(getattr(args, key))]
+    for key in ("target_link", "probe_core"):
+        if getattr(args, key, -1) >= 0:
+            command += ["--" + key.replace("_", "-"), str(getattr(args, key))]
     command += ["--inject-prob", str(args.inject_prob),
                 "--inject-seed", str(args.inject_seed),
                 "--hotspot-frac", str(getattr(args, "hotspot_frac", 0)),
@@ -431,6 +441,25 @@ def main():
     parser.add_argument("--alw-multi", type=int, default=0,
                         help="alw mux: 1 = mark only while >= 2 distinct cores read through the link")
     parser.add_argument("--alw-multi-epoch", type=int, default=100, help="alw multi epoch, ns")
+    parser.add_argument("--lw-mode", choices=("off", "gate", "share", "pool"), default="off",
+                        help="lw: adaptive dstwin on the per-link read in-flight counted at the top-side 3DIO")
+    parser.add_argument("--lw-hi", type=int, default=32, help="lw gate: window while the link is clean")
+    parser.add_argument("--lw-lo", type=int, default=12, help="lw gate: window after a congestion bit")
+    parser.add_argument("--lw-thi", type=int, default=64, help="lw gate: set the bit at >= this many reads in flight")
+    parser.add_argument("--lw-tlo", type=int, default=40, help="lw gate: clear the bit at <= this many")
+    parser.add_argument("--lw-cap", type=int, default=48, help="lw share: per-link budget split over active cores")
+    parser.add_argument("--lw-wmin", type=int, default=12, help="lw share: window floor")
+    parser.add_argument("--lw-winit", type=int, default=12, help="lw share: initial window")
+    parser.add_argument("--lw-pool", type=int, default=48, help="lw pool: shared credits per link")
+    parser.add_argument("--lw-base", type=int, default=0, help="lw pool: per-(core, link) local floor")
+    parser.add_argument("--active-dies", type=int, default=0, help="scene: first N top dies issue; 0 = all")
+    parser.add_argument("--active-cores", type=int, default=0, help="scene: first N cores per active die; 0 = all")
+    parser.add_argument("--target-link", type=int, default=-1, help="scene: active cores read one 3DIO link")
+    parser.add_argument("--probe-core", type=int, default=-1, help="scene: core rank reading only --probe-link")
+    parser.add_argument("--probe-link", type=int, default=0)
+    parser.add_argument("--probe-txns", type=int, default=0, help="scene: probe core quota; 0 = HAs x txns-per-pair")
+    parser.add_argument("--batch-lw", action="store_true",
+                        help="adaptive dstwin (lw) screen: configs x scenes E1-E3 (env SOC_LW_CONFIGS/SCENES/SEEDS)")
     parser.add_argument("--inject-prob", type=float, default=1.0)
     parser.add_argument("--inject-seed", type=int, default=1)
     parser.add_argument("--order-seed", type=int, default=0,
@@ -526,7 +555,7 @@ def main():
         or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
         or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope
         or args.batch_dstwin or args.batch_dlywin or args.batch_robust or args.batch_coll_dstwin
-        or args.batch_alw_screen or args.batch_central)
+        or args.batch_alw_screen or args.batch_central or args.batch_lw)
     run_dir.mkdir(parents=True, exist_ok=resume)
     env = sanitizer_env() if args.sanitize else dict(os.environ)
     timeouts = {"A": min(900, args.timeout), "B": args.timeout, "C": args.timeout}
@@ -589,7 +618,7 @@ def main():
             or args.batch_collective or args.batch_collective_collapse or args.batch_uarch
             or args.batch_itag_scope or args.batch_subrr or args.batch_etag_scope
             or args.batch_dstwin or args.batch_dlywin or args.batch_robust or args.batch_coll_dstwin
-        or args.batch_alw_screen):
+        or args.batch_alw_screen or args.batch_lw):
         from collapse_batch import run_mode
         return run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage,
                         write_payload, emit_report)

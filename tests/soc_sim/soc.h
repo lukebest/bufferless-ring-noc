@@ -112,6 +112,24 @@ class Soc {
     uint32_t alw_bp_k = 1;
     uint32_t alw_multi = 0;
     uint32_t alw_multi_epoch = 100;  // ns
+    // lw: adaptive dstwin on the 3DIO per-link read in-flight (see TrafficGen.h / Mux3dio.h).
+    uint32_t lw_mode = 0;        // 0 off, 1 gate, 2 share, 3 pool
+    uint32_t lw_hi = 32;
+    uint32_t lw_lo = 12;
+    uint32_t lw_thi = 64;
+    uint32_t lw_tlo = 40;
+    uint32_t lw_cap = 48;
+    uint32_t lw_wmin = 12;
+    uint32_t lw_winit = 12;
+    uint32_t lw_pool = 48;
+    uint32_t lw_base = 0;
+    // Scene knobs (uniform pattern). Inactive cores get quota 0.
+    uint32_t active_dies = 0;    // first N top dies issue; 0 = all
+    uint32_t active_cores = 0;   // first N cores of each active die issue; 0 = all 10
+    int32_t target_link = -1;    // active cores read only HAs behind this 3DIO link; -1 = all
+    int32_t probe_core = -1;     // this core rank reads only probe_link HAs, never hotspot
+    uint32_t probe_link = 0;
+    uint32_t probe_txns = 0;     // probe core quota; 0 = its HAs x txns_per_pair
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;   // 0 = default HA walk order; else per-core cursor offset
