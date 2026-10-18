@@ -304,11 +304,16 @@ def dstwin_jobs():
 # perturbed with order_seed; hotspot scenes with inject_seed (order_seed 0). The
 # order_seed 0 / inject_seed 1 baseline samples are not repeated here.
 # Env: SOC_ROBUST_CONFIGS, SOC_ROBUST_ORDER_SEEDS, SOC_ROBUST_INJECT_SEEDS, SOC_ROBUST_SCENES.
+# Optional: a 7th config field fc_rate (srcfc ring flowCtrl_Static_Rate /128, top-die Network_parameter{0,1}.csv_{Req,Dat}
+# rewritten after config generation); SOC_ROBUST_INJECT_SEEDS_W (inject seeds of hotspot_write only);
+# SOC_ROBUST_HOT_PATTERNS "f25n6,f50n6,f50n2" (hotspot fraction %, hot-HA count; one job per pattern, label
+# <scene>_<pattern>_<cfg>_s<seed>); SOC_TOP_DIES (see run_mode).
 ROBUST_CONFIGS = "off:off:0:0,srcfc:srcfc:0:0,r10w10:off:10:10,r12w32:off:12:32"
 
 
 def robust_jobs():
     import os
+    import re
     configs = []
     for spec in os.environ.get("SOC_ROBUST_CONFIGS", ROBUST_CONFIGS).split(","):
         spec = spec.strip()
@@ -318,12 +323,23 @@ def robust_jobs():
         name, base, wr, ww = fields[:4]
         port = int(fields[4]) if len(fields) > 4 else 0
         la = int(fields[5]) if len(fields) > 5 else 0  # optional 6th field = dst_win_lookahead
-        configs.append((name, base, int(wr), int(ww), port, la))
+        rate = int(fields[6]) if len(fields) > 6 else 0  # optional 7th field = fc_rate (0 = profile default)
+        configs.append((name, base, int(wr), int(ww), port, la, rate))
     order_seeds = tuple(int(x) for x in os.environ.get(
         "SOC_ROBUST_ORDER_SEEDS", "1,2,3").split(",") if x)
     inject_seeds = tuple(int(x) for x in os.environ.get(
         "SOC_ROBUST_INJECT_SEEDS", "2,3").split(",") if x)
+    inject_seeds_w = tuple(int(x) for x in os.environ.get(
+        "SOC_ROBUST_INJECT_SEEDS_W", "").split(",") if x)
     scenes = tuple(x for x in os.environ.get("SOC_ROBUST_SCENES", "").split(",") if x)
+    patterns = []  # (label tag, hotspot_frac, hot HA count); None = legacy single 0.5 pattern
+    for tok in os.environ.get("SOC_ROBUST_HOT_PATTERNS", "").split(","):
+        tok = tok.strip()
+        if tok:
+            m = re.fullmatch(r"f(\d+)n(\d+)", tok)
+            if not m or not 1 <= int(m.group(2)) <= 6:
+                raise SystemExit(f"bad SOC_ROBUST_HOT_PATTERNS entry {tok!r} (want fPCTnN, N 1..6)")
+            patterns.append((tok, int(m.group(1)) / 100.0, int(m.group(2))))
     schemes = dict(SCHEMES)
     jobs = []
     for scene, op, hot in (
@@ -334,29 +350,42 @@ def robust_jobs():
     ):
         if scenes and scene not in scenes:
             continue
-        for name, base, wr, ww, port, la in configs:
-            for seed in (order_seeds if hot == 0 else inject_seeds):
-                item = _base(f"{scene}_{name}_s{seed}", op=op, traffic_pattern="uniform",
-                             hotspot_frac=hot, hotspot_partition=0, txns_per_pair=4,
-                             outstanding=0)
-                item.update(schemes[base])
-                if wr:
-                    item["dst_win_read"] = wr
-                if ww:
-                    item["dst_win_write"] = ww
-                if port:
-                    item["dst_win_port"] = port
-                if la:
-                    item["dst_win_lookahead"] = la
+        variants = patterns if (patterns and hot) else [(None, hot, None)]
+        for tag, hot_frac, hot_n in variants:
+            for name, base, wr, ww, port, la, rate in configs:
                 if hot == 0:
-                    item["order_seed"] = seed
+                    seeds = order_seeds
+                elif inject_seeds_w and op == "write":
+                    seeds = inject_seeds_w
                 else:
-                    item["inject_seed"] = seed
-                    item["order_seed"] = 0
-                item["scenario"] = scene
-                item["scheme"] = name
-                item["sample_seed"] = seed
-                jobs.append(item)
+                    seeds = inject_seeds
+                for seed in seeds:
+                    label = f"{scene}_{name}_s{seed}" if tag is None else f"{scene}_{tag}_{name}_s{seed}"
+                    item = _base(label, op=op, traffic_pattern="uniform",
+                                 hotspot_frac=hot_frac, hotspot_partition=0, txns_per_pair=4,
+                                 outstanding=0)
+                    item.update(schemes[base])
+                    if wr:
+                        item["dst_win_read"] = wr
+                    if ww:
+                        item["dst_win_write"] = ww
+                    if port:
+                        item["dst_win_port"] = port
+                    if la:
+                        item["dst_win_lookahead"] = la
+                    if rate:
+                        item["fc_rate"] = rate
+                    if hot_n is not None:
+                        item["hotspot_ha_count"] = hot_n
+                    if hot == 0:
+                        item["order_seed"] = seed
+                    else:
+                        item["inject_seed"] = seed
+                        item["order_seed"] = 0
+                    item["scenario"] = scene
+                    item["scheme"] = name
+                    item["sample_seed"] = seed
+                    jobs.append(item)
     return jobs
 
 
@@ -620,6 +649,28 @@ def calib_jobs():
     return jobs
 
 
+def _set_fc_rate(config, rate):
+    # srcfc retune: rewrite flowCtrl_Static_Rate (token refill = rate/128 per cycle once a congestion signal
+    # is received; 128 = no throttling) in the top-die ring parameter files that carry flowCtrl_En true.
+    if not 1 <= rate <= 128:
+        raise SystemExit(f"fc_rate must be 1..128, got {rate}")
+    ring = Path(config) / "parameter_AI_top" / "ring_cfg"
+    hits = 0
+    for ring_id in (0, 1):
+        for chan in ("Req", "Dat"):
+            path = ring / f"Network_parameter{ring_id}.csv_{chan}"
+            lines = path.read_text().splitlines(keepends=True)
+            out = []
+            for line in lines:
+                if line.startswith("flowCtrl_Static_Rate"):
+                    line = f"flowCtrl_Static_Rate {rate}\n"
+                    hits += 1
+                out.append(line)
+            path.write_text("".join(out))
+    if hits != 4:
+        raise SystemExit(f"fc_rate: expected 4 flowCtrl_Static_Rate lines, rewrote {hits}")
+
+
 def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage, write_payload):
     def one(item):
         child = run_dir / item["label"]
@@ -645,6 +696,8 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
             etag_uarch=bool(item.get("etag_uarch")),
             itag_scope=item.get("itag_scope", "all"),
             etag_scope=item.get("etag_scope", "all"))
+        if item.get("fc_rate"):
+            _set_fc_rate(config, int(item["fc_rate"]))
         shutil.copy2(config / "assumptions.json", child / "assumptions.json")
         local = type(args)()
         # argparse namespace copy
@@ -652,7 +705,7 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
         local = copy.copy(args)
         for key in ("op", "flow_control", "traffic_pattern", "open_loop", "inject_prob",
                     "bytes_per_txn", "outstanding", "txns_per_pair", "collective_chunks",
-                    "hotspot_frac",
+                    "hotspot_frac", "hotspot_ha_count",
                     "hotspot_partition", "cc_scheme", "deficit_law", "deficit_window",
                     "deficit_bits", "deficit_delay", "deficit_min_rate", "deficit_side",
                     "cc_target", "cc_alpha", "cc_beta", "cc_additive",
@@ -729,81 +782,90 @@ def _write_settings(run_dir: Path, labeled):
     return settings
 
 
+def _top_dies():
+    # Env SOC_TOP_DIES (1..12) overrides the historical forced 12-die system.
+    import os
+    n = int(os.environ.get("SOC_TOP_DIES", "12"))
+    if n < 1 or n > 12:
+        raise SystemExit("SOC_TOP_DIES must be 1..12")
+    return n
+
+
 def run_mode(args, exe, env, timeouts, run_dir, generate_config, run_stage, write_payload, emit_report):
-    args.top_dies = 12
+    args.top_dies = _top_dies()
     args.stages = ["C"]
     skip_report = False
     if args.batch_pareto4:
         args.cycles = max(args.cycles, 600000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = pareto4_jobs()
         mode_flag = "--pareto4"
     elif getattr(args, "batch_collective", False):
         args.cycles = max(args.cycles, 600000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = collective_jobs()
         mode_flag = "--collective-list"
     elif getattr(args, "batch_collective_collapse", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = collapse_collective_jobs()
         mode_flag = "--collective-list"
     elif getattr(args, "batch_itag_scope", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = itag_scope_jobs()
         mode_flag = "--collective-list"
     elif getattr(args, "batch_subrr", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = subrr_jobs()
         mode_flag = "--collective-list"
     elif getattr(args, "batch_dstwin", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = dstwin_jobs()
         mode_flag = "--pareto4"
     elif getattr(args, "batch_robust", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = robust_jobs()
         mode_flag = "--pareto4"
     elif getattr(args, "batch_coll_dstwin", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = coll_dstwin_jobs()
         mode_flag = "--collective-list"
     elif getattr(args, "batch_alw_screen", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = alw_screen_jobs()
         mode_flag = None
         skip_report = True
     elif getattr(args, "batch_dlywin", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = dlywin_jobs()
         mode_flag = "--pareto4"
     elif getattr(args, "batch_etag_scope", False):
         args.cycles = max(args.cycles, 2000000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         jobs = etag_scope_jobs()
         mode_flag = "--collective-list"
     elif getattr(args, "batch_uarch", False):
         args.cycles = max(args.cycles, 600000)
         args.sample_every = 2000
-        args.top_dies = 12
+        args.top_dies = _top_dies()
         top_path = Path(getattr(args, "top3"))
         names = json.loads(top_path.read_text())["top3"]
         jobs = uarch_jobs(names)
