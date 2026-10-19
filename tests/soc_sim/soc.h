@@ -115,6 +115,9 @@ class Soc {
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;   // 0 = default HA walk order; else per-core cursor offset
+    // Empty: every core injects (bit-identical to the historical run). Otherwise a
+    // comma-separated list of core ranks; other ranks keep their slot but quota 0.
+    std::string active_cores;
     double hotspot_frac = 0;
     uint32_t hotspot_partition = 0;
     uint32_t hotspot_ha_count = 6;

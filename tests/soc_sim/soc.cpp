@@ -602,8 +602,57 @@ void Soc::program_traffic() {
             ++group;
         }
     }
+    // Rank = position in this loop: top dies follow kTopDieIds, 10 cores each
+    // (core c on a die owns AIC ports 2c and 2c+1). With --top-dies 6 that is
+    // die 1 ranks 0-9, die 2 ranks 10-19, ... die 6 ranks 50-59.
     traffic.expected_uniform =
         static_cast<uint64_t>(traffic.cores.size()) * chi_interface::kHaCount * txns_per_pair;
+    if (!active_cores.empty()) {
+        std::vector<char> on(traffic.cores.size(), 0);
+        uint32_t nwant = 0;
+        const char* s = active_cores.c_str();
+        while (*s) {
+            while (*s == ' ') ++s;
+            if (!*s) break;
+            char* end = nullptr;
+            unsigned long v = std::strtoul(s, &end, 10);
+            if (end == s || v >= traffic.cores.size()) {
+                abort_note = "bad --active-cores";
+                return;
+            }
+            if (on[v]) {
+                abort_note = "duplicate --active-cores rank";
+                return;
+            }
+            on[static_cast<uint32_t>(v)] = 1;
+            ++nwant;
+            s = end;
+            while (*s == ' ') ++s;
+            if (*s == ',') {
+                ++s;
+                continue;
+            }
+            if (*s) {
+                abort_note = "bad --active-cores";
+                return;
+            }
+        }
+        if (!nwant) {
+            abort_note = "bad --active-cores";
+            return;
+        }
+        uint64_t exp = 0;
+        for (auto& core : traffic.cores) {
+            if (!on[core.rank]) {
+                core.active = false;
+                core.quota = 0;
+                core.quota_port[0] = 0;
+                core.quota_port[1] = 0;
+            }
+            exp += core.quota;
+        }
+        traffic.expected_uniform = exp;
+    }
     traffic.hotspot_frac = hotspot_frac;
     traffic.hotspot_partition = hotspot_partition;
     traffic.hotspot_ha_count = hotspot_ha_count;
@@ -1122,6 +1171,13 @@ void Soc::dump_artifacts() {
     summary << "  \"open_loop\": " << (open_loop ? "true" : "false") << ",\n";
     summary << "  \"sub_rr\": " << (sub_rr ? "true" : "false") << ",\n";
     summary << "  \"order_seed\": " << order_seed << ",\n";
+    if (!active_cores.empty()) {
+        uint32_t nact = 0;
+        for (const auto& c : traffic.cores)
+            if (c.active) ++nact;
+        summary << "  \"active_cores\": \"" << active_cores << "\",\n";
+        summary << "  \"active_core_count\": " << nact << ",\n";
+    }
     summary << "  \"dst_win_read\": " << dst_win_read << ",\n";
     summary << "  \"dst_win_write\": " << dst_win_write << ",\n";
     summary << "  \"dst_win_port\": " << dst_win_port << ",\n";

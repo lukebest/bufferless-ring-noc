@@ -183,6 +183,8 @@ class TrafficGen {
     struct Core {
         uint32_t group = 0;
         uint32_t rank = 0;
+        // --active-cores: false ranks stay in the vector (rank order unchanged) but issue nothing.
+        bool active = true;
         Endpoint* ports[2] = {nullptr, nullptr};
         uint32_t port_rr = 0;
         uint32_t issued = 0;
@@ -667,6 +669,7 @@ class TrafficGen {
     }
 
     void issue(Core& core, uint64_t cycle) {
+        if (!core.active) return;
         if (start_jitter_seed != 0 && cycle < phase_start_cycle + start_delay(core)) return;
         uint32_t issued_now = 0;
         const uint32_t limit = outstanding_limit();

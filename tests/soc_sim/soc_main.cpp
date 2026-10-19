@@ -57,6 +57,7 @@ int main(int argc, char** argv) {
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;
+    std::string active_cores;
     double hotspot_frac = 0;
     uint32_t hotspot_partition = 0;
     uint32_t hotspot_ha_count = 6;
@@ -156,6 +157,7 @@ int main(int argc, char** argv) {
         else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
         else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
         else if (take("--order-seed")) order_seed = std::strtoull(argv[i], nullptr, 10);
+        else if (take("--active-cores")) active_cores = argv[i];
         else if (take("--hotspot-frac")) hotspot_frac = std::strtod(argv[i], nullptr);
         else if (take("--hotspot-partition"))
             hotspot_partition = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
@@ -285,6 +287,7 @@ int main(int argc, char** argv) {
     soc.inject_prob = inject_prob;
     soc.inject_seed = inject_seed;
     soc.order_seed = order_seed;
+    soc.active_cores = active_cores;
     soc.hotspot_frac = hotspot_frac;
     soc.hotspot_partition = hotspot_partition;
     soc.hotspot_ha_count = hotspot_ha_count;

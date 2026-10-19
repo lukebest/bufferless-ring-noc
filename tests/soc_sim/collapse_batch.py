@@ -300,15 +300,75 @@ def dstwin_jobs():
 
 
 # robust sweep: several perturbed samples per configuration. Configurations are
-# name:base:dst_win_read:dst_win_write[:dst_win_port] (0 = no window; port optional, default 0). Uniform scenes (no RNG) are
+# name:base:dst_win_read:dst_win_write[:dst_win_port[:dst_win_lookahead[:fc_rate[:alw]]]]
+# (0 = no window; port optional, default 0). Uniform scenes (no RNG) are
 # perturbed with order_seed; hotspot scenes with inject_seed (order_seed 0). The
 # order_seed 0 / inject_seed 1 baseline samples are not repeated here.
 # Env: SOC_ROBUST_CONFIGS, SOC_ROBUST_ORDER_SEEDS, SOC_ROBUST_INJECT_SEEDS, SOC_ROBUST_SCENES.
 # Optional: a 7th config field fc_rate (srcfc ring flowCtrl_Static_Rate /128, top-die Network_parameter{0,1}.csv_{Req,Dat}
-# rewritten after config generation); SOC_ROBUST_INJECT_SEEDS_W (inject seeds of hotspot_write only);
+# rewritten after config generation); an 8th field of alw options
+# sig=rtt+rtt_ns=300+md_shift=2+ai_shift=2+winit=12+wmax=64 (keys are alw_* names
+# without the prefix; sig is required; dst_win_port is forced to 1).
+# SOC_ROBUST_INJECT_SEEDS_W (inject seeds of hotspot_write only);
 # SOC_ROBUST_HOT_PATTERNS "f25n6,f50n6,f50n2" (hotspot fraction %, hot-HA count; one job per pattern, label
-# <scene>_<pattern>_<cfg>_s<seed>); SOC_TOP_DIES (see run_mode).
+# <scene>_<pattern>_<cfg>_s<seed>; f100n1 is frac 1.0 and 1 hot HA). SOC_ROBUST_ACTIVE
+# "tag=0,1,2;other=10" stamps active_cores and prefixes the label. Unset env leaves the job list unchanged.
+# SOC_TOP_DIES (see run_mode).
 ROBUST_CONFIGS = "off:off:0:0,srcfc:srcfc:0:0,r10w10:off:10:10,r12w32:off:12:32"
+
+
+def _parse_robust_alw(opts):
+    """8th robust-config field -> item keys. sig=rtt|mux is required."""
+    kv = {}
+    for o in opts.split("+"):
+        if not o:
+            continue
+        if "=" not in o:
+            raise SystemExit(f"bad alw option {o!r} (want key=value)")
+        k, v = o.split("=", 1)
+        if k == "sig":
+            if v not in ("rtt", "mux"):
+                raise SystemExit(f"alw sig must be rtt or mux, got {v!r}")
+            kv["alw_sig"] = v
+        elif k == "mux_mode":
+            kv["alw_mux_mode"] = v
+        elif k == "share_frac":
+            kv["alw_share_frac"] = float(v)
+        else:
+            kv["alw_" + k] = int(v)
+    if kv.get("alw_sig") not in ("rtt", "mux"):
+        raise SystemExit("robust alw field requires sig=rtt or sig=mux")
+    return kv
+
+
+def _robust_active_sets():
+    """SOC_ROBUST_ACTIVE=tag=r,r,...;tag=r,... -> [(tag, canonical rank string)]. Empty if unset."""
+    import os
+    import re
+    raw = os.environ.get("SOC_ROBUST_ACTIVE", "").strip()
+    if not raw:
+        return []
+    sets = []
+    for part in raw.split(";"):
+        part = part.strip()
+        if not part:
+            continue
+        if "=" not in part:
+            raise SystemExit(f"bad SOC_ROBUST_ACTIVE entry {part!r} (want tag=rank,rank)")
+        tag, ranks = part.split("=", 1)
+        tag = tag.strip()
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", tag):
+            raise SystemExit(f"bad SOC_ROBUST_ACTIVE tag {tag!r}")
+        ids = []
+        for tok in ranks.split(","):
+            tok = tok.strip()
+            if not re.fullmatch(r"\d+", tok):
+                raise SystemExit(f"bad SOC_ROBUST_ACTIVE rank {tok!r} in {part!r}")
+            ids.append(str(int(tok)))
+        if not ids:
+            raise SystemExit(f"SOC_ROBUST_ACTIVE tag {tag} has no ranks")
+        sets.append((tag, ",".join(ids)))
+    return sets
 
 
 def robust_jobs():
@@ -324,7 +384,10 @@ def robust_jobs():
         port = int(fields[4]) if len(fields) > 4 else 0
         la = int(fields[5]) if len(fields) > 5 else 0  # optional 6th field = dst_win_lookahead
         rate = int(fields[6]) if len(fields) > 6 else 0  # optional 7th field = fc_rate (0 = profile default)
-        configs.append((name, base, int(wr), int(ww), port, la, rate))
+        opts = fields[7].strip() if len(fields) > 7 else ""  # optional 8th field = alw options
+        if len(fields) > 8:
+            raise SystemExit(f"robust config has {len(fields)} fields, want at most 8: {spec}")
+        configs.append((name, base, int(wr), int(ww), port, la, rate, opts))
     order_seeds = tuple(int(x) for x in os.environ.get(
         "SOC_ROBUST_ORDER_SEEDS", "1,2,3").split(",") if x)
     inject_seeds = tuple(int(x) for x in os.environ.get(
@@ -352,7 +415,7 @@ def robust_jobs():
             continue
         variants = patterns if (patterns and hot) else [(None, hot, None)]
         for tag, hot_frac, hot_n in variants:
-            for name, base, wr, ww, port, la, rate in configs:
+            for name, base, wr, ww, port, la, rate, opts in configs:
                 if hot == 0:
                     seeds = order_seeds
                 elif inject_seeds_w and op == "write":
@@ -375,6 +438,9 @@ def robust_jobs():
                         item["dst_win_lookahead"] = la
                     if rate:
                         item["fc_rate"] = rate
+                    if opts:
+                        item.update(_parse_robust_alw(opts))
+                        item["dst_win_port"] = 1
                     if hot_n is not None:
                         item["hotspot_ha_count"] = hot_n
                     if hot == 0:
@@ -386,7 +452,17 @@ def robust_jobs():
                     item["scheme"] = name
                     item["sample_seed"] = seed
                     jobs.append(item)
-    return jobs
+    active = _robust_active_sets()
+    if not active:
+        return jobs
+    expanded = []
+    for tag, ranks in active:
+        for item in jobs:
+            it = dict(item)
+            it["active_cores"] = ranks
+            it["label"] = f"{tag}_{item['label']}"
+            expanded.append(it)
+    return expanded
 
 
 # Collective dstwin sweep: 11 collective scenes x configs x start-jitter seeds.
@@ -712,6 +788,7 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "dbid_depth", "dbid_read_depth", "dbid_min_depth", "dbid_max_depth",
                     "dbid_policy", "sub_rr", "etag_scope", "sample_every",
                     "dst_win_read", "dst_win_write", "dst_win_port", "dst_win_lookahead", "order_seed", "inject_seed",
+                    "active_cores",
                     "start_jitter_seed",
                     "dly_target_read", "dly_target_write", "dly_init", "dly_min", "dly_add",
                     "alw_sig", "alw_wmin", "alw_wmax", "alw_winit", "alw_bp_k", "alw_md_shift", "alw_ai", "alw_ai_shift",

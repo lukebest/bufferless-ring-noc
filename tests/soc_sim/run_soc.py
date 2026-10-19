@@ -260,6 +260,8 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
         command.append("--sub-rr")
     if getattr(args, "order_seed", 0):
         command += ["--order-seed", str(args.order_seed)]
+    if getattr(args, "active_cores", ""):
+        command += ["--active-cores", str(args.active_cores)]
     if getattr(args, "dst_win_read", 0):
         command += ["--dst-win-read", str(args.dst_win_read)]
     if getattr(args, "dst_win_write", 0):
@@ -420,6 +422,8 @@ def main():
     parser.add_argument("--alw-multi-epoch", type=int, default=100, help="alw multi epoch, ns")
     parser.add_argument("--inject-prob", type=float, default=1.0)
     parser.add_argument("--inject-seed", type=int, default=1)
+    parser.add_argument("--active-cores", default="",
+                        help="comma-separated core ranks that inject; empty keeps every core")
     parser.add_argument("--order-seed", type=int, default=0,
                         help="perturb each core's HA walk start cursors (uniform traffic); 0 = default order")
     parser.add_argument("--outstanding", type=int, default=0,
