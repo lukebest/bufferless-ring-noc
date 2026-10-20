@@ -101,9 +101,15 @@ class TrafficGen {
     // multiplicatively only on a congestion signal. 0 = off (bit-identical).
     //   1 = rtt: one tagged probe read per link, congested if probe RTT > alw_rtt_ns
     //   2 = mux: congestion mark set at the 3DIO Mux on read DAT flits (see Mux3dio.h)
+    //   3 = psw: private window P per link plus one shared pool S of extra in-flight reads.
+    //       A link may exceed P only by borrowing from the pool, and only while it is healthy.
+    //       selfc > 0: a core whose completions in an epoch reach selfc is self-limited next
+    //       epoch (selfmode 1 admits every read; selfmode 2 ignores congestion).
+    //       hyst: consecutive epochs the congestion test must hold before psw_cong (default 1).
     // Issue/blocking is dstwin's (link_inflight, per-port HOL via dst_win_port, whole-core
     // in-order for collectives, release on the last DAT beat); only the per-link limit W_L
-    // moves. Reads only; writes keep dst_win_write.
+    // moves. Reads only; writes keep dst_win_write. psw keeps that issue path and replaces
+    // the read admission check (link_ok) rather than moving W_L.
     uint32_t alw_sig = 0;
     uint32_t alw_wmin = 4;
     uint32_t alw_wmax = 512;
@@ -132,6 +138,23 @@ class TrafficGen {
     uint64_t alw_w_sum = 0;        // sum of W_L after each sample
     uint32_t alw_w_min_seen = 0;
     uint32_t alw_w_max_seen = 0;
+    // psw (alw_sig == 3). Unused by rtt/mux; defaults match the robust-config field.
+    uint32_t alw_priv = 8;
+    uint32_t alw_pool = 16;
+    uint32_t alw_epoch_ns = 256;
+    uint32_t alw_k = 1;
+    uint32_t alw_kshift = 0;
+    uint32_t alw_halve = 0;
+    uint32_t alw_selfc = 0;      // completions/epoch at which a core is self-limited; 0 = off
+    uint32_t alw_selfmode = 1;   // 1 = no window while self-limited; 2 = ignore cong, keep P and pool
+    uint32_t alw_hyst = 1;       // consecutive epochs the congestion test must hold; 1 = immediate
+    uint64_t psw_epoch_cycles = 0;  // E = round(epoch_ns / 0.2)
+    uint64_t psw_borrow_issues = 0;
+    uint64_t psw_link_epochs = 0;
+    uint64_t psw_cong_epochs = 0;
+    uint64_t psw_half_epochs = 0;
+    uint64_t psw_self_epochs = 0;  // core-epochs with psw_self true
+    uint32_t psw_pool_max = 0;
     // dlywin: delay-based adaptive per-core outstanding window. One RTT probe per core.
     // Targets are in ns (0 = disabled for that op; both 0 = feature off, bit-identical).
     // One TrafficGen cycle is one simulator step = kSimStepNs (0.2 ns), the same unit
@@ -228,6 +251,13 @@ class TrafficGen {
         uint32_t alw_probe_id[kMaxLinks] = {};
         uint64_t alw_probe_t0[kMaxLinks] = {};
         bool alw_touched[kMaxLinks] = {};
+        // psw: completions this epoch, congestion, consecutive-over run, and the severe-congestion halve flag.
+        uint16_t psw_c[kMaxLinks] = {};
+        bool psw_cong[kMaxLinks] = {};
+        uint8_t psw_over_run[kMaxLinks] = {};  // saturates at 255; 0 until the congestion test holds
+        bool psw_half[kMaxLinks] = {};
+        // Own read-return port is the bottleneck this epoch (set at the epoch boundary).
+        bool psw_self = false;
         // dlywin: current window and the single in-flight RTT probe.
         uint32_t win = 0;
         bool probe_valid = false;
@@ -268,14 +298,46 @@ class TrafficGen {
     uint32_t dstwin_window(TrafficOp o) const {
         return o == TrafficOp::Read ? dst_win_read : dst_win_write;
     }
+    // Effective private window. Halving is per link and never drops below 1.
+    uint32_t psw_peff(const Core& core, uint32_t link) const {
+        uint32_t p = alw_priv;
+        if (link < kMaxLinks && core.psw_half[link]) p = std::max<uint32_t>(1, p >> 1);
+        return p;
+    }
+    // Derived pool occupancy: extra in-flight reads above each link's private window.
+    uint32_t psw_pool_used(const Core& core) const {
+        uint32_t used = 0;
+        for (uint32_t i = 0; i < kMaxLinks; ++i) {
+            const uint32_t pe = psw_peff(core, i);
+            if (core.link_inflight[i] > pe) used += core.link_inflight[i] - pe;
+        }
+        return used;
+    }
     // Window for (core, link, op): the adaptive W_L for alw reads, else the static dstwin one.
+    // psw returns P_eff+S, a nonzero cap so the issue path still counts the txn in link_inflight
+    // even while psw_self (selfmode 1) admits every read. Inflight may then exceed this cap;
+    // that only increments dstwin_violations. Admission itself is link_ok, not this cap.
     uint32_t link_window(const Core& core, uint32_t link, TrafficOp o) const {
+        if (alw_sig == 3 && o == TrafficOp::Read) {
+            const uint32_t l = link < kMaxLinks ? link : 0;
+            return psw_peff(core, l) + alw_pool;
+        }
         if (alw_sig != 0 && o == TrafficOp::Read) return core.alw_w[link];
         return dstwin_window(o);
     }
     // Room under the window for a txn of op o to the given link?
     bool link_ok(const Core& core, uint32_t link, TrafficOp o) const {
         const uint32_t l = link < kMaxLinks ? link : 0;
+        if (alw_sig == 3 && o == TrafficOp::Read) {
+            // Self-limited core: the window cannot help, and only causes head-of-line blocking.
+            if (core.psw_self && alw_selfmode == 1) return true;
+            const uint32_t pe = psw_peff(core, l);
+            // selfmode 2 keeps P and the pool, but treats the congestion flag as false.
+            const bool cong = (core.psw_self && alw_selfmode == 2) ? false : core.psw_cong[l];
+            // Private slot, or a borrow from the pool while this link is healthy.
+            return core.link_inflight[l] < pe ||
+                   (psw_pool_used(core) < alw_pool && !cong);
+        }
         const uint32_t win = link_window(core, l, o);
         return !win || core.link_inflight[l] < win;
     }
@@ -287,6 +349,9 @@ class TrafficGen {
     // Call once after cores are added and the parameters are set.
     void alw_init() {
         if (!alw_enabled()) return;
+        if (alw_sig == 3)
+            psw_epoch_cycles = static_cast<uint64_t>(
+                std::llround(static_cast<double>(alw_epoch_ns) / kSimStepNs));
         alw_wmin = std::max<uint32_t>(1, alw_wmin);
         alw_wmax = std::max(alw_wmax, alw_wmin);
         const uint32_t w0 = alw_winit ? std::min(std::max(alw_winit, alw_wmin), alw_wmax) : alw_wmax;
@@ -418,6 +483,9 @@ class TrafficGen {
     }
 
     void tick(uint64_t cycle) {
+        // psw health is a snapshot at the epoch boundary, before this cycle issues.
+        if (alw_sig == 3 && psw_epoch_cycles && cycle > 0 && cycle % psw_epoch_cycles == 0)
+            psw_epoch_update();
         if (dbid_mode) harvest_dbid();
         for (auto& core : cores) flush_write_data(core);
         for (auto& core : cores) issue(core, cycle);
@@ -486,9 +554,53 @@ class TrafficGen {
         dlywin_win_max_seen = std::max(dlywin_win_max_seen, core.win);
     }
 
+    // (inflight << kshift) in a wide integer. kshift 0 is the plain in-flight count.
+    static uint64_t psw_scaled_inflight(uint32_t inflight, uint32_t kshift) {
+        if (!inflight) return 0;
+        if (kshift >= 63) return ~uint64_t{0};
+        return static_cast<uint64_t>(inflight) << kshift;
+    }
+    // End of a psw epoch, before issue(). The instantaneous congestion test is Little's law
+    // on local counters: in-flight > k * completions  <=>  estimated RTT > epoch. psw_cong
+    // waits until that test has held for max(1, alw_hyst) consecutive epochs (hyst 1 is the
+    // immediate rule). Halving stays on the instantaneous severe test, not the run. Then c[L]
+    // resets. Self-limit is the sum of completions across the 8 links, taken before that reset.
+    void psw_epoch_update() {
+        for (auto& core : cores) {
+            uint32_t sum_c = 0;
+            for (uint32_t L = 0; L < kMaxLinks; ++L) sum_c += core.psw_c[L];
+            core.psw_self = alw_selfc > 0 && sum_c >= alw_selfc;
+            if (core.psw_self) ++psw_self_epochs;
+            for (uint32_t L = 0; L < kMaxLinks; ++L) {
+                const uint32_t inf = core.link_inflight[L];
+                const uint32_t c = core.psw_c[L];
+                if (inf > 0 || c > 0) ++psw_link_epochs;
+                const uint64_t lhs = psw_scaled_inflight(inf, alw_kshift);
+                const uint64_t rhs = static_cast<uint64_t>(c) * static_cast<uint64_t>(alw_k);
+                const bool over = inf > 0 && lhs > rhs;
+                uint8_t& run = core.psw_over_run[L];
+                if (over) {
+                    if (run < 255) ++run;
+                } else {
+                    run = 0;
+                }
+                const bool cong = run >= std::max<uint32_t>(1, alw_hyst);
+                core.psw_cong[L] = cong;
+                if (cong) ++psw_cong_epochs;
+                if (alw_halve) {
+                    const uint64_t severe = rhs > (~uint64_t{0} / 4) ? ~uint64_t{0} : rhs * 4;
+                    const bool half = inf > 0 && lhs > severe;
+                    core.psw_half[L] = half;
+                    if (half) ++psw_half_epochs;
+                }
+                core.psw_c[L] = 0;
+            }
+        }
+    }
     // A windowed read finished on link t.link (last DAT beat). Called before release_link,
     // so link_inflight still counts this txn.
     void alw_read_done(Core& core, const Transaction& t, uint64_t cycle) {
+        if (alw_sig == 3) return;
         const uint32_t L = t.link;
         bool cong = false;
         if (alw_sig == 2) {
@@ -794,7 +906,11 @@ class TrafficGen {
             }
             const uint32_t link = tgt.link < kMaxLinks ? tgt.link : 0;
             const uint32_t win = dstwin ? link_window(core, link, txn_op) : 0;
-            if (win && core.link_inflight[link] >= win) {
+            // sig 3 admits with link_ok; win (P_eff+S) only makes the txn link-counted.
+            const bool over_window = (alw_sig == 3 && txn_op == TrafficOp::Read)
+                                         ? !link_ok(core, link, txn_op)
+                                         : (win && core.link_inflight[link] >= win);
+            if (over_window) {
                 ++dstwin_blocked;
                 if (port_hol) {
                     // Per-port HOL: queue the target; try the other port this cycle.
@@ -872,12 +988,18 @@ class TrafficGen {
                     core.alw_probe_id[link] = t.id;
                     core.alw_probe_t0[link] = cycle;
                 }
+                if (alw_sig == 3 && core.link_inflight[link] >= psw_peff(core, link))
+                    ++psw_borrow_issues;
             }
             if (win) {
                 t.link_counted = true;
                 const uint32_t now_in = ++core.link_inflight[link];
                 if (now_in > dstwin_max_seen) dstwin_max_seen = now_in;
                 if (now_in > win) ++dstwin_violations;
+                if (alw_sig == 3 && txn_op == TrafficOp::Read) {
+                    const uint32_t used = psw_pool_used(core);
+                    if (used > psw_pool_max) psw_pool_max = used;
+                }
             }
             auto& g = groups[core.group];
             ++g.inflight;
@@ -932,7 +1054,11 @@ class TrafficGen {
                 t.dat_at = cycle;
                 if (t.op == TrafficOp::Read && t.beats_done >= t.beats_total && !t.done_at) {
                     if (core.inflight) --core.inflight;
-                    if (alw_sig != 0 && t.link_counted) alw_read_done(core, t, cycle);
+                    if (alw_sig == 3) {
+                        if (t.link_counted && t.link < kMaxLinks && core.psw_c[t.link] < 65535)
+                            ++core.psw_c[t.link];
+                    } else if (alw_sig != 0 && t.link_counted)
+                        alw_read_done(core, t, cycle);
                     release_link(core, t);
                     mark_done(t, cycle);
                     if (dlywin_enabled()) dly_probe_done(core, t, cycle);

@@ -680,6 +680,15 @@ void Soc::program_traffic() {
     traffic.alw_rtt0_ns = alw_rtt0_ns;
     traffic.alw_share = alw_share;
     traffic.alw_share_frac = alw_share_frac;
+    traffic.alw_priv = alw_priv;
+    traffic.alw_pool = alw_pool;
+    traffic.alw_epoch_ns = alw_epoch_ns;
+    traffic.alw_k = alw_k;
+    traffic.alw_kshift = alw_kshift;
+    traffic.alw_halve = alw_halve;
+    traffic.alw_selfc = alw_selfc;
+    traffic.alw_selfmode = alw_selfmode;
+    traffic.alw_hyst = alw_hyst;
     traffic.alw_init();
     if (alw_sig == 2) {
         mux.alw_mode = alw_mux_mode;
@@ -1215,7 +1224,7 @@ void Soc::dump_artifacts() {
         uint32_t fmin = 0, fmax = 0;
         uint64_t fn = 0;
         traffic.alw_final(fmean, fmin, fmax, fn);
-        const char* sig = alw_sig == 1 ? "rtt" : alw_sig == 2 ? "mux" : "off";
+        const char* sig = alw_sig == 1 ? "rtt" : alw_sig == 2 ? "mux" : alw_sig == 3 ? "psw" : "off";
         const char* mm = alw_mux_mode == 1 ? "occ" : alw_mux_mode == 2 ? "bp" : "either";
         summary << "  \"alw\": {\"sig\": \"" << sig << "\", \"wmin\": " << alw_wmin
                 << ", \"wmax\": " << alw_wmax << ", \"winit\": " << alw_winit << ", \"bp_k\": " << alw_bp_k << ", \"md_shift\": " << alw_md_shift
@@ -1248,7 +1257,21 @@ void Soc::dump_artifacts() {
                 << (traffic.alw_samples ? static_cast<double>(traffic.alw_w_sum) /
                                               static_cast<double>(traffic.alw_samples) : 0.0)
                 << ", \"final_pairs\": " << fn << ", \"w_final_mean\": " << fmean
-                << ", \"w_final_min\": " << fmin << ", \"w_final_max\": " << fmax << "},";
+                << ", \"w_final_min\": " << fmin << ", \"w_final_max\": " << fmax;
+        if (alw_sig == 3) {
+            summary << ", \"priv\": " << alw_priv << ", \"pool\": " << alw_pool
+                    << ", \"epoch_ns\": " << alw_epoch_ns << ", \"k\": " << alw_k
+                    << ", \"kshift\": " << alw_kshift << ", \"halve\": " << alw_halve
+                    << ", \"selfc\": " << alw_selfc << ", \"selfmode\": " << alw_selfmode
+                    << ", \"hyst\": " << alw_hyst
+                    << ", \"psw_borrow_issues\": " << traffic.psw_borrow_issues
+                    << ", \"psw_link_epochs\": " << traffic.psw_link_epochs
+                    << ", \"psw_cong_epochs\": " << traffic.psw_cong_epochs
+                    << ", \"psw_half_epochs\": " << traffic.psw_half_epochs
+                    << ", \"psw_self_epochs\": " << traffic.psw_self_epochs
+                    << ", \"psw_pool_max\": " << traffic.psw_pool_max;
+        }
+        summary << "},";
         summary << "\n";
     }
     summary << "  \"inject_prob\": " << inject_prob << ",\n";

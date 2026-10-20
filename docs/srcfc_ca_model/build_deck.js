@@ -28,6 +28,7 @@ const C = {
 
 // ------------------------------------------------------------ page numbers (computed, never hard-coded)
 const ORDER = ["cover", "summary", "hw", "method", "bound", "curves", "mech", "scenes", "cands", "cmp", "select", "chMech", "chUarch", "chRes", "chW", "chX", "fewImp", "adMech", "adUarch", "adRes",
+  "pswMech", "pswUarch", "pswRes",
   "limits", "limits2", "concl",
   "app12", "appA1", "appA2", "appB1", "appB2", "appC1", "appC2", "appD"];
 const PG = {};
@@ -475,6 +476,53 @@ const ADV = (() => {   // acceptance checks (thresholds fixed for this study; th
   return { lossFew, hr, hrGap, worstSrc, wIdent };
 })();
 if (!(ADV.lossFew <= 2 && ADV.hrGap <= 2 && ADV.worstSrc <= 5 && ADV.wIdent)) throw new Error("adaptive scheme no longer meets the acceptance criteria: " + JSON.stringify(ADV));
+const PS = "srcfc_psw";
+const PSC = V5.alw_conf[PS];
+const ALWS = readJson(path.join(HERE, "alw_screen.json"));
+const PS_BITS = (() => {   // per-core state of the private + shared window (widths inferred, no RTL)
+  // halve and self-limit are off, so those flags are not instantiated. Hysteresis 2 fits in 1 bit
+  // (previous epoch was over). The pool counter is exact while P is fixed. The epoch timer is
+  // counted on every core here; proxy_shared moves that one counter off the core.
+  if (!PSC || PSC.sig !== "psw") throw new Error("missing srcfc_psw config");
+  if (PSC.halve !== 0 || PSC.selfc !== 0 || PSC.hyst !== 2 || PSC.kshift !== 0)
+    throw new Error("PS_BITS assumes halve=0, selfc=0, hyst=2, kshift=0: " + JSON.stringify(PSC));
+  const ib = bitLen(PSC.priv + PSC.pool);                              // in-flight; a link above P must borrow, so it never exceeds P+S
+  const cb = bitLen(Math.ceil((PSC.priv + PSC.pool) / PSC.k));         // c saturates at 7: c >= ceil((P+S)/k) already fails inflight > k*c
+  const over = 1, cong = 1;
+  const perLink = ib + cb + over + cong;
+  const links = 8 * perLink;
+  const regs = bitLen(PSC.priv) + bitLen(PSC.pool);
+  const cmpPriv = 8 * ib;
+  const poolCnt = bitLen(PSC.pool);                                    // +1 when issuing on a link already at >= P, −1 when that read returns
+  const poolCmp = bitLen(PSC.pool);
+  const pool = poolCnt + poolCmp;
+  const little = ib;                                                   // k = 4 is a 2-bit shift; one comparator, walked link by link
+  const epoch = bitLen(Math.round(PSC.epoch_ns / 0.2));
+  const look = 2 * PSC.lookahead * bitLen(95);
+  const src = 46;
+  const per = links + regs + cmpPriv + pool + little + epoch + look + src;
+  const perShared = per - epoch;
+  const total = per * 120, totalShared = perShared * 120;
+  const proxy = 1 + total / 1e5, proxy_shared = 1 + totalShared / 1e5;
+  const want = { ib: 5, cb: 3, perLink: 10, links: 80, regs: 8, cmpPriv: 40, pool: 8, little: 5, epoch: 10, look: 56, src: 46, per: 253, total: 30360, proxy: 1.3036, perShared: 243, totalShared: 29160, proxy_shared: 1.2916 };
+  const got = { ib, cb, perLink, links, regs, cmpPriv, pool, little, epoch, look, src, per, total, proxy, perShared, totalShared, proxy_shared };
+  Object.keys(want).forEach((k) => { if (Math.abs(got[k] - want[k]) > 1e-9) throw new Error(`PS_BITS.${k} = ${got[k]}, expected ${want[k]}`); });
+  return Object.assign(got, { over, cong, poolCnt, poolCmp });
+})();
+const PSV = (() => {   // acceptance checks (same thresholds as ADV; the build aborts if psw stops meeting them)
+  const fewSc = ["F1", "F2", "F3", "F4", "F2w"];
+  const lossFew = Math.max(...fewSc.map((sc) => FVO(sc, PS).worst_pct));
+  const hr = ["HR1", "HR2", "HR3"].map((sc) => {
+    const ps = V5E(sc, PS).vs_off.mean_pct, w12 = SELV[sc].vo.mean_pct;
+    return { sc, ps, w12, gap: Math.abs(ps - w12) };
+  });
+  const hrGap = Math.max(...hr.map((r) => r.gap));
+  const ids8 = Object.keys(V5.eight);
+  const worstSrc = Math.max(...ids8.map((sc) => V5E(sc, PS).vs_srcfc.mean_pct));
+  const wIdent = ["UW", "HW1", "HW2", "HW3"].every((sc) => V5E(sc, PS).vs_srcfc.mean_pct === 0 && V5E(sc, PS).vs_srcfc.worst_pct === 0);
+  return { lossFew, hr, hrGap, worstSrc, wIdent };
+})();
+if (!(PSV.lossFew <= 2 && PSV.hrGap <= 2 && PSV.worstSrc <= 5 && PSV.wIdent)) throw new Error("psw no longer meets the acceptance criteria: " + JSON.stringify(PSV));
 const BDP_W = Math.ceil(LINK_BPN * RTT0 / 512);   // window needed to fill one 80 B/ns link with 512 B reads
 
 // ---------------------------------------------------------------- 1 cover
@@ -518,7 +566,7 @@ const BDP_W = Math.ceil(LINK_BPN * RTT0 / 512);   // window needed to fill one 8
     [C.teal, "④ 选择结果", `第 ${PG.select}–${PG.chX} 页`, pp(SELV.HR2.vo.mean_pct), "HR2：srcfc + 读窗口 W=12 对 off",
       `选 ${SEL}（面积 ${fmtA(AREA[SEL], 4)}，srcfc ${fmtA(AREA.srcfc, 4)}）：HR1 / HR2 / HR3 对 off ${hrTxt}。增益全部来自窗口：srcfc 单独无稳定读收益（HR2 ${pp(VC("HR2", "srcfc").vo.mean_pct)}，n=${VC("HR2", "srcfc").n}）；${ALT} 读增益相同、面积 ${fmtA(AREA[ALT], 4)}，但替换 srcfc`],
   ];
-  const y0 = 1.08, rh = 0.78, st = 0.83;
+  const y0 = 1.06, rh = 0.74, st = 0.77;
   rows.forEach(([col, head, pg, val, lab, body], i) => {
     const y = y0 + i * st;
     s.addShape(pres.shapes.RECTANGLE, { x: 0.45, y, w: 9.1, h: rh, fill: { color: C.white }, line: { color: C.line, width: 0.75 } });
@@ -529,7 +577,7 @@ const BDP_W = Math.ceil(LINK_BPN * RTT0 / 512);   // window needed to fill one 8
     text(s, lab, 2.25, y + 0.34, 1.5, 0.3, { fontSize: 9, color: C.gray });
     text(s, body, 3.8, y + 0.02, 5.65, rh - 0.04, { fontSize: 10, valign: "middle" });
   });
-  banner(s, `结论：选 ${SEL}（第 ${PG.chMech} 页）；它使单核读单个 HA 慢 ${pctAbs(FVO("F2", SEL).mean_pct / 100)}，自适应窗口 ${AD} 少核无损、保住 hotspot 读收益，面积代理 ${fmtA(AD_BITS.proxy, 2)}（第 ${PG.fewImp}–${PG.adRes} 页）`, 4.47, 0.38, { size: 10 });
+  banner(s, `结论：选 ${SEL}（第 ${PG.chMech} 页）；它使单核读单个 HA 慢 ${Math.abs(FVO("F2", SEL).mean_pct).toFixed(0)}%；新方案 ${PS}（私有+共享窗口）少核无损、保住 hotspot 读收益与 F5 保护，面积代理 ${fmtA(PS_BITS.proxy, 2)}（第 ${PG.fewImp}–${PG.pswRes} 页）`, 4.20, 0.52, { size: 10 });
   notes(s, "【备注：本页被移出的细节】",
     `12 die（robust_v3，背景 / 核对）hotspot 读对 off 的 n=3 结果：${oth}（dstwin12 对 offp1）。6 top die 的结果见第 ${PG.cmp} 页。`,
     `开环：均匀读峰值是上限的 ${pc0(PK.ur.goodput / CAP("uniform_read"))}；hotspot 读峰值 ${f0(PK.hr.goodput)} B/ns。`,
@@ -1235,7 +1283,7 @@ const BDP_W = Math.ceil(LINK_BPN * RTT0 / 512);   // window needed to fill one 8
   const cell = (t) => ({ text: String(t), options: { align: "left" } });
   table(s, [
     ["状态（每核）", "bit", "120 核"],
-    [cell(`每链路：W_L ${B.wb} + 在途 ${B.wb} + 探针 1+8 + 起始 ${B.tsRtt} + 砍窗 ${B.tsCut}+1`), ctr(B.perLink), ctr(f0(B.perLink * 120))],
+    [cell(`每链路：W_L ${B.wb} + 在途 ${B.wb} + 探针 1+8 + 起始 ${B.tsRtt} + 砍窗 ${B.tsCut}+1`), ctr(B.perLink), ctr("—")],
     [cell("× 8 条链路"), ctr(B.links), ctr(f0(B.links * 120))],
     [cell(`在途 < W_L 比较器 ×8（${B.wb} bit）`), ctr(B.cmpIn), ctr(f0(B.cmpIn * 120))],
     [cell(`共享比较 / 加减 / 钳位`), ctr(B.shared), ctr(f0(B.shared * 120))],
@@ -1258,7 +1306,7 @@ const BDP_W = Math.ceil(LINK_BPN * RTT0 / 512);   // window needed to fill one 8
   const cfgs = [SEL, "srcfc_aw", AD];
   const s = base("adRes", "④ 少核与自适应窗口", `${AD}：少核无损，hotspot 读收益与 ${SEL} 相同，8 场景不劣化于 srcfc`,
     "来源：v5.json（out/noc_v5_few、noc_v5_aw、noc_v5_aw22；srcfc_aw2 目录名带两个 2）；8 场景与 v4 同种子配对；括号 = 最差种子",
-    `少核 n=2、8 场景 n=2–3 个种子；参数由单 / 双种子筛选选出，少核结果与筛选数据有重叠（第 ${PG.limits2} 页）`);
+    `少核 n=2、8 场景 n=2–3 个种子；参数由筛选选出，与少核数据有重叠（第 ${PG.limits2} 页）；改进方案见第 ${PG.pswMech} 页`);
   const hdr = ["少核场景（对 off）", ...cfgs];
   const fr = [hdr];
   FEW_IDS.forEach((sc) => fr.push([{ text: FEW_NAME[sc], options: { bold: true, align: "left" } }, ...cfgs.map((k) => {
@@ -1294,6 +1342,147 @@ const BDP_W = Math.ceil(LINK_BPN * RTT0 / 512);   // window needed to fill one 8
     `F5（同 die 10 核）：${SEL} ${pp(FVO("F5", SEL).per_seed_pct["0"])} / ${pp(FVO("F5", SEL).per_seed_pct["1"])}，${AD} ${pp(FVO("F5", AD).per_seed_pct["0"])} / ${pp(FVO("F5", AD).per_seed_pct["1"])}；初值 16 与前瞻使窗口在 10 核读时放得更开，这一局部保护基本消失（没有进入 8 场景，因此不影响 HR 结论）。`,
     `验收判据（本次设定，看数据前确定）：少核（F1–F4、F2w）最差种子 ≤ +2%；HR1–HR3 对 off 的收益与 ${SEL} 相差 ≤ 2 个百分点；8 场景对 srcfc 的均值 ≤ +5%；写场景逐位相同。构建时自检，未通过会中止。`,
     `选择：${SEL} 仍是 v4 规则（性能 → 面积 → 改动量）选出的基线。是否改用 ${AD} 取决于是否需要少核 / 单核读带宽：${SEL} 面积代理 ${fmtA(AREA[SEL], 4)}，少核读单个 HA 慢 ${pp(FVO("F2", SEL).mean_pct, 0)}；${AD} 面积代理 ${fmtA(AD_BITS.proxy, 4)}（超出 1.3 判据，压缩方向未仿真），少核无损。`);
+}
+
+// ---------------------------------------------------------------- private + shared window: principle and flow
+{
+  const mux = ALWS.configs.muxk24.scenes;
+  const rttThr = PSC.k * PSC.epoch_ns;
+  const cap = PSC.priv + PSC.pool;
+  const s = base("pswMech", "④ 少核与自适应窗口", `新方案 ${PS}：私有窗口 + 共享池，用本地计数判定 incast`,
+    "来源：TrafficGen.h link_ok / psw_epoch_update（psw）；12 die Mux 标记见 alw_screen.json；配置见 v5.json alw_conf",
+    `参数由 4 轮筛选选出（第 ${PG.pswRes} 页）；没有 RTL`);
+  card(s, 0.45, 1.02, 2.98, 1.08, C.red, "为什么不是 Mux 队列深度",
+    `muxk24：hotspot 读 ${pp(mux.hotspot_read.vs_off_pct)}，均匀读 ${pp(mux.uniform_read.vs_off_pct)}。队列是环上绕圈的 flit，Mux FIFO 约 5 项。RTT 探针有效，面积 ${fmtA(AD_BITS.proxy, 2)}（第 ${PG.adUarch} 页）。`,
+    { size: 10, titleGap: 0.24, titleSize: 11 });
+  card(s, 3.53, 1.02, 2.98, 1.08, C.teal, "用哪些本地信息",
+    `每链路在途数；每链路每个 epoch 的完成数；端口待发队列（${PSC.lookahead} 项前瞻）。都在核内，无需网络回传。`,
+    { size: 10, titleGap: 0.24, titleSize: 11 });
+  card(s, 6.61, 1.02, 2.94, 1.08, C.purple, "怎么调",
+    `独占 P=${PSC.priv}；超出只借共享池 S=${PSC.pool}（须健康）。上限 ${cap} ≥ 打满一条链路所需的 ${BDP_W}。拥塞后停借，回到 ${PSC.priv}。`,
+    { size: 10, titleGap: 0.24, titleSize: 11 });
+  text(s, `每个 epoch（${PSC.epoch_ns} ns），每条链路`, 0.45, 2.16, 9.1, 0.22, { fontSize: 12, bold: true, color: C.navy });
+  box(s, 0.45, 2.40, 2.55, 0.52, "① 统计本 epoch\n完成数 c", C.navyLight, C.navy, { size: 10 });
+  arrow(s, 3.00, 2.66, 3.16, 2.66, C.navy);
+  box(s, 3.16, 2.40, 2.70, 0.52, `② 在途 > ${PSC.k}×c ?\n即 RTT > ${rttThr} ns`, C.amberLight, "9A6A1F", { size: 10 });
+  arrow(s, 5.86, 2.66, 6.02, 2.66, C.navy);
+  box(s, 6.02, 2.40, 3.53, 0.52, `③ 连续 ${PSC.hyst} 个 epoch 超标\n才标拥塞，然后 c 清零`, C.redLight, C.red, { size: 10 });
+  text(s, "发射路径（读；写窗口仍为 0）", 0.45, 3.00, 5.1, 0.22, { fontSize: 12, bold: true, color: C.navy });
+  box(s, 0.45, 3.24, 1.70, 0.50, "④ 队头读，\n查目的链路 L", C.navyLight, C.navy, { size: 10 });
+  arrow(s, 2.15, 3.49, 2.31, 3.49, C.navy);
+  box(s, 2.31, 3.24, 1.45, 0.50, "⑤ 在途 < P ?", C.amberLight, "9A6A1F", { size: 10.5 });
+  arrow(s, 3.76, 3.49, 3.92, 3.49, C.teal);
+  box(s, 3.92, 3.24, 1.55, 0.50, "是：发出\n在途 +1", C.tealLight, C.teal, { size: 10 });
+  box(s, 0.45, 3.82, 5.02, 0.40, `否：池有余且 L 不拥塞 → 借 1 个并发再发；否则在前 ${PSC.lookahead} 项里找能发的`, C.redLight, C.red, { size: 10 });
+  box(s, 0.45, 4.28, 5.02, 0.40, "返回（最后一拍）：在途 −1，c +1；若这笔是借来的，池 −1", C.purpleLight, C.purple, { size: 10 });
+  card(s, 5.62, 3.00, 3.93, 1.68, C.navy, "参数", [
+    ["窗口：", `P=${PSC.priv}，S=${PSC.pool}，最多 ${cap}`],
+    ["判定：", `${PSC.epoch_ns} ns，k=${PSC.k}，RTT ${rttThr} ns`],
+    ["迟滞 / 前瞻：", `${PSC.hyst} 个 epoch，前瞻 ${PSC.lookahead}`],
+    ["不变：", "写窗口 0，srcfc 不改"],
+  ], { size: 10, para: 3, titleGap: 0.28, titleSize: 12 });
+  notes(s, "【备注：代码对应与参数】",
+    `配置（collapse_batch.py 第 8 字段，第 6 字段为前瞻）：sig=psw+priv=${PSC.priv}+pool=${PSC.pool}+epoch_ns=${PSC.epoch_ns}+k=${PSC.k}+hyst=${PSC.hyst}，lookahead=${PSC.lookahead}。halve=${PSC.halve}，selfc=${PSC.selfc}，kshift=${PSC.kshift}。`,
+    "准入（TrafficGen.h link_ok，alw_sig==3）：在途 < P，或者（池占用 < S 且该链路未拥塞）。池占用在仿真里由 psw_pool_used 现算：各链路 max(0, 在途−P) 之和；硬件用计数器等价（P 固定、不减半时，在已满 P 的链路上发出则 +1，该读返回则 −1）。",
+    "epoch（psw_epoch_update，tick 末、发射前）：c 为本 epoch 内该链路读的最后一拍返回数（完成时 ++psw_c）。在途 > k×c 视为超标，等价于估计 RTT > k×epoch（Little 定律）。连续 hyst 个 epoch 超标才把拥塞置 1，否则清零；然后 c 清零。",
+    `迟滞：启动的第一个 epoch 完成数很少，hyst=1 会把空载误判成拥塞。筛选里 hyst 1 的 F2（单核读单个 HA）为 ${pp(V5.screen.U4.scenes.F2.mean_pct)}（U4）/ ${pp(V5.screen.R4.scenes.F2.mean_pct)}（R4）。`,
+    `不用“本核完成数够多就关掉窗口”（T1，selfc + hyst）：均匀读 ${pp(V5.screen.T1.scenes.UR.mean_pct)}。启动时每核都看到空网络，完成数低，这条规则会在该限流的时候放开，或在不该限的时候误关。`,
+    `12 die 筛选 muxk24（alw_screen.json）：hotspot 读对 off ${pp(mux.hotspot_read.vs_off_pct)}，均匀读 ${pp(mux.uniform_read.vs_off_pct)}。Mux FIFO 约 5 项，bufferless 环上绕圈的 flit 不在 FIFO 里。`);
+}
+
+// ---------------------------------------------------------------- private + shared window: microarchitecture
+{
+  const B = PS_BITS;
+  const s = base("pswUarch", "④ 少核与自适应窗口",
+    `微架构：每链路 ${B.perLink} bit 状态 + 共享池计数 + ${PSC.lookahead} 项前瞻（面积代理 ${fmtA(B.proxy, 2)}）`,
+    "来源：TrafficGen.h Core（link_inflight / psw_c / psw_over_run / psw_cong）与 dst_win_lookahead；位宽按准入上限与 epoch 推断，没有 RTL",
+    "面积代理 = 1 + 位数 / 10⁵，不是综合面积；位宽是推断，没有 RTL");
+  text(s, "一个核里的块（8 条链路各一套）", 0.42, 1.02, 4.55, 0.22, { fontSize: 12, bold: true, color: C.navy });
+  box(s, 0.42, 1.28, 1.40, 0.50, "目的 HA →\n链路 L（静态表）", C.navyLight, C.navy, { size: 10 });
+  arrow(s, 1.82, 1.53, 1.96, 1.53);
+  box(s, 1.96, 1.28, 3.00, 0.50, `在途 ${B.ib}b｜完成 ${B.cb}b\n超标 ${B.over}b｜拥塞 ${B.cong}b    ×8`, C.tealLight, C.teal, { size: 10 });
+  box(s, 0.42, 1.90, 2.20, 0.50, `比较器 ×8\n在途 < P（${B.ib} bit）`, C.amberLight, "9A6A1F", { size: 10 });
+  box(s, 2.76, 1.90, 2.20, 0.50, `共享池计数 ${B.poolCnt}b\n再比池 < S`, C.tealLight, C.teal, { size: 10 });
+  box(s, 0.42, 2.52, 4.54, 0.52, `epoch 计时 ${B.epoch}b（${PSC.epoch_ns} ns ÷ 0.2 ns，可全片一份）\nLittle 比较：在途 vs ${PSC.k}×c（移位，${B.little}b）`, C.purpleLight, C.purple, { size: 10 });
+  box(s, 0.42, 3.16, 4.54, 0.46, `前瞻队列：2 端口 × ${PSC.lookahead} 项 × ${bitLen(95)}b（HA 编号）`, C.redLight, C.red, { size: 10 });
+  box(s, 0.42, 3.72, 4.54, 0.40, `srcfc：令牌 + 额度 + 权重 ${B.src}b / 核（不变）`, C.purpleLight, C.purple, { size: 10 });
+  text(s, `P / S 各 ${bitLen(PSC.priv)}b。挑选前瞻项的比较逻辑未计入（与 ${AD} 相同）。计时器改成全片一份时，每核少 ${B.epoch}b。`,
+    0.42, 4.20, 4.54, 0.62, { fontSize: 10 });
+  const cell = (t) => ({ text: String(t), options: { align: "left" } });
+  table(s, [
+    ["状态（每核）", "bit", "120 核"],
+    [cell(`每链路：在途${B.ib}+完成${B.cb}+超标${B.over}+拥塞${B.cong}`), ctr(B.perLink), ctr("—")],
+    [cell("× 8 条链路"), ctr(B.links), ctr(f0(B.links * 120))],
+    [cell("P / S 寄存器"), ctr(B.regs), ctr(f0(B.regs * 120))],
+    [cell(`在途 < P 的比较器 ×8`), ctr(B.cmpPriv), ctr(f0(B.cmpPriv * 120))],
+    [cell(`池计数 ${B.poolCnt} + 池 < S ${B.poolCmp}`), ctr(B.pool), ctr(f0(B.pool * 120))],
+    [cell(`Little 比较（在途 vs ${PSC.k}×c）`), ctr(B.little), ctr(f0(B.little * 120))],
+    [cell(`epoch 计时（${Math.round(PSC.epoch_ns / 0.2)} tick）`), ctr(B.epoch), ctr(f0(B.epoch * 120))],
+    [cell("前瞻队列"), ctr(B.look), ctr(f0(B.look * 120))],
+    [cell("srcfc（不变）"), ctr(B.src), ctr(f0(B.src * 120))],
+    [{ text: "合计", options: { bold: true, align: "left" } }, ctr(B.per, { bold: true }), ctr(f0(B.total), { bold: true })],
+    [cell("面积代理"), ctr("—"), ctr(fmtA(B.proxy, 3), { bold: true, color: C.red })],
+    [cell("计时器全片共享"), ctr(B.perShared), ctr(fmtA(B.proxy_shared, 4))],
+  ], 5.08, 1.02, 4.48, [2.55, 0.68, 1.25], { size: 9, rowH: 0.21, margin: 0.016 });
+  text(s, `对比：srcfc ${fmtA(AREA.srcfc, 4)}；${SEL} ${fmtA(AREA[SEL], 4)}；${AD} ${fmtA(AD_BITS.proxy, 2)}；判据 1.3。全片共享计时器时 ${fmtA(B.proxy_shared, 4)}。`,
+    5.08, 4.22, 4.48, 0.58, { fontSize: 10 });
+  notes(s, "【备注：位宽来源】",
+    `每链路 ${B.perLink} bit = 在途 ${B.ib}（上限 P+S=${PSC.priv + PSC.pool}，超过 P 必须借池，所以到不了更大）+ 完成数 ${B.cb}（饱和）。k=${PSC.k} 时，c ≥ ceil((P+S)/k)=${Math.ceil((PSC.priv + PSC.pool) / PSC.k)} 已经使“在途 > k×c”为假，所以 c 饱和在 7（3 bit）与不饱和等价。超标行程 ${B.over} bit（迟滞 ${PSC.hyst}，记住上一 epoch 是否超标）+ 拥塞 ${B.cong} bit。`,
+    `P / S 寄存器 ${B.regs} bit；在途 < P 比较器 8×${B.ib}=${B.cmpPriv}。池计数 ${B.poolCnt} bit：在已达 P 的链路上发出 +1，该读最后一拍返回 −1；halve=0 且 P 固定时，与“各链路 max(0, 在途−P) 之和”相等。再加池 < S 比较 ${B.poolCmp} bit。`,
+    `Little 比较 ${B.little} bit：k=${PSC.k} 是左移 ${Math.round(Math.log2(PSC.k))} 位，宽度与在途计数相同；每个 epoch 结束按链路做一次，不是 8 套并行比较器。epoch 计时 ${B.epoch} bit = bit_length(${Math.round(PSC.epoch_ns / 0.2)})（${PSC.epoch_ns} ns ÷ 0.2 ns）。按每核计是保守的；全片一份则每核 ${B.perShared} bit，120 核 ${f0(B.totalShared)} bit，面积代理 ${B.proxy_shared.toFixed(4)}。`,
+    `前瞻 = 2 × ${PSC.lookahead} × ${bitLen(95)} = ${B.look}（96 个 HA 的编号）。srcfc 每核 24+16+6=${B.src}。合计 ${B.per} × 120 = ${f0(B.total)} → 1 + ${f0(B.total)}/10⁵ = ${B.proxy.toFixed(4)}。挑选哪一项前瞻的组合逻辑未计入，与 ${AD} 的 16 项扫描同样不计。`);
+}
+
+// ---------------------------------------------------------------- private + shared window: results
+{
+  const slow = Math.abs(FVO("F2", SEL).mean_pct).toFixed(0);
+  const ratio = (PS_BITS.proxy / AD_BITS.proxy * 100).toFixed(0);
+  const s = base("pswRes", "④ 少核与自适应窗口",
+    `${PS}：少核无损，HR 与 F5 接近 ${SEL}，面积约 ${AD} 的 ${ratio}%`,
+    "来源：v5.json（out/noc_v5_few、noc_v5_aw、noc_v5_aw22、noc_v6_full；筛选见 noc_v6_scr*）；8 场景与 v4 同种子；括号 = 最差种子",
+    "少核 n=2、8 场景 n=2–3 个种子；参数经 4 轮筛选（少核场景与筛选有重叠，8 场景为独立验证）；HBM 延迟 0");
+  const cfgs = [SEL, AD, PS];
+  const fr = [["少核场景（对 off）", ...cfgs]];
+  FEW_IDS.forEach((sc) => fr.push([{ text: FEW_NAME[sc], options: { bold: true, align: "left" } }, ...cfgs.map((k) => {
+    const v = FVO(sc, k);
+    return fewCell(sc, k, { bold: k === PS, color: v.worst_pct > 2 ? C.red : C.ink });
+  })]));
+  table(s, fr, 0.40, 1.02, 4.55, [1.70, 0.95, 0.95, 0.95], { size: 9, rowH: 0.26, margin: 0.02 });
+  const ids8 = ["UR", "UW", "HR1", "HR2", "HR3", "HW1", "HW2", "HW3"];
+  const SHORT8 = { UR: "UR 均匀读", UW: "UW 均匀写", HR1: "HR1 hotspot 读", HR2: "HR2 hotspot 读", HR3: "HR3 hotspot 读", HW1: "HW1 hotspot 写", HW2: "HW2 hotspot 写", HW3: "HW3 hotspot 写" };
+  const er = [["8 场景（对 off）", SEL, AD, PS, "对 srcfc"]];
+  ids8.forEach((sc) => {
+    const w = SELV[sc].vo.mean_pct, a = V5E(sc, AD), p = V5E(sc, PS);
+    const isHR = sc.startsWith("HR");
+    er.push([{ text: SHORT8[sc], options: { bold: true, align: "left" } },
+      ctr(pp(w), { color: isHR ? C.teal : C.ink }),
+      ctr(pp(a.vs_off.mean_pct), { color: isHR ? C.teal : C.ink }),
+      ctr(pp(p.vs_off.mean_pct), { bold: true, color: isHR ? C.teal : C.ink }),
+      ctr(pp(p.vs_srcfc.mean_pct))]);
+  });
+  table(s, er, 5.05, 1.02, 4.52, [1.22, 0.78, 0.82, 0.78, 0.92], { size: 9, rowH: 0.24, margin: 0.012 });
+  const g = PSV.hr;
+  card(s, 0.40, 3.28, 3.00, 0.92, C.teal, "少核无损",
+    `F1–F4、F2w 最差 ${pp(PSV.lossFew)}（判据 ≤ +2%）；F4 ${pp(FVO("F4", PS).mean_pct)}`,
+    { size: 10, titleGap: 0.26, titleSize: 12 });
+  card(s, 3.50, 3.28, 3.00, 0.92, C.teal, "保住 hotspot 读",
+    `HR1 / HR2 / HR3 对 off ${g.map((r) => pp(r.ps, 0)).join(" / ")}，与 ${SEL} 相差 ≤ ${PSV.hrGap.toFixed(1)} 点`,
+    { size: 10, titleGap: 0.26, titleSize: 12 });
+  card(s, 6.60, 3.28, 2.95, 0.92, C.teal, "8 场景不劣化",
+    `对 srcfc 最差均值 ${pp(PSV.worstSrc)}；UW / HW1–HW3 逐位相同`,
+    { size: 10, titleGap: 0.26, titleSize: 12 });
+  banner(s, `${SEL}：面积 ${fmtA(AREA[SEL], 2)}，单核读单 HA 慢 ${slow}%｜${AD}：${fmtA(AD_BITS.proxy, 2)}，F5 保护消失\n${PS}：${fmtA(PS_BITS.proxy, 2)}，少核无损且保住 F5 保护（${pp(FVO("F5", PS).mean_pct, 0)}）`,
+    4.28, 0.48, { size: 10 });
+  const seedMax = (k, sc) => Math.max(...Object.values(V5.screen[k].scenes[sc].per_seed_pct));
+  const earlyF1 = Math.max(seedMax("P3", "F1"), seedMax("P6", "F1"));
+  notes(s, "【备注：本页被移出的细节】",
+    `少核逐种子对 off（${PS}）：${FEW_IDS.map((sc) => `${sc} ${Object.entries(FVO(sc, PS).per_seed_pct).map(([k, v]) => `s${k} ${pp(v)}`).join(" / ")}`).join("；")}。`,
+    `8 场景 ${PS} 对 off：${ids8.map((sc) => `${sc} ${pp(V5E(sc, PS).vs_off.mean_pct)}`).join("，")}。对 ${SEL}：${ids8.map((sc) => `${sc} ${pp(V5E(sc, PS).vs_srcfc_w12.mean_pct)}`).join("，")}。对 srcfc：${ids8.map((sc) => `${sc} ${pp(V5E(sc, PS).vs_srcfc.mean_pct)}`).join("，")}。`,
+    `F5：${SEL} ${pp(FVO("F5", SEL).mean_pct)}（最差 ${pp(FVO("F5", SEL).worst_pct)}），${AD} ${pp(FVO("F5", AD).mean_pct)}（最差 ${pp(FVO("F5", AD).worst_pct)}），${PS} ${pp(FVO("F5", PS).mean_pct)}（${Object.entries(FVO("F5", PS).per_seed_pct).map(([k, v]) => `s${k} ${pp(v)}`).join(" / ")}）。`,
+    `F4 受 HA 带宽限制，三者都快于 off：${SEL} ${pp(FVO("F4", SEL).mean_pct)}，${AD} ${pp(FVO("F4", AD).mean_pct)}，${PS} ${pp(FVO("F4", PS).mean_pct)}。`,
+    `筛选（v5.json screen，少核与 HR2/UR 多为单种子或双种子，与少核验证有重叠）：P3 / P6（无前瞻）F1 最差种子 ${pp(earlyF1)}；R4（本核完成数够多就关窗）F2 ${pp(V5.screen.R4.scenes.F2.mean_pct)}；T1（关窗 + 迟滞）均匀读 ${pp(V5.screen.T1.scenes.UR.mean_pct)}；U3（无前瞻）F1 种子 0 ${pp(V5.screen.U3.scenes.F1.per_seed_pct["0"])}；U1 即 ${PS}；U2（前瞻 8）F1 ${pp(V5.screen.U2.scenes.F1.mean_pct)}、F5 ${pp(V5.screen.U2.scenes.F5.mean_pct)}、HR2 ${pp(V5.screen.U2.scenes.HR2.mean_pct)}，与 U1 的 ${pp(V5.screen.U1.scenes.F1.mean_pct)} / ${pp(V5.screen.U1.scenes.F5.mean_pct)} / ${pp(V5.screen.U1.scenes.HR2.mean_pct)} 接近，故前瞻取 ${PSC.lookahead} 以少占面积。`,
+    `验收（与 ${AD} 同一组判据，构建时自检）：少核 F1–F4、F2w 最差种子 ≤ +2%（实测 ${pp(PSV.lossFew)}）；HR1–HR3 对 off 的均值与 ${SEL} 之差的绝对值 ≤ 2 点（实测 ${PSV.hrGap.toFixed(2)}）；8 场景对 srcfc 的均值 ≤ +5%（最差 ${pp(PSV.worstSrc)}）；写场景均值与最差种子都是 0。`,
+    `${PS} 是推荐的自适应方案：少核无损，hotspot 读与 F5 保护都还在，面积低于 ${AD}。若不在乎少核读带宽，${SEL} 仍是更省面积的选择（${fmtA(AREA[SEL], 4)}）。`);
 }
 
 // ---------------------------------------------------------------- 19 limits (1): configuration, baselines, builds, reproducibility
@@ -1349,7 +1538,7 @@ const BDP_W = Math.ceil(LINK_BPN * RTT0 / 512);   // window needed to fill one 8
       "开环 P 点间隔 2×，峰值是采样值；机理计数是终态快照，不能排序因果；tracker 不是限制因素",
       "“崩塌”机理链是计数加解释，不是因果证明", "可补细 P 扫描、逐时刻采样"),
     row("自适应窗口与少核",
-      `少核每格 n=2 个种子；${AD} 的参数由单 / 双种子筛选选出，少核验证与筛选数据有重叠，只有 8 场景是独立验证；HBM 延迟 0，面积代理 ${fmtA(AD_BITS.proxy, 2)} 超出 1.3 判据；位宽为推断，无 RTL；10 核同 die 均匀读的保护基本消失`,
+      `少核 n=2。${AD} 与 ${PS} 的参数来自筛选（${PS} 为 4 轮；少核及 HR2 种子 1、UR 种子 0 有重叠，8 场景独立）。HBM 延迟 0。面积 ${fmtA(AD_BITS.proxy, 2)} / ${fmtA(PS_BITS.proxy, 2)}（计时器全片共享 ${fmtA(PS_BITS.proxy_shared, 2)}）。位宽为推断，无 RTL`,
       "少核无损与 hotspot 收益只对已测场景成立；换 RTT / 地址交织需重调阈值", "补种子与独立场景"),
     row("选择与对比口径",
       "选择规则（性能 → 面积 → 改动量）在看数据前确定；面积代理 = 1 + 位数 / 10⁵，不是综合面积；incast 三级是设定的 f、N 组合；写场景中读窗口候选按构造不起作用",
@@ -1379,7 +1568,7 @@ const BDP_W = Math.ceil(LINK_BPN * RTT0 / 512);   // window needed to fill one 8
     [C.teal, "3 · 所选方案", pp(SELV.HR2.vo.mean_pct), `${SEL}：HR2 对 off`,
       `规则（第 ${PG.select} 页）：性能 → 面积 → 相对 srcfc 的改动量。${SEL} = srcfc + 每核每链路读窗口 W=12（L1，面积 ${fmtA(AREA[SEL], 4)}）：HR1 / HR2 / HR3 对 off ${HR3S.map((sc) => pp(SELV[sc].vo.mean_pct, 0)).join(" / ")}，写与 srcfc 逐位相同；srcfc 单独无读收益；备选 ${ALT}（面积 ${fmtA(AREA[ALT], 4)}）`],
     [C.red, "4 · 少核影响与自适应", pp(FVO("F2", SEL).mean_pct, 0), `${SEL}：单核读单个 HA 对 off`,
-      `${SEL} 的固定窗口使单核读单个 HA 变慢（F1 ${pp(FVO("F1", SEL).mean_pct, 0)}，最差 ${pp(FVO("F1", SEL).worst_pct, 0)}；第 ${PG.fewImp} 页）。自适应窗口 ${AD}（RTT 探针 + 前瞻）少核无损（最差 ${pp(ADV.lossFew)}），HR1–HR3 收益相同，8 场景不劣化；面积代理 ${fmtA(AD_BITS.proxy, 2)}，F5 保护基本消失（第 ${PG.adMech}–${PG.adRes} 页）`],
+      `${SEL} 单核读单 HA 变慢（第 ${PG.fewImp} 页）。${AD} 修好少核，面积 ${fmtA(AD_BITS.proxy, 2)}，F5 保护消失。${PS} 少核无损，保住 HR 与 F5，面积 ${fmtA(PS_BITS.proxy, 2)}（第 ${PG.adMech}–${PG.pswRes} 页）`],
   ];
   items.forEach(([col, t, v, lab, b], i) => {
     const y = 1.04 + i * 0.73, h = 0.69;
@@ -1391,7 +1580,7 @@ const BDP_W = Math.ceil(LINK_BPN * RTT0 / 512);   // window needed to fill one 8
     text(s, b, 3.3, y + 0.03, 6.15, h - 0.06, { fontSize: 10, valign: "middle" });
   });
   card(s, 0.45, 3.99, 9.1, 0.90, C.amber, "5 · 下一步（均未验证）", [
-    ["(a) 补样本与实现：", `补种子；${AD} 用独立场景验证参数，试压缩面积（共享时间戳等），做 RTL 时序；W 在真实地址交织下重调`],
+    ["(a) 补样本与实现：", `补种子；${PS} 用独立场景验证参数、做 RTL；W 在真实地址交织下重调`],
     ["(b) 补对照与确认：", "查明 12 die 均匀读运行间差异；修复 aimd / hat / ecn / deficit / tagwin 后重测；确认 10 vs 24 core 等硬件取值"],
   ], { size: 9.5, para: 1, titleGap: 0.25, titleSize: 10.5 });
   notes(s, "【备注】",
@@ -1504,14 +1693,14 @@ const A_NAME = { aimd_t20: "aimd", hat_t50: "hat", ecn_t25: "ecn" };
     ["v4.json ← ", `out/noc_v4_6die_v4（1 bottom + 6 top，${V4_RUNS.expected_runs} 个运行，生成时完成 ${V4_RUNS.ok_runs} 个；部分复用 out/noc_feas6_v4），make_v4.py`],
     ["robust_v3 ← ", `noc_robust_v3、noc_oldsch_robust_v3（12 die 核对，8db82e46，${B["8db82e46d7e968d9"]} 个运行）`],
     ["load_curve_v3、mech_v3 ← ", "noc_load_curve_hw_v3（40 个开环点）"],
-    ["v5.json ← ", `out/noc_v5_few（${V5.completeness.few_done} 个少核运行）、noc_v5_aw、noc_v5_aw22（srcfc_aw2）、noc_v5_scr*（参数筛选）、noc_v5_rtt，make_v5.py`],
+    ["v5.json ← ", `out/noc_v5_few（${V5.completeness.few_done} 个少核运行）、noc_v5_aw、noc_v5_aw22（${AD}）、noc_v5_scr*、noc_v5_rtt、noc_v6_full（${PS}）、noc_v6_scr*（psw 筛选），make_v5.py`],
   ], { size: 9.5, para: 4, titleGap: 0.28, titleSize: 10.5 });
   card(s, 5.05, 1.06, 4.5, 3.75, C.teal, "复现（数据脚本不启动仿真）", [
     ["数据：", "python3 docs/srcfc_ca_model/make_v4.py（v4.json，容忍部分数据）；12 die 背景：bash regen_v3.sh；python3 make_mech_v3.py"],
     ["图：", "MPLCONFIGDIR=/tmp/mpl <venv>/bin/python make_figs.py curves mech topology（选择图由 build_deck.js 直接绘制）"],
     ["幻灯片：", "node build_deck.js（DECK_OUT 可改输出；数据不全时打印缺格警告并继续）；soffice --headless --convert-to pdf"],
     ["环境变量：", "V3_OUT_ROOT、V3_JSON_DIR；仿真侧 SOC_TOP_DIES=6、SOC_ROBUST_HOT_PATTERNS、SOC_ROBUST_INJECT_SEEDS_W（collapse_batch.py）"],
-    ["少核 / 自适应：", "python3 make_v5.py；仿真 --active-cores（或 run_soc.py）、SOC_ROBUST_ACTIVE=标签=核号;…、collapse_batch.py 配置第 8 字段（sig=rtt+rtt_ns=…）"],
+    ["少核 / 自适应：", `python3 make_v5.py；--active-cores 或 SOC_ROBUST_ACTIVE；第 8 字段 sig=rtt+rtt_ns=…，或 sig=psw+priv=${PSC.priv}+pool=${PSC.pool}+epoch_ns=${PSC.epoch_ns}+k=${PSC.k}+hyst=${PSC.hyst}（另有 selfc/selfmode/halve）`],
     ["数据补齐后：", "重跑 make_v4.py / make_v5.py 与 node build_deck.js；第 " + PG.cmp + "、" + PG.select + " 页自动更新"],
   ], { size: 9.5, para: 4, titleGap: 0.28, titleSize: 10.5 });
 }

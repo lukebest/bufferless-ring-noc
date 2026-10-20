@@ -307,8 +307,9 @@ def dstwin_jobs():
 # Env: SOC_ROBUST_CONFIGS, SOC_ROBUST_ORDER_SEEDS, SOC_ROBUST_INJECT_SEEDS, SOC_ROBUST_SCENES.
 # Optional: a 7th config field fc_rate (srcfc ring flowCtrl_Static_Rate /128, top-die Network_parameter{0,1}.csv_{Req,Dat}
 # rewritten after config generation); an 8th field of alw options
-# sig=rtt+rtt_ns=300+md_shift=2+ai_shift=2+winit=12+wmax=64 (keys are alw_* names
-# without the prefix; sig is required; dst_win_port is forced to 1).
+# sig=rtt+rtt_ns=300+md_shift=2+ai_shift=2+winit=12+wmax=64, or
+# sig=psw+priv=8+pool=16+epoch_ns=256+k=1+kshift=0+halve=0+selfc=0+selfmode=1+hyst=1
+# (keys are alw_* names without the prefix; sig is required; dst_win_port is forced to 1).
 # SOC_ROBUST_INJECT_SEEDS_W (inject seeds of hotspot_write only);
 # SOC_ROBUST_HOT_PATTERNS "f25n6,f50n6,f50n2" (hotspot fraction %, hot-HA count; one job per pattern, label
 # <scene>_<pattern>_<cfg>_s<seed>; f100n1 is frac 1.0 and 1 hot HA). SOC_ROBUST_ACTIVE
@@ -318,7 +319,7 @@ ROBUST_CONFIGS = "off:off:0:0,srcfc:srcfc:0:0,r10w10:off:10:10,r12w32:off:12:32"
 
 
 def _parse_robust_alw(opts):
-    """8th robust-config field -> item keys. sig=rtt|mux is required."""
+    """8th robust-config field -> item keys. sig=rtt|mux|psw is required."""
     kv = {}
     for o in opts.split("+"):
         if not o:
@@ -327,8 +328,8 @@ def _parse_robust_alw(opts):
             raise SystemExit(f"bad alw option {o!r} (want key=value)")
         k, v = o.split("=", 1)
         if k == "sig":
-            if v not in ("rtt", "mux"):
-                raise SystemExit(f"alw sig must be rtt or mux, got {v!r}")
+            if v not in ("rtt", "mux", "psw"):
+                raise SystemExit(f"alw sig must be rtt, mux or psw, got {v!r}")
             kv["alw_sig"] = v
         elif k == "mux_mode":
             kv["alw_mux_mode"] = v
@@ -336,8 +337,8 @@ def _parse_robust_alw(opts):
             kv["alw_share_frac"] = float(v)
         else:
             kv["alw_" + k] = int(v)
-    if kv.get("alw_sig") not in ("rtt", "mux"):
-        raise SystemExit("robust alw field requires sig=rtt or sig=mux")
+    if kv.get("alw_sig") not in ("rtt", "mux", "psw"):
+        raise SystemExit("robust alw field requires sig=rtt, sig=mux or sig=psw")
     return kv
 
 
@@ -793,7 +794,9 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "dly_target_read", "dly_target_write", "dly_init", "dly_min", "dly_add",
                     "alw_sig", "alw_wmin", "alw_wmax", "alw_winit", "alw_bp_k", "alw_md_shift", "alw_ai", "alw_ai_shift",
                     "alw_cut_gap", "alw_rtt_ns", "alw_rtt0_ns", "alw_share", "alw_share_frac",
-                    "alw_mux_mode", "alw_mux_k", "alw_multi", "alw_multi_epoch"):
+                    "alw_mux_mode", "alw_mux_k", "alw_multi", "alw_multi_epoch",
+                    "alw_priv", "alw_pool", "alw_epoch_ns", "alw_k", "alw_kshift", "alw_halve",
+                    "alw_selfc", "alw_selfmode", "alw_hyst"):
             if key in item:
                 setattr(local, key, item[key])
         cycles = item["cycles"] if "cycles" in item else args.cycles

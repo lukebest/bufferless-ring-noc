@@ -298,6 +298,16 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                     "--alw-mux-k", str(getattr(args, "alw_mux_k", 32)),
                     "--alw-multi", str(getattr(args, "alw_multi", 0)),
                     "--alw-multi-epoch", str(getattr(args, "alw_multi_epoch", 100))]
+        if args.alw_sig == "psw":
+            command += ["--alw-priv", str(getattr(args, "alw_priv", 8)),
+                        "--alw-pool", str(getattr(args, "alw_pool", 16)),
+                        "--alw-epoch-ns", str(getattr(args, "alw_epoch_ns", 256)),
+                        "--alw-k", str(getattr(args, "alw_k", 1)),
+                        "--alw-kshift", str(getattr(args, "alw_kshift", 0)),
+                        "--alw-halve", str(getattr(args, "alw_halve", 0)),
+                        "--alw-selfc", str(getattr(args, "alw_selfc", 0)),
+                        "--alw-selfmode", str(getattr(args, "alw_selfmode", 1)),
+                        "--alw-hyst", str(getattr(args, "alw_hyst", 1))]
     command += ["--inject-prob", str(args.inject_prob),
                 "--inject-seed", str(args.inject_seed),
                 "--hotspot-frac", str(getattr(args, "hotspot_frac", 0)),
@@ -396,7 +406,7 @@ def main():
     parser.add_argument("--dly-init", type=int, default=16, help="dlywin initial window")
     parser.add_argument("--dly-min", type=int, default=2, help="dlywin minimum window")
     parser.add_argument("--dly-add", type=int, default=1, help="dlywin minimum additive step")
-    parser.add_argument("--alw-sig", choices=("off", "rtt", "mux"), default="off",
+    parser.add_argument("--alw-sig", choices=("off", "rtt", "mux", "psw"), default="off",
                         help="alw: adaptive per-(core, 3DIO link) read window, congestion signal; off = disabled")
     parser.add_argument("--alw-wmin", type=int, default=4, help="alw minimum window")
     parser.add_argument("--alw-wmax", type=int, default=512, help="alw maximum / initial window")
@@ -420,6 +430,18 @@ def main():
     parser.add_argument("--alw-multi", type=int, default=0,
                         help="alw mux: 1 = mark only while >= 2 distinct cores read through the link")
     parser.add_argument("--alw-multi-epoch", type=int, default=100, help="alw multi epoch, ns")
+    parser.add_argument("--alw-priv", type=int, default=8, help="psw private in-flight reads per link")
+    parser.add_argument("--alw-pool", type=int, default=16, help="psw shared extra in-flight reads per core")
+    parser.add_argument("--alw-epoch-ns", type=int, default=256, help="psw health epoch, ns")
+    parser.add_argument("--alw-k", type=int, default=1, help="psw: congested when inflight > k * completions")
+    parser.add_argument("--alw-kshift", type=int, default=0, help="psw: left-shift applied to in-flight in the health test")
+    parser.add_argument("--alw-halve", type=int, default=0, help="psw: 1 = halve P on a link under severe congestion")
+    parser.add_argument("--alw-selfc", type=int, default=0,
+                        help="psw: per-core completions in an epoch at or above which the core is self-limited; 0 = off")
+    parser.add_argument("--alw-selfmode", type=int, default=1,
+                        help="psw: while self-limited, 1 = no read window, 2 = ignore congestion and keep P and the pool")
+    parser.add_argument("--alw-hyst", type=int, default=1,
+                        help="psw: consecutive epochs the congestion test must hold before a link is congested; 1 = immediate")
     parser.add_argument("--inject-prob", type=float, default=1.0)
     parser.add_argument("--inject-seed", type=int, default=1)
     parser.add_argument("--active-cores", default="",

@@ -54,6 +54,15 @@ int main(int argc, char** argv) {
     uint32_t alw_bp_k = 1;
     uint32_t alw_multi = 0;
     uint32_t alw_multi_epoch = 100;
+    uint32_t alw_priv = 8;
+    uint32_t alw_pool = 16;
+    uint32_t alw_epoch_ns = 256;
+    uint32_t alw_k = 1;
+    uint32_t alw_kshift = 0;
+    uint32_t alw_halve = 0;
+    uint32_t alw_selfc = 0;
+    uint32_t alw_selfmode = 1;
+    uint32_t alw_hyst = 1;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;
@@ -130,7 +139,8 @@ int main(int argc, char** argv) {
             if (v == "off") alw_sig = 0;
             else if (v == "rtt") alw_sig = 1;
             else if (v == "mux") alw_sig = 2;
-            else { std::cerr << "--alw-sig must be off, rtt or mux\n"; return 2; }
+            else if (v == "psw") alw_sig = 3;
+            else { std::cerr << "--alw-sig must be off, rtt, mux or psw\n"; return 2; }
         }
         else if (take("--alw-mux-mode")) {
             const std::string v = argv[i];
@@ -154,6 +164,15 @@ int main(int argc, char** argv) {
         else if (take("--alw-mux-k")) alw_mux_k = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-multi")) alw_multi = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-multi-epoch")) alw_multi_epoch = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-priv")) alw_priv = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-pool")) alw_pool = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-epoch-ns")) alw_epoch_ns = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-k")) alw_k = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-kshift")) alw_kshift = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-halve")) alw_halve = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-selfc")) alw_selfc = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-selfmode")) alw_selfmode = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-hyst")) alw_hyst = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
         else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
         else if (take("--order-seed")) order_seed = std::strtoull(argv[i], nullptr, 10);
@@ -284,6 +303,15 @@ int main(int argc, char** argv) {
     soc.alw_mux_k = alw_mux_k;
     soc.alw_multi = alw_multi;
     soc.alw_multi_epoch = alw_multi_epoch;
+    soc.alw_priv = alw_priv;
+    soc.alw_pool = alw_pool;
+    soc.alw_epoch_ns = alw_epoch_ns;
+    soc.alw_k = alw_k;
+    soc.alw_kshift = alw_kshift;
+    soc.alw_halve = alw_halve;
+    soc.alw_selfc = alw_selfc;
+    soc.alw_selfmode = alw_selfmode;
+    soc.alw_hyst = alw_hyst;
     soc.inject_prob = inject_prob;
     soc.inject_seed = inject_seed;
     soc.order_seed = order_seed;

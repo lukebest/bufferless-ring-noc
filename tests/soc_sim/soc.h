@@ -95,7 +95,7 @@ class Soc {
     uint32_t dly_min = 2;
     uint32_t dly_add = 1;
     // alw: adaptive per-(core, link) read window (see TrafficGen.h / Mux3dio.h). 0 = off.
-    uint32_t alw_sig = 0;        // 0 off, 1 rtt, 2 mux
+    uint32_t alw_sig = 0;        // 0 off, 1 rtt, 2 mux, 3 psw
     uint32_t alw_wmin = 4;
     uint32_t alw_wmax = 512;
     uint32_t alw_winit = 0;
@@ -112,6 +112,16 @@ class Soc {
     uint32_t alw_bp_k = 1;
     uint32_t alw_multi = 0;
     uint32_t alw_multi_epoch = 100;  // ns
+    // psw (alw_sig == 3). Ignored by rtt/mux, so an absent flag stays bit-identical.
+    uint32_t alw_priv = 8;
+    uint32_t alw_pool = 16;
+    uint32_t alw_epoch_ns = 256;
+    uint32_t alw_k = 1;
+    uint32_t alw_kshift = 0;
+    uint32_t alw_halve = 0;
+    uint32_t alw_selfc = 0;      // psw: completions/epoch that mark a core self-limited; 0 = off
+    uint32_t alw_selfmode = 1;   // psw: 1 = no window while self-limited; 2 = ignore cong, keep P and pool
+    uint32_t alw_hyst = 1;       // psw: consecutive epochs the congestion test must hold; 1 = immediate
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;   // 0 = default HA walk order; else per-core cursor offset

@@ -27,9 +27,12 @@ NOTES = Path("/home/lukeliu/.local/state/cursor/agent-stores/cursor_agent_stores
 FEW_ROOT = OUT / "noc_v5_few"
 AW_ROOT = OUT / "noc_v5_aw"                      # srcfc_aw: few-core (12 runs) + 8 scenes (21 runs)
 AW2_ROOT = OUT / "noc_v5_aw22"                   # srcfc_aw2 (= + lookahead 16, winit 16)
-CFG_ROOT = {"srcfc_aw": AW_ROOT, "srcfc_aw2": AW2_ROOT}
+PSW_ROOT = OUT / "noc_v6_full"                   # srcfc_psw: private + shared window, lookahead 4 (v6)
+CFG_ROOT = {"srcfc_aw": AW_ROOT, "srcfc_aw2": AW2_ROOT, "srcfc_psw": PSW_ROOT}
 SCREEN_ROOTS = {"noc_v5_scr1": ["B1", "B2", "B3", "B4", "B5", "B6"], "noc_v5_scr2": ["C1", "C2", "C3", "C4", "C5", "C6"],
-                "noc_v5_scrw": ["W16", "W24", "W32"], "noc_v5_scrl": ["W12L", "AWL"], "noc_v5_scrd": ["D1", "D2", "D3"]}
+                "noc_v5_scrw": ["W16", "W24", "W32"], "noc_v5_scrl": ["W12L", "AWL"], "noc_v5_scrd": ["D1", "D2", "D3"],
+                "noc_v6_scr": ["P1", "P2", "P3", "P4", "P5", "P6"], "noc_v6_scr2": ["R1", "R2", "R3", "R4", "R6"],
+                "noc_v6_scr3": ["T1", "T2", "T3"], "noc_v6_scr4": ["U1", "U2", "U3", "U4"]}
 V4 = json.loads((HERE / "v4.json").read_text())
 
 # few-core scenes: id -> (label prefix, scenario/pattern part, seeds, description, active ranks, op)
@@ -41,7 +44,7 @@ FEW = {
     "F5": ("F5_uniform_read", [0, 1], "同一 top die 的 10 核，均匀读", "0,1,2,3,4,5,6,7,8,9", "read"),
     "F2w": ("F2w_hotspot_write_f100n1", [1, 2], "1 核，全部写发往 1 个 HA", "0", "write"),
 }
-FEW_CFGS = ["off", "srcfc", "srcfc_w12", "dstwin12", "A1", "A2", "A3", "A4", "srcfc_aw", "srcfc_aw2"]
+FEW_CFGS = ["off", "srcfc", "srcfc_w12", "dstwin12", "A1", "A2", "A3", "A4", "srcfc_aw", "srcfc_aw2", "srcfc_psw"]
 FEW_DESC = {
     "off": "无控制", "srcfc": "srcfc", "srcfc_w12": "srcfc + 读窗口 W=12", "dstwin12": "读窗口 W=12（无 srcfc）",
     "A1": "srcfc + 自适应窗口：RTT 阈值 300 ns，初值 12，上限 512",
@@ -50,6 +53,7 @@ FEW_DESC = {
     "A4": "A3，初值 32",
     "srcfc_aw": "srcfc + 自适应窗口：RTT 阈值 400 ns，砍窗 md_shift 3，加窗 ai_shift 2，初值 12，上限 64",
     "srcfc_aw2": "srcfc_aw 改初值 16，并加 16 深前瞻发射",
+    "srcfc_psw": "srcfc + 私有窗口 12 / 共享池 12，epoch 128 ns 本地拥塞判定（k=4，迟滞 2），4 深前瞻发射",
 }
 ALW_CONF = {  # exact parameters of the adaptive configs (v5_few.py)
     "A1": dict(sig="rtt", rtt_ns=300, md_shift=2, ai_shift=2, winit=12, wmax=512),
@@ -58,6 +62,7 @@ ALW_CONF = {  # exact parameters of the adaptive configs (v5_few.py)
     "A4": dict(sig="rtt", rtt_ns=260, md_shift=2, ai_shift=2, winit=32, wmax=64),
     "srcfc_aw": dict(sig="rtt", rtt_ns=400, md_shift=3, ai_shift=2, winit=12, wmax=64, lookahead=0),
     "srcfc_aw2": dict(sig="rtt", rtt_ns=400, md_shift=3, ai_shift=2, winit=16, wmax=64, lookahead=16),
+    "srcfc_psw": dict(sig="psw", priv=12, pool=12, epoch_ns=128, k=4, kshift=0, hyst=2, halve=0, selfc=0, lookahead=4),
 }
 SCENE8 = {  # id -> (scenario, pattern, expected seeds)
     "UR": ("uniform_read", None, [0, 1, 2]), "UW": ("uniform_write", None, [0, 1, 2]),
@@ -101,7 +106,8 @@ def paired(cfg_by_seed, ref_by_seed):
 def alw_stats(s):
     a = (s or {}).get("alw") or {}
     keep = ("issues", "samples", "congested", "cuts", "probes", "probes_over", "w_issue_mean", "w_min_seen", "w_max_seen",
-            "w_final_mean", "w_final_min", "w_final_max", "rtt_ns")
+            "w_final_mean", "w_final_min", "w_final_max", "rtt_ns",
+            "psw_borrow_issues", "psw_link_epochs", "psw_cong_epochs", "psw_pool_max")
     return {k: a[k] for k in keep if k in a}
 
 
@@ -165,9 +171,17 @@ SCREEN_CFG = {
     "W16": "static W=16", "W24": "static W=24", "W32": "static W=32",
     "W12L": "static W=12 + lookahead 16", "AWL": "srcfc_aw + lookahead 16",
     "D1": "aw, winit 16, lookahead 16 (= srcfc_aw2)", "D2": "aw, winit 20, lookahead 16", "D3": "aw, winit 16, ai_shift 1, lookahead 16",
+    "P1": "psw P12 S12 ep256 k2", "P2": "psw P12 S12 ep256 k2 halve", "P3": "psw P12 S12 ep512 k1", "P4": "psw P10 S14 ep256 k2",
+    "P5": "psw P12 S16 ep256 k2", "P6": "psw P8 S24 ep256 k2",
+    "R1": "psw P12 S12 ep256 k2 self64 m1", "R2": "psw P12 S12 ep256 k2 self64 m2", "R3": "psw P8 S24 ep256 k2 self64 m1",
+    "R4": "psw P12 S12 ep128 k4 self32 m1", "R6": "psw P8 S24 ep128 k4 self32 m1",
+    "T1": "psw P12 S12 ep128 k4 self32 m1 hyst2", "T2": "psw P12 S12 ep128 k3 self32 m1 hyst2", "T3": "psw P10 S14 ep128 k4 self32 m1 hyst2",
+    "U1": "psw P12 S12 ep128 k4 hyst2 + lookahead 4 (= srcfc_psw)", "U2": "psw P12 S12 ep128 k4 hyst2 + lookahead 8",
+    "U3": "psw P12 S12 ep128 k4 hyst2", "U4": "psw P12 S12 ep128 k4 + lookahead 4",
 }
 SCREEN_SCENES = {"F1": ("F1_uniform_read", [0, 1]), "F2": ("F2_hotspot_read_f100n1", [1, 2]), "F3": ("F3_hotspot_read_f100n1", [1, 2]),
-                 "F5": ("F5_uniform_read", [0, 1])}
+                 "F5": ("F5_uniform_read", [0, 1]), "HR2": ("hotspot_read_f50n6", [1]), "UR": ("uniform_read", [0])}
+SCREEN_OFF_ROOT = {"HR2": OUT / "noc_v4_6die_v4", "UR": OUT / "noc_v4_6die_v4"}   # many-core screen scenes: off from the v4 matrix
 SCREEN_REFS = {"srcfc_w12": FEW_ROOT, "srcfc_aw": AW_ROOT}
 
 
@@ -176,7 +190,7 @@ def screen():
     (seeds that were not run are simply absent)."""
     out = {}
     for sc, (pfx, seeds) in SCREEN_SCENES.items():
-        offs = {sd: read_run(FEW_ROOT / f"{pfx}_off_s{sd}")[1] for sd in seeds}
+        offs = {sd: read_run(SCREEN_OFF_ROOT.get(sc, FEW_ROOT) / f"{pfx}_off_s{sd}")[1] for sd in seeds}
         targets = [(n, OUT / root) for root, names in SCREEN_ROOTS.items() for n in names]
         targets += [(n, r) for n, r in SCREEN_REFS.items()]
         for n, root in targets:
@@ -195,7 +209,7 @@ def screen():
 def main():
     rtt = json.loads((NOTES / "v5_rtt.json").read_text()) if (NOTES / "v5_rtt.json").exists() else {}
     few, few_issues = few_core()
-    names = [n for n in os.environ.get("V5_EIGHT", "srcfc_aw,srcfc_aw2").split(",") if n]
+    names = [n for n in os.environ.get("V5_EIGHT", "srcfc_aw,srcfc_aw2,srcfc_psw").split(",") if n]
     eight, eight_issues = eight_scene(names) if AW_ROOT.exists() else ({}, [])
     done_few = sum(c["n"] for s in few.values() for c in s.values())
     want_few = sum(c["expected_n"] for s in few.values() for c in s.values())
