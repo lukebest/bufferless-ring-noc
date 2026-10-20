@@ -163,6 +163,14 @@ class TPortConfig {
     float m_bufCbusyThd3 = 1;
     // cbusy end
 
+    // InnerSwitch (gated; default off reproduces the shared output FIFO)
+    bool m_innerSwitchEn = false;
+    uint32_t m_isPipeStages = 4;
+    uint32_t m_isDirFifoDepth = 7;
+    uint32_t m_isNormalDepth = 5;
+    uint32_t m_isStarve = 8;
+    bool m_isTurnResvEn = false;
+
    public:
     TPortConfig(std::string cfgFileName, std::string channel, chi_interface::TSocCfg* pSocCfg);
     virtual ~TPortConfig();

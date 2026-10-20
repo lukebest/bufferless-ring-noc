@@ -660,7 +660,14 @@ void TMultiRing::createRouter() {
         for (multitr = m_specialRouterMap.at(channel).begin(); multitr != m_specialRouterMap.at(channel).end(); multitr++) {
             for (iter = multitr->second.begin(); iter != multitr->second.end(); iter++) {
                 m_routerMap.at(channel)[multitr->first][iter->first] = iter->second;
-                m_routerMap.at(channel)[multitr->first][iter->first].m_selectId = 0;
+                auto& forced = m_routerMap.at(channel)[multitr->first][iter->first];
+                forced.m_selectId = 0;
+                // Config routes carry no distance column. A single forced path
+                // needs a distance entry or the bridge NI picker reads off the end.
+                if (forced.m_priDist.size() != forced.m_routerPath.size()) {
+                    forced.m_priDist.assign(forced.m_routerPath.size(), 1);
+                    forced.m_secDist.assign(forced.m_routerPath.size(), 0xffff);
+                }
             }
         }
     }
@@ -785,9 +792,11 @@ void TMultiRing::pickSrcRouteDst(uint32_t channel, uint32_t srcid, uint32_t tgti
                 // H->V or V->H
                 generate1HopRouter(router, channel, srcNode, tgtNode);
             } else if ((isVRing(srcNode.m_ringId) && isVRing(tgtNode.m_ringId))) {
-                // V->H->V
+                // V->H->V. The detour table is indexed for bottom-die V rings 12..27.
                 generate2HopRouter(router, channel, srcid, tgtid, srcNode, tgtNode);
-                generateVringDetourRouter(router, channel, srcid, tgtid, srcNode, tgtNode);
+                if (srcNode.m_ringId >= 12 && tgtNode.m_ringId >= 12 && srcNode.m_ringId < 28 && tgtNode.m_ringId < 28) {
+                    generateVringDetourRouter(router, channel, srcid, tgtid, srcNode, tgtNode);
+                }
             }
         }
     }

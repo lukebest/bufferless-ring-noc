@@ -286,6 +286,8 @@ class NetworkFlit {
     bool sent_tag;                      //This flit could be in a local buffer, this bit marks whether this waiting flit has already tagged passing flit
     tick checked_time;                  //the last time this flit is checked at the local buffer
     uint32_t eject_failed_times;
+    // Set from CHI flit_cbusy_src==7 by the 3ddram harness. Ignored unless innerSwitchEn.
+    uint32_t m_turnResvId = 0;
     bool can_uturn;  // mark true when egress failed, mark false when u-turn is done
     uint32_t uturn_times;
     bool data_combine_delay_added;  //add extra delay for combining data, RTL requirement
@@ -335,6 +337,7 @@ class NetworkFlit {
         checked_time = 0;
         data_combine_delay_added = false;
         eject_failed_times = 0;
+        m_turnResvId = 0;
         can_uturn = false;
         uturn_times = 0;
         send_SLLC_stop_signal = false;
@@ -423,24 +426,28 @@ class NetworkFlit {
         Channel_type = Req_CHANNEL;
         Reqflit = _Req;
         m_nocRouterInfo = _Req->flit_router;
+        m_turnResvId = (_Req->flit_cbusy_src == 7) ? 1 : 0;
     }
     NetworkFlit(ChiRingChiFlitRSP *_Rsp) {
         reset();
         Channel_type = Rsp_CHANNEL;
         Rspflit = _Rsp;
         m_nocRouterInfo = _Rsp->flit_router;
+        m_turnResvId = (_Rsp->flit_cbusy_src == 7) ? 1 : 0;
     }
     NetworkFlit(ChiRingChiFlitSNP *_Snp) {
         reset();
         Channel_type = Snp_CHANNEL;
         Snpflit = _Snp;
         m_nocRouterInfo = _Snp->flit_router;
+        m_turnResvId = (_Snp->flit_cbusy_src == 7) ? 1 : 0;
     }
     NetworkFlit(ChiRingChiFlitDAT *_Dat) {
         reset();
         Channel_type = Dat_CHANNEL;
         Datflit = _Dat;
         m_nocRouterInfo = _Dat->flit_router;
+        m_turnResvId = (_Dat->flit_cbusy_src == 7) ? 1 : 0;
     }
 };
 

@@ -40,7 +40,10 @@ TNetworkInterfaceRbrg::TNetworkInterfaceRbrg(std::string moduleName, TCrossStati
     initBufList();
 }
 //=======================================================================================================================
-void TNetworkInterfaceRbrg::pre_work() { inputBufferFlow(); }
+void TNetworkInterfaceRbrg::pre_work() {
+    advanceInnerSwitch();
+    inputBufferFlow();
+}
 //=======================================================================================================================
 void TNetworkInterfaceRbrg::work() {
 
@@ -145,6 +148,25 @@ void TNetworkInterfaceRbrg::reInitializeNetworkFlit(NetworkFlit *flit) {
 }
 //=======================================================================================================================
 void TNetworkInterfaceRbrg::xfer() {
+    if (m_portConfig->m_innerSwitchEn) {
+        for (uint32_t dir = 0; dir < HIGHWAY_DIRECTION_NUM; dir++) {
+            if (m_isFifo[dir].empty()) continue;
+            NetworkFlit* head = m_isFifo[dir].front();
+            if (head->ready_time > m_pBelongCS->m_currentTime) continue;
+            if (m_rbrgNi->getCredit(static_cast<HighwayDirection>(dir)) == 0) continue;
+            m_isFifo[dir].pop_front();
+            reInitializeNetworkFlit(head);
+            m_rbrgNi->pushFlitToInBuffer(head, static_cast<HighwayDirection>(dir));
+            m_isLeft++;
+        }
+        updateSwapState();
+        xferFc();
+        m_lastMergeInCnt = m_mergeInCnt;
+        m_lastMergeOutCnt = m_mergeOutCnt;
+        m_mergeInCnt = 0;
+        m_mergeOutCnt = 0;
+        return;
+    }
     for (uint32_t i = 0; i < HIGHWAY_DIRECTION_NUM; i++) {
         HighwayDirection dir = static_cast<HighwayDirection>(i);
         if (m_rbrgNi->getCredit(dir) > 0) {
@@ -280,6 +302,13 @@ void TNetworkInterfaceRbrg::pushFlitToOut(NetworkFlit *flit, uint32_t direction)
     flit->m_tgtCs = flit->m_tgtAllCs;
     assert(flit->m_tgtCs != 0);
 
+    if (m_portConfig->m_innerSwitchEn) {
+        assert(direction < HIGHWAY_DIRECTION_NUM);
+        assert(m_isPipe[direction][0] == nullptr);
+        m_isPipe[direction][0] = flit;
+        return;
+    }
+
     uint32_t index = m_noUseIndexOfMergeList.at(0);
     m_noUseIndexOfMergeList.pop_front();
     m_indexOfMergeList.at(dir % HIGHWAY_DIRECTION_NUM).push_back(index);
@@ -376,7 +405,90 @@ void TNetworkInterfaceRbrg::popFlitFromOut(uint32_t direction) {
     m_mergeOutCnt++;
 }
 //=======================================================================================================================
-bool TNetworkInterfaceRbrg::isOutFull() { return m_pOutputReserve->getReservedSlots() >= m_noUseIndexOfMergeList.size(); }
+bool TNetworkInterfaceRbrg::isOutFull() {
+    if (m_portConfig->m_innerSwitchEn) {
+        return m_isPipe[0][0] != nullptr && m_isPipe[1][0] != nullptr;
+    }
+    return m_pOutputReserve->getReservedSlots() >= m_noUseIndexOfMergeList.size();
+}
+//=======================================================================================================================
+bool TNetworkInterfaceRbrg::noReservedBuf(uint32_t direction) {
+    if (!m_portConfig->m_innerSwitchEn) {
+        return TNetworkInterfaceBase::noReservedBuf(direction);
+    }
+    if (direction >= HIGHWAY_DIRECTION_NUM || m_isPipe[direction][0] != nullptr) {
+        m_isTurnRefuse++;
+        return true;
+    }
+    return false;
+}
+//=======================================================================================================================
+void TNetworkInterfaceRbrg::addTurnCredit(uint32_t n) {
+    if (m_portConfig->m_innerSwitchEn && m_portConfig->m_isTurnResvEn) m_turnCredits += n;
+}
+//=======================================================================================================================
+uint32_t TNetworkInterfaceRbrg::fifoOcc(uint32_t dir) const {
+    if (dir >= HIGHWAY_DIRECTION_NUM) return 0;
+    return static_cast<uint32_t>(m_isFifo[dir].size());
+}
+//=======================================================================================================================
+uint32_t TNetworkInterfaceRbrg::freeExtended() const {
+    if (!m_portConfig->m_innerSwitchEn) return 0;
+    const uint32_t depth = m_portConfig->m_isDirFifoDepth;
+    const uint32_t normal = m_portConfig->m_isNormalDepth;
+    uint32_t free_ext = 0;
+    for (uint32_t dir = 0; dir < HIGHWAY_DIRECTION_NUM; dir++) {
+        uint32_t occ = static_cast<uint32_t>(m_isFifo[dir].size());
+        uint32_t ext = depth > normal ? depth - normal : 0;
+        uint32_t used_ext = occ > normal ? occ - normal : 0;
+        if (ext > used_ext) free_ext += ext - used_ext;
+    }
+    return free_ext > m_turnCredits ? free_ext - m_turnCredits : 0;
+}
+//=======================================================================================================================
+void TNetworkInterfaceRbrg::advanceInnerSwitch() {
+    if (!m_portConfig->m_innerSwitchEn) return;
+    const uint32_t stages = 4;
+    const uint32_t depth = m_portConfig->m_isDirFifoDepth;
+    const uint32_t normal = m_portConfig->m_isNormalDepth;
+    for (uint32_t in = 0; in < HIGHWAY_DIRECTION_NUM; in++) {
+        NetworkFlit* tail = m_isPipe[in][stages - 1];
+        if (tail != nullptr) {
+            uint32_t out = tail->outport_id % HIGHWAY_DIRECTION_NUM;
+            bool credited = tail->m_turnResvId != 0 && m_turnCredits > 0 && m_portConfig->m_isTurnResvEn;
+            bool tagged = tail->dest_port_tagged;
+            uint32_t occ = static_cast<uint32_t>(m_isFifo[out].size());
+            uint32_t limit = (credited || tagged) ? depth : normal;
+            if (occ < limit) {
+                if (credited) {
+                    m_turnCredits--;
+                    tail->m_turnResvId = 0;
+                }
+                tail->ready_time = m_pBelongCS->m_currentTime + 1;
+                m_isFifo[out].push_back(tail);
+                m_isPipe[in][stages - 1] = nullptr;
+                m_isAdmitted++;
+            } else {
+                m_isFifoStall++;
+            }
+        }
+        for (int s = static_cast<int>(stages) - 1; s > 0; --s) {
+            if (m_isPipe[in][s] == nullptr && m_isPipe[in][s - 1] != nullptr) {
+                m_isPipe[in][s] = m_isPipe[in][s - 1];
+                m_isPipe[in][s - 1] = nullptr;
+            }
+        }
+    }
+    const uint64_t now = m_pBelongCS->m_currentTime;
+    for (uint32_t out = 0; out < HIGHWAY_DIRECTION_NUM; out++) {
+        if (m_isFifo[out].empty()) continue;
+        NetworkFlit* head = m_isFifo[out].front();
+        if (now >= head->ready_time && now - head->ready_time == m_portConfig->m_isStarve) {
+            head->sender_tagged = true;
+            m_isStarve++;
+        }
+    }
+}
 //=======================================================================================================================
 uint32_t TNetworkInterfaceRbrg::getOutBufDepth() { return m_noUseIndexOfMergeList.size() - m_pOutputReserve->getReservedSlots(); }
 //=======================================================================================================================

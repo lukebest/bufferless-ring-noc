@@ -27,11 +27,12 @@ def sha(path):
 def verify_originals():
     manifest = json.loads((REPO / 'provenance/esl-2026-09-15.json').read_text())
     hashes = {item['path']: sha(REPO / item['path']) for item in manifest['files']}
-    patch_path = REPO / 'provenance/esl-2026-09-22-tagext.json'
     patched = {}
-    if patch_path.exists():
-        patch = json.loads(patch_path.read_text())
-        patched = {item['path']: item['sha256'] for item in patch['files']}
+    for name in ('provenance/esl-2026-09-22-tagext.json', 'provenance/esl-2026-10-20-innerswitch.json'):
+        patch_path = REPO / name
+        if patch_path.exists():
+            patch = json.loads(patch_path.read_text())
+            patched.update({item['path']: item['sha256'] for item in patch['files']})
     bad = []
     for item in manifest['files']:
         got = hashes[item['path']]

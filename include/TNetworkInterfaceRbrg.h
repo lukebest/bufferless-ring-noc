@@ -2,6 +2,7 @@
 #define RING_INCLUDE_TNETWORKINTERFACERBRG_H_
 //=======================================================================================================================
 #include <boost/circular_buffer.hpp>
+#include <deque>
 #include <iostream>
 #include <map>
 #include <sstream>
@@ -48,9 +49,24 @@ class TNetworkInterfaceRbrg : public TNetworkInterfaceBase {
     NetworkFlit* getFlitFromOut(uint32_t direction);
     void popFlitFromOut(uint32_t direction);
     bool isOutFull();
+    bool noReservedBuf(uint32_t direction) override;
     uint32_t getOutSlotWithCrd() override;
     uint32_t getOutBufDepth();
     // output end
+
+    // InnerSwitch. Touched only when port config innerSwitchEn is true.
+    void advanceInnerSwitch();
+    void addTurnCredit(uint32_t n);
+    uint32_t freeExtended() const;
+    uint32_t fifoOcc(uint32_t dir) const;
+    NetworkFlit* m_isPipe[2][4] = {};
+    std::deque<NetworkFlit*> m_isFifo[2];
+    uint32_t m_turnCredits = 0;
+    uint64_t m_isTurnRefuse = 0;
+    uint64_t m_isStarve = 0;
+    uint64_t m_isAdmitted = 0;
+    uint64_t m_isLeft = 0;
+    uint64_t m_isFifoStall = 0;
 };
 //=======================================================================================================================
 } /* namespace totem_v2_chi_ring */

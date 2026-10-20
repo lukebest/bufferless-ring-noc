@@ -160,6 +160,13 @@ void TPortConfig::applySection(const toml::value& sec) {
     m_bufCbusyThd1         = toml::find_or<float>(sec,    "bufCbusyThd1",          m_bufCbusyThd1);
     m_bufCbusyThd2         = toml::find_or<float>(sec,    "bufCbusyThd2",          m_bufCbusyThd2);
     m_bufCbusyThd3         = toml::find_or<float>(sec,    "bufCbusyThd3",          m_bufCbusyThd3);
+    // InnerSwitch. Absent keys keep the legacy ChangeRing FIFO.
+    m_innerSwitchEn        = toml::find_or<bool>(sec,     "innerSwitchEn",         m_innerSwitchEn);
+    m_isPipeStages         = toml::find_or<uint32_t>(sec, "isPipeStages",          m_isPipeStages);
+    m_isDirFifoDepth       = toml::find_or<uint32_t>(sec, "isDirFifoDepth",        m_isDirFifoDepth);
+    m_isNormalDepth        = toml::find_or<uint32_t>(sec, "isNormalDepth",         m_isNormalDepth);
+    m_isStarve             = toml::find_or<uint32_t>(sec, "isStarve",              m_isStarve);
+    m_isTurnResvEn         = toml::find_or<bool>(sec,     "isTurnResvEn",          m_isTurnResvEn);
 
     // D2U WRR weights (TOML [[common.wrrD2uWeight]] array of tables).
     // Each entry has ringIds (list, empty=wildcard), portIds (list, empty=wildcard),
@@ -230,6 +237,13 @@ void TPortConfig::reset() {
     m_itagThrMin = 1;
     m_itagUarch = false;
     // i-tag end
+
+    m_innerSwitchEn = false;
+    m_isPipeStages = 4;
+    m_isDirFifoDepth = 7;
+    m_isNormalDepth = 5;
+    m_isStarve = 8;
+    m_isTurnResvEn = false;
 
     // routing begin
     m_adaptRouteFlag = false;

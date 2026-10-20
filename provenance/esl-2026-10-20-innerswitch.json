@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "innerswitch-2026-10-20",
+  "baseline": "esl-2026-09-22-tagext.json",
+  "gates": [
+    "innerSwitchEn",
+    "isPipeStages",
+    "isDirFifoDepth",
+    "isNormalDepth",
+    "isStarve",
+    "isTurnResvEn"
+  ],
+  "note": "InnerSwitch mode is off unless a port TOML sets innerSwitchEn. The V-ring detour call is skipped for ring ids outside 12..27, which is the bottom-die table the function indexes. SpecialRoute entries with no distance column get distance 1 so the bridge NI picker does not read past the end.",
+  "files": [
+    {
+      "path": "include/chi_ring_common.h",
+      "sha256": "9f970fc61d2845dbb12cf547d5a40f07845c6a7fc32eb4c28536765d01508bd3",
+      "baseline_sha256": "dbb472f5c0254334d4c22ef5cd6cf6ec5990d87027bec8ecede216b1e896a42a"
+    },
+    {
+      "path": "include/TNetworkInterfaceRbrg.h",
+      "sha256": "21623e37927956bfda18b78ea8e88d426d74346246b1bc2694ff5b54ab03038a",
+      "baseline_sha256": "8e2a8cfdf0bf561a77ffa33040a0ee7f5278a5b420cdd0b6c896a5b33bc7f877"
+    },
+    {
+      "path": "include/TPortConfig.h",
+      "sha256": "bd0bb756f7c42ae457e10f6ff0a06bda71d872093a2d9c3242d1d6839f01316f",
+      "baseline_sha256": "7ffd22e443148354dcca007c26b85d0b4671e122b8eef534d12bca107166c896"
+    },
+    {
+      "path": "src/TMultiRing.cpp",
+      "sha256": "d359f8889c006908b388e14d78229525d07476fa40f0e50779b4e8fd7e6056a2",
+      "baseline_sha256": "9ccdd2d5954d75892333257f032856e3ad1ff69424429b8fcbd2b35cf06e8dbe"
+    },
+    {
+      "path": "src/TNetworkInterfaceRbrg.cpp",
+      "sha256": "712d132265d4dfceb5f74c2f22fe05d9efc4a371fbd2e1db2f8ee25bcc951096",
+      "baseline_sha256": "8fb2306490892dd8d7d0ae080360911e17bfe0b33f22ad38ed4787fba1df212f"
+    },
+    {
+      "path": "src/TPortConfig.cpp",
+      "sha256": "b31cf1a1ba8b7c418029bdd409e21325d243ba1c531b196b66c8907da20a1619",
+      "baseline_sha256": "3efaf4338fdfeab317c1966bad0408cc45472f2f37a1b8330fac6579a308fe3f"
+    }
+  ]
+}
