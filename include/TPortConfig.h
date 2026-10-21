@@ -89,6 +89,9 @@ class TPortConfig {
     uint32_t m_outBufDepth;
     uint32_t m_outLatency;
     uint32_t m_NI2DeviceBufSize = 1;
+    // Bridge <-> device flits per cycle per channel (gated; 1 keeps the single-flit link).
+    uint32_t m_endpointRecvPerCycle = 1;
+    uint32_t m_endpointSendPerCycle = 1;
     // inout end
 
     // i-tag begin

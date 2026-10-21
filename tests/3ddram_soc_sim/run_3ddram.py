@@ -25,7 +25,7 @@ def sha(path: Path) -> str:
 def expected_sources():
     manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
     expected = {item["path"]: item["sha256"] for item in manifest["files"]}
-    for name in ("provenance/esl-2026-09-22-tagext.json", "provenance/esl-2026-10-20-innerswitch.json"):
+    for name in ("provenance/esl-2026-09-22-tagext.json", "provenance/esl-2026-10-20-innerswitch.json", "provenance/esl-2026-10-20-endpoint.json"):
         path = REPO / name
         if not path.exists():
             continue
@@ -113,14 +113,24 @@ def build(jobs: int, check_hash: bool):
     return exe
 
 
-def generate(cfg: Path, scheme: str):
-    subprocess.check_call([sys.executable, str(HERE / "gen_config.py"), "--output", str(cfg), "--scheme", scheme])
+def sim_scheme(scheme: str) -> str:
+    if scheme.startswith("dist_i"):
+        return "dist"
+    return scheme
+
+
+def generate(cfg: Path, scheme: str, endpoint: str):
+    subprocess.check_call([
+        sys.executable, str(HERE / "gen_config.py"),
+        "--output", str(cfg), "--scheme", scheme, "--endpoint", endpoint,
+    ])
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--jobs", type=int, default=8)
-    p.add_argument("--scheme", choices=("doc", "dist", "hybrid"), default="doc")
+    p.add_argument("--scheme", default="doc")
+    p.add_argument("--endpoint", choices=("thr", "cap"), default="thr")
     p.add_argument("--config", type=Path)
     p.add_argument("--output", type=Path, default=ARTIFACTS / "runs" / "manual")
     p.add_argument("--mode", choices=("probe", "sim"), default="sim")
@@ -134,7 +144,7 @@ def main():
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if not args.no_gen:
-        generate(cfg, args.scheme)
+        generate(cfg, args.scheme, args.endpoint)
     exe = build(args.jobs, not args.skip_hash)
     if args.mode == "probe":
         cmd = [str(exe), "--mode", "probe", "--config", str(cfg), "--output", str(out), "--fix-routes"]
@@ -143,10 +153,16 @@ def main():
         if extra and extra[0] == "--":
             extra = extra[1:]
         cmd = [str(exe), "--mode", "sim", "--config", str(cfg), "--output", str(out),
-               "--scheme", args.scheme] + extra
+               "--scheme", sim_scheme(args.scheme)] + extra
+    if not cfg.is_absolute() or not out.is_absolute():
+        raise RuntimeError("config and output paths must be absolute")
     print(" ".join(cmd), flush=True)
+    print(f"cwd {out}", flush=True)
     t0 = time.time()
-    code = subprocess.call(cmd, cwd=str(REPO))
+    # Debug and perf logs (dram3d_*_Debug.txt, *_Perf.csv, dram3d_router_*.txt,
+    # dram3d_status.txt) are opened relative to the process cwd. Run inside the
+    # output directory so they do not overwrite the copies committed at the repo root.
+    code = subprocess.call(cmd, cwd=str(out))
     print(f"exit {code} in {time.time()-t0:.1f}s", flush=True)
     return code
 

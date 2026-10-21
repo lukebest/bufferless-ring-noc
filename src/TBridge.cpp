@@ -53,6 +53,7 @@ TBridge::TBridge(std::string name, uint32_t portID, chi_interface::TSocCfg* socC
     m_credits_sent.resize(CHANNEL_NUM);
     m_credits_rcvd.resize(CHANNEL_NUM);
     m_flitToCs.resize(CHANNEL_NUM);
+    m_flitToCsExtra.resize(CHANNEL_NUM);
     m_flitToDevice.resize(CHANNEL_NUM);
     m_selectNiRRList.resize(CHANNEL_NUM);
     m_sendToDeviceRRPtr.resize(CHANNEL_NUM);
@@ -88,6 +89,7 @@ TBridge::TBridge(std::string name, uint32_t portID, chi_interface::TSocCfg* socC
         m_credits_sent.at(i).resize(sub_chnl_cnt, 0);
         m_credits_rcvd.at(i).resize(sub_chnl_cnt, 0);
         m_flitToCs.at(i).resize(sub_chnl_cnt, nullptr);
+        m_flitToCsExtra.at(i).resize(sub_chnl_cnt);
         m_flitToDevice.at(i).resize(sub_chnl_cnt);
         m_selectNiRRList.at(i).resize(sub_chnl_cnt, 0);
         m_sendToDeviceRRPtr.at(i).resize(sub_chnl_cnt, 0);
@@ -279,8 +281,13 @@ void TBridge::preXfer() {
     for (uint32_t chn_id = 0; chn_id < CHANNEL_NUM; chn_id++) {
         EChannelType chn_type = (EChannelType)chn_id;
         for (uint32_t sub = 0; sub < sub_channl_cnt.at(chn_id); sub++) {
+            auto& extra = m_flitToCsExtra.at(chn_id).at(sub);
+            while (m_flitToCs.at(chn_id).at(sub) != nullptr || !extra.empty()) {
             auto& flit = m_flitToCs.at(chn_id).at(sub);
-            if (!flit) continue;
+            if (!flit) {
+                flit = extra.front();
+                extra.pop_front();
+            }
 
             uint32_t niIndex = pick_NI_to_insert(flit, chn_type, sub);
             flit->inject_time = m_belongRingCycle_xfer;
@@ -295,6 +302,7 @@ void TBridge::preXfer() {
 
             ESL_LOG_DEBUGI(m_debugLogger, "Time: {:d} {:s} send to ni chn={:s}, sub={:d}, flit: {}", m_belongRingCycle_xfer, m_moduleName, CHANNEL_INDEX_NAME[chn_id], sub, *flit);
             flit = nullptr;
+            }
         }
     }
     updateCredit();
@@ -316,10 +324,14 @@ void TBridge::getFlitFromNI() {
                 if (!cur_ni) continue;
 
                 auto& buf = m_flitToDevice.at(chn_id).at(sub).at(ni_id);
-                if (buf.full()) continue;
+                const uint32_t recvPerCycle = std::max<uint32_t>(1, m_portCfg[chn_id]->m_endpointRecvPerCycle);
+                const uint32_t perNi = (recvPerCycle + NIs.size() - 1) / NIs.size();
+                for (uint32_t k = 0; k < perNi; k++) {
+                if (buf.full()) break;
 
                 NetworkFlit* curFlit = cur_ni->getFlitFromOut();
-                if (curFlit != nullptr) {
+                if (curFlit == nullptr) break;
+                {
                     switch (chn_id) {
                         case Req_CHANNEL:
                             curFlit->Reqflit->flit_router = curFlit->m_nocRouterInfo;
@@ -340,6 +352,7 @@ void TBridge::getFlitFromNI() {
                                    *curFlit);
 
                     buf.push_back(curFlit);
+                }
                 }
             }
         }
@@ -549,7 +562,8 @@ void TBridge::storeFlitFromOutside() {
     for (uint32_t chn_id = 0; chn_id < sub_channl_cnt.size(); chn_id++) {
         EChannelType chn_type = (EChannelType)chn_id;
         for (uint32_t sub = 0; sub < sub_channl_cnt.at(chn_id); sub++) {
-            if (chi_check_flit(chn_type, default_chi_port, sub)) {
+            const uint32_t sendPerCycle = std::max<uint32_t>(1, m_portCfg[chn_id]->m_endpointSendPerCycle);
+            for (uint32_t k = 0; k < sendPerCycle && chi_check_flit(chn_type, default_chi_port, sub); k++) {
                 switch (chn_id) {
                     case Req_CHANNEL: {
                         CHIReqInfo* pChiFlit = new CHIReqInfo();
@@ -583,7 +597,11 @@ void TBridge::storeFlitFromOutside() {
                 newFlit->injectTimeFromDevice = m_belongRingCycle_work;
 
                 initializeRoutingInfo(chn_type, sub, newFlit);
-                m_flitToCs.at(chn_id).at(sub) = newFlit;  //It is guaranteed that this flit will be inserted successful
+                if (k == 0) {
+                    m_flitToCs.at(chn_id).at(sub) = newFlit;  //It is guaranteed that this flit will be inserted successful
+                } else {
+                    m_flitToCsExtra.at(chn_id).at(sub).push_back(newFlit);
+                }
 
                 ESL_LOG_DEBUGI(m_debugLogger, "Time: {:d} {:s} receive from device chn={:s}, sub={:d}, flit: {}", m_belongRingCycle_work, m_moduleName, CHANNEL_INDEX_NAME[chn_id], sub, *newFlit);
             }
@@ -602,6 +620,9 @@ void TBridge::sendFlitOutFromNI() {
                 if (!cur_ni) continue;
             }
 
+            const uint32_t recvPerCycle = std::max<uint32_t>(1, m_portCfg[chn_id]->m_endpointRecvPerCycle);
+            for (uint32_t k = 0; k < recvPerCycle; k++) {
+            bool sentOne = false;
             uint32_t start = m_sendToDeviceRRPtr.at(chn_id).at(sub);
             for (uint32_t i = 0; i < NIs.size(); i++) {
                 uint32_t ni_id = (start + i) % NIs.size();
@@ -650,7 +671,10 @@ void TBridge::sendFlitOutFromNI() {
 
                 buf.pop_front();
                 m_sendToDeviceRRPtr.at(chn_id).at(sub) = (ni_id + 1) % NIs.size();
+                sentOne = true;
                 break;
+            }
+            if (!sentOne) break;
             }
         }
     }
@@ -735,10 +759,22 @@ void TBridge::sendCredit() {
     for (uint32_t chn_id = 0; chn_id < CHANNEL_NUM; chn_id++) {
         EChannelType chn_type = (EChannelType)chn_id;
         for (uint32_t sub = 0; sub < sub_channl_cnt.at(chn_id); sub++) {
-            if (m_credits_sent.at(chn_id).at(sub) < m_credits.at(chn_id).at(sub)) {
+            const uint32_t sendPerCycle = std::max<uint32_t>(1, m_portCfg[chn_id]->m_endpointSendPerCycle);
+            for (uint32_t k = 0; k < sendPerCycle && m_credits_sent.at(chn_id).at(sub) < m_credits.at(chn_id).at(sub); k++) {
                 chi_send_credit(chn_type, defaultPortID, sub);
                 m_credits_sent.at(chn_id).at(sub)++;
             }
+        }
+    }
+}
+//=======================================================================================================================
+void TBridge::applyEndpointLinkWidth() {
+    for (uint32_t chn_id = 0; chn_id < CHANNEL_NUM; chn_id++) {
+        const uint32_t recv = std::max<uint32_t>(1, m_portCfg[chn_id]->m_endpointRecvPerCycle);
+        const uint32_t send = std::max<uint32_t>(1, m_portCfg[chn_id]->m_endpointSendPerCycle);
+        if (recv == 1 && send == 1) continue;
+        for (uint32_t sub = 0; sub < sub_channl_cnt.at(chn_id); sub++) {
+            get_chi_port(0)->set_link_width(static_cast<EChannelType>(chn_id), sub, recv, send);
         }
     }
 }

@@ -7,6 +7,7 @@ Weights are the doc's inter-node padding, with two links lengthened so the
 library lap is exactly 50 (H) and 58 (V).
 """
 import argparse
+import re
 from pathlib import Path
 
 ROWS = 6
@@ -118,39 +119,59 @@ def expected_lap(weights):
     return 2 * sum(weights) + 2
 
 
+# Doc §4.1: each tap has its own 4-entry send FIFO, no borrowing, and each tap head
+# injects whenever its slot is free. The library models one attachment NI as two
+# directions, each a split buffer plus a 1-entry head (doubleSplitEn). maxSplitNum=2
+# lets both heads inject in the same cycle (one per tap), and avoids the +1 highway
+# latency setSpecialStructLatecny adds when maxSplitNum==1. crdReadyTime=0 is the
+# library's valid/ready split-credit timing.
+# Endpoint "thr" (default) keeps the doc's per-tap throughput: the device reaches a tap
+# through the bridge/CHIPort credit loop (2-3 cycles, credit = min over taps), which
+# a 4-entry tap cannot cover, so each tap gets 2 skid entries (split 5 + head 1).
+# Endpoint "cap" keeps the doc's capacities exactly (split 3 + head 1) and loses
+# hot-sink egress throughput to that credit loop.
+# Doc §4.2 receive: 4 taps into a shared 10-entry FIFO, 2/cycle into SRAM staging 10.
+# Library eject path per channel = 2 NIs x (outputBufferDepth + ni2DeviceBufSize) + kRecvFifo.
+# updateMerge refuses ejection while 2 or fewer output entries are free, so a 1-entry
+# output buffer throttles and, with maxSplitNum=2, deadlocks. "thr" uses 4+1 per NI
+# + 2 = 12 entries; "cap" uses 3+1 per NI + 2 = 10.
+# kStaging stays 10. kPullPerCycle stays 2 per channel (DEVICE_RECV_CAPABILITY).
+ENDPOINTS = {"thr": {"split": 5, "out": 4}, "cap": {"split": 3, "out": 3}}
 AIC_TOML = """\
 [common]
 insertAfterRemoval = true
 itagThreshold = {itag}
 itagPolicy = 0
-shareBufferEn = true
+shareBufferEn = false
 singleSplitEn = false
-doubleSplitEn = false
-splitBufferDepth = 0
+doubleSplitEn = true
+splitBufferDepth = {split}
+crdReadyTime = 0
+shareBufferDepth = 0
+inputheadBypass = false
 inLatency = 0
 outLatency = 1
 ejectCbusyEn = false
-dualRingRRFlag = true
+dualRingRRFlag = false
+endpointRecvPerCycle = 4
+endpointSendPerCycle = 4
+ni2DeviceBufSize = 1
 
 [req]
-shareBufferDepth = 5
-maxSplitNum = 1
-outputBufferDepth = 4
+maxSplitNum = 2
+outputBufferDepth = {out}
 
 [rsp]
-shareBufferDepth = 4
-maxSplitNum = 1
-outputBufferDepth = 4
+maxSplitNum = 2
+outputBufferDepth = {out}
 
 [snp]
-shareBufferDepth = 4
-maxSplitNum = 1
-outputBufferDepth = 4
+maxSplitNum = 2
+outputBufferDepth = {out}
 
 [dat]
-shareBufferDepth = 5
-maxSplitNum = 1
-outputBufferDepth = 4
+maxSplitNum = 2
+outputBufferDepth = {out}
 """
 
 IS_TOML = """\
@@ -188,7 +209,7 @@ maxSplitNum = 1
 """
 
 
-def write_configs(root: Path, itag_threshold: int, etag_cycle: int, inner_switch: bool, turn_resv: bool):
+def write_configs(root: Path, itag_threshold: int, etag_cycle: int, inner_switch: bool, turn_resv: bool, endpoint: str = "thr"):
     ring_dir = root / "parameter_3ddram" / "ring_cfg"
     ring_dir.mkdir(parents=True, exist_ok=True)
     hw = h_weights()
@@ -207,7 +228,7 @@ def write_configs(root: Path, itag_threshold: int, etag_cycle: int, inner_switch
     (ring_dir / "Network_parameter_common.csv").write_text(
         f"reservedChangeRingSlot false\netagReserveCycle {etag_cycle}\n"
     )
-    (ring_dir / "port_aic.toml").write_text(AIC_TOML.format(itag=itag_threshold))
+    (ring_dir / "port_aic.toml").write_text(AIC_TOML.format(itag=itag_threshold, **ENDPOINTS[endpoint]))
     (ring_dir / "port_innerswitch.toml").write_text(
         IS_TOML.format(en="true" if inner_switch else "false", resv="true" if turn_resv else "false")
     )
@@ -249,24 +270,37 @@ def write_configs(root: Path, itag_threshold: int, etag_cycle: int, inner_switch
         "turn_resv": turn_resv,
         "itag_threshold": itag_threshold,
         "etag_cycle": etag_cycle,
+        "endpoint": endpoint,
     }
     return many, meta
+
+
+def scheme_params(name: str):
+    # doc: i-tag effectively off, e-tag window 0.
+    # dist / cma / distcap: i-tag 64, e-tag reserve 10, no turn reservation.
+    # distcap adds only a local outstanding cap in the harness, not in this TOML.
+    # hybrid: same windows, with turn reservation.
+    # dist_i<N>_e<M>: the dist TOML with a different i-tag threshold and e-tag reserve.
+    match = re.fullmatch(r"dist_i(\d+)_e(\d+)", name)
+    if match:
+        return int(match.group(1)), int(match.group(2)), True, False
+    if name == "doc":
+        return 1000000, 0, True, False
+    if name == "hybrid":
+        return 64, 10, True, True
+    if name in ("dist", "cma", "distcap"):
+        return 64, 10, True, False
+    raise SystemExit(f"unknown scheme {name}")
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--output", type=Path, required=True)
-    p.add_argument("--scheme", choices=("doc", "dist", "hybrid"), default="doc")
+    p.add_argument("--scheme", default="doc")
+    p.add_argument("--endpoint", choices=sorted(ENDPOINTS), default="thr")
     args = p.parse_args()
-    # doc: i-tag effectively off (threshold far above a run), e-tag window 0
-    # dist/hybrid: library i-tag threshold 64 and e-tag reserve cycle 10
-    if args.scheme == "doc":
-        itag, etag, isw, resv = 1000000, 0, True, False
-    elif args.scheme == "dist":
-        itag, etag, isw, resv = 64, 10, True, False
-    else:
-        itag, etag, isw, resv = 64, 10, True, True
-    many, meta = write_configs(args.output, itag, etag, isw, resv)
+    itag, etag, isw, resv = scheme_params(args.scheme)
+    many, meta = write_configs(args.output, itag, etag, isw, resv, args.endpoint)
     print(f"wrote {many}")
     print(f"H lap {meta['h_lap']} V lap {meta['v_lap']} crossings {meta['crossings']}")
 

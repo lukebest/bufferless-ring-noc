@@ -108,6 +108,8 @@ void TPortConfig::applySection(const toml::value& sec) {
     m_outBufDepth          = toml::find_or<uint32_t>(sec, "outputBufferDepth",    m_outBufDepth);
     m_outLatency           = toml::find_or<uint32_t>(sec, "outLatency",            m_outLatency);
     m_NI2DeviceBufSize     = toml::find_or<uint32_t>(sec, "ni2DeviceBufSize",      m_NI2DeviceBufSize);
+    m_endpointRecvPerCycle = toml::find_or<uint32_t>(sec, "endpointRecvPerCycle",  m_endpointRecvPerCycle);
+    m_endpointSendPerCycle = toml::find_or<uint32_t>(sec, "endpointSendPerCycle",  m_endpointSendPerCycle);
     // i-tag
     m_tagTriggerThreshold  = toml::find_or<uint32_t>(sec, "itagThreshold",         m_tagTriggerThreshold);
     m_itagPolicy           = toml::find_or<uint32_t>(sec, "itagPolicy",            m_itagPolicy);
@@ -226,6 +228,8 @@ void TPortConfig::reset() {
     m_outBufDepth = 6;
     m_outLatency = 1;
     m_NI2DeviceBufSize = 1;
+    m_endpointRecvPerCycle = 1;
+    m_endpointSendPerCycle = 1;
     // inout end
 
     // i-tag begin

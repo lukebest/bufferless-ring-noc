@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "endpoint-2026-10-20",
+  "baseline": "esl-2026-10-20-innerswitch.json",
+  "gates": [
+    "endpointRecvPerCycle",
+    "endpointSendPerCycle"
+  ],
+  "note": "Bridge <-> device link can move up to endpointRecvPerCycle / endpointSendPerCycle flits per channel per cycle (handoff doc 4.1/4.2: 4 taps). Both keys default to 1, which leaves TBridge on the single-flit path and never calls CHIPort::set_link_width, so CHIPort keeps one staged flit and one staged credit per lane per cycle.",
+  "notes": "Golden esl_wrapper runs use --no-sanitize. S3, S4 and S5_off fail under the sanitizer because of a pre-existing undefined behavior in src/TCsHighWay.cpp lines 666 and 535. The same failure reproduces on the pre-patch tree. Hashes in this file are unchanged.",
+  "files": [
+    {
+      "path": "include/TBridge.h",
+      "sha256": "33414df01f3f9691d8cb13da2a37cc4def7845b4094a243d2a7b297bf23078e0",
+      "baseline_sha256": "64640adf8bc7e0e4e114b3441d2f1a46393ee5f5670208a2b01aea9cfb804741"
+    },
+    {
+      "path": "include/TPortConfig.h",
+      "sha256": "bfccd37741a398b6cafa2b3ea29fd3f8874c499aa9910e36f1a05d9d80d35d12",
+      "baseline_sha256": "bd0bb756f7c42ae457e10f6ff0a06bda71d872093a2d9c3242d1d6839f01316f"
+    },
+    {
+      "path": "src/TBridge.cpp",
+      "sha256": "df146a631fb418316473617c076665be78badddc8215af4b9785c50d078f46e2",
+      "baseline_sha256": "780efc0cea3a3ebbb2f6ec10ea49bf6124099ae9aed10d6568d2c9d3b8f74ee3"
+    },
+    {
+      "path": "src/TMultiRing.cpp",
+      "sha256": "83d666399abc22d72c6176e10a08fcdadef3e04a011dcd22e9a21e121f737bd6",
+      "baseline_sha256": "d359f8889c006908b388e14d78229525d07476fa40f0e50779b4e8fd7e6056a2"
+    },
+    {
+      "path": "src/TPortConfig.cpp",
+      "sha256": "b7c414f76d82899068c0ee312d0f538ae505357ead26032701609c85981b635f",
+      "baseline_sha256": "b31cf1a1ba8b7c418029bdd409e21325d243ba1c531b196b66c8907da20a1619"
+    },
+    {
+      "path": "tests/esl_wrapper/compat/CHIPort.h",
+      "sha256": "770789ab2ad7ecba289b11e54fbd3fefbbab280144cab5d6b3e7b719aa5cadd4",
+      "baseline_sha256": "e28b76babc19358bc61a510892b0dfba884b3de0711048699e0c47f308299369"
+    },
+    {
+      "path": "tests/soc_sim/platform/CHIPort.h",
+      "sha256": "5d4276f311300c925076189aa3eee1f7ee4244381c174c95804aab459d93766b",
+      "baseline_sha256": "5fcb209effbfc3bd188dbf0444fca918986aee9e9851af13748cf4975c8101a6"
+    }
+  ]
+}

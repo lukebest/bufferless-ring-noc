@@ -9,6 +9,7 @@
 #ifndef RING_INCLUDE_TBRIDGE_H_
 #define RING_INCLUDE_TBRIDGE_H_
 //=======================================================================================================================
+#include <deque>
 #include <sstream>
 #include <unordered_map>
 
@@ -62,6 +63,8 @@ class TBridge : public chi_public_modules::ChiModule {
     vector<vector<uint32_t>> m_credits_rcvd;
 
     vector<vector<NetworkFlit*>> m_flitToCs;
+    // Flits after the first one taken from the device in a cycle (endpointSendPerCycle > 1).
+    vector<vector<std::deque<NetworkFlit*>>> m_flitToCsExtra;
 
     vector<vector<vector<boost::circular_buffer<NetworkFlit*>>>> m_flitToDevice;  //1d: req/rsp/snp/dat 2d: sub_channel 3d: NI port
 
@@ -91,6 +94,8 @@ class TBridge : public chi_public_modules::ChiModule {
     void getFlitFromNI();
 
     void sendFlitOutFromNI();
+
+    void applyEndpointLinkWidth();
 
     void updateCredit();
     void sendCredit();

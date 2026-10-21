@@ -47,8 +47,24 @@ class CHIPort {
       throw std::logic_error("configure positive receive capacity before any credit is granted");
     l.receive_capacity = capacity;
   }
+  // Per-cycle link width for one channel lane, both directions. Default 1 is the
+  // single-flit CHI link; a TBridge configured with endpoint*PerCycle widens it.
+  void set_link_width(EChannelType ch, uint32_t sub, uint32_t to_peer, uint32_t from_peer) {
+    require_connection();
+    if (to_peer == 0 || from_peer == 0) throw std::invalid_argument("CHI link width must be positive");
+    auto& l = lane(ch, sub);
+    auto& p = opposite_->lane(ch, sub);
+    l.tx_width = to_peer;
+    p.credit_width = to_peer;
+    p.tx_width = from_peer;
+    l.credit_width = from_peer;
+  }
+  uint32_t credit_room(EChannelType ch, uint32_t sub = 0) const {
+    const auto& l = lane(ch, sub);
+    return l.credit_width - l.staged_credits;
+  }
   bool exist_credit(EChannelType ch, uint32_t sub = 0) const {
-    const auto& l = lane(ch,sub); return l.tx_credit != 0 && !l.staged_data;
+    const auto& l = lane(ch,sub); return l.tx_credit != 0 && l.staged_data.size() < l.tx_width;
   }
   uint32_t peek_credit(EChannelType ch, uint32_t sub = 0) const { return lane(ch,sub).tx_credit; }
   bool check_flit(EChannelType ch, uint32_t sub = 0) const { return !lane(ch,sub).ready.empty(); }
@@ -58,10 +74,10 @@ class CHIPort {
   }
   void send_credit(EChannelType ch, uint32_t sub = 0) {
     require_connection(); auto& l = lane(ch,sub);
-    if (l.staged_credit) throw std::logic_error("at most one credit per subchannel per cycle");
+    if (l.staged_credits >= l.credit_width) throw std::logic_error("credit grants exceed the per-cycle link width");
     if (l.granted_total - l.consumed_total >= l.receive_capacity)
       throw std::logic_error("credit grant exceeds configured receiver capacity");
-    l.staged_credit = true; ++l.granted_total;
+    ++l.staged_credits; ++l.granted_total;
   }
   template<class T> bool send_flit(EChannelType ch, const T& value, uint32_t sub = 0) {
     require_connection(); auto& l = lane(ch,sub);
@@ -69,7 +85,7 @@ class CHIPort {
     if (static_cast<uint32_t>(ch) != Flit(value).index())
       throw std::invalid_argument("CHI flit type does not match channel");
     if (!exist_credit(ch,sub)) throw std::logic_error("send without credit or duplicate send in cycle");
-    l.staged_data = Flit(value); --l.tx_credit; ++l.sent_total;
+    l.staged_data.push_back(Flit(value)); --l.tx_credit; ++l.sent_total;
     return true;
   }
   template<class T> bool get_flit(EChannelType ch, T* value, uint32_t sub = 0) {
@@ -89,17 +105,18 @@ class CHIPort {
       for (uint32_t ch = 0; ch < 4; ++ch) {
         for (uint32_t sub = 0; sub < port->lanes_[ch].size(); ++sub) {
           auto& l = port->lanes_[ch][sub];
-          if (!l.staged_data && !l.staged_credit) continue;
+          if (l.staged_data.empty() && !l.staged_credits) continue;
           port->require_connection(); auto& peer = port->opposite_->lanes_[ch][sub];
-          if (l.staged_data) {
+          for (auto& flit : l.staged_data) {
             if (peer.ready.size() >= peer.receive_capacity)
               throw std::logic_error("transport receive buffer overflow");
-            peer.ready.push_back(std::move(*l.staged_data)); l.staged_data.reset(); ++peer.received_total;
+            peer.ready.push_back(std::move(flit)); ++peer.received_total;
             if (peer.received_total > peer.granted_total) throw std::logic_error("data exceeds granted receive credits");
           }
-          if (l.staged_credit) {
-            if (peer.tx_credit == std::numeric_limits<uint32_t>::max()) throw std::overflow_error("CHI credit counter");
-            ++peer.tx_credit; l.staged_credit = false;
+          l.staged_data.clear();
+          if (l.staged_credits) {
+            if (peer.tx_credit > std::numeric_limits<uint32_t>::max() - l.staged_credits) throw std::overflow_error("CHI credit counter");
+            peer.tx_credit += l.staged_credits; l.staged_credits = 0;
           }
         }
       }
@@ -108,7 +125,7 @@ class CHIPort {
   std::vector<uint32_t> pending_req_ids() const {
     std::vector<uint32_t> ids;
     for (const auto& l : lanes_[0]) {
-      if (l.staged_data) ids.push_back(std::get<CHIReqInfo>(*l.staged_data).flit_txnid);
+      for (const auto& f : l.staged_data) ids.push_back(std::get<CHIReqInfo>(f).flit_txnid);
       for (const auto& f : l.ready) ids.push_back(std::get<CHIReqInfo>(f).flit_txnid);
     }
     return ids;
@@ -123,24 +140,26 @@ class CHIPort {
           throw std::logic_error("CHIPort receive credit invariant violated");
         if (p->opposite_) {
           const auto& peer = p->opposite_->lanes_[ch][sub];
-          if (l.sent_total + l.tx_credit + (peer.staged_credit ? 1 : 0) != peer.granted_total)
+          if (l.sent_total + l.tx_credit + peer.staged_credits != peer.granted_total)
             throw std::logic_error("CHIPort transmit credit conservation violated");
-          if (l.sent_total != peer.received_total + (l.staged_data ? 1 : 0))
+          if (l.sent_total != peer.received_total + l.staged_data.size())
             throw std::logic_error("CHIPort data conservation violated");
         }
       }
   }
   static uint64_t staged_flit_count() {
     uint64_t total = 0;
-    for (const auto* p : registry()) for (const auto& ch : p->lanes_) for (const auto& l : ch) total += l.staged_data.has_value();
+    for (const auto* p : registry()) for (const auto& ch : p->lanes_) for (const auto& l : ch) total += l.staged_data.size();
     return total;
   }
  private:
   struct Lane {
     uint32_t receive_capacity = 1;
     uint32_t tx_credit = 0;
-    bool staged_credit = false;
-    std::optional<Flit> staged_data;
+    uint32_t staged_credits = 0;
+    uint32_t tx_width = 1;
+    uint32_t credit_width = 1;
+    std::vector<Flit> staged_data;
     std::deque<Flit> ready;
     uint64_t granted_total = 0, sent_total = 0, received_total = 0, consumed_total = 0;
   };

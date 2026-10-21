@@ -19,7 +19,14 @@ int main(int argc, char** argv) {
         if (a == "--mode") mode = need(i, argc, argv);
         else if (a == "--config") config = need(i, argc, argv);
         else if (a == "--output") output = need(i, argc, argv);
-        else if (a == "--scheme") soc.scheme = need(i, argc, argv);
+        else if (a == "--scheme") {
+            soc.scheme = need(i, argc, argv);
+            if (soc.scheme != "doc" && soc.scheme != "dist" && soc.scheme != "hybrid" &&
+                soc.scheme != "cma" && soc.scheme != "distcap") {
+                std::cerr << "unknown scheme " << soc.scheme << "\n";
+                return 2;
+            }
+        }
         else if (a == "--op") {
             std::string v = need(i, argc, argv);
             soc.op = v == "write" ? dram3d::Op::Write : dram3d::Op::Read;
@@ -37,6 +44,22 @@ int main(int argc, char** argv) {
         else if (a == "--hotspot-vault") soc.hotspot_vault = std::stoul(need(i, argc, argv));
         else if (a == "--epoch") soc.epoch = std::stoul(need(i, argc, argv));
         else if (a == "--ctrl-latency") soc.ctrl_latency = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-epoch") soc.cma_epoch = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-ctrl-latency") soc.cma_ctrl_latency = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-refuse") soc.cma_refuse = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-onset") soc.cma_onset = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-credits") soc.cma_credits = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-aimd-hi") soc.cma_aimd_hi = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-aimd-lo") soc.cma_aimd_lo = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-cinc") soc.cma_cinc = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-cmin") soc.cma_cmin = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-cmax") soc.cma_cmax = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-gmax") soc.cma_gmax = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-k") soc.cma_k = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-toff") soc.cma_toff = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-release") soc.cma_release = std::stoul(need(i, argc, argv));
+        else if (a == "--cma-flat") soc.cma_flat = std::stoul(need(i, argc, argv));
+        else if (a == "--dst-cap") soc.dst_cap = std::stoul(need(i, argc, argv));
         else if (a == "--fix-routes") soc.fix_routes = true;
         else {
             std::cerr << "unknown arg " << a << "\n";

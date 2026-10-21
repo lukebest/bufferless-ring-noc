@@ -6,6 +6,8 @@
 #include <fstream>
 #include <iostream>
 #include <cmath>
+#include <cstring>
+#include <stdexcept>
 
 namespace dram3d {
 using namespace totem_v2_chi_ring;
@@ -19,6 +21,7 @@ uint64_t pct(std::vector<uint32_t> v, double q) {
     return v[i];
 }
 }  // namespace
+
 
 uint32_t Soc3d::encode(uint32_t raw) const { return cfg_.catDiePortId(raw); }
 
@@ -154,7 +157,7 @@ void Soc3d::connect() {
         node->mod.initial_ports(1, 0, subs);
         auto* port = node->mod.get_chi_port(0);
         for (uint32_t ch = 0; ch < 4; ++ch)
-            port->configure_receive_capacity(static_cast<EChannelType>(ch), kStaging, 0);
+            port->configure_receive_capacity(static_cast<EChannelType>(ch), kRecvFifo, 0);
         noc_->connectDevice(port, encoded, 1, chi_interface::AIC, false);
         nodes_.push_back(std::move(node));
     }
@@ -170,6 +173,22 @@ void Soc3d::connect() {
         }
     }
     std::sort(nodes_.begin(), nodes_.end(), [](const auto& a, const auto& b) { return a->raw < b->raw; });
+    if (!noc_->m_manyBridgeList.empty()) {
+        auto* bridge = noc_->m_manyBridgeList.front();
+        auto* ni = bridge->NIs.at(0).at(0).at(0);
+        auto* cfg = ni->getPortConfig();
+        const uint32_t eject = static_cast<uint32_t>(bridge->NIs.size()) * (cfg->m_outBufDepth + cfg->m_NI2DeviceBufSize) + kRecvFifo;
+        std::cout << "endpoint nis " << bridge->NIs.size()
+                  << " split " << cfg->m_splitBufferDepth
+                  << " double " << cfg->m_doubleSplitEn
+                  << " share " << cfg->m_shareBufferEn
+                  << " maxSplit " << cfg->m_maxSplitNum
+                  << " out " << cfg->m_outBufDepth
+                  << " ni2dev " << cfg->m_NI2DeviceBufSize
+                  << " recv " << kRecvFifo
+                  << " eject_sum " << eject
+                  << " staging " << kStaging << std::endl;
+    }
     clear_fc();
     for (uint32_t i = 0; i < kCores; ++i) {
         cores_[i].rng = inject_seed * 0x9E3779B97F4A7C15ull + i * 0xBF58476D1CE4E5B9ull + 1;
@@ -238,7 +257,11 @@ TNetworkInterfaceRbrg* Soc3d::switch_at(uint32_t channel, uint32_t row, uint32_t
     return nullptr;
 }
 
-bool Soc3d::send_request(uint32_t src, uint32_t dst) {
+bool Soc3d::send_request(uint32_t src, uint32_t dst, uint64_t offer_cycle) {
+    if (scheme == "distcap" && pair_outstanding_[src][dst] >= dst_cap) {
+        ++blocked_;
+        return false;
+    }
     auto* port = nodes_.at(src)->mod.get_chi_port(0);
     const bool read = op == Op::Read;
     const auto ch = read ? Req_CHANNEL : Dat_CHANNEL;
@@ -248,6 +271,7 @@ bool Soc3d::send_request(uint32_t src, uint32_t dst) {
     }
     const bool cross = cross_ring(src, dst);
     const uint32_t macro = dst_macro(src, dst);
+    if (!cma_admit(src, dst)) return false;
     if (scheme == "hybrid" && cross) {
         if (cores_[src].tokens[macro] == 0) {
             ++token_blocked_;
@@ -274,11 +298,14 @@ bool Soc3d::send_request(uint32_t src, uint32_t dst) {
         port->send_flit(Dat_CHANNEL, f, 0);
     }
     if (scheme == "hybrid" && cross) cores_[src].tokens[macro]--;
+    if (scheme == "distcap") pair_outstanding_[src][dst]++;
+    cma_commit(src, dst, next_txn_);
     Live live;
     live.src = src;
     live.dst = dst;
     live.txn = next_txn_++;
     live.gen = ticks_;
+    live.offered = offer_cycle;
     live_.push_back(live);
     ++accepted_;
     ++cores_[src].inflight;
@@ -300,36 +327,44 @@ void Soc3d::inject() {
             }
             if (want) {
                 if (counting) ++offered_;
-                c.waiting.push_back(pick_dst(src));
+                CoreState::Pending pending;
+                pending.dst = pick_dst(src);
+                pending.offer_cycle = ticks_;
+                c.waiting.push_back(pending);
             }
         } else if (open_loop && bernoulli(c, inject_prob)) {
             // One pending_unicast. Extra offers are counted and dropped.
             if (counting) ++offered_;
         }
         if (!c.waiting.empty()) {
-            if (send_request(src, c.waiting.front())) c.waiting.pop_front();
+            const auto& pending = c.waiting.front();
+            if (send_request(src, pending.dst, pending.offer_cycle)) c.waiting.pop_front();
         }
     }
 }
 
-void Soc3d::finish_one(uint32_t /*dst*/, uint32_t /*src*/, uint32_t txn) {
+void Soc3d::finish_one(uint32_t txn) {
     auto it = std::find_if(live_.begin(), live_.end(), [&](const Live& l) { return l.txn == txn; });
     if (it == live_.end()) return;
     uint32_t lat = ticks_ >= it->gen ? static_cast<uint32_t>(ticks_ - it->gen) : 0;
+    uint32_t lat_offer = ticks_ >= it->offered ? static_cast<uint32_t>(ticks_ - it->offered) : 0;
     Completion rec;
     rec.cycle = ticks_;
     rec.src = it->src;
     rec.dst = it->dst;
     rec.lat = lat;
+    rec.lat_offer = lat_offer;
     rec.hotspot_src = cores_[it->src].hotspot_src;
     if (!open_loop || ticks_ > warmup) {
         done_.push_back(rec);
         ++completed_;
         ++measure_done_;
         measure_lat_ += lat;
+        measure_lat_offer_ += lat_offer;
         cores_[it->src].lat_sum += lat;
         cores_[it->src].last_complete = ticks_;
     }
+    if (scheme == "distcap") pair_outstanding_[it->src][it->dst]--;
     if (cores_[it->src].inflight) cores_[it->src].inflight--;
     cores_[it->src].completed++;
     live_.erase(it);
@@ -338,10 +373,10 @@ void Soc3d::finish_one(uint32_t /*dst*/, uint32_t /*src*/, uint32_t txn) {
 void Soc3d::pull() {
     for (auto& node : nodes_) {
         auto* port = node->mod.get_chi_port(0);
-        uint32_t pulled = 0;
-        auto take = [&](EChannelType ch, bool as_dat) {
-            if (pulled >= kPullPerCycle) return;
-            if (staging_[node->raw].size() >= kStaging) return;
+        uint32_t pulled[4] = {};
+        auto take = [&](EChannelType ch) {
+            if (pulled[ch] >= kPullPerCycle) return;
+            if (ch == (op == Op::Read ? Req_CHANNEL : Dat_CHANNEL) && staging_[node->raw].size() >= kStaging) return;
             if (!port->check_flit(ch, 0)) return;
             if (ch == Req_CHANNEL) {
                 CHIReqInfo f;
@@ -352,11 +387,11 @@ void Soc3d::pull() {
                 item.is_dat = false;
                 // A write ack arriving at the requester completes the write.
                 if (f.flit_opcode == 3 && item.src != node->raw) {
-                    finish_one(node->raw, node->raw, item.txn);
+                    finish_one(item.txn);
                 } else if (op == Op::Read && node->raw != item.src) {
                     staging_[node->raw].push_back(item);
                 } else if (f.flit_opcode == 3) {
-                    finish_one(node->raw, item.src, item.txn);
+                    finish_one(item.txn);
                 }
             } else if (ch == Dat_CHANNEL) {
                 CHIDatInfo f;
@@ -366,44 +401,47 @@ void Soc3d::pull() {
                 item.txn = f.flit_txnid;
                 item.is_dat = true;
                 if (op == Op::Read && f.flit_opcode == 2) {
-                    finish_one(node->raw, node->raw, item.txn);
+                    finish_one(item.txn);
                 } else {
                     staging_[node->raw].push_back(item);
                 }
             }
-            ++pulled;
-            (void)as_dat;
+            ++pulled[ch];
+            if (ch == (op == Op::Read ? Req_CHANNEL : Dat_CHANNEL)) ingress_req_[node->raw]++;
         };
-        // Two pulls total, requests first so control is not stuck behind data.
-        take(Req_CHANNEL, false);
-        take(Dat_CHANNEL, true);
-        if (pulled < kPullPerCycle) take(Req_CHANNEL, false);
-        if (pulled < kPullPerCycle) take(Dat_CHANNEL, true);
+        // Receive FIFO -> SRAM moves up to kPullPerCycle packets per channel per cycle.
+        for (uint32_t k = 0; k < kPullPerCycle; ++k) {
+            take(Req_CHANNEL);
+            take(Dat_CHANNEL);
+        }
     }
 }
 
 void Soc3d::vaults() {
     for (uint32_t id = 0; id < kCores; ++id) {
         auto* port = nodes_.at(id)->mod.get_chi_port(0);
-        uint32_t budget = kVaultBw;
-        while (budget && !staging_[id].empty()) {
-            if (vault_[id].size() + resp_[id].size() >= kRespQueue) {
+        uint32_t in_budget = kVaultBw;
+        while (in_budget && !staging_[id].empty()) {
+            // Ideal DRAM: 40-cycle pipeline, 2 txn/cycle in. A txn is admitted only if it is
+            // guaranteed a response slot, so storage is the pipeline plus the response queue.
+            if (vault_[id].size() + resp_[id].size() >= kVaultInflight) {
                 ++vault_stall_;
                 break;
             }
             auto item = staging_[id].front();
-            // Write data consumes DRAM bandwidth on the way in. Read requests do not.
-            if (item.is_dat) {
-                if (!budget) break;
-                --budget;
-            }
             staging_[id].pop_front();
             item.ready = ticks_ + kVaultLat;
             vault_[id].push_back(item);
+            --in_budget;
         }
         while (!vault_[id].empty() && vault_[id].front().ready <= ticks_) {
             resp_[id].push_back(vault_[id].front());
             vault_[id].pop_front();
+        }
+        if (id == hotspot_vault) {
+            hot_resp_occ_ += resp_[id].size();
+            if (!resp_[id].empty() && !port->exist_credit(op == Op::Read ? Dat_CHANNEL : Req_CHANNEL, 0)) ++hot_resp_nocrd_;
+            if (resp_[id].empty()) ++hot_resp_empty_;
         }
         uint32_t sent = 0;
         while (sent < kVaultBw && !resp_[id].empty()) {
@@ -415,7 +453,6 @@ void Soc3d::vaults() {
             const uint32_t macro = dst_macro(id, item.src);
             if (scheme == "hybrid" && cross && cores_[id].tokens[macro] == 0) break;
             if (read_data) {
-                if (!budget) break;
                 CHIDatInfo f;
                 f.flit_srcid = encode(id);
                 f.flit_tgtid = encode(item.src);
@@ -424,7 +461,6 @@ void Soc3d::vaults() {
                 f.flit_paid = 1;
                 if (scheme == "hybrid" && cross) f.flit_cbusy_src = kTurnMark;
                 port->send_flit(Dat_CHANNEL, f, 0);
-                --budget;
             } else {
                 CHIReqInfo f;
                 f.flit_srcid = encode(id);
@@ -437,6 +473,8 @@ void Soc3d::vaults() {
             }
             if (scheme == "hybrid" && cross) cores_[id].tokens[macro]--;
             resp_[id].pop_front();
+            egress_resp_[id]++;
+            cma_note_return(id, item.txn);
             ++sent;
         }
     }
@@ -453,7 +491,7 @@ void Soc3d::arbitrate() {
         demand[from][dst_macro(from, to)]++;
     };
     for (uint32_t s = 0; s < kCores; ++s) {
-        for (uint32_t dst : cores_[s].waiting) note(s, dst);
+        for (const auto& pending : cores_[s].waiting) note(s, pending.dst);
         for (const auto& item : vault_[s]) note(s, item.src);
         for (const auto& item : resp_[s]) note(s, item.src);
     }
@@ -517,6 +555,232 @@ void Soc3d::apply_grants() {
     }
 }
 
+uint32_t Soc3d::cma_src_macro(uint32_t s, uint32_t d) {
+    if (row_of(s) == row_of(d)) return h_ring(row_of(s));
+    if (col_of(s) == col_of(d)) return v_ring(col_of(s));
+    return h_ring(row_of(s));
+}
+
+void Soc3d::cma_init() {
+    if (cma_ctrl_latency == 0) throw std::invalid_argument("cma control latency must be positive");
+    cma_.enabled = true;
+    cma_.credit_init = cma_credits;
+    cma_.epoch = cma_epoch;
+    cma_.ctrl_latency = cma_ctrl_latency;
+    cma_.release_backlog = cma_toff;
+    cma_.grant_max = cma_gmax;
+    cma_.release_epochs = cma_release;
+    cma_.hot_limit = cma_k;
+    cma_.onset_epochs = cma_onset;
+    cma_.flat = cma_flat;
+    cma_.credit_step = cma_cinc;
+    cma_.credit_min = cma_cmin;
+    cma_.credit_max = cma_cmax;
+    // CLI refuse / AIMD thresholds are counts per 16 cycles.
+    cma_.refuse_thresh = std::max<uint32_t>(1, (cma_refuse * cma_.epoch + 8) / 16);
+    cma_.aimd_hi = (cma_aimd_hi * cma_.epoch + 8) / 16;
+    cma_.aimd_lo = (cma_aimd_lo * cma_.epoch) / 16;
+    for (uint32_t d = 0; d < kCores; ++d) cma_.sink_cap[d] = cma_.credit_init;
+    cma_.credited.assign(1u << 22, 0);
+}
+
+void Soc3d::cma_detect() {
+    if (!cma_.enabled) return;
+    if (cma_.sink_ports[0].empty()) {
+        const uint32_t reqch = op == Op::Read ? 0u : 3u;
+        for (uint32_t i = 0; i < kCores; ++i) {
+            auto pick = [&](uint32_t ring, uint32_t csid) {
+                auto* cs = noc_->m_ringList.at(ring)->m_networkList.at(reqch).at(0)->m_csList.at(csid);
+                for (auto* ni : cs->m_niList)
+                    if (ni && !dynamic_cast<TNetworkInterfaceRbrg*>(ni)) cma_.sink_ports[i].push_back(ni);
+            };
+            pick(h_ring(row_of(i)), 2 * col_of(i));
+            pick(v_ring(col_of(i)), 2 * row_of(i));
+        }
+    }
+    for (uint32_t i = 0; i < kCores; ++i) {
+        bool full = false;
+        for (auto* ni : cma_.sink_ports[i]) full = full || ni->m_isOutFull;
+        if (full) cma_.refuse_count[i]++;
+    }
+}
+
+void Soc3d::cma_apply_grants() {
+    if (!cma_.enabled) return;
+    // Grant batches arrive at the sources L cycles after the arbiter decides.
+    while (!cma_.pending.empty() && cma_.pending.front().apply <= ticks_) {
+        auto& b = cma_.pending.front();
+        for (uint32_t d = 0; d < kCores; ++d) {
+            if (!cma_.hot_at_source[d]) continue;
+            for (uint32_t c = 0; c < kCores; ++c) {
+                cma_.expired[d] += cma_.token[c][d];
+                cma_.token[c][d] = 0;
+            }
+            cma_.hot_at_source[d] = false;
+        }
+        for (uint32_t d : b.hots) cma_.hot_at_source[d] = true;
+        for (auto& g : b.grants)
+            cma_.token[g.core][g.dst] = static_cast<uint8_t>(std::min<uint32_t>(255, g.n));
+        cma_.pending.pop_front();
+    }
+}
+
+bool Soc3d::cma_admit(uint32_t src, uint32_t dst) {
+    if (!cma_.enabled || !cma_.hot_at_source[dst]) return true;
+    if (cma_.token[src][dst] == 0) {
+        cma_.want[src][dst] = true;
+        ++token_blocked_;
+        return false;
+    }
+    return true;
+}
+
+void Soc3d::cma_commit(uint32_t src, uint32_t dst, uint32_t txn) {
+    if (!cma_.enabled || !cma_.hot_at_source[dst]) return;
+    cma_.token[src][dst]--;
+    cma_.want[src][dst] = true;
+    cma_.credited[txn & ((1u << 22) - 1)] = 1;
+}
+
+void Soc3d::cma_note_return(uint32_t sink, uint32_t txn) {
+    if (!cma_.enabled) return;
+    auto& bit = cma_.credited[txn & ((1u << 22) - 1)];
+    if (bit) cma_.ret_credited[sink]++;
+    else cma_.ret_uncredited[sink]++;
+    bit = 0;
+}
+
+void Soc3d::cma_on_epoch() {
+    if (!cma_.enabled || cma_.epoch == 0 || ticks_ % cma_.epoch != 0) return;
+    // Every agent sends its epoch summary; it reaches the arbiter L cycles later.
+    Cma::Report report;
+    report.arrive = ticks_ + cma_.ctrl_latency;
+    for (uint32_t i = 0; i < kCores; ++i) {
+        report.credited_ret[i] = cma_.ret_credited[i];
+        report.uncredited_ret[i] = cma_.ret_uncredited[i];
+        report.expired[i] = cma_.expired[i];
+        report.backlog[i] = static_cast<uint32_t>(staging_[i].size() + vault_[i].size() + resp_[i].size());
+        report.refuse[i] = cma_.refuse_count[i];
+        cma_.refuse_count[i] = 0;
+        for (uint32_t d = 0; d < kCores; ++d) {
+            report.want[i][d] = cma_.want[i][d] ||
+                (!cores_[i].waiting.empty() && cores_[i].waiting.front().dst == d);
+        }
+    }
+    std::memset(cma_.ret_credited, 0, sizeof(cma_.ret_credited));
+    std::memset(cma_.ret_uncredited, 0, sizeof(cma_.ret_uncredited));
+    std::memset(cma_.expired, 0, sizeof(cma_.expired));
+    std::memset(cma_.want, 0, sizeof(cma_.want));
+    cma_.reports.push_back(report);
+
+    // Apply every report that has arrived, in order.
+    Cma::Report last_report;
+    bool have_report = false;
+    while (!cma_.reports.empty() && cma_.reports.front().arrive <= ticks_) {
+        const Cma::Report& r = cma_.reports.front();
+        for (uint32_t d = 0; d < kCores; ++d) {
+            cma_.outstanding[d] -= r.credited_ret[d] + r.expired[d];
+            int64_t u = std::min<int64_t>(cma_.uncredited[d], r.uncredited_ret[d]);
+            cma_.outstanding[d] -= u;
+            cma_.uncredited[d] -= u;
+            if (cma_.outstanding[d] < 0) cma_.outstanding[d] = 0;
+            uint32_t nhot = 0;
+            for (uint32_t x = 0; x < kCores; ++x) nhot += cma_.hot[x];
+            cma_.last_refuse[d] = r.refuse[d];
+            cma_.refuse_window[d].push_back(r.refuse[d]);
+            cma_.refuse_sum[d] += r.refuse[d];
+            if (cma_.refuse_window[d].size() > cma_.onset_epochs) {
+                cma_.refuse_sum[d] -= cma_.refuse_window[d].front();
+                cma_.refuse_window[d].pop_front();
+            }
+            bool trig = cma_.refuse_window[d].size() == cma_.onset_epochs &&
+                cma_.refuse_sum[d] >= cma_.onset_epochs * cma_.refuse_thresh;
+            if (trig && !cma_.hot[d] && nhot < cma_.hot_limit) {
+                cma_.hot[d] = true;
+                cma_.calm[d] = 0;
+                ++cma_.onsets;
+                cma_.sink_cap[d] = cma_.credit_init;
+                cma_.exhausted[d] = false;
+                cma_.outstanding[d] = r.backlog[d];
+                cma_.uncredited[d] = r.backlog[d];
+            } else if (cma_.hot[d] && r.backlog[d] <= cma_.release_backlog &&
+                       r.refuse[d] < cma_.refuse_thresh / 2) {
+                if (++cma_.calm[d] >= cma_.release_epochs) {
+                    cma_.hot[d] = false;
+                    cma_.outstanding[d] = 0;
+                    cma_.uncredited[d] = 0;
+                }
+            } else {
+                cma_.calm[d] = 0;
+            }
+        }
+        last_report = r;
+        have_report = true;
+        cma_.reports.pop_front();
+    }
+    if (!have_report) return;
+    Cma::Batch b;
+    b.apply = ticks_ + cma_.ctrl_latency;
+    for (uint32_t d = 0; d < kCores; ++d) {
+        if (!cma_.hot[d]) continue;
+        ++cma_.hot_epochs;
+        b.hots.push_back(d);
+        if (cma_.last_refuse[d] > cma_.aimd_hi)
+            cma_.sink_cap[d] = std::max(cma_.credit_min, cma_.sink_cap[d] - cma_.sink_cap[d] / 8);
+        else if (cma_.last_refuse[d] <= cma_.aimd_lo && cma_.exhausted[d])
+            cma_.sink_cap[d] = std::min(cma_.credit_max, cma_.sink_cap[d] + cma_.credit_step);
+        const uint32_t cap_d = cma_.sink_cap[d];
+        int64_t avail = static_cast<int64_t>(cap_d) - cma_.outstanding[d];
+        cma_.exhausted[d] = true;
+        if (avail <= 0) continue;
+        std::vector<std::vector<uint32_t>> bym(kRings);
+        for (uint32_t c = 0; c < kCores; ++c)
+            if (c != d && last_report.want[c][d]) bym[cma_.flat ? 0 : cma_src_macro(c, d)].push_back(c);
+        // Level 1: max-min across source macros. A macro's demand is nodes * Gmax.
+        uint32_t mg[kRings] = {}, cap[kRings];
+        for (uint32_t m = 0; m < kRings; ++m) cap[m] = static_cast<uint32_t>(bym[m].size()) * cma_.grant_max;
+        uint32_t left = static_cast<uint32_t>(avail);
+        while (left) {
+            uint32_t act = 0;
+            for (uint32_t m = 0; m < kRings; ++m) act += mg[m] < cap[m];
+            if (!act) break;
+            uint32_t share = std::max<uint32_t>(1, left / act);
+            for (uint32_t k = 0; k < kRings && left; ++k) {
+                uint32_t m = (cma_.rr_macro[d] + k) % kRings;
+                if (mg[m] >= cap[m]) continue;
+                uint32_t g = std::min({share, left, cap[m] - mg[m]});
+                mg[m] += g;
+                left -= g;
+            }
+        }
+        cma_.rr_macro[d] = (cma_.rr_macro[d] + 1) % kRings;
+        // Level 2: round-robin across requesting nodes inside the macro.
+        for (uint32_t m = 0; m < kRings; ++m) {
+            auto& v = bym[m];
+            if (v.empty() || !mg[m]) continue;
+            std::vector<uint32_t> give(v.size(), 0);
+            uint32_t q = mg[m], start = cma_.rr_node[m][d] % v.size(), i = 0;
+            while (q) {
+                auto& gv = give[(start + i) % v.size()];
+                if (gv < cma_.grant_max) {
+                    ++gv;
+                    --q;
+                }
+                ++i;
+            }
+            cma_.rr_node[m][d] = (start + 1) % v.size();
+            for (size_t j = 0; j < v.size(); ++j) {
+                if (!give[j]) continue;
+                b.grants.push_back({v[j], d, give[j]});
+                cma_.grants_total += give[j];
+            }
+        }
+        cma_.outstanding[d] += static_cast<int64_t>(cap_d) - cma_.outstanding[d] - left;
+        cma_.exhausted[d] = left == 0;
+    }
+    cma_.pending.push_back(std::move(b));
+}
+
 void Soc3d::sample_highway() {
     for (uint32_t ch : {static_cast<uint32_t>(Req_CHANNEL), static_cast<uint32_t>(Dat_CHANNEL)}) {
         for (auto* ring : noc_->m_ringList) {
@@ -542,14 +806,16 @@ void Soc3d::step() {
         auto* port = node->mod.get_chi_port(0);
         for (uint32_t ch = 0; ch < 4; ++ch) {
             auto channel = static_cast<EChannelType>(ch);
-            uint32_t held = port->ready_count(channel, 0) + static_cast<uint32_t>(staging_[node->raw].size());
-            if (held < kStaging && port->outstanding_reservations(channel, 0) < kStaging)
+            while (port->outstanding_reservations(channel, 0) < kRecvFifo && port->credit_room(channel, 0) > 0)
                 port->send_credit(channel, 0);
         }
     }
     vaults();
     apply_grants();
     arbitrate();
+    cma_detect();
+    cma_apply_grants();
+    cma_on_epoch();
     inject();
     CHIPort::commit_all();
     for (auto* ring : noc_->m_ringList) ring->work();
@@ -571,12 +837,14 @@ bool Soc3d::all_done() const {
 void Soc3d::write_outputs() {
     namespace fs = std::filesystem;
     fs::create_directories(output_dir + "/out");
-    std::vector<uint32_t> lats;
+    std::vector<uint32_t> lats, offer_lats;
     lats.reserve(done_.size());
+    offer_lats.reserve(done_.size());
     uint64_t victim_last = 0, hot_last = 0, last = 0;
     uint64_t victim_n = 0, hot_n = 0;
     for (const auto& d : done_) {
         lats.push_back(d.lat);
+        offer_lats.push_back(d.lat_offer);
         last = std::max(last, d.cycle);
         if (d.hotspot_src) {
             hot_last = std::max(hot_last, d.cycle);
@@ -616,6 +884,7 @@ void Soc3d::write_outputs() {
        << "  \"open_loop\": " << (open_loop ? "true" : "false") << ",\n"
        << "  \"inject_prob\": " << inject_prob << ",\n"
        << "  \"hotspot_sources\": " << hotspot_sources << ",\n"
+       << "  \"hotspot_vault\": " << hotspot_vault << ",\n"
        << "  \"epoch\": " << epoch << ",\n"
        << "  \"ctrl_latency\": " << ctrl_latency << ",\n"
        << "  \"window\": " << window << ",\n"
@@ -627,6 +896,9 @@ void Soc3d::write_outputs() {
        << "  \"goodput_GBps\": " << gbps << ",\n"
        << "  \"avg_latency\": " << (measure_done_ ? static_cast<double>(measure_lat_) / measure_done_ : 0) << ",\n"
        << "  \"p99_latency\": " << pct(lats, 0.99) << ",\n"
+       << "  \"avg_latency_offer\": " << (measure_done_ ? static_cast<double>(measure_lat_offer_) / measure_done_ : 0) << ",\n"
+       << "  \"p99_latency_offer\": " << pct(offer_lats, 0.99) << ",\n"
+       << "  \"dst_cap\": " << dst_cap << ",\n"
        << "  \"makespan\": " << last << ",\n"
        << "  \"victim_makespan\": " << victim_last << ",\n"
        << "  \"hot_makespan\": " << hot_last << ",\n"
@@ -643,7 +915,53 @@ void Soc3d::write_outputs() {
        << "  \"switch_admitted\": " << admitted << ",\n"
        << "  \"switch_left\": " << left << ",\n"
        << "  \"switch_fifo_occ\": " << fifo_occ << ",\n"
-       << "  \"switches_counted\": " << switches << "\n"
+       << "  \"switches_counted\": " << switches << ",\n"
+       << "  \"hot_cs\": {" << [&]() {
+              std::string o;
+              const char* rn[2] = {"H", "V"};
+              const uint32_t rings[2] = {h_ring(row_of(hotspot_vault)), v_ring(col_of(hotspot_vault))};
+              const uint32_t css[2] = {2 * col_of(hotspot_vault), 2 * row_of(hotspot_vault)};
+              for (uint32_t k = 0; k < 2; ++k)
+                  for (uint32_t ch : {0u, 3u}) {
+                      auto* hw = noc_->m_ringList.at(rings[k])->m_networkList.at(ch).at(0)->m_csList.at(css[k])->m_pCsHighWay;
+                      uint64_t out = 0, in = 0, ef = 0, inf = 0;
+                      for (auto v : hw->m_niOutputCnt) out += v;
+                      for (auto v : hw->m_niInputCnt) in += v;
+                      for (auto v : hw->m_efailedPassCnt) ef += v;
+                      for (auto& l : hw->m_inputFailCntList) for (auto v : l) inf += v;
+                      if (!o.empty()) o += ", ";
+                      o += "\"" + std::string(rn[k]) + (ch ? "dat" : "req") + "\": [" + std::to_string(out) + ", " + std::to_string(in) + ", " + std::to_string(ef) + ", " + std::to_string(inf) + "]";
+                  }
+              return o;
+          }() << "},\n"
+       << "  \"hot_resp_avg\": " << (ticks_ ? double(hot_resp_occ_) / ticks_ : 0) << ",\n"
+       << "  \"hot_resp_nocredit_cycles\": " << hot_resp_nocrd_ << ",\n"
+       << "  \"hot_resp_empty_cycles\": " << hot_resp_empty_ << ",\n"
+       << "  \"hot_ingress\": " << ingress_req_[hotspot_vault] << ",\n"
+       << "  \"hot_egress\": " << egress_resp_[hotspot_vault] << ",\n"
+       << "  \"hot_egress_util\": " << (last ? static_cast<double>(egress_resp_[hotspot_vault]) / last : 0) << ",\n"
+       << "  \"hot_ingress_util\": " << (last ? static_cast<double>(ingress_req_[hotspot_vault]) / last : 0) << ",\n"
+       << "  \"cma_epoch\": " << cma_epoch << ",\n"
+       << "  \"cma_ctrl_latency\": " << cma_ctrl_latency << ",\n"
+       << "  \"cma_refuse\": " << cma_refuse << ",\n"
+       << "  \"cma_onset\": " << cma_onset << ",\n"
+       << "  \"cma_credits\": " << cma_credits << ",\n"
+       << "  \"cma_aimd_hi\": " << cma_aimd_hi << ",\n"
+       << "  \"cma_aimd_lo\": " << cma_aimd_lo << ",\n"
+       << "  \"cma_cinc\": " << cma_cinc << ",\n"
+       << "  \"cma_cmin\": " << cma_cmin << ",\n"
+       << "  \"cma_cmax\": " << cma_cmax << ",\n"
+       << "  \"cma_gmax\": " << cma_gmax << ",\n"
+       << "  \"cma_k\": " << cma_k << ",\n"
+       << "  \"cma_toff\": " << cma_toff << ",\n"
+       << "  \"cma_release\": " << cma_release << ",\n"
+       << "  \"cma_flat\": " << cma_flat << ",\n"
+       << "  \"cma_refuse_eff\": " << cma_.refuse_thresh << ",\n"
+       << "  \"cma_aimd_hi_eff\": " << cma_.aimd_hi << ",\n"
+       << "  \"cma_aimd_lo_eff\": " << cma_.aimd_lo << ",\n"
+       << "  \"cma_hot_epochs\": " << cma_.hot_epochs << ",\n"
+       << "  \"cma_onsets\": " << cma_.onsets << ",\n"
+       << "  \"cma_grants\": " << cma_.grants_total << "\n"
        << "}\n";
     std::ofstream ev(output_dir + "/out/events.csv");
     ev << "cycle,src,dst,lat,hotspot_src\n";
@@ -664,6 +982,7 @@ void Soc3d::write_outputs() {
 int Soc3d::run() {
     build();
     connect();
+    if (scheme == "cma") cma_init();
     std::cout << "run scheme " << scheme << " op " << (op == Op::Read ? "read" : "write")
               << (open_loop ? " open" : " closed") << std::endl;
     while (ticks_ < max_cycles && !all_done()) {

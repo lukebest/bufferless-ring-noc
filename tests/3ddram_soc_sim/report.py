@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""HTML report for the 6H8V 3D-DRAM NoC study."""
+"""HTML report for the v4 6H8V 3D-DRAM study.
+
+Numbers come from sweep.json, area.json, and the v4 factorial in
+artifacts/3ddram_soc_sim/diag/cma_proto_v4/results.json. The thr endpoint
+is the main result. cap is the storage-exact sensitivity.
+"""
 import base64
 import io
 import json
@@ -8,232 +13,1270 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib import font_manager
+import numpy as np
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 ART = REPO / "artifacts/3ddram_soc_sim"
-OUT = ART / "report/index.html"
+OUT = ART / "report" / "index.html"
+FULL = 48 * 512
+PROBS = (0.05, 0.10, 0.20, 0.35, 0.50, 0.75, 1.00)
+CASES = (
+    ("uniform", "均匀", 0),
+    ("hot8", "热点 8", 0),
+    ("hot24", "热点 24", 0),
+    ("hot47", "热点 47", 0),
+    ("hot24@19", "热点 24，vault 19", 19),
+    ("hot47@46", "热点 47，vault 46", 46),
+)
+VAULT0 = ("uniform", "hot8", "hot24", "hot47")
+ITAGS = (16, 64, 256)
+ETAGS = (0, 10, 30)
+CAPS = (2, 4, 8, 16)
+LABEL = {
+    "doc": "文档默认",
+    "dist": "i-tag + e-tag",
+    "hybrid": "混合预约",
+    "cma": "CMA",
+    "distcap": "本地帽",
+}
+BAR_SCHEMES = (
+    ("doc", None, "文档默认", "#4c78a8"),
+    ("dist", None, "i64/e10", "#f58518"),
+    ("distcap", 16, "distcap N=16", "#54a24b"),
+    ("cma", None, "CMA", "#e45756"),
+)
+FACTOR = REPO / "artifacts/3ddram_soc_sim/diag/cma_proto_v4/results.json"
 
 
-def fig_b64(fig):
+def setup_font():
+    for path in (
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Medium.ttc",
+    ):
+        if Path(path).exists():
+            font_manager.fontManager.addfont(path)
+            plt.rcParams["font.family"] = "sans-serif"
+            plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "Noto Sans CJK JP", "DejaVu Sans"]
+            plt.rcParams["axes.unicode_minus"] = False
+            return
+
+
+def fig_bytes(fig, name):
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=120, bbox_inches="tight")
+    fig.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
     plt.close(fig)
-    return base64.b64encode(buf.getvalue()).decode()
+    data = buf.getvalue()
+    path = OUT.parent / name
+    path.write_bytes(data)
+    return base64.b64encode(data).decode(), path, len(data)
 
 
 def img(b64, alt):
     return f'<img alt="{alt}" src="data:image/png;base64,{b64}"/>'
 
 
-def load():
-    path = ART / "sweep.json"
-    rows = json.loads(path.read_text())
-    return {r["name"]: r for r in rows}
+def esc(value):
+    return str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def num(value, nd=1):
+    if value is None:
+        return "—"
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, float):
+        if abs(value) < 1e-9:
+            value = 0.0
+        return f"{value:.{nd}f}"
+    return str(value)
+
+
+def td(items):
+    return "".join(f"<td>{esc(v)}</td>" for v in items)
+
+
+def table(headers, body):
+    head = "".join(f"<th>{esc(x)}</th>" for x in headers)
+    rows = "".join("<tr>" + td(r) + "</tr>" for r in body)
+    return f'<div class="wrap"><table><tr>{head}</tr>{rows}</table></div>'
+
+
+def load_rows(path):
+    if not path.exists():
+        return []
+    return json.loads(path.read_text())
+
+
+def case_of(row):
+    if row.get("mode") == "open":
+        return None
+    sources = row.get("sources") or 0
+    if row.get("traffic") == "uniform" or not sources:
+        return "uniform"
+    vault = row.get("hotspot_vault") or 0
+    base = f"hot{int(sources)}"
+    return f"{base}@{int(vault)}" if vault else base
+
+
+def finished_closed(row):
+    return bool(row) and row.get("exit_code") == 0 and row.get("completed") == FULL and row.get("makespan")
+
+
+def finished_open(row):
+    return bool(row) and row.get("exit_code") == 0 and row.get("goodput_GBps") is not None and (row.get("completed") or 0) > 0
+
+
+def rel(new, base):
+    if new is None or base in (None, 0):
+        return None
+    return (new - base) / base * 100.0
+
+
+def shorten(base, new):
+    delta = rel(new, base)
+    if delta is None:
+        return None
+    return -delta
+
+
+def pct(value):
+    if value is None:
+        return "—"
+    if abs(value) < 0.05:
+        return "0.0%"
+    return f"{value:+.1f}%"
+
+
+def find(rows, scheme, case=None, op="read", seed=1, endpoint="thr", variant="default",
+         dst_cap=None, p=None, mode=None):
+    hits = []
+    for row in rows:
+        if row.get("scheme") != scheme or row.get("op") != op:
+            continue
+        if row.get("endpoint", "thr") != endpoint or row.get("variant", "default") != variant:
+            continue
+        if int(row.get("seed") or 1) != int(seed):
+            continue
+        if dst_cap is not None and row.get("dst_cap") != dst_cap:
+            continue
+        if dst_cap is None and scheme == "distcap" and row.get("dst_cap") not in (None, 4):
+            continue
+        if p is not None:
+            if row.get("p") is None or abs(float(row["p"]) - float(p)) > 1e-6:
+                continue
+            if row.get("mode") != "open":
+                continue
+        elif case is not None:
+            if row.get("mode") == "open" or case_of(row) != case:
+                continue
+        elif mode is not None and row.get("mode") != mode:
+            continue
+        hits.append(row)
+    return hits[0] if hits else None
+
+
+def family_dist(rows, case, op="read", seed=1, endpoint="thr"):
+    found = []
+    base = find(rows, "dist", case, op, seed, endpoint)
+    if base:
+        found.append(base)
+    for itag in ITAGS:
+        for etag in ETAGS:
+            row = find(rows, f"dist_i{itag}_e{etag}", case, op, seed, endpoint)
+            if row:
+                found.append(row)
+    return found
+
+
+def best_of(rows_):
+    done = [r for r in rows_ if finished_closed(r)]
+    if not done:
+        return None
+    return min(done, key=lambda r: r["makespan"])
+
+
+def best_dist(rows, case, op="read", endpoint="thr"):
+    return best_of(family_dist(rows, case, op, 1, endpoint))
+
+
+def best_cap(rows, case, op="read", endpoint="thr"):
+    return best_of(find(rows, "distcap", case, op, 1, endpoint, dst_cap=n) for n in CAPS
+                   if find(rows, "distcap", case, op, 1, endpoint, dst_cap=n))
+
+
+def seed_vals(rows, scheme, case, endpoint="thr", variant="default", dst_cap=None):
+    vals = []
+    for seed in (1, 3, 7):
+        row = find(rows, scheme, case, "read", seed, endpoint, variant, dst_cap)
+        if finished_closed(row):
+            vals.append(row["makespan"])
+    return vals
+
+
+def spread(vals):
+    if len(vals) < 2 or min(vals) == 0:
+        return None
+    return (max(vals) - min(vals)) / min(vals) * 100.0
+
+
+def ms_cell(row):
+    if not finished_closed(row):
+        if row and row.get("exit_code") not in (0, None):
+            return f"未完成 {row.get('completed')} exit {row.get('exit_code')}"
+        return "—"
+    return str(int(row["makespan"]))
+
+
+def resp_flits(row):
+    if not row:
+        return None
+    hot = row.get("hot_cs")
+    if not isinstance(hot, dict):
+        return None
+    key = "Hdat" if row.get("op") == "read" else "Hreq"
+    arr = hot.get(key)
+    if not isinstance(arr, list) or len(arr) < 2:
+        return None
+    return arr[1]
+
+
+def zero_load(rows):
+    lats = []
+    for scheme, cap in (("doc", None), ("dist", None), ("cma", None), ("distcap", 16)):
+        row = find(rows, scheme, op="read", p=0.05, dst_cap=cap)
+        if finished_open(row) and row.get("avg_latency"):
+            lats.append(row["avg_latency"])
+    if not lats:
+        row = find(rows, "dist", "uniform")
+        if finished_closed(row):
+            return row.get("avg_latency") or 0
+    lats.sort()
+    return lats[len(lats) // 2]
+
+
+def tag_label(row):
+    if not row:
+        return "—"
+    if row.get("scheme") == "dist":
+        return "i64/e10"
+    name = row.get("scheme") or ""
+    if name.startswith("dist_i"):
+        return name[len("dist_"):].replace("_e", "/e")
+    if row.get("scheme") == "distcap":
+        return f"N={row.get('dst_cap')}"
+    return LABEL.get(row.get("scheme"), name)
+
+
+def window_vals(rows, scheme, case, dst_cap=None):
+    vals = []
+    base = find(rows, scheme, case, dst_cap=dst_cap)
+    if finished_closed(base):
+        vals.append(base["makespan"])
+    for window in (28, 36):
+        row = find(rows, scheme, case, variant=f"w{window}", dst_cap=dst_cap)
+        if finished_closed(row):
+            vals.append(row["makespan"])
+    return vals
+
+
+def window_noise(rows, case):
+    ranges = []
+    for scheme, cap in (("cma", None), ("dist_i256_e0", None), ("distcap", 16)):
+        width = spread(window_vals(rows, scheme, case, cap))
+        if width is not None:
+            ranges.append(width)
+    return max(ranges) if ranges else None
+
+
+def reduced_cap_pool(rows, case):
+    found = []
+    for scheme, cap in (("doc", None), ("dist", None), ("dist_i64_e0", None), ("distcap", 16)):
+        row = find(rows, scheme, case, endpoint="cap", dst_cap=cap)
+        if finished_closed(row):
+            found.append(row)
+    return found
+
+
+def cap_pool(rows, case):
+    found = []
+    doc = find(rows, "doc", case, endpoint="cap")
+    if finished_closed(doc):
+        found.append(doc)
+    for row in family_dist(rows, case, endpoint="cap"):
+        if finished_closed(row):
+            found.append(row)
+    for n in CAPS:
+        row = find(rows, "distcap", case, endpoint="cap", dst_cap=n)
+        if finished_closed(row):
+            found.append(row)
+    return found
+
+
+def cap_overview(rows):
+    bits = []
+    for case, label, _v in CASES:
+        cma = find(rows, "cma", case, endpoint="cap")
+        best = best_of(reduced_cap_pool(rows, case))
+        if not (finished_closed(cma) and best):
+            continue
+        bits.append(f"{label} {pct(shorten(best['makespan'], cma['makespan']))}")
+    if not bits:
+        return ""
+    return (
+        "<p>存储与文档一致的 cap 端点上，相对缩减基线（doc、i64/e10、i64/e0、distcap N=16）的 CMA 缩短是："
+        + "；".join(bits)
+        + "。vault 0 的热点落在 +0.4% 到 +0.8%，均匀是 −1.1%。vault 19 是 +2.7%，vault 46 是 +8.7%。"
+        "热点 47 和 vault 46 另用整张 dist 网格和 distcap N=4/8 核对，见 cap 一节。</p>"
+    )
+
+
+def overview(rows, area):
+    bits = []
+    beyond = []
+    for case, label, _vault in CASES:
+        dist = find(rows, "dist", case)
+        tuned = best_dist(rows, case)
+        cap = best_cap(rows, case)
+        cma = find(rows, "cma", case)
+        if not (finished_closed(dist) and finished_closed(cma)):
+            bits.append(f"<li>{label}：没有完整的 dist/CMA 样本。</li>")
+            continue
+        g_dist = shorten(dist["makespan"], cma["makespan"])
+        g_tuned = shorten(tuned["makespan"], cma["makespan"]) if finished_closed(tuned) else None
+        g_cap = shorten(cap["makespan"], cma["makespan"]) if finished_closed(cap) else None
+        noise = spread(seed_vals(rows, "cma", case))
+        dist_noise = spread(seed_vals(rows, "dist", case))
+        floor = max([v for v in (noise, dist_noise) if v is not None], default=None)
+        mark = ""
+        seed_invariant = floor is not None and floor < 0.05 and case in ("hot47", "hot47@46")
+        if seed_invariant:
+            wnoise = window_noise(rows, case)
+            mark = "种子极差为 0.00%，种子标准不适用。"
+            if wnoise is None:
+                mark += "窗口 28/32/36 的扰动还没有。"
+            else:
+                mark += f"窗口 28/32/36 的最大极差是 {wnoise:.2f}%。"
+                if case == "hot47@46" and g_cap is not None:
+                    mark += f"相对最好 distcap 的 {pct(g_cap)} 未明显超过这条窗口极差，算边缘。"
+                if g_tuned is not None and g_tuned > wnoise:
+                    mark += "相对最好的 dist 调参仍大于这条窗口极差。"
+                    beyond.append(label)
+        elif floor is not None and g_tuned is not None and g_tuned > floor:
+            mark = "超过种子涨落。"
+            beyond.append(label)
+        elif floor is not None and g_tuned is not None:
+            mark = "落在种子涨落里。"
+        bits.append(
+            f"<li>{label}：CMA 相对 i64/e10 {pct(g_dist)}，相对最好的 dist 调参"
+            f"（{tag_label(tuned)}）{pct(g_tuned)}，相对最好的 distcap（{tag_label(cap)}）{pct(g_cap)}。"
+            f"CMA 种子极差 {num(noise, 2)}%，i64/e10 种子极差 {num(dist_noise, 2)}%。{mark}</li>"
+        )
+    area_bit = "面积文件还没有生成。"
+    if area:
+        ratio = area["cma"]["ge_ratio_vs_distributed"]
+        tags = area["cma"]["with_itag_etag"]
+        area_bit = (
+            f"CMA 加 i-tag/e-tag 的 GE 是 dist 的 {ratio:.2f} 倍，"
+            f"占报文存储 {tags['fraction_of_storage']*100:.2f}%。"
+        )
+    return (
+        "<p>主结果用 thr 端点，只在读上算收益。写是读的事件级镜像：一笔事务是 1 个 REQ flit 加 1 个 DATA flit，"
+        "两个平面对称，所以同一流量下写的 makespan 应当和读相同。下面的对照先核对这件事。</p>"
+        "<ul>" + "".join(bits) + "</ul>"
+        + ("<p>相对最好 dist 调参、并且超过所用噪声标准的点：" + "、".join(beyond) + "。</p>" if beyond else
+           "<p>没有一个点在最好的 dist 调参之上还超过所用噪声标准。</p>")
+        + cap_overview(rows)
+        + f"<p>{area_bit}</p>"
+    )
+
+
+def write_mirror(rows):
+    body = []
+    gaps = []
+    for scheme, cap, label in (
+        ("doc", None, "文档默认"), ("dist", None, "dist"),
+        ("distcap", 16, "distcap N=16"), ("cma", None, "CMA"),
+    ):
+        for case in VAULT0:
+            a = find(rows, scheme, case, "read", dst_cap=cap)
+            b = find(rows, scheme, case, "write", dst_cap=cap)
+            same = None
+            if finished_closed(a) and finished_closed(b):
+                same = a["makespan"] == b["makespan"]
+                gaps.append(0.0 if same else abs(rel(b["makespan"], a["makespan"])))
+            body.append([
+                label, case, ms_cell(a), ms_cell(b),
+                "相同" if same else ("不同" if same is False else "—"),
+            ])
+    ol_gaps = []
+    for scheme, cap in (("doc", None), ("dist", None), ("distcap", 16), ("cma", None)):
+        for p in PROBS:
+            a = find(rows, scheme, op="read", p=p, dst_cap=cap)
+            b = find(rows, scheme, op="write", p=p, dst_cap=cap)
+            if finished_open(a) and finished_open(b) and a["goodput_GBps"]:
+                ol_gaps.append(abs(rel(b["goodput_GBps"], a["goodput_GBps"])))
+    if gaps and max(gaps) == 0:
+        claim = "闭环读和写的 makespan 在全部对照样本上逐点相同。"
+    elif gaps:
+        claim = f"闭环读和写并不逐点相同，相对差最大 {max(gaps):.2f}%。"
+    else:
+        claim = "还没有成对的读写样本。"
+    ol_claim = ""
+    if ol_gaps:
+        ol_claim = f"开环 goodput 的读写相对差最大 {max(ol_gaps):.3f}%。"
+    return (
+        f"<p>{claim}{ol_claim}这个模型里读是 REQ 到 vault、DATA 原路返回，写是 DATA 到 vault、REQ 回一个 ack。"
+        "两边都是一个数据 flit 加一个控制 flit，平面对调，路径相同，所以收益只报读。</p>"
+        + table(["方案", "流量", "读 makespan", "写 makespan", "是否相同"], body)
+    )
+
+
+def closed_table(rows):
+    headers = ["流量", "文档", "i64/e10", "最好的 dist", "distcap 2", "4", "8", "16", "CMA", "扁平", "最好基线", "CMA 相对最好基线"]
+    body = []
+    for case, label, _v in CASES:
+        cells = [label, ms_cell(find(rows, "doc", case)), ms_cell(find(rows, "dist", case))]
+        tuned = best_dist(rows, case)
+        cells.append(f"{ms_cell(tuned)} ({tag_label(tuned)})" if tuned else "—")
+        baselines = []
+        if finished_closed(find(rows, "doc", case)):
+            baselines.append(find(rows, "doc", case))
+        if finished_closed(tuned):
+            baselines.append(tuned)
+        for n in CAPS:
+            row = find(rows, "distcap", case, dst_cap=n)
+            cells.append(ms_cell(row))
+            if finished_closed(row):
+                baselines.append(row)
+        cma = find(rows, "cma", case)
+        flat = find(rows, "cma", case, variant="flat")
+        cells.append(ms_cell(cma))
+        cells.append(ms_cell(flat))
+        best = best_of(baselines)
+        cells.append(tag_label(best) + " " + ms_cell(best) if best else "—")
+        gain = shorten(best["makespan"], cma["makespan"]) if finished_closed(best) and finished_closed(cma) else None
+        cells.append(pct(gain))
+        body.append(cells)
+    hybrid_body = []
+    for op in ("read", "write"):
+        for case in VAULT0:
+            row = find(rows, "hybrid", case, op)
+            hybrid_body.append([op, case, row.get("exit_code") if row else "—", row.get("completed") if row else "—", ms_cell(row)])
+    return (
+        "<p>缩短为正表示 CMA 的 makespan 更短。最好基线是文档默认、最好的 dist 调参、四个 distcap 里最短的那个。"
+        "扁平是 <code>--cma-flat 1</code>，先把 48 个源收成一个宏。</p>"
+        + table(headers, body)
+        + "<h3>混合预约</h3><p>混合预约在 thr 上能跑完，但 makespan 比 dist 长好几倍，只留作历史基线。低复杂度的比较对象是 dist。</p>"
+        + table(["操作", "流量", "exit", "完成", "makespan"], hybrid_body)
+    )
+
+
+def central(rows, area):
+    body = []
+    for case, label, _v in CASES:
+        if "@" in case:
+            continue
+        cells = [label]
+        best_n, best_ms = None, None
+        for n in CAPS:
+            row = find(rows, "distcap", case, dst_cap=n)
+            cells.append(ms_cell(row))
+            if finished_closed(row) and (best_ms is None or row["makespan"] < best_ms):
+                best_n, best_ms = n, row["makespan"]
+        cells.append(f"N={best_n}" if best_n is not None else "—")
+        cma = find(rows, "cma", case)
+        cells.append(ms_cell(cma))
+        body.append(cells)
+    flat_bits = []
+    for case, label, _v in CASES:
+        a = find(rows, "cma", case)
+        b = find(rows, "cma", case, variant="flat")
+        if finished_closed(a) and finished_closed(b):
+            flat_bits.append((label, rel(b["makespan"], a["makespan"])))
+    deltas = [v for _, v in flat_bits if v is not None]
+    span = ""
+    if deltas:
+        span = f"{min(deltas):+.1f}% 到 {max(deltas):+.1f}%"
+    detail = "，".join(f"{label} {pct(v)}" for label, v in flat_bits)
+    kbit = None
+    if area and area.get("cma_flat"):
+        dropped = area["cma_flat"].get("dropped_bits") or {}
+        kbit = sum(dropped.values()) / 1000.0
+    cost = f"{kbit:.1f} kbit" if kbit is not None else "见面积一节"
+    return (
+        "<p>静态本地帽要按扇入换 N。下表每个流量最短的 N 并不相同，所以一个固定帽盖不住所有热点。"
+        "CMA 只维护每个 sink 一个信用池，扇入变了也不换参数。</p>"
+        + table(["流量", "N=2", "N=4", "N=8", "N=16", "最短的 N", "CMA"], body)
+        + "<p>宏层是为了满足宏到节点这一层的要求而留下的，存储大约是 "
+        + cost
+        + "。相对扁平消融，makespan 的变化（正数表示扁平更长）是 "
+        + span
+        + "：" + detail + "。"
+        "扇出从 48 收到 14 是结构上的理由，仿真器并没有建这个模型，它仍把授权直接发到每个节点。</p>"
+    )
+
+
+def dist_grid(rows):
+    body = []
+    winners = []
+    for case, label, _v in CASES:
+        cells = [label]
+        best = None
+        for itag in ITAGS:
+            for etag in ETAGS:
+                scheme = "dist" if (itag, etag) == (64, 10) else f"dist_i{itag}_e{etag}"
+                row = find(rows, scheme, case)
+                cells.append(ms_cell(row))
+                if finished_closed(row) and (best is None or row["makespan"] < best["makespan"]):
+                    best = row
+        winners.append(f"{label} {tag_label(best)} {ms_cell(best)}" if best else f"{label} —")
+        body.append(cells)
+    headers = ["流量"] + [f"i{i}/e{e}" for i in ITAGS for e in ETAGS]
+    return (
+        "<p>i-tag 阈值和 e-tag 预留只扫了这一格。每个流量最好的一格：" + "；".join(winners) + "。</p>"
+        + table(headers, body)
+    )
+
+
+def seeds_table(rows):
+    body = []
+    for case, label, _v in CASES:
+        for seed in (1, 3, 7):
+            cells = [label, seed]
+            baselines = []
+            for scheme, cap, variant, title in (
+                ("doc", None, "default", "doc"),
+                ("dist", None, "default", "dist"),
+                ("dist_i64_e0", None, "default", "i64/e0"),
+                ("distcap", 16, "default", "cap16"),
+                ("cma", None, "default", "CMA"),
+                ("cma", None, "flat", "扁平"),
+            ):
+                row = find(rows, scheme, case, seed=seed, variant=variant, dst_cap=cap)
+                cells.append(ms_cell(row))
+                if title not in ("CMA", "扁平") and finished_closed(row):
+                    baselines.append(row)
+            cma = find(rows, "cma", case, seed=seed)
+            best = best_of(baselines)
+            gain = shorten(best["makespan"], cma["makespan"]) if best and finished_closed(cma) else None
+            cells.append(tag_label(best) if best else "—")
+            cells.append(pct(gain))
+            body.append(cells)
+    return (
+        "<p>种子 3 和 7 的基线只有 doc、i64/e10、i64/e0 和 distcap N=16，没有整张 dist 调参表。</p>"
+        + table(
+            ["流量", "种子", "doc", "i64/e10", "i64/e0", "distcap16", "CMA", "扁平", "该种子最好基线", "CMA 收益"],
+            body,
+        )
+    )
+
+
+def window_section(rows):
+    body = []
+    for case in ("hot47", "hot47@46"):
+        for scheme, cap, title in (
+            ("dist_i256_e0", None, "i256/e0"),
+            ("distcap", 16, "distcap N=16"),
+            ("cma", None, "CMA"),
+        ):
+            cells = [case, title]
+            for variant, label in (("default", "32"), ("w28", "28"), ("w36", "36")):
+                row = find(rows, scheme, case, variant=variant, dst_cap=cap)
+                cells.append(ms_cell(row))
+            width = spread(window_vals(rows, scheme, case, cap))
+            cells.append(num(width, 2) + "%" if width is not None else "—")
+            body.append(cells)
+    return (
+        "<p>热点 47 和 vault 46 的种子极差是 0.00%，种子标准不适用。下面用在飞窗口 28、32、36 的扰动当噪声。</p>"
+        + table(["流量", "方案", "窗口 32", "窗口 28", "窗口 36", "极差"], body)
+    )
+
+
+def holdout(rows):
+    body = []
+    for case, label, _v in (("hot24", "vault 0，24 源", 0), ("hot24@19", "vault 19，24 源", 19),
+                            ("hot47", "vault 0，47 源", 0), ("hot47@46", "vault 46，47 源", 46)):
+        for scheme, cap, title in (("doc", None, "doc"), ("dist", None, "i64/e10"), ("cma", None, "CMA"), ("distcap", 16, "distcap N=16")):
+            row = find(rows, scheme, case, dst_cap=cap)
+            dist = find(rows, "dist", case)
+            gain = shorten(dist["makespan"], row["makespan"]) if finished_closed(dist) and finished_closed(row) else None
+            body.append([label, title, ms_cell(row), pct(gain) if scheme != "dist" else "—"])
+    return (
+        "<p>CMA 的参数是在 vault 0（第 0 行第 0 列的角）上定的。vault 19 是第 2 行第 3 列，vault 46 是第 5 行第 6 列。</p>"
+        + table(["位置", "方案", "makespan", "相对 i64/e10"], body)
+    )
+
+
+RATIO_LABEL = "窗口内完成/提供（均在第 2000 拍之后计）"
+
+
+def ratio_cell(row):
+    if not row or not row.get("offered") or row.get("measure_completed") is None:
+        return "—"
+    return f"{row['measure_completed'] / row['offered']:.3f}"
+
+
+def offer_ratios(rows):
+    body = []
+    for p in PROBS:
+        cells = [f"{p:.2f}"]
+        for scheme, cap in (("dist", None), ("cma", None)):
+            row = find(rows, scheme, op="read", p=p, dst_cap=cap)
+            cells.append(ratio_cell(row))
+        body.append(cells)
+    return (
+        f"<p>读开环的{RATIO_LABEL}：</p>"
+        + table(["p", f"i64/e10 {RATIO_LABEL}", f"CMA {RATIO_LABEL}"], body)
+    )
+
+
+def open_section(rows, images):
+    body = []
+    for op in ("read", "write"):
+        for scheme, cap, title in (
+            ("doc", None, "文档默认"), ("dist", None, "i64/e10"),
+            ("distcap", 16, "distcap N=16"), ("cma", None, "CMA"), ("hybrid", None, "混合预约"),
+        ):
+            for p in PROBS:
+                row = find(rows, scheme, op=op, p=p, dst_cap=cap)
+                if not row:
+                    continue
+                body.append([
+                    "读" if op == "read" else "写", title, f"{p:.2f}",
+                    num(row.get("goodput_GBps"), 1),
+                    num(row.get("avg_latency"), 1),
+                    num(row.get("avg_latency_offer"), 1),
+                    row.get("p99_latency") if row.get("p99_latency") is not None else "—",
+                    row.get("p99_latency_offer") if row.get("p99_latency_offer") is not None else "—",
+                    row.get("completed"),
+                    row.get("turn_refuse") if row.get("turn_refuse") is not None else "—",
+                    row.get("fifo_stall") if row.get("fifo_stall") is not None else "—",
+                    row.get("cma_onsets") if row.get("cma_onsets") is not None else "—",
+                    ratio_cell(row),
+                    row.get("exit_code"),
+                ])
+    refuses = []
+    for p in (0.75, 1.00):
+        doc = find(rows, "doc", op="read", p=p)
+        dist = find(rows, "dist", op="read", p=p)
+        if finished_open(doc) and finished_open(dist):
+            refuses.append(
+                f"p={p:.2f}：doc goodput {doc['goodput_GBps']:.0f}、turn_refuse {doc.get('turn_refuse')}、"
+                f"fifo_stall {doc.get('fifo_stall')}；i64/e10 goodput {dist['goodput_GBps']:.0f}、"
+                f"turn_refuse {dist.get('turn_refuse')}、fifo_stall {dist.get('fifo_stall')}"
+            )
+    uni = find(rows, "cma", "uniform")
+    uni_note = "闭环均匀的 onset 没有记下来。"
+    if finished_closed(uni):
+        uni_note = (
+            f"闭环均匀的 onset 是 {uni.get('cma_onsets')}，CMA 没有武装。"
+            "「均匀流量不会被限速」只对闭环均匀成立。开环均匀在 p≥0.5 时 onset 已经起来了，见上表。"
+        )
+    return (
+        "<p>每个核每拍以概率 p 产生一个均匀目的事务，源端同时只留一个 pending。测量窗是第 2000 拍之后到第 10000 拍。"
+        "网络延迟从请求进入网络算起。offer 延迟只覆盖被接受的请求：Bernoulli 抽到了但 pending 槽已满的注入记入提供次数并丢掉，不进延迟。"
+        f"下表的{RATIO_LABEL}是测量窗内完成数除以提供数。</p>"
+        + img(images["ol_read_gp"], "read goodput")
+        + img(images["ol_write_gp"], "write goodput")
+        + img(images["ol_read_lat"], "read network latency")
+        + img(images["ol_write_lat"], "write network latency")
+        + img(images["ol_read_offer"], "read offer latency")
+        + img(images["ol_write_offer"], "write offer latency")
+        + "<p>文档默认（i-tag 关、e-tag 0）和 i64/e10 在 p=0.75 和 p=1.0 一起掉下去："
+        + "；".join(refuses)
+        + "。掉落来自 InnerSwitch 的转向拒绝，加上弹射被拒之后还在环上转的 flit，没有 e-tag 也会发生。"
+        "CMA 把 goodput 留住，是因为它在源端停止向热 sink 超额注入。</p><p>"
+        + uni_note + "</p>" + offer_ratios(rows)
+        + table(
+            ["操作", "方案", "p", "goodput GB/s", "网络延迟", "offer 延迟", "p99", "p99 offer", "完成", "turn refuse", "fifo stall", "onset", RATIO_LABEL, "exit"],
+            body,
+        )
+    )
+
+
+def bound_section(rows):
+    offset = zero_load(rows)
+    offset_i = int(round(offset or 0))
+    sample = find(rows, "cma", "hot47") or find(rows, "dist", "hot47")
+    fl47 = resp_flits(sample)
+    measured = f"热点 47 的读样本上 H0 响应注入是 {fl47}。" if fl47 is not None else "热点 47 没有 hot_cs。"
+    if fl47 == 42 * 512:
+        measured += "这等于 42×512：47 个请求者里 5 个与 vault 同列，其余 42 个的响应注入 H0。"
+    intro = (
+        "<p>AIC 0 在 H0 和 V0 的折角。XY 从 vault 0 把响应先送上 H0 行环，只有目的核和 vault 同列时才直接走 V0。"
+        "hot_cs 的四元组是 [弹射到 NI, 注入到环, 绕回, 注入失败]。响应离开 vault 进入 H0 的是第二项。"
+        + measured
+        + f"下界取这个注入数加上零负载往返 {offset_i} 拍。零负载往返是开环 p=0.05 读的网络延迟中位数，不是写死的常数。"
+        "差距为负表示 makespan 比这条近似下界还短。</p>"
+    )
+    body = []
+    for case, label, _v in CASES:
+        if case == "uniform" or "@" in case:
+            continue
+        for scheme, cap, title in (("dist", None, "dist"), ("cma", None, "CMA")):
+            row = find(rows, scheme, case, dst_cap=cap)
+            fl = resp_flits(row)
+            bound = fl + offset_i if fl is not None else None
+            gap = row["makespan"] - bound if finished_closed(row) and bound is not None else None
+            body.append([
+                label, title, fl if fl is not None else "—",
+                bound if bound is not None else "—", ms_cell(row),
+                gap if gap is not None else "—",
+            ])
+    return intro + table(["流量", "方案", "H0 响应注入", "下界", "makespan", "差距"], body)
+
+
+def sensitivity(rows):
+    variants = (
+        ("default", "默认", None),
+        ("credits192", "C0=192", None),
+        ("credits768", "C0=768", None),
+        ("aimdhi2", "Rhi=2", None),
+        ("onset2", "Non=2", None),
+        ("k4", "K=4", None),
+        ("flat", "扁平", None),
+        ("e8l4", "E=8 L=4", None),
+        ("e32l16", "E=32 L=16", None),
+    )
+    header = ["变体", "有效 Sat/Rhi/Rlo", "均匀", "热点 8", "热点 24", "热点 47", "p=0.50", "p=0.75", "p=1.00"]
+    body = []
+    for variant, title, _ in variants:
+        sample = None
+        for case in VAULT0:
+            sample = find(rows, "cma", case, variant=variant)
+            if sample and sample.get("cma_epoch") is not None:
+                break
+        eff = "—"
+        if sample:
+            eff = f"{sample.get('cma_refuse_eff')}/{sample.get('cma_aimd_hi_eff')}/{sample.get('cma_aimd_lo_eff')}"
+        cells = [title, eff]
+        for case in VAULT0:
+            cells.append(ms_cell(find(rows, "cma", case, variant=variant)))
+        for p in (0.50, 0.75, 1.00):
+            row = find(rows, "cma", op="read", p=p, variant=variant)
+            cells.append(num(row.get("goodput_GBps"), 1) if finished_open(row) else "—")
+        body.append(cells)
+    hot8 = []
+    base = find(rows, "cma", "hot8")
+    for variant, title, _ in variants:
+        if variant == "default":
+            continue
+        row = find(rows, "cma", "hot8", variant=variant)
+        if finished_closed(base) and finished_closed(row):
+            hot8.append(f"{title} {pct(rel(row['makespan'], base['makespan']))}")
+    e8 = [find(rows, "cma", case, variant="e8l4") for case in VAULT0]
+    e8_note = ""
+    if e8 and all(row and row.get("cma_onsets") == 0 and finished_closed(row) for row in e8):
+        e8_note = "<p>周期为 8 拍、控制延迟为 4 拍时，vault 0 的均匀、热点 8、热点 24、热点 47 四个读点都没有触发热点。阈值已经按周期长度折算，短周期里仍然凑不满触发窗口。</p>"
+    elif any(finished_closed(row) for row in e8):
+        onsets = "，".join(f"{case} 触发 {row.get('cma_onsets')} 次" for case, row in zip(VAULT0, e8) if row)
+        e8_note = f"<p>周期为 8 拍、控制延迟为 4 拍时的触发次数：{onsets}。阈值按每 16 拍的命令行取值乘上周期长度再除以 16。</p>"
+    return (
+        "<p>CLI 的拒绝次数和 AIMD 高低阈是「每 16 拍」。运行时 Sat = max(1, (refuse×E+8)/16)，"
+        "Rhi = (aimd-hi×E+8)/16，Rlo = (aimd-lo×E)/16。所以 E=8 和 E=32 用的是归一化之后的阈值，不是把 16 拍的计数原样套到更长或更短的 epoch 上。</p>"
+        + table(header, body)
+        + "<p>热点 8 对旋钮不稳。相对默认 CMA 的 makespan 变化（正数表示变长）：" + "，".join(hot8) + "。</p>"
+        + e8_note
+    )
+
+
+def endpoint_section(area):
+    mapping = [
+        ["每 tap 发送 FIFO，不借用", "shareBufferEn / doubleSplitEn", "false / true", "false / true"],
+        ["split + 1 深 head", "splitBufferDepth", "5 + head 1 = 6", "3 + head 1 = 4"],
+        ["信用返回", "crdReadyTime", "0", "0"],
+        ["两向同时注入", "maxSplitNum", "2", "2"],
+        ["每 NI 弹出缓冲", "outputBufferDepth", "4", "3"],
+        ["NI 到设备", "ni2DeviceBufSize", "1", "1"],
+        ["CHIPort 接收", "kRecvFifo", "2", "2"],
+        ["接收路径合计", "2×(out+ni2device)+kRecvFifo", "12", "10"],
+        ["SRAM staging", "kStaging", "10", "10"],
+        ["接收到 SRAM", "kPullPerCycle", "2", "2"],
+        ["链路宽度", "endpointRecv/SendPerCycle", "4/4", "4/4"],
+    ]
+    skid = ""
+    if area and area.get("endpoint_skid"):
+        sk = area["endpoint_skid"]
+        skid = (
+            f"<p>thr 比文档多 {sk['entries_per_plane']} 个表项每平面，DATA+REQ 共 {sk['entries']} 个，"
+            f"占分母 {sk['fraction_of_storage']*100:.2f}%。cap 的增量是 {sk['cap_entries']}。"
+            "多出来的是每个 tap 2 个发送槽，加上共享接收路径 2 个槽。"
+            "设备到 tap 要走 bridge/CHIPort 的信用环，信用是各 tap 的最小值，最短 2 到 3 拍，4 深的 tap 盖不住这段空档。"
+            "弹出侧 updateMerge 在空闲槽不多于 2 时拒绝弹射，所以 1 深的 output 既限速，又会在 maxSplitNum=2 时把环堵死。"
+            "这 960 个槽是所有方案共有的，不进方案之间的面积比。</p>"
+        )
+    factor = ""
+    if FACTOR.exists():
+        blob = json.loads(FACTOR.read_text()).get("results", {})
+        body = []
+        for key in (
+            "f_Sdoc_E10", "f_Sdoc_E22", "f_Sdoc_crd0_E10", "f_Sdoc_crd0_E22", "f_Sdoc_ms2_E22",
+            "f_Ssh8_E10", "f_Ssh8_E22", "f_Ssp7_E22",
+            "g_D_a", "g_D_b2", "g_D_b4", "g_D_c2", "g_D_d4", "g_D_e6",
+        ):
+            block = blob.get(key) or {}
+            cells = [key]
+            for case in ("read_uni", "read_hot24", "read_hot47"):
+                row = block.get(case) or {}
+                cells.append(row.get("makespan") if row.get("completed") == FULL else (row.get("makespan") or "—"))
+            body.append(cells)
+        factor = (
+            "<p>下面是诊断时的因子扫描，数字来自 <code>cma_proto_v4/results.json</code>，不是这次 sweep。"
+            "f_ 改发送深度、信用延迟和 maxSplit；g_D_ 改弹出缓冲。g_D_e 是 1 深 output，会把吞吐打穿。</p>"
+            + table(["配置", "均匀", "热点 24", "热点 47"], body)
+        )
+    return (
+        table(["文档里的东西", "库的旋钮", "thr", "cap"], mapping)
+        + skid + factor
+    )
+
+
+def cap_focus_grid(rows):
+    headers = ["流量"] + [f"i{i}/e{e}" for i in ITAGS for e in ETAGS] + ["N=4", "N=8", "N=16", "CMA"]
+    body = []
+    for case in ("hot47", "hot47@46"):
+        cells = [case]
+        for itag in ITAGS:
+            for etag in ETAGS:
+                scheme = "dist" if (itag, etag) == (64, 10) else f"dist_i{itag}_e{etag}"
+                cells.append(ms_cell(find(rows, scheme, case, endpoint="cap")))
+        for n in (4, 8, 16):
+            cells.append(ms_cell(find(rows, "distcap", case, endpoint="cap", dst_cap=n)))
+        cells.append(ms_cell(find(rows, "cma", case, endpoint="cap")))
+        body.append(cells)
+    return "<h3>热点 47 的完整基线</h3>" + table(headers, body)
+
+
+def cap_section(rows):
+    body = []
+    for case, label, _v in CASES:
+        dist = find(rows, "dist", case, endpoint="cap")
+        cma = find(rows, "cma", case, endpoint="cap")
+        doc = find(rows, "doc", case, endpoint="cap")
+        e0 = find(rows, "dist_i64_e0", case, endpoint="cap")
+        cap16 = find(rows, "distcap", case, endpoint="cap", dst_cap=16)
+        gain = shorten(dist["makespan"], cma["makespan"]) if finished_closed(dist) and finished_closed(cma) else None
+        best = best_of(cap_pool(rows, case))
+        gain_b = shorten(best["makespan"], cma["makespan"]) if best and finished_closed(cma) else None
+        who = tag_label(best) if best else "—"
+        body.append([
+            label, ms_cell(doc), ms_cell(dist), ms_cell(e0), ms_cell(cap16), ms_cell(cma),
+            pct(gain), f"{who} {pct(gain_b)}",
+        ])
+    ol_body = []
+    for p in (0.50, 1.00):
+        for scheme, cap, title in (("doc", None, "doc"), ("dist", None, "i64/e10"), ("dist_i64_e0", None, "i64/e0"),
+                                   ("distcap", 16, "distcap N=16"), ("cma", None, "CMA")):
+            row = find(rows, scheme, op="read", p=p, endpoint="cap", dst_cap=cap)
+            ol_body.append([f"{p:.2f}", title, num(row.get("goodput_GBps"), 1) if finished_open(row) else "—",
+                            num(row.get("avg_latency"), 1) if row else "—"])
+    return (
+        "<p>cap 把发送收成文档的 4（split 3 + head 1），接收路径收成 10。热节点的 tap 出口在这个深度上先顶满。"
+        "缩减基线是 doc、i64/e10、i64/e0 和 distcap N=16。热点 47 和 vault 46 再把 9 格 dist 和 distcap N=4/8 加进来，"
+        "表里的「最好基线」用该行实际有的全部基线。开环 p=1 的 goodput 仍然明显高于 i64/e10。</p>"
+        + table(["流量", "doc", "i64/e10", "i64/e0", "distcap16", "CMA", "相对 i64/e10", "最好基线"], body)
+        + cap_focus_grid(rows)
+        + table(["p", "方案", "goodput GB/s", "网络延迟"], ol_body)
+    )
+
+
+def history(rows):
+    v1_path = ART / "sweep_v1_buggy.json"
+    v3_path = ART / "sweep_v3_share8.json"
+    v1 = {r["name"]: r for r in load_rows(v1_path)}
+    v3 = {r["name"]: r for r in load_rows(v3_path)}
+    v1_row = v1.get("ol_dist_read_p1.00") or {}
+    v3_row = v3.get("ol_dist_read_p1.00") or {}
+    v3_bits = []
+    for case in ("hot8", "hot24", "hot47"):
+        a = v3.get(f"cl_dist_read_{case}")
+        b = v3.get(f"cl_cma_read_{case}")
+        if a and b and a.get("makespan") and b.get("makespan"):
+            v3_bits.append(f"{case} {shorten(a['makespan'], b['makespan']):+.1f}%")
+    v3_text = "，".join(v3_bits) if v3_bits else "这次归档里没有成对的热点样本"
+    return (
+        "<ul>"
+        "<li><b>v1。</b><code>dualRingRRFlag</code> 把同一对源宿的 XY 和 YX 混在一起，环上形成路由死锁。"
+        "响应的接收信用和请求 staging 耦在一起，请求者、vault、响应互相等，协议死锁。"
+        "vault 上限 32 项，流水 40 拍再加送出响应的 1 拍，持续速率是 32/41 = 0.78 txn/周期。"
+        "高负载的完成数和热点结论都不能用。"
+        f"v1 的 i64/e10 开环 p=1.0 完成 {v1_row.get('completed', '—')}，"
+        f"同一配置在 share-8 的 v3 里完成 {v3_row.get('completed', '—')}。"
+        "少的那一边是进度停住，交换 FIFO 是满的。</li>"
+        "<li><b>v2。</b>改成确定的 XY，响应通道分开，vault 改成理想流水。热点下界落到库端点每通道每拍 1 个 flit。v2 未归档完整扫描。</li>"
+        f"<li><b>v3。</b>端点改成每拍 4 个 flit，发送仍是 share-8，弹出路径合计 22。吞吐对了，存储不是文档的深度。"
+        f"CMA 相对 dist 的 makespan 缩短是 {v3_text}。正数表示 CMA 更短。</li>"
+        "<li><b>v3.1。</b>按文档把深度逐项对齐（split 3、output 1、接收合计 10，并且 maxSplitNum=1）。"
+        "1 深的 output 被 updateMerge 拒绝，吞吐大约减半，CMA 在热点上比 dist 更长。maxSplitNum=2 配这只 1 深 output 会直接把环堵死。</li>"
+        "<li><b>v4。</b>因子扫描把这三处库的流水线行为拆开。主结果用 thr：文档的每拍吞吐，外加写明的 skid。"
+        "cap 是存储与文档一致的灵敏度。dist 的 i-tag/e-tag 和 distcap 的 N 都扫过。CMA 改成 C=384、aimd-hi=8。</li>"
+        "</ul>"
+    )
+
+
+def area_section(area):
+    if not area:
+        return "<p>没有 area.json。</p>"
+    rows = []
+    for key, label in (
+        ("doc", "文档默认"),
+        ("distributed", "i-tag + e-tag"),
+        ("hybrid", "混合预约"),
+        ("cma", "CMA 自身"),
+        ("cma_flat", "扁平 CMA（无宏控制器）"),
+        ("distcap", "distcap + 标签"),
+    ):
+        item = area[key]
+        rows.append([
+            label, item["bits"],
+            num(item["fraction_of_storage"] * 100, 3) + "%",
+            num(item["ge"], 0),
+            num(item["mm2"], 4),
+        ])
+    tags = area["cma"]["with_itag_etag"]
+    rows.append([
+        "CMA + i-tag/e-tag", tags["bits"],
+        num(tags["fraction_of_storage"] * 100, 3) + "%",
+        num(tags["ge"], 0),
+        num(tags["mm2"], 4),
+    ])
+    sk = area["endpoint_skid"]
+    rows.append([
+        "thr skid（不进方案比）", sk["bits"],
+        num(sk["fraction_of_storage"] * 100, 2) + "%",
+        num(sk["ge"], 0),
+        num(sk["mm2"], 4),
+    ])
+    comp = area["cma"]["components_bits"]
+    comp_rows = [[name, bits] for name, bits in comp.items()]
+    fsm = area["cma"]["maxmin_fsm"]
+    text = (
+        f"<p>分母是文档第 9 节 DATA+REQ 的 {area['assumptions']['packet_entries']} 个表项 × "
+        f"{area['assumptions']['packet_bits']} bit，标签在两个平面上都计。"
+        f"CMA 加标签的 GE 是 dist 的 {area['cma']['ge_ratio_vs_distributed']:.2f} 倍。"
+        f"一个 CMA 实例服务当前操作的请求平面，检测器输入按两个平面计。"
+        f"Max-min 是 {fsm['parallel_compare_subtract_units']} 路并行比较/减法，加一个 "
+        f"{fsm['divider_bits']} 位除法，共 {fsm['ge']} GE。"
+        f"侧带每节点上行 {area['cma']['sideband_up_per_node']} 根、下行 {area['cma']['sideband_down_per_node']} 根。"
+        f"distcap 是 {area['distcap']['counters']} 个 {area['distcap']['counter_width_bits']} 位计数器。</p>"
+        f"<p>{esc(area['assumptions']['endpoint_not_charged'])}</p>"
+    )
+    return table(["方案", "附加 bit", "占报文存储", "GE", "mm²"], rows) + table(["CMA 存储", "bit"], comp_rows) + text
+
+
+def limitations(rows, offset):
+    cma = find(rows, "cma", "hot8")
+    fl = resp_flits(cma)
+    hot8 = ""
+    if finished_closed(cma) and fl is not None and offset:
+        bound = fl + int(round(offset))
+        hot8 = f"<p>热点 8 贴着单 lane 下界：H0 响应 {fl}，下界 {bound}，CMA makespan {cma['makespan']}，差距 {cma['makespan'] - bound}。已经排在 lane 上的 flit 削不掉。</p>"
+    return (
+        hot8
+        + "<p>参数是在 vault 0 的流量上定的。vault 19 和 vault 46 的表是没再调过的结果。</p>"
+        "<p>i-tag 和 e-tag 只扫了 16/64/256 和 0/10/30 这一格。</p>"
+        "<p>打开 sanitizer 时 esl_wrapper 的 S3、S4、S5_off 会撞上 <code>TCsHighWay.cpp</code> 第 666 和 535 行已有的未定义行为。"
+        "同一失败在打补丁之前的树上就有。黄金结果用 <code>--no-sanitize</code>。</p>"
+        "<p>vault 是 harness 的假设。交接文档里没有 DRAM。</p>"
+        "<p>后来补的 32 次运行（窗口扰动和 cap 端点的 dist 网格）用的是只加了控制延迟为 0 时抛错的新二进制。"
+        "同一条 thr 闭环 CMA 热点 47，新旧二进制写出的 summary.json 逐字节相同。</p>"
+    )
+
+
+def failure_section(rows):
+    bad = [r for r in rows if r.get("exit_code") not in (0, None)]
+    bad.sort(key=lambda r: r["name"])
+    if not bad:
+        return "<p>矩阵里没有非 0 退出。</p>"
+    body = []
+    for r in bad:
+        reason = "超时" if r.get("timed_out") else ("周期上限内没完成" if r.get("exit_code") == 3 else "模拟器退出")
+        body.append([r["name"], r.get("scheme"), r.get("exit_code"), r.get("completed"), num(r.get("elapsed_s"), 1), reason])
+    return table(["运行", "方案", "exit", "完成", "耗时 s", "原因"], body)
+
+
+def conclusion(rows, area):
+    gains = []
+    for case, label, _v in CASES:
+        cma = find(rows, "cma", case)
+        tuned = best_dist(rows, case)
+        dist = find(rows, "dist", case)
+        if finished_closed(cma) and finished_closed(tuned):
+            gains.append((label, shorten(tuned["makespan"], cma["makespan"]), shorten(dist["makespan"], cma["makespan"]) if finished_closed(dist) else None))
+    text = "；".join(f"{label} 相对最好 dist {pct(g)}（相对默认 dist {pct(gd)}）" for label, g, gd in gains)
+    ratio = area["cma"]["ge_ratio_vs_distributed"] if area else None
+    frac = area["cma"]["with_itag_etag"]["fraction_of_storage"] * 100 if area else None
+    area_s = f"CMA 加标签的 GE 是 dist 的 {ratio:.2f} 倍，占报文存储 {frac:.2f}%。" if ratio else ""
+    ol = ""
+    d75 = find(rows, "dist", op="read", p=0.75)
+    c75 = find(rows, "cma", op="read", p=0.75)
+    d10 = find(rows, "dist", op="read", p=1.00)
+    c10 = find(rows, "cma", op="read", p=1.00)
+    if finished_open(d75) and finished_open(c75) and finished_open(d10) and finished_open(c10):
+        g75 = rel(c75["goodput_GBps"], d75["goodput_GBps"])
+        g10 = rel(c10["goodput_GBps"], d10["goodput_GBps"])
+        ol = f"开环读 p=0.75 的 goodput 比 dist 高 {g75:.0f}%，p=1.00 高 {g10:.0f}%。"
+    return (
+        f"<p>thr 上，CMA 相对最好的 dist 调参：{text}。"
+        "均匀接近持平。热点 8 轻，相对最好的 dist 略差，而且这个差落在种子涨落里。"
+        f"{ol}热点 47 和 vault 46 的种子极差是 0.00%，种子标准不适用。"
+        f"窗口 28/32/36 的最大极差：热点 47 是 {num(window_noise(rows, 'hot47'), 2)}%，"
+        f"vault 46 是 {num(window_noise(rows, 'hot47@46'), 2)}%。"
+        f"vault 46 相对 distcap 的收益和这条窗口噪声比，算边缘。{area_s}</p>"
+    )
 
 
 def curve(rows, op, field):
     fig, ax = plt.subplots(figsize=(7.2, 4.2))
-    for scheme, label in (("doc", "Doc default"), ("dist", "i-tag + e-tag"), ("hybrid", "Hybrid")):
-        xs, ys = [], []
-        for p in (0.05, 0.10, 0.20, 0.35, 0.50, 0.75, 1.00):
-            row = rows.get(f"ol_{scheme}_{op}_p{p:.2f}")
-            if not row:
-                continue
-            offered = row["offered"] / max(1, row["cycles"] - 2000) / 48
-            xs.append(offered)
-            ys.append(row[field])
-        ax.plot(xs, ys, marker="o", label=label)
-    ax.set_xlabel("Accepted offer rate (txn / core / cycle)")
-    ax.set_ylabel("Goodput (GB/s)" if field == "goodput_GBps" else "Average latency (cycles)")
-    ax.set_title(("Read" if op == "read" else "Write") + " open loop")
+    for scheme, cap, title, color in BAR_SCHEMES:
+        ys = []
+        for p in PROBS:
+            row = find(rows, scheme, op=op, p=p, dst_cap=cap)
+            ys.append(row[field] if finished_open(row) else float("nan"))
+        ax.plot(PROBS, ys, marker="o", color=color, label=title)
+    ax.set_xticks(list(PROBS))
+    ax.set_xticklabels([f"{p:.2f}" for p in PROBS], rotation=45, ha="right")
+    ax.set_xlabel("注入概率 p")
+    ylabel = {"goodput_GBps": "Goodput (GB/s)", "avg_latency": "网络延迟（周期）", "avg_latency_offer": "含源端等待的延迟（周期）"}[field]
+    ax.set_ylabel(ylabel)
+    ax.set_title(("读" if op == "read" else "写") + " " + ylabel)
+    ax.set_ylim(bottom=0)
     ax.grid(True, alpha=0.3)
     ax.legend()
-    return fig_b64(fig)
+    fig.tight_layout()
+    return fig
 
 
-def makespan_chart(rows):
-    labels, doc, dist, hyb = [], [], [], []
-    keys = [("uniform", "uniform")] + [(f"hot{n}", f"incast {n}") for n in (8, 24, 47)]
-    fig, axes = plt.subplots(1, 2, figsize=(9.5, 4.2), sharey=True)
-    for ax, op in zip(axes, ("read", "write")):
-        labels, series = [], {s: [] for s in ("doc", "dist", "hybrid")}
-        for key, label in keys:
-            labels.append(label)
-            for s in series:
-                row = rows.get(f"cl_{s}_{op}_{key}")
-                series[s].append(row["makespan"] if row else 0)
-        import numpy as np
-        x = np.arange(len(labels))
-        w = 0.25
-        ax.bar(x - w, series["doc"], w, label="Doc default")
-        ax.bar(x, series["dist"], w, label="i-tag + e-tag")
-        ax.bar(x + w, series["hybrid"], w, label="Hybrid")
-        ax.set_xticks(x, labels, rotation=15)
-        ax.set_title(("Read" if op == "read" else "Write") + " makespan")
-        ax.set_ylabel("Cycles")
-        ax.grid(True, axis="y", alpha=0.3)
-        ax.legend(fontsize=8)
-    return fig_b64(fig)
+def makespan_bars(rows):
+    labels = [label for case, label, _v in CASES if case in VAULT0]
+    x = np.arange(len(labels))
+    width = 0.18
+    fig, ax = plt.subplots(figsize=(8.2, 4.4))
+    for i, (scheme, cap, title, color) in enumerate(BAR_SCHEMES):
+        vals = []
+        for case in VAULT0:
+            row = find(rows, scheme, case, dst_cap=cap)
+            vals.append(row["makespan"] if finished_closed(row) else float("nan"))
+        ax.bar(x + (i - 1.5) * width, vals, width, label=title, color=color)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("makespan（周期）")
+    ax.set_title("闭环读 makespan")
+    ax.legend()
+    ax.grid(True, axis="y", alpha=0.3)
+    fig.tight_layout()
+    return fig
 
 
-def td(items):
-    return "".join(f"<td>{v}</td>" for v in items)
+def gain_bars(rows):
+    labels, vs_dist, vs_best = [], [], []
+    for case, label, _v in CASES:
+        dist = find(rows, "dist", case)
+        cma = find(rows, "cma", case)
+        pool = []
+        doc = find(rows, "doc", case)
+        if finished_closed(doc):
+            pool.append(doc)
+        tuned = best_dist(rows, case)
+        if finished_closed(tuned):
+            pool.append(tuned)
+        for n in CAPS:
+            row = find(rows, "distcap", case, dst_cap=n)
+            if finished_closed(row):
+                pool.append(row)
+        best = best_of(pool)
+        labels.append(label)
+        vs_dist.append(shorten(dist["makespan"], cma["makespan"]) if finished_closed(dist) and finished_closed(cma) else float("nan"))
+        vs_best.append(shorten(best["makespan"], cma["makespan"]) if best and finished_closed(cma) else float("nan"))
+    x = np.arange(len(labels))
+    fig, ax = plt.subplots(figsize=(8.2, 4.2))
+    ax.bar(x - 0.18, vs_dist, 0.36, color="#f58518", label="相对 i64/e10")
+    ax.bar(x + 0.18, vs_best, 0.36, color="#e45756", label="相对最好基线")
+    ax.axhline(0, color="#444", linewidth=0.8)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, rotation=20, ha="right")
+    ax.set_ylabel("CMA 缩短 %")
+    ax.set_title("CMA vs dist")
+    ax.legend()
+    ax.grid(True, axis="y", alpha=0.3)
+    fig.tight_layout()
+    return fig
 
 
-def table(headers, body):
-    h = "".join(f"<th>{x}</th>" for x in headers)
-    rows = "".join("<tr>" + td(r) + "</tr>" for r in body)
-    return f"<table><tr>{h}</tr>{rows}</table>"
+PSEUDO = """\
+src_macro(s, d):
+    same row -> H ring of that row
+    same col -> V ring of that column
+    else     -> H ring of s's row
+
+each cycle, at sink d, on the request plane of this op:
+    if any NI of d has m_isOutFull: refuse[d] += 1
+
+every E cycles, at time t, each node emits a report:
+    it arrives at the arbiter at t+L
+    fields: credited returns, uncredited returns, expired tokens,
+            backlog, refuse count, want[src][dst]
+
+arbiter applies every report with arrive <= now, in order:
+    outstanding -= credited returns + expired + uncredited returns
+    push refuse into a window of Non epochs
+    if the window is full and the sum >= Non * Sat and hot entries < K:
+        mark d hot, cap = C0, count an onset
+    if d is hot and backlog <= Toff and refuse < Sat/2 for Rel epochs:
+        clear hot
+    if d is hot:
+        if refuse > Rhi: cap = max(Cmin, cap - cap/8)
+        if refuse <= Rlo and the previous cap was exhausted:
+                         cap = min(Cmax, cap + Cinc)
+        max-min the free credits across source macros
+        a macro's demand cap is requesters * Gmax
+        inside a macro, round-robin, at most Gmax tokens per node
+        ship the grant; sources apply it at decision + L
+        tokens still unused when the next grant arrives are dropped
+
+inject(src, dst):
+    i-tag and e-tag still admit the node onto its macro
+    if dst is not in the source hot view: send, no CMA token
+    else if tok[src][dst] == 0: wait, and remember want
+    else: consume one token, set the 1-bit credited header, send
+responses are never gated; the sink echoes the credited bit
+"""
 
 
-def num(v, nd=1):
-    if isinstance(v, float):
-        return f"{v:.{nd}f}"
-    return str(v)
+def cma_design(rows):
+    base = find(rows, "cma", "uniform") or find(rows, "cma", "hot47")
+    if not base:
+        params = "<p>默认 CMA 运行没有写下参数。</p>"
+    else:
+        params = table(
+            ["参数", "CLI", "有效值", "含义"],
+            [
+                ["E", base.get("cma_epoch"), base.get("cma_epoch"), "报告和授权的周期"],
+                ["L", base.get("cma_ctrl_latency"), base.get("cma_ctrl_latency"), "报告和授权的控制延迟，必须大于 0"],
+                ["Sat", base.get("cma_refuse"), base.get("cma_refuse_eff"), "每 16 拍的拒绝阈值，运行时按 epoch 缩放"],
+                ["Non", base.get("cma_onset"), base.get("cma_onset"), "触发前连续观察的 epoch 数"],
+                ["C0", base.get("cma_credits"), base.get("cma_credits"), "成为热点时的信用帽"],
+                ["Rhi", base.get("cma_aimd_hi"), base.get("cma_aimd_hi_eff"), "拒绝高于它就把帽减小"],
+                ["Rlo", base.get("cma_aimd_lo"), base.get("cma_aimd_lo_eff"), "拒绝不高于它且帽被用尽则加步长"],
+                ["Cinc", base.get("cma_cinc"), base.get("cma_cinc"), "加性增加步长"],
+                ["Cmin", base.get("cma_cmin"), base.get("cma_cmin"), "信用帽下界"],
+                ["Cmax", base.get("cma_cmax"), base.get("cma_cmax"), "信用帽上界"],
+                ["Gmax", base.get("cma_gmax"), base.get("cma_gmax"), "每个节点每个 epoch 最多拿到的令牌"],
+                ["K", base.get("cma_k"), base.get("cma_k"), "热表容量"],
+                ["Toff", base.get("cma_toff"), base.get("cma_toff"), "积压降到这个值以下才考虑退出热点"],
+                ["Rel", base.get("cma_release"), base.get("cma_release"), "连续多少个安静 epoch 后退出热点"],
+                ["flat", base.get("cma_flat"), base.get("cma_flat"), "0 表示先在源宏之间 max-min，再在宏内轮询"],
+            ],
+        )
+    return (
+        "<p>宏是一条环。源和目的同行则源宏是这条 H 环，同列则是这条 V 环，否则源宏是源所在的 H 环，因为 XY 先离开行环。"
+        "检测器看的是 sink 自己在请求平面上的 NI：任一 NI 的 m_isOutFull 置位，这个 epoch 的拒绝计数加一。"
+        "读的请求平面是 REQ，写的请求平面是 DATA。</p>"
+        "<p>节点在时刻 t 发出报告，仲裁器在 t+L 收到。已经到达的报告按顺序全部应用。"
+        "授权在决定之后再等 L 拍才在源端生效。令牌是用掉或者作废：下一批授权到达时，没用完的令牌被清掉。"
+        "响应不查令牌。请求带着 1 位 credited 头，sink 在回程上把这一位原样送回来。</p>"
+        "<p>热表最多 K 项。窗口攒满 Non 个 epoch、拒绝和达到 Non×Sat、并且表还没满，才把 sink 标成热点，信用帽设成 C0。"
+        "热点上积压不高于 Toff、拒绝低于 Sat/2，连续 Rel 个 epoch，就退出。"
+        "AIMD：拒绝高于 Rhi 则把帽减八分之一，拒绝不高于 Rlo 且上一轮帽被用尽则加上 Cinc，帽夹在 Cmin 和 Cmax 之间。</p>"
+        "<p>授权分两级。中央对源宏做 max-min，每个宏的需求上限是请求节点数乘 Gmax；宏内再轮询，每个节点每个 epoch 不超过 Gmax。"
+        "节点进宏、宏上环，仍由 i-tag 和 e-tag 把关。</p>"
+        f"<pre>{esc(PSEUDO)}</pre>"
+        + params
+    )
 
 
 def main():
-    rows = load()
-    area = json.loads((ART / "area.json").read_text()) if (ART / "area.json").exists() else None
-    probe = {}
-    for scheme in ("doc", "dist", "hybrid"):
-        p = ART / "runs" / f"probe_{scheme}" / "probe.json"
-        if p.exists():
-            probe[scheme] = json.loads(p.read_text())
-    ol_rows = []
-    for op in ("read", "write"):
-        for scheme in ("doc", "dist", "hybrid"):
-            for p in (0.05, 0.10, 0.20, 0.35, 0.50, 0.75, 1.00):
-                r = rows.get(f"ol_{scheme}_{op}_p{p:.2f}")
-                if not r:
-                    continue
-                window = max(1, r["cycles"] - 2000)
-                ol_rows.append([
-                    op, scheme, f"{p:.2f}",
-                    num(r["offered"] / window / 48, 3),
-                    num(r["goodput_GBps"], 1),
-                    num(r["avg_latency"], 1),
-                    r["p99_latency"],
-                    num(r["ring_util"], 3),
-                    r["turn_refuse"],
-                    r["fifo_stall"],
-                    r["vault_stall"],
-                ])
-    cl_rows = []
-    for op in ("read", "write"):
-        for pattern, label in (("uniform", "uniform"), ("hot8", "incast 8"), ("hot24", "incast 24"), ("hot47", "incast 47")):
-            base = rows.get(f"cl_dist_{op}_{pattern}")
-            for scheme in ("doc", "dist", "hybrid"):
-                r = rows.get(f"cl_{scheme}_{op}_{pattern}")
-                if not r:
-                    continue
-                speed = ""
-                if base and r["makespan"] and scheme != "dist":
-                    speed = num(base["makespan"] / r["makespan"], 3)
-                cl_rows.append([
-                    op, label, scheme, r["makespan"], r["victim_makespan"], r["hot_makespan"],
-                    num(r["avg_latency"], 1), r["completed"], r["inflight"], speed,
-                ])
-    sens = []
-    for name, note in (
-        ("cl_hybrid_read_uniform", "E=16 L=4 W=32"),
-        ("sens_epoch8", "E=8 L=4 W=32"),
-        ("sens_epoch32", "E=32 L=4 W=32"),
-        ("sens_lat16", "E=16 L=16 W=32"),
-        ("sens_w16", "E=16 L=4 W=16"),
-        ("sens_w64", "E=16 L=4 W=64"),
-    ):
-        r = rows.get(name)
-        if r:
-            sens.append([note, r["makespan"], num(r["avg_latency"], 1), r["completed"]])
-    area_html = ""
-    if area:
-        area_html = table(
-            ["方案", "附加 bit", "相对报文存储", "mm2"],
-            [
-                ["分布式 i-tag/e-tag", area["distributed"]["bits"],
-                 num(area["distributed"]["fraction_of_storage"] * 100, 3) + "%",
-                 num(area["distributed"]["mm2"], 4)],
-                ["混合仲裁", area["hybrid"]["bits"],
-                 num(area["hybrid"]["fraction_of_storage"] * 100, 3) + "%",
-                 num(area["hybrid"]["mm2"], 4)],
-                ["混合相对分布式的增量", area["hybrid"]["extra_bits_over_distributed"],
-                 num(area["hybrid"]["extra_fraction"] * 100, 3) + "%", ""],
-            ],
-        )
-    probe_html = table(
-        ["方案", "路径对", "已是 XY", "SpecialRoute 修正", "未找到"],
-        [[s, p.get("pairs"), p.get("already_xy"), p.get("fixed"), p.get("miss")] for s, p in probe.items()],
-    ) if probe else ""
+    setup_font()
+    rows = load_rows(ART / "sweep.json")
+    area_path = ART / "area.json"
+    area = json.loads(area_path.read_text()) if area_path.exists() else None
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    charts = {
+        "ol_read_gp": curve(rows, "read", "goodput_GBps"),
+        "ol_write_gp": curve(rows, "write", "goodput_GBps"),
+        "ol_read_lat": curve(rows, "read", "avg_latency"),
+        "ol_write_lat": curve(rows, "write", "avg_latency"),
+        "ol_read_offer": curve(rows, "read", "avg_latency_offer"),
+        "ol_write_offer": curve(rows, "write", "avg_latency_offer"),
+        "makespan": makespan_bars(rows),
+        "gain": gain_bars(rows),
+    }
+    names = {
+        "ol_read_gp": "ol_read_goodput.png",
+        "ol_write_gp": "ol_write_goodput.png",
+        "ol_read_lat": "ol_read_latency.png",
+        "ol_write_lat": "ol_write_latency.png",
+        "ol_read_offer": "ol_read_offer.png",
+        "ol_write_offer": "ol_write_offer.png",
+        "makespan": "closed_makespan.png",
+        "gain": "cma_vs_dist.png",
+    }
+    images = {}
+    for key, fig in charts.items():
+        b64, path, size = fig_bytes(fig, names[key])
+        images[key] = b64
+        print(f"png {path.name} {size}")
+        if size < 1000:
+            raise SystemExit(f"plot {path.name} is only {size} bytes")
+    offset = zero_load(rows)
     html = f"""<!DOCTYPE html>
 <html lang="zh"><head><meta charset="utf-8"/>
-<title>6H8V 3D-DRAM NoC 仿真报告</title>
+<title>6H8V 3D-DRAM NoC v4</title>
 <style>
-body {{ font-family: "Noto Sans CJK SC", "Source Han Sans SC", sans-serif; margin: 32px auto; max-width: 980px; line-height: 1.55; color: #1c1c1c; }}
-h1,h2 {{ font-weight: 600; }}
+body {{ font-family: "Noto Sans CJK SC", "Source Han Sans SC", sans-serif; margin: 32px auto; max-width: 1120px; line-height: 1.55; color: #1c1c1c; }}
+h1,h2,h3 {{ font-weight: 600; }}
 table {{ border-collapse: collapse; width: 100%; margin: 12px 0 24px; font-size: 14px; }}
 th,td {{ border: 1px solid #ccc; padding: 4px 8px; text-align: right; }}
 th:first-child, td:first-child {{ text-align: left; }}
 img {{ max-width: 100%; }}
-code {{ background: #f4f4f4; padding: 0 4px; }}
+code, pre {{ background: #f4f4f4; }}
+code {{ padding: 0 4px; }}
+pre {{ padding: 12px; overflow-x: auto; font-size: 13px; line-height: 1.45; }}
+.wrap {{ overflow-x: auto; }}
 </style></head><body>
 <h1>1×1 Block 6H8V 上的 3D-DRAM NoC</h1>
-<p>仿真器是 <code>tests/3ddram_soc_sim</code>，直接驱动仓库 <code>src/</code> 里的 ChiRingFabric（<code>TMultiRing</code>）。拓扑参数只取自交接文档 <code>docs/NETWORK_TOPOLOGY_HANDOFF_1X1.md</code>。每个 AIC 上方叠一只 DRAM vault：固定访问 40 周期，带宽 256 GB/s（64 B、2 GHz 下为 2 flit/周期），响应队列深度 32。</p>
-
-<h2>文档到库的映射</h2>
-{table(["文档对象", "库里的做法"], [
-    ["6 条 H ring、8 条 V ring", "ring_cnt 14，Hring_cnt 6，HalfRing"],
-    ["H 一圈 50、V 一圈 58", "链路权重之和使库的 oneCycleLatency 分别为 50 和 58"],
-    ["48 个 AIC，各挂行环和列环", "1×2 ConnectDev，端口 0–47"],
-    ["48 个 InnerSwitch", "每个交叉点一个 ConnectPoint；innerSwitchEn 打开后每侧 4 级流水、方向 FIFO 深度 7（普通准入 5，扩展 2）"],
-    ["DATA / REQ 两个平面", "Dat 通道和 Req 通道。Rsp、Snp 空闲，不计入带宽和面积"],
-    ["ring-aware XY", "库的自动选路偏 YX 的路径用 SpecialRoute 改成先 H 后 V"],
-    ["发送 FIFO 4，接收 10，每拍最多取 2", "每方向 outputBufferDepth 4；两个 attachment 各 5，端点每拍最多取 2 个 flit"],
-])}
-<p>和文档不一致、需要单独记住的地方：库没有单一的深度 10 接收 FIFO，接收缓冲按两个 attachment 拆成 5+5。InnerSwitch 在库里是环两侧各一个 ChangeRing 站点，不是一个四输入对象；两侧合起来仍是 4 条输入流水和 4 个方向 FIFO。HalfRing 的一圈延迟用库自己的公式 <code>2×权重和+2</code> 校准到 50/58，链路的逐跳流水深度仍是库的 <code>latency+1</code>，所以空载包延迟不等于文档的 slot 距离。e-tag 的保留槽数在库里被夹到至少 1，文档配置用 <code>etagReserveCycle 0</code> 让它几乎发不出去；i-tag 用阈值 1000000 关掉。</p>
-{probe_html}
-
-<h2>事务</h2>
-<p>读：请求走 REQ 平面从 src 到 dst，vault 等待 40 周期，数据走 DATA 平面返回。写：数据走 DATA 平面到 dst，vault 写入后再从 REQ 平面回一个 ack。本地 vault 不走 NoC。响应队列满时 vault 停止从接收缓冲取包，反压回到环上。</p>
-
-<h2>开环：注入率与 goodput</h2>
-<p>每个核每拍以概率 p 产生一个均匀目的事务。源端同时只留一个 pending，多出来的注入记入 offered 并丢弃。曲线横轴是测量窗里的实际 offer 速率。测量窗是第 2000 拍之后的 8000 拍。</p>
-{img(curve(rows, "read", "goodput_GBps"), "read goodput")}
-{img(curve(rows, "write", "goodput_GBps"), "write goodput")}
-{img(curve(rows, "read", "avg_latency"), "read latency")}
-{img(curve(rows, "write", "avg_latency"), "write latency")}
-{table(["操作", "方案", "p", "offer/core", "goodput GB/s", "平均延迟", "p99", "环占用", "turn refuse", "FIFO stall", "vault stall"], ol_rows)}
-
-<h2>开环瓶颈</h2>
-<p>p ≤ 0.20 时，文档配置和 i-tag/e-tag 完全重合：延迟停在 92–94 周期，goodput 随 offer 线性上升，p = 0.20 时约 1232 GB/s。turn refuse、FIFO stall、vault stall 都是 0，环占用 0.16。这个区间没有拥塞，i-tag 阈值 64 不会触发，e-tag 也没有可保留的满队列。</p>
-<p>拐点在 p = 0.35 附近。读的文档配置 goodput 到 1340 GB/s 后，p = 0.50 掉到 2.5 GB/s；写要再高一点，分布式方案在 p = 0.35 仍有 1555 GB/s，p = 0.50 也掉到个位数。掉下去的时候 turn refuse 和 FIFO stall 到几十万，环占用卡在 0.25–0.36，完成数不再增加。vault stall 同时出现，但数量比换环拒绝少一个量级。均匀流量的第一瓶颈是 InnerSwitch 的方向 FIFO（普通准入 5）以及两侧站点之间只有 1 个 flit 的头信用：环被填满以后没有空槽把队首注进目的环，信用不回来，流水线停住，同一条环上本来能直达的包也被堵住。</p>
-<p>读比写先垮。读的数据在回程，从目的列环注入，和还没换环的请求抢 V ring；写的回程只是一个 ack。低负载下两者几乎一样，因为都是一个数据 flit 加一个控制 flit，走同一条 XY 路径，空载延迟里有 40 周期是 vault。</p>
-
-<h2>闭环 makespan</h2>
-<p>每核 512 个事务，在飞窗口 32。热点是一只 vault 上的 incast：8、24、47 个源核把全部事务打向 vault 0，其余核保持均匀。victim makespan 是非热点源的最后完成时间。</p>
-{img(makespan_chart(rows), "makespan")}
-{table(["操作", "流量", "方案", "makespan", "victim", "hot", "平均延迟", "完成", "在飞", "相对分布式"], cl_rows)}
-
-<h2>混合仲裁</h2>
-<p>宏节点是一条环。跨环事务在注入前要拿到从源宏节点到目的宏节点的令牌。同一条环上的事务不经过仲裁器。每个 epoch，仲裁器按目的列环做 max-min：容量取 epoch 长度和该交叉点剩余扩展槽的较小值。令牌延迟 <code>ctrl_latency</code> 拍后生效，同时在源行、目的列的 InnerSwitch 上预留一个转向槽。i-tag 仍负责源核注入到源环，e-tag 仍负责从目的环弹射到目的核。</p>
-{table(["参数", "makespan", "平均延迟", "完成"], sens)}
-<p>测到的结果和“热点上应该更快”相反。均匀读的 makespan：文档配置 2046 周期，i-tag/e-tag 1977 周期，混合仲裁 12652 周期。均匀写是 1959、1919、12045。incast 8/24/47 上混合仲裁的 makespan 分别约为文档配置的 2.2 倍、1.5 倍和 1.3 倍，victim 被拉得更长：读 incast 47 的那个非热点核在文档配置下 7021 周期完成，混合仲裁要 37664。i-tag/e-tag 和文档配置的 makespan 在所有闭环点上相差不到 4%。混合仲裁的令牌要等一个 epoch 加侧带延迟，注入被串行化，环还没满就把吞吐打下去；开环里它在 p = 0.10 就已经进入 FIFO stall。</p>
-<p>参数扫描（均匀读）说明这个开销去不掉：epoch 32 的 makespan 是 12256，只比 epoch 16 的 12652 好一点；侧带延迟从 4 改到 16，makespan 从 12652 到 12710。epoch 8 和窗口 64 在 20 万周期内没有跑完（分别完成 6087 和 5876 个事务），预约信用和在飞窗口叠在一起把换环站锁死。</p>
-<p>面积增量是每核每目的环的令牌计数、每个交叉点的预约信用，以及仲裁器里 48×8 的比较器。性能上没有换回这笔开销。</p>
-{area_html}
-<p>面积假设：1.5 GE/bit，0.5 µm²/GE。这不是交接文档里的数，只用来把 bit 数换成量级。报文存储分母是文档的每平面 4604 个 512-bit 表项。</p>
-
+{overview(rows, area)}
+{conclusion(rows, area)}
+<h2>闭环读</h2>
+{img(images["makespan"], "closed makespan")}
+{img(images["gain"], "cma versus dist")}
+{closed_table(rows)}
+<h2>写</h2>
+{write_mirror(rows)}
+<h2>本地帽和宏</h2>
+{central(rows, area)}
+<h2>CMA 设计</h2>
+{cma_design(rows)}
+<h2>dist 调参</h2>
+{dist_grid(rows)}
+<h2>种子</h2>
+{seeds_table(rows)}
+{window_section(rows)}
+<h2>换一个热点位置</h2>
+{holdout(rows)}
+<h2>开环</h2>
+{open_section(rows, images)}
+<h2>瓶颈</h2>
+{bound_section(rows)}
+<h2>灵敏度</h2>
+{sensitivity(rows)}
+<h2>端点</h2>
+{endpoint_section(area)}
+<h2>cap 端点</h2>
+{cap_section(rows)}
+<h2>校正</h2>
+{history(rows)}
+<h2>面积</h2>
+{area_section(area)}
+<h2>未完成的运行</h2>
+{failure_section(rows)}
 <h2>局限</h2>
-<ul>
-<li>HalfRing 的逐跳延迟是库的链路模型，没有逐 slot 复现文档的 50/58 个物理槽。</li>
-<li>接收 FIFO 是 5+5，不是一个共享的 10。</li>
-<li>混合仲裁的预约只覆盖扩展区准入，不保证目的环上一定有空槽。</li>
-<li>结果是这个 harness 的输出，不是硅片测量。</li>
-</ul>
+{limitations(rows, offset)}
+<p>表和图的数来自 <code>sweep.json</code>、<code>area.json</code>、<code>sweep_v1_buggy.json</code>、<code>sweep_v3_share8.json</code>，因子表来自 <code>diag/cma_proto_v4/results.json</code>。</p>
 </body></html>
 """
-    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(html)
     print(OUT)
 

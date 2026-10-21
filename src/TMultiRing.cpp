@@ -496,6 +496,7 @@ bool TMultiRing::connectDevice(CHIPort *pChiPort, uint32_t portId, uint32_t freq
             m_bridgeList.push_back(bridge);
             bridge->setRouter(&m_routerMap);
             pChiPort->setOppositePort(bridge->get_chi_port(0));
+            bridge->applyEndpointLinkWidth();
 
             ring->add_bridge(bridge);  //ring will call this bridge's work()/xfer()
         } else {                       //one to two bridge
@@ -514,6 +515,7 @@ bool TMultiRing::connectDevice(CHIPort *pChiPort, uint32_t portId, uint32_t freq
             bridge->setRouter(&m_routerMap);
             bridge->setNi(NI_list, NI_list2);
             pChiPort->setOppositePort(bridge->get_chi_port(0));
+            bridge->applyEndpointLinkWidth();
 
             if (!is_cross_die) {
                 m_manyBridgeList.push_back(bridge);
