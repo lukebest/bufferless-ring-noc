@@ -551,6 +551,11 @@ void TBridge::initializeRoutingInfo(EChannelType chn_type, uint32_t sub, Network
         } else {
             newFlit->m_nocRouterInfo.m_routeSelect = newFlit->m_nocRouterInfo.m_pRoute->m_selectId;
         }
+        // CMA+space: the flit picks one of the SpecialRoute choices. Gated, off by default.
+        if (m_portCfg[chn_type]->m_routeHintEn && newFlit->m_routeHint > 0 &&
+            newFlit->m_routeHint < newFlit->m_nocRouterInfo.m_pRoute->m_routerPath.size()) {
+            newFlit->m_nocRouterInfo.m_routeSelect = newFlit->m_routeHint;
+        }
     }
     newFlit->m_nocRouterInfo.m_tgtPortId = flit_tgtid;
 }

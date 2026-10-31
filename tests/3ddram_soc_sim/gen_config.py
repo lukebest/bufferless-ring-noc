@@ -153,7 +153,7 @@ inLatency = 0
 outLatency = 1
 ejectCbusyEn = false
 dualRingRRFlag = false
-endpointRecvPerCycle = 4
+{route}endpointRecvPerCycle = 4
 endpointSendPerCycle = 4
 ni2DeviceBufSize = 1
 
@@ -209,7 +209,8 @@ maxSplitNum = 1
 """
 
 
-def write_configs(root: Path, itag_threshold: int, etag_cycle: int, inner_switch: bool, turn_resv: bool, endpoint: str = "thr"):
+def write_configs(root: Path, itag_threshold: int, etag_cycle: int, inner_switch: bool, turn_resv: bool,
+                  endpoint: str = "thr", route_hint: bool = False):
     ring_dir = root / "parameter_3ddram" / "ring_cfg"
     ring_dir.mkdir(parents=True, exist_ok=True)
     hw = h_weights()
@@ -228,7 +229,10 @@ def write_configs(root: Path, itag_threshold: int, etag_cycle: int, inner_switch
     (ring_dir / "Network_parameter_common.csv").write_text(
         f"reservedChangeRingSlot false\netagReserveCycle {etag_cycle}\n"
     )
-    (ring_dir / "port_aic.toml").write_text(AIC_TOML.format(itag=itag_threshold, **ENDPOINTS[endpoint]))
+    route = "routeHintEn = true\n" if route_hint else ""
+    (ring_dir / "port_aic.toml").write_text(
+        AIC_TOML.format(itag=itag_threshold, route=route, **ENDPOINTS[endpoint])
+    )
     (ring_dir / "port_innerswitch.toml").write_text(
         IS_TOML.format(en="true" if inner_switch else "false", resv="true" if turn_resv else "false")
     )
@@ -281,15 +285,21 @@ def scheme_params(name: str):
     # distcap adds only a local outstanding cap in the harness, not in this TOML.
     # hybrid: same windows, with turn reservation.
     # dist_i<N>_e<M>: the dist TOML with a different i-tag threshold and e-tag reserve.
+    # The fifth value is routeHintEn. cmaspace is the cma TOML plus the hint;
+    # distspace is the dist TOML plus the hint. Other schemes omit the key.
     match = re.fullmatch(r"dist_i(\d+)_e(\d+)", name)
     if match:
-        return int(match.group(1)), int(match.group(2)), True, False
+        return int(match.group(1)), int(match.group(2)), True, False, False
     if name == "doc":
-        return 1000000, 0, True, False
+        return 1000000, 0, True, False, False
     if name == "hybrid":
-        return 64, 10, True, True
+        return 64, 10, True, True, False
     if name in ("dist", "cma", "distcap"):
-        return 64, 10, True, False
+        return 64, 10, True, False, False
+    if name == "cmaspace":
+        return 64, 10, True, False, True
+    if name == "distspace":
+        return 64, 10, True, False, True
     raise SystemExit(f"unknown scheme {name}")
 
 
@@ -299,8 +309,8 @@ def main():
     p.add_argument("--scheme", default="doc")
     p.add_argument("--endpoint", choices=sorted(ENDPOINTS), default="thr")
     args = p.parse_args()
-    itag, etag, isw, resv = scheme_params(args.scheme)
-    many, meta = write_configs(args.output, itag, etag, isw, resv, args.endpoint)
+    itag, etag, isw, resv, hint = scheme_params(args.scheme)
+    many, meta = write_configs(args.output, itag, etag, isw, resv, args.endpoint, hint)
     print(f"wrote {many}")
     print(f"H lap {meta['h_lap']} V lap {meta['v_lap']} crossings {meta['crossings']}")
 

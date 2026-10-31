@@ -31,7 +31,7 @@ def verify_originals():
     manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
     hashes = {item["path"]: sha(REPO / item["path"]) for item in manifest["files"]}
     patched = {}
-    for name in ("provenance/esl-2026-09-22-tagext.json", "provenance/esl-2026-10-20-innerswitch.json", "provenance/esl-2026-10-20-endpoint.json"):
+    for name in ("provenance/esl-2026-09-22-tagext.json", "provenance/esl-2026-10-20-innerswitch.json", "provenance/esl-2026-10-20-endpoint.json", "provenance/esl-2026-10-21-routehint.json"):
         patch_path = REPO / name
         if patch_path.exists():
             patch = json.loads(patch_path.read_text())

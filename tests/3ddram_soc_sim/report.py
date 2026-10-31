@@ -39,6 +39,8 @@ LABEL = {
     "dist": "i-tag + e-tag",
     "hybrid": "混合预约",
     "cma": "CMA",
+    "cmaspace": "CMA+space",
+    "distspace": "distspace",
     "distcap": "本地帽",
 }
 BAR_SCHEMES = (
@@ -389,6 +391,7 @@ def overview(rows, area):
            "<p>没有一个点在最好的 dist 调参之上还超过所用噪声标准。</p>")
         + cap_overview(rows)
         + f"<p>{area_bit}</p>"
+        + space_overview(rows, area)
     )
 
 
@@ -942,6 +945,21 @@ def area_section(area):
         num(tags["ge"], 0),
         num(tags["mm2"], 4),
     ])
+    if area.get("cmaspace"):
+        cs = area["cmaspace"]
+        rows.append([
+            "CMA+space（CMA + 标签 + 空间）", cs["bits"],
+            num(cs["fraction_of_storage"] * 100, 3) + "%",
+            num(cs["ge"], 0),
+            num(cs["mm2"], 4),
+        ])
+        dlt = cs["delta_vs_cma_with_tags"]
+        rows.append([
+            "其中相对 CMA+标签 的增量", dlt["bits"],
+            num(dlt["fraction_of_storage"] * 100, 3) + "%",
+            num(dlt["ge"], 0),
+            num(dlt["mm2"], 4),
+        ])
     sk = area["endpoint_skid"]
     rows.append([
         "thr skid（不进方案比）", sk["bits"],
@@ -992,7 +1010,14 @@ def failure_section(rows):
         return "<p>矩阵里没有非 0 退出。</p>"
     body = []
     for r in bad:
-        reason = "超时" if r.get("timed_out") else ("周期上限内没完成" if r.get("exit_code") == 3 else "模拟器退出")
+        if r.get("timed_out"):
+            reason = "超时"
+        elif r.get("exit_code") == 3:
+            reason = "周期上限内没完成"
+        elif r.get("exit_code") == 5 or r.get("frozen") is True:
+            reason = "停滞（看门狗）"
+        else:
+            reason = "模拟器退出"
         body.append([r["name"], r.get("scheme"), r.get("exit_code"), r.get("completed"), num(r.get("elapsed_s"), 1), reason])
     return table(["运行", "方案", "exit", "完成", "耗时 s", "原因"], body)
 
@@ -1024,7 +1049,8 @@ def conclusion(rows, area):
         f"{ol}热点 47 和 vault 46 的种子极差是 0.00%，种子标准不适用。"
         f"窗口 28/32/36 的最大极差：热点 47 是 {num(window_noise(rows, 'hot47'), 2)}%，"
         f"vault 46 是 {num(window_noise(rows, 'hot47@46'), 2)}%。"
-        f"vault 46 相对 distcap 的收益和这条窗口噪声比，算边缘。{area_s}</p>"
+        f"vault 46 相对 distcap 的收益和这条窗口噪声比，算边缘。{area_s}"
+        f"{space_conclusion(rows, area)}</p>"
     )
 
 
@@ -1145,6 +1171,216 @@ responses are never gated; the sink echoes the credited bit
 """
 
 
+SVG_DEFS = (
+    "<defs>"
+    + "".join(
+        f'<marker id="{n}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+        f'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>'
+        for n, c in (("ab", "#4c78a8"), ("ao", "#f58518"), ("ar", "#e45756"), ("ag", "#54a24b"), ("ak", "#555"))
+    )
+    + "</defs>"
+)
+ARROW_COLOR = {"ab": "#4c78a8", "ao": "#f58518", "ar": "#e45756", "ag": "#54a24b", "ak": "#555"}
+
+
+def svg_text(x, y, lines, size=12, anchor="middle", fill="#222", weight="normal", halo=False):
+    if isinstance(lines, str):
+        lines = [lines]
+    out = []
+    h = ' stroke="#fff" stroke-width="3" paint-order="stroke"' if halo else ""
+    for i, line in enumerate(lines):
+        out.append(
+            f'<text x="{x}" y="{y + i * (size + 3)}" font-size="{size}" text-anchor="{anchor}" '
+            f'fill="{fill}" font-weight="{weight}"{h}>{esc(line)}</text>'
+        )
+    return "".join(out)
+
+
+def svg_box(x, y, w, h, lines, fill="#f4f6fa", stroke="#8a97ad", size=12, title=None, dash=False):
+    d = ' stroke-dasharray="5 3"' if dash else ""
+    out = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{fill}" stroke="{stroke}"{d}/>']
+    ty = y + 18
+    if title:
+        out.append(svg_text(x + w / 2, ty, title, size + 1, weight="bold"))
+        ty += size + 6
+    out.append(svg_text(x + w / 2, ty, lines, size))
+    return "".join(out)
+
+
+def svg_arrow(x1, y1, x2, y2, marker, dashed=False, width=1.8):
+    d = ' stroke-dasharray="6 4"' if dashed else ""
+    return (
+        f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{ARROW_COLOR[marker]}" '
+        f'stroke-width="{width}"{d} marker-end="url(#{marker})"/>'
+    )
+
+
+def cma_structure_svg():
+    p = [f'<svg viewBox="0 0 1120 560" width="100%" xmlns="http://www.w3.org/2000/svg">{SVG_DEFS}']
+    gx = lambda c: 70 + c * 58
+    gy = lambda r: 90 + r * 48
+    p.append(svg_text(260, 24, "6×8 AIC 网格：每行一条 H 环，每列一条 V 环，宏 = 环", 14, weight="bold"))
+    # rings
+    for r in range(6):
+        hl = r == 3
+        p.append(
+            f'<line x1="40" y1="{gy(r)}" x2="{gx(7) + 30}" y2="{gy(r)}" '
+            f'stroke="{"#4c78a8" if hl else "#c3c9d4"}" stroke-width="{5 if hl else 2}"/>'
+        )
+        p.append(svg_text(24, gy(r) + 4, f"H{r}", 11, fill="#4c78a8" if hl else "#777"))
+    for c in range(8):
+        p.append(f'<line x1="{gx(c)}" y1="62" x2="{gx(c)}" y2="{gy(5) + 28}" stroke="#d9dde5" stroke-width="2"/>')
+        p.append(svg_text(gx(c), 58, f"V{c}", 11, fill="#777"))
+    for r in range(6):
+        for c in range(8):
+            hot = r == 0 and c == 0
+            src = r == 3 and c == 5
+            fill = "#e45756" if hot else ("#4c78a8" if src else "#fff")
+            p.append(f'<circle cx="{gx(c)}" cy="{gy(r)}" r="{9 if hot or src else 6}" fill="{fill}" stroke="#555"/>')
+    # request path: src (3,5) -> H3 west -> turn at c0 -> V0 north -> AIC0
+    sx, sy = gx(5), gy(3)
+    p.append(
+        f'<polyline points="{sx - 10},{sy - 6} {gx(0) + 12},{sy - 6} {gx(0) + 12},{gy(0) + 14}" fill="none" '
+        f'stroke="#e45756" stroke-width="2.4" stroke-dasharray="7 4" marker-end="url(#ar)"/>'
+    )
+    # response path: AIC0 -> H0 east -> V5 south -> src
+    p.append(
+        f'<polyline points="{gx(0) + 12},{gy(0) - 12} {sx + 10},{gy(0) - 12} {sx + 10},{sy - 12}" fill="none" '
+        f'stroke="#54a24b" stroke-width="2.4" marker-end="url(#ag)"/>'
+    )
+    p.append(svg_text(sx + 14, sy + 24, "源节点", 11, anchor="start", fill="#4c78a8", weight="bold"))
+    p.append(svg_text(gx(0) - 12, gy(0) + 30, "热点 sink", 11, anchor="end", fill="#e45756", weight="bold"))
+    p.append(svg_text(gx(2) + 6, sy - 14, "请求：被令牌门控", 11, fill="#e45756"))
+    p.append(svg_text(gx(3) + 14, gy(0) - 18, "响应：不门控", 11, fill="#54a24b"))
+    p.append(svg_text(gx(5) + 6, gy(4) + 28, "源宏 = H3（加粗蓝线）", 11, anchor="start", fill="#4c78a8"))
+    p.append(
+        svg_box(
+            30, 392, 470, 76,
+            [
+                "节点进宏、宏上环、宏内转向：仍由 i-tag / e-tag 分布式调度，CMA 不改。",
+                "CMA 只决定：源宏里的哪些节点此刻可以向热点 sink 发请求。",
+            ],
+            fill="#fff8ec", stroke="#f0b35c", size=12, title="分工", dash=True,
+        )
+    )
+    p.append(
+        svg_box(
+            30, 482, 470, 62,
+            ["圆点 = AIC / 宏上节点；蓝 = 源节点；红 = 热点 sink（AIC 0）。", "红虚线 = 请求 XY 路径，绿实线 = 响应路径。"],
+            fill="#fff", stroke="#ccc", size=11,
+        )
+    )
+    # right panel
+    rx = 590
+    p.append(
+        svg_box(
+            rx, 40, 400, 150,
+            ["热表 K 项：sink id、信用帽 Cd、在途 out、窗口、calm", "触发：连续 Non 个 epoch 拒绝和 ≥ Non×Sat → 标热，Cd = C0", "AIMD：拒绝 > Rhi 则 Cd −= Cd/8；拒绝 ≤ Rlo 且帽用尽则 Cd += Cinc", "第一级：avail = Cd − out，对源宏做 max-min"],
+            fill="#eaf1fb", stroke="#4c78a8", title="中央 CMA 仲裁器（1 个）", size=12,
+        )
+    )
+    p.append(
+        svg_box(
+            rx, 250, 400, 78,
+            ["第二级：宏内轮询，每节点每 epoch ≤ Gmax", "令牌用掉或作废：下一批授权到达时，没用完的清零"],
+            fill="#fff3e3", stroke="#f58518", title="宏控制器（14 个：H0–H5、V0–V7）", size=12,
+        )
+    )
+    p.append(
+        svg_box(
+            rx, 388, 190, 84,
+            ["tok[src][dst]、want 位", "热视图 hot_view[dst]", "请求头带 1 位 credited"],
+            fill="#eef6ec", stroke="#54a24b", title="节点（48 个）", size=12,
+        )
+    )
+    p.append(
+        svg_box(
+            rx + 210, 388, 190, 84,
+            ["每拍：任一请求平面 NI", "m_isOutFull 置位 → refuse++", "同时统计积压、credited 归还"],
+            fill="#fdecec", stroke="#e45756", title="sink 本地检测器（48 个）", size=12,
+        )
+    )
+    # sideband arrows
+    p.append(
+        f'<polyline points="{rx + 400},430 {rx + 424},430 {rx + 424},115 {rx + 402},115" fill="none" '
+        f'stroke="#4c78a8" stroke-width="2.2" marker-end="url(#ab)"/>'
+    )
+    p.append(svg_text(rx + 432, 280, ["报告", "t → t+L"], 11, anchor="start", fill="#4c78a8"))
+    p.append(svg_arrow(rx + 105, 388, rx + 105, 336, "ao", width=2.2))
+    p.append(svg_text(rx + 20, 372, "令牌", 11, anchor="start", fill="#f58518"))
+    p.append(svg_arrow(rx + 105, 250, rx + 105, 198, "ao", width=2.2))
+    p.append(svg_text(rx + 113, 222, "授权 T → T+L", 11, anchor="start", fill="#f58518"))
+    p.append(svg_arrow(rx + 105 + 40, 388, rx + 105 + 40, 336, "ab", dashed=True))
+    p.append(svg_text(rx + 150, 372, "want 位", 11, anchor="start", fill="#4c78a8"))
+    p.append(svg_text(rx + 200, 500, "报告和授权各延迟 L = 8 拍，每 E = 16 拍一轮", 12, fill="#444"))
+    p.append(svg_text(rx + 200, 520, "决策只用已经送达的报告，没有零延迟的全局信息", 12, fill="#444"))
+    p.append("</svg>")
+    return "".join(p)
+
+
+def cma_sequence_svg():
+    xs = {"src": 110, "mac": 370, "arb": 630, "snk": 890}
+    names = {"src": "源节点", "mac": "源宏控制器", "arb": "中央仲裁器", "snk": "热点 sink"}
+    p = [f'<svg viewBox="0 0 1000 690" width="100%" xmlns="http://www.w3.org/2000/svg">{SVG_DEFS}']
+    for k, x in xs.items():
+        p.append(svg_box(x - 70, 10, 140, 34, [names[k]], fill="#e9edf5", stroke="#667", size=13))
+        p.append(f'<line x1="{x}" y1="44" x2="{x}" y2="680" stroke="#999" stroke-width="1.2" stroke-dasharray="4 4"/>')
+
+    def tick(y, label):
+        p.append(f'<line x1="14" y1="{y}" x2="986" y2="{y}" stroke="#ddd" stroke-dasharray="2 4"/>')
+        p.append(svg_text(14, y - 3, label, 11, anchor="start", fill="#888", halo=True))
+
+    def note(k, y, h, w, lines, fill="#f9f9f9", stroke="#aaa"):
+        p.append(svg_box(xs[k] - w / 2, y, w, h, lines, fill=fill, stroke=stroke, size=11))
+
+    # phase 1
+    note("src", 62, 50, 200, ["头请求目的在热视图且 tok = 0", "→ 阻塞，记 want = 1"], "#fdf3f3", "#e45756")
+    note("snk", 62, 50, 200, ["每拍：NI.m_isOutFull", "置位 → refuse[d]++"], "#fdf3f3", "#e45756")
+    tick(135, "epoch 边界 t（每 E = 16 拍）")
+    p.append(svg_arrow(xs["snk"], 140, xs["arb"] + 6, 190, "ab"))
+    p.append(svg_text(810, 180, ["报告：refuse、backlog、", "cret / uret / 过期令牌"], 11, fill="#4c78a8", halo=True))
+    p.append(svg_arrow(xs["src"], 140, xs["arb"] - 6, 190, "ab"))
+    p.append(svg_text(260, 175, "报告：want[src][dst]", 11, fill="#4c78a8", halo=True))
+    tick(195, "t + L：仲裁器收到（L = 8 拍）")
+    note(
+        "arb", 205, 76, 300,
+        ["① 窗口和 ≥ Non×Sat 且热表未满 → 标热，Cd = C0", "② AIMD 调帽：拒绝 > Rhi 减 1/8，≤ Rlo 加 Cinc", "③ 对源宏 max-min：avail = Cd − out"],
+        "#eaf1fb", "#4c78a8",
+    )
+    tick(300, "决策时刻 T")
+    p.append(svg_arrow(xs["arb"], 305, xs["mac"] + 6, 355, "ao"))
+    p.append(svg_text(645, 322, ["授权 g[宏]", "（只发给有需求的宏）"], 11, anchor="start", fill="#f58518", halo=True))
+    tick(360, "T + L：授权到达源宏")
+    note("mac", 370, 50, 250, ["宏内轮询，每节点 ≤ Gmax", "未用完的令牌下批到达时作废"], "#fff3e3", "#f58518")
+    p.append(svg_arrow(xs["mac"], 430, xs["src"] + 6, 460, "ao"))
+    p.append(svg_text(210, 434, "令牌 tok[src][dst] = n", 11, fill="#f58518", halo=True))
+    note("src", 470, 50, 200, ["tok > 0：消耗 1 个令牌", "请求头 credited = 1"], "#eef6ec", "#54a24b")
+    # data path
+    p.append(svg_arrow(xs["src"], 545, xs["snk"] - 6, 570, "ar"))
+    p.append(svg_text(500, 543, "请求 REQ（credited = 1）：i-tag / e-tag 上环、经宏到达", 11, fill="#e45756", halo=True))
+    note("snk", 585, 34, 200, ["vault 40 拍后产生响应"], "#f9f9f9", "#aaa")
+    p.append(svg_arrow(xs["snk"], 635, xs["src"] + 6, 660, "ag", dashed=True))
+    p.append(svg_text(500, 636, "响应 DATA / ack：回显 credited 位，不查令牌，不被门控", 11, fill="#54a24b", halo=True))
+    p.append(svg_arrow(xs["snk"], 668, xs["arb"] + 6, 680, "ab", dashed=True))
+    p.append(svg_text(840, 664, "下一报告：cret 归还，out[d] −= …", 11, fill="#4c78a8", anchor="end", halo=True))
+    p.append("</svg>")
+    return "".join(p)
+
+
+def cma_diagrams():
+    return (
+        "<h3>结构示意图</h3>"
+        '<div class="wrap">' + cma_structure_svg() + "</div>"
+        "<p>左边是 6×8 网格：红虚线是一条请求从源节点走 XY 到热点 sink，绿线是响应回程。"
+        "右边是控制面：sink 本地检测器把拒绝计数送给唯一的中央仲裁器，仲裁器对源宏（环）分配信用，"
+        "宏控制器在宏内把信用拆成节点令牌。数据面不变，仍然是 i-tag / e-tag。</p>"
+        "<h3>交互时序图</h3>"
+        '<div class="wrap">' + cma_sequence_svg() + "</div>"
+        "<p>一轮从 epoch 边界 t 开始：报告 t+L 到仲裁器，仲裁器在 T 决策，授权 T+L 到源端。"
+        "令牌生效之前，热点的请求在源端等待；响应一直不受门控，并把 credited 位带回，仲裁器在后续报告里据此归还信用。</p>"
+    )
+
+
 def cma_design(rows):
     base = find(rows, "cma", "uniform") or find(rows, "cma", "hot47")
     if not base:
@@ -1171,7 +1407,8 @@ def cma_design(rows):
             ],
         )
     return (
-        "<p>宏是一条环。源和目的同行则源宏是这条 H 环，同列则是这条 V 环，否则源宏是源所在的 H 环，因为 XY 先离开行环。"
+        cma_diagrams()
+        + "<p>宏是一条环。源和目的同行则源宏是这条 H 环，同列则是这条 V 环，否则源宏是源所在的 H 环，因为 XY 先离开行环。"
         "检测器看的是 sink 自己在请求平面上的 NI：任一 NI 的 m_isOutFull 置位，这个 epoch 的拒绝计数加一。"
         "读的请求平面是 REQ，写的请求平面是 DATA。</p>"
         "<p>节点在时刻 t 发出报告，仲裁器在 t+L 收到。已经到达的报告按顺序全部应用。"
@@ -1184,6 +1421,614 @@ def cma_design(rows):
         "节点进宏、宏上环，仍由 i-tag 和 e-tag 把关。</p>"
         f"<pre>{esc(PSEUDO)}</pre>"
         + params
+    )
+
+
+def space_overview(rows, area):
+    cs24 = find(rows, "cmaspace", "hot24")
+    cs47 = find(rows, "cmaspace", "hot47")
+    c24 = find(rows, "cma", "hot24")
+    c47 = find(rows, "cma", "hot47")
+    if not all(finished_closed(r) for r in (cs24, cs47, c24, c47)):
+        return ""
+    g24 = shorten(c24["makespan"], cs24["makespan"])
+    g47 = shorten(c47["makespan"], cs47["makespan"])
+    cost = ""
+    if area and area.get("cmaspace"):
+        dlt = area["cmaspace"]["delta_vs_cma_with_tags"]
+        model = ((area.get("arbitration") or {}).get("model") or {}).get("cmaspace") or {}
+        cost = (
+            f"面积相对 CMA 加标签多 {dlt['bits']} bit，占报文存储 {dlt['fraction_of_storage']*100:.2f}%。"
+            f"路径分裂多一次比较，环路是 {model.get('loop', 33)} 拍，"
+            f"最坏触发响应是 {model.get('onset_response', 97)} 拍。"
+        )
+    cap_s = space_cap_sentence(rows)
+    return (
+        f"<p>CMA+space 在 CMA 之上按热点 sink 分流。热点 24 的 makespan 相对 CMA 缩短 {pct(g24)}，"
+        f"热点 47 缩短 {pct(g47)}。{cost}"
+        f"{cap_s}"
+        "收益依赖路由提示补丁，并且备用路径被 B_space 界住。</p>"
+    )
+
+
+def space_conclusion(rows, area):
+    text = space_overview(rows, area)
+    if not text:
+        return ""
+    # overview already wraps a paragraph; the conclusion stays one paragraph.
+    inner = text.replace("<p>", "").replace("</p>", "")
+    return " " + inner
+
+
+def stalled_row(row):
+    if not row:
+        return False
+    if row.get("frozen") is True:
+        return True
+    return row.get("exit_code") == 5
+
+
+def ms_or_stall(row):
+    if finished_closed(row):
+        return str(int(row["makespan"]))
+    if stalled_row(row):
+        return f"停滞（{row.get('completed')}）"
+    if row and row.get("exit_code") not in (0, None):
+        return f"未完成 {row.get('completed')}"
+    return "—"
+
+
+def vic_or_stall(row):
+    if stalled_row(row):
+        return f"停滞（{row.get('completed')}）"
+    if finished_closed(row) and row.get("victim_makespan") is not None:
+        return str(int(row["victim_makespan"]))
+    return "—"
+
+
+def gp_or_stall(row):
+    if stalled_row(row):
+        return f"停滞（{row.get('completed')}）"
+    if finished_open(row):
+        return num(row.get("goodput_GBps"), 0)
+    return "—"
+
+
+def space_pick(rows, case):
+    return (
+        find(rows, "doc", case),
+        best_dist(rows, case),
+        best_cap(rows, case),
+        find(rows, "cma", case),
+        find(rows, "cmaspace", case),
+        find(rows, "distspace", case),
+    )
+
+
+SPACE_HEADERS = ["流量", "文档默认", "最好 dist", "最好 distcap", "CMA", "CMA+space", "distspace"]
+
+
+def space_structure_svg():
+    p = [f'<svg viewBox="0 0 1180 640" width="100%" xmlns="http://www.w3.org/2000/svg">{SVG_DEFS}']
+    gx = lambda c: 48 + c * 54
+    gy = lambda r: 86 + r * 46
+    p.append(svg_text(250, 28, "热点 sink 在 AIC 0。响应可以留在拥塞的 H0，也可以先走 V0", 14, weight="bold"))
+    for r in range(6):
+        hot = r == 0
+        p.append(
+            f'<line x1="28" y1="{gy(r)}" x2="{gx(7) + 22}" y2="{gy(r)}" '
+            f'stroke="{"#e45756" if hot else "#d5dbe3"}" stroke-width="{6 if hot else 2}"/>'
+        )
+        p.append(svg_text(16, gy(r) + 4, f"H{r}", 11, fill="#e45756" if hot else "#777"))
+    for c in range(8):
+        hot = c == 0
+        p.append(
+            f'<line x1="{gx(c)}" y1="58" x2="{gx(c)}" y2="{gy(5) + 24}" '
+            f'stroke="{"#54a24b" if hot else "#e4e7ee"}" stroke-width="{6 if hot else 2}"/>'
+        )
+        p.append(svg_text(gx(c), 50, f"V{c}", 11, fill="#54a24b" if hot else "#777"))
+    for r in range(6):
+        for c in range(8):
+            hot = r == 0 and c == 0
+            dst = r == 3 and c == 5
+            fill = "#e45756" if hot else ("#4c78a8" if dst else "#fff")
+            p.append(f'<circle cx="{gx(c)}" cy="{gy(r)}" r="{10 if hot or dst else 5}" fill="{fill}" stroke="#555"/>')
+    # P0 response: H0 east, then the destination column south. The H0 lane is the congested one.
+    p.append(
+        f'<polyline points="{gx(0) + 12},{gy(0) - 14} {gx(5)},{gy(0) - 14} {gx(5)},{gy(3) - 12}" '
+        f'fill="none" stroke="#e45756" stroke-width="2.6" marker-end="url(#ar)"/>'
+    )
+    # P1 response: V0 south, then H3 east.
+    p.append(
+        f'<polyline points="{gx(0) - 12},{gy(0) + 12} {gx(0) - 12},{gy(3) + 14} {gx(5) - 12},{gy(3) + 14}" '
+        f'fill="none" stroke="#54a24b" stroke-width="2.6" marker-end="url(#ag)"/>'
+    )
+    p.append(svg_text(gx(2) + 10, gy(0) - 22, "P0：H0 向东（拥塞 lane）", 12, fill="#e45756", weight="bold", halo=True))
+    p.append(svg_text(gx(2) + 20, gy(3) + 32, "P1：V0 向南，再沿 H3 向东", 12, fill="#2f7d32", weight="bold", halo=True))
+    p.append(svg_text(gx(0) + 18, gy(0) + 22, "热点 sink", 11, anchor="start", fill="#e45756", weight="bold"))
+    p.append(svg_text(gx(5) + 14, gy(3) + 4, "请求方", 11, anchor="start", fill="#4c78a8", weight="bold"))
+    p.append(
+        svg_box(
+            28, 430, 500, 78,
+            ["同行或同列只有一条路，不改环。", "不拥堵时 q = 0，响应和请求都留在 P0。", "2 转路径默认关闭；打开会削弱死锁界。"],
+            fill="#fff", stroke="#ccc", size=12,
+        )
+    )
+    p.append(
+        svg_box(
+            28, 522, 500, 92,
+            ["红线是默认 XY 的响应，全部挤在 H0。", "绿线是 YX：先离开热点的 V 环，再到请求方所在的 H 环。", "只有走备用路径的 flit 在 V→H 转弯处消耗空间令牌。"],
+            fill="#f7f8fb", stroke="#8a97ad", size=12,
+        )
+    )
+    rx = 560
+    p.append(
+        svg_box(
+            rx, 48, 580, 132,
+            [
+                "每个交换节点的 V→H 侧一个池，B_space = 5",
+                "深度等于普通 FIFO，所以这条 FIFO 不会被备用 flit 填满",
+                "令牌在发出时消耗；flit 离开该侧时归还",
+                "没有令牌就退回 P0。选路本身从不阻塞",
+            ],
+            fill="#eef6ec", stroke="#54a24b", size=13, title="每交换节点的空间令牌池",
+        )
+    )
+    p.append(
+        svg_box(
+            rx, 210, 580, 118,
+            [
+                "交换机数本轮 V→H 离开次数，5 bit，两个平面",
+                "下一轮 epoch 报告送到仲裁器，令牌加回池里",
+                "请求仍只由 CMA 令牌门控；响应只改路，不会被挡住",
+            ],
+            fill="#eaf1fb", stroke="#4c78a8", size=13, title="离开计数 → 仲裁器",
+        )
+    )
+    p.append(svg_arrow(rx + 290, 210, rx + 290, 188, "ab", width=2.2))
+    p.append(svg_text(rx + 304, 196, "每 E=16 拍上报", 12, anchor="start", fill="#4c78a8"))
+    p.append(
+        svg_box(
+            rx, 360, 580, 150,
+            [
+                "每个热点 sink 两个分流：响应一个，请求一个，步进 1/8",
+                "响应：队列长于 8，且本轮 H 侧注入多于 V 侧，q 上升",
+                "请求：V 侧本轮弹出不少于 12（按 16 拍），或拒绝多于 H 侧",
+                "q 乘上本轮可分流的 flit 数，再被池里剩余的令牌截断",
+            ],
+            fill="#fff8ec", stroke="#f0b35c", size=13, title="分流 q_d",
+        )
+    )
+    p.append(svg_text(rx + 290, 540, "控制面和 CMA 同时钟：E = 16，L = 8。数据面仍是 i-tag / e-tag。", 13, fill="#333"))
+    p.append(svg_text(rx + 290, 566, "P0 是库里原来的 XY。flit_cbusy = 1 才走 YX。", 13, fill="#333"))
+    p.append("</svg>")
+    return "".join(p)
+
+
+def space_sequence_svg():
+    xs = {"sink": 160, "sw": 430, "arb": 710, "dst": 980}
+    names = {"sink": "热点 sink", "sw": "V→H 交换机", "arb": "仲裁器", "dst": "请求方"}
+    p = [f'<svg viewBox="0 0 1120 760" width="100%" xmlns="http://www.w3.org/2000/svg">{SVG_DEFS}']
+    for k, x in xs.items():
+        p.append(svg_box(x - 78, 12, 156, 36, [names[k]], fill="#e9edf5", stroke="#667", size=13))
+        p.append(f'<line x1="{x}" y1="48" x2="{x}" y2="730" stroke="#bbb" stroke-width="1.2" stroke-dasharray="4 4"/>')
+
+    def note(k, y, w, h, lines, fill="#f9f9f9", stroke="#aaa"):
+        p.append(svg_box(xs[k] - w / 2, y, w, h, lines, fill=fill, stroke=stroke, size=12))
+
+    note("sink", 70, 250, 64, ["响应要离开", "先看这个池还有没有空间令牌"], "#fff8ec", "#f0b35c")
+    note("sink", 160, 280, 78, ["没有令牌", "flit_cbusy 保持 0，退回 P0", "沿 H0 向东，发送不被挡住"], "#fdf3f3", "#e45756")
+    p.append(svg_arrow(xs["sink"] + 8, 246, xs["dst"] - 8, 250, "ar"))
+    p.append(svg_text(570, 236, "P0：默认 XY，不消耗空间令牌", 12, fill="#e45756", halo=True))
+    note("sink", 300, 280, 78, ["有令牌：消耗 1 个", "flit_cbusy = 1，头上置 alt 位", "这是 YX，不是默认 XY"], "#eef6ec", "#54a24b")
+    p.append(svg_arrow(xs["sink"] + 8, 386, xs["sw"] - 8, 400, "ag"))
+    p.append(svg_text(300, 378, "先上 V 环", 12, fill="#2f7d32", halo=True))
+    note("sw", 410, 250, 64, ["在目的行的交换节点", "从 V 侧转到 H 侧"], "#eef6ec", "#54a24b")
+    p.append(svg_arrow(xs["sw"] + 8, 482, xs["dst"] - 8, 490, "ag"))
+    p.append(svg_text(700, 468, "再沿请求方的 H 环向东", 12, fill="#2f7d32", halo=True))
+    note("sw", 530, 260, 64, ["flit 离开 V→H 侧", "离开计数 +1"], "#eaf1fb", "#4c78a8")
+    p.append(svg_arrow(xs["sw"] + 8, 602, xs["arb"] - 8, 620, "ab"))
+    p.append(svg_text(575, 590, "下一 epoch 的报告，延迟 L = 8", 12, fill="#4c78a8", halo=True))
+    note("arb", 630, 280, 64, ["used[池] −= 归还的离开数", "没用完的令牌在下一批到达时作废"], "#eaf1fb", "#4c78a8")
+    p.append(svg_text(560, 720, "请求仍然只查 CMA 令牌。响应不会因为空间令牌而停住：没有令牌就走 P0。", 13, fill="#333"))
+    p.append("</svg>")
+    return "".join(p)
+
+
+def space_makespan_bars(rows):
+    labels = [label for _c, label, _v in CASES]
+    series = (
+        ("doc", "文档默认", "#4c78a8"),
+        ("dist", "最好 dist", "#f58518"),
+        ("cap", "最好 distcap", "#54a24b"),
+        ("cma", "CMA", "#e45756"),
+        ("cmaspace", "CMA+space", "#b279a2"),
+        ("distspace", "distspace", "#9d755d"),
+    )
+    x = np.arange(len(CASES))
+    width = 0.13
+    fig, ax = plt.subplots(figsize=(10.4, 4.8))
+    for i, (key, title, color) in enumerate(series):
+        vals = []
+        for case, _label, _v in CASES:
+            picked = space_pick(rows, case)
+            row = {"doc": picked[0], "dist": picked[1], "cap": picked[2], "cma": picked[3], "cmaspace": picked[4], "distspace": picked[5]}[key]
+            vals.append(row["makespan"] if finished_closed(row) else np.nan)
+        ax.bar(x + (i - 2.5) * width, vals, width, label=title, color=color)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, rotation=18, ha="right")
+    ax.set_ylabel("makespan（周期）")
+    ax.set_title("闭环读 makespan。distspace 停滞的格子不画柱")
+    ax.legend(ncol=3, fontsize=9)
+    ax.grid(True, axis="y", alpha=0.3)
+    fig.tight_layout()
+    return fig
+
+
+def space_goodput_bars(rows):
+    probs = (0.50, 0.75, 1.00)
+    series = (
+        ("doc", None, "文档默认", "#4c78a8"),
+        ("dist", None, "最好 dist", "#f58518"),
+        ("cap", 16, "distcap N=16", "#54a24b"),
+        ("cma", None, "CMA", "#e45756"),
+        ("cmaspace", None, "CMA+space", "#b279a2"),
+    )
+    x = np.arange(len(probs))
+    width = 0.15
+    fig, ax = plt.subplots(figsize=(8.6, 4.4))
+    for i, (scheme, cap, title, color) in enumerate(series):
+        vals = []
+        for p in probs:
+            if scheme == "dist":
+                # Open-loop "best dist" is the default i64/e10 row; the grid is closed-loop.
+                row = find(rows, "dist", op="read", p=p)
+            else:
+                row = find(rows, scheme, op="read", p=p, dst_cap=cap)
+            vals.append(row["goodput_GBps"] if finished_open(row) else np.nan)
+        ax.bar(x + (i - 2) * width, vals, width, label=title, color=color)
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"p={p:.2f}" for p in probs])
+    ax.set_ylabel("Goodput (GB/s)")
+    ax.set_title("开环读 goodput。distspace 在这些点上停滞，不进图")
+    ax.legend(ncol=3, fontsize=9)
+    ax.grid(True, axis="y", alpha=0.3)
+    fig.tight_layout()
+    return fig
+
+
+def space_compare_table(rows):
+    body = []
+    for case, label, _v in CASES:
+        doc, dist, cap, cma, cs, ds = space_pick(rows, case)
+        body.append([label, ms_or_stall(doc), ms_or_stall(dist), ms_or_stall(cap), ms_or_stall(cma), ms_or_stall(cs), ms_or_stall(ds)])
+    for case, label, _v in CASES:
+        doc, dist, cap, cma, cs, ds = space_pick(rows, case)
+        body.append(["受害 " + label, vic_or_stall(doc), vic_or_stall(dist), vic_or_stall(cap), vic_or_stall(cma), vic_or_stall(cs), vic_or_stall(ds)])
+    for p in (0.50, 0.75, 1.00):
+        cells = [f"开环 p={p:.2f}"]
+        for scheme, cap in (("doc", None), ("dist", None), ("distcap", 16), ("cma", None), ("cmaspace", None), ("distspace", None)):
+            cells.append(gp_or_stall(find(rows, scheme, op="read", p=p, dst_cap=cap)))
+        body.append(cells)
+    return table(SPACE_HEADERS, body)
+
+
+def space_sensitivity(rows):
+    base_cases = ("uniform", "hot24", "hot47")
+    variants = (
+        ("default", "默认 B=5，步长 1/8"),
+        ("b3", "B_space = 3"),
+        ("b8", "B_space = 8，超过普通 FIFO 深度 5"),
+        ("q2", "q 步长 2/8"),
+    )
+    body = []
+    deltas = []
+    for variant, title in variants:
+        cells = [title]
+        for case in base_cases:
+            row = find(rows, "cmaspace", case, variant=variant)
+            base = find(rows, "cmaspace", case)
+            if not finished_closed(row):
+                cells.append(ms_or_stall(row))
+                continue
+            if variant == "default" or not finished_closed(base):
+                cells.append(str(int(row["makespan"])))
+            else:
+                cells.append(f"{int(row['makespan'])} ({pct(rel(row['makespan'], base['makespan']))})")
+                deltas.append(rel(row["makespan"], base["makespan"]))
+        ol = find(rows, "cmaspace", op="read", p=1.0, variant=variant)
+        base_ol = find(rows, "cmaspace", op="read", p=1.0)
+        if stalled_row(ol):
+            cells.append(gp_or_stall(ol))
+        elif finished_open(ol) and variant != "default" and finished_open(base_ol):
+            cells.append(f"{num(ol['goodput_GBps'], 0)} ({pct(rel(ol['goodput_GBps'], base_ol['goodput_GBps']))})")
+        elif finished_open(ol):
+            cells.append(num(ol["goodput_GBps"], 0))
+        else:
+            cells.append("—")
+        body.append(cells)
+    span = ""
+    if deltas:
+        span = f"表上相对默认的变化落在 {min(deltas):+.1f}%到{max(deltas):+.1f}%。"
+    return (
+        table(["变体", "均匀", "热点 24", "热点 47", "开环 p=1.0 GB/s"], body)
+        + f"<p>{span}B=8 比默认更快，但令牌数超过 FIFO 的普通深度 5，死锁自由不再成立。"
+        "仪器测到 B=8 时 V→H FIFO 会停在这个普通深度上几千拍，而 B=5 的峰值占用不超过 5。"
+        "P2/P3 大约只占 1% 到 2% 的 flit，makespan 变化大约在 1% 以内，并且会打破死锁界，"
+        "所以这里的结果只用 P0/P1。两转和 switch-echo 的令牌归还不能同时打开：离开计数会把不是令牌持有者的 flit 也算进去，令牌就还不回来。</p>"
+    )
+
+
+def space_distspace_text(rows):
+    bits = []
+    for case, label, _v in CASES:
+        row = find(rows, "distspace", case)
+        cs = find(rows, "cmaspace", case)
+        dist = best_dist(rows, case)
+        if stalled_row(row):
+            bits.append(f"{label} 停滞，完成 {row.get('completed')}。")
+            continue
+        if not finished_closed(row):
+            bits.append(f"{label} 还没有结果。")
+            continue
+        parts = [f"{label} 跑完，makespan {int(row['makespan'])}"]
+        if finished_closed(cs) and cs.get("makespan"):
+            parts.append(f"热点流相对 CMA+space {pct(shorten(cs['makespan'], row['makespan']))}")
+        ratios = []
+        if row.get("victim_makespan"):
+            if finished_closed(cs) and cs.get("victim_makespan"):
+                ratios.append(f"相对 CMA+space {row['victim_makespan'] / cs['victim_makespan']:.1f} 倍")
+            if finished_closed(dist) and dist.get("victim_makespan"):
+                ratios.append(f"相对最好 dist {row['victim_makespan'] / dist['victim_makespan']:.1f} 倍")
+        if ratios:
+            parts.append("其他核的 makespan " + "，".join(ratios))
+        bits.append("，".join(parts) + "。")
+    ol_bits = []
+    for p in PROBS:
+        row = find(rows, "distspace", op="read", p=p)
+        if stalled_row(row):
+            ol_bits.append(f"p={p:.2f} 停滞（完成 {row.get('completed')}）")
+        elif finished_open(row):
+            ol_bits.append(f"p={p:.2f} 跑完 {num(row['goodput_GBps'], 0)} GB/s")
+        elif row:
+            ol_bits.append(f"p={p:.2f} 未完成 {row.get('completed')}")
+    return (
+        "<p>distspace 是 dist，没有 CMA，再让每个跨环 flit 以 0.5 的概率随机走 P0 或 P1。"
+        "没有令牌，也没有上界。热点 24 在 vault 19 上停滞。开环从 p=0.50 起也停滞，更低的注入概率能跑完。"
+        "跑完的地方热点流更快，其他核则更差。下面的倍数是从 sweep 里的受害 makespan 算出来的。</p>"
+        "<p>" + " ".join(bits) + "</p>"
+        "<p>开环读：" + "；".join(ol_bits) + "。</p>"
+    )
+
+
+def space_cap_sentence(rows):
+    def closed_delta(case):
+        cma = find(rows, "cma", case, endpoint="cap")
+        cs = find(rows, "cmaspace", case, endpoint="cap")
+        if not (finished_closed(cma) and finished_closed(cs)):
+            return None
+        return rel(cs["makespan"], cma["makespan"])
+
+    def open_delta(p):
+        cma = find(rows, "cma", op="read", p=p, endpoint="cap")
+        cs = find(rows, "cmaspace", op="read", p=p, endpoint="cap")
+        if not (finished_open(cma) and finished_open(cs)):
+            return None
+        return rel(cs["goodput_GBps"], cma["goodput_GBps"])
+
+    d24, d47, d46 = closed_delta("hot24"), closed_delta("hot47"), closed_delta("hot47@46")
+    g50, g10 = open_delta(0.5), open_delta(1.0)
+    if d24 is None or d47 is None or d46 is None:
+        return ""
+    ol = ""
+    if g50 is not None and g10 is not None:
+        ol = f"开环则好坏都有（p=0.5 的 goodput {g50:+.1f}%，p=1.0 {g10:+.1f}%）。"
+    return (
+        "在文档存储精确的 cap 端点上，调参用的 vault 上增益几乎消失"
+        f"（热点 24 {d24:+.2f}%，热点 47 {d47:+.2f}%），"
+        f"vault 46 仍缩短 {-d46:.1f}%。{ol}"
+    )
+
+
+def space_cap_table(rows):
+    body = []
+    for case, label in (("hot24", "热点 24"), ("hot47", "热点 47"), ("hot47@46", "热点 47，vault 46")):
+        cma = find(rows, "cma", case, endpoint="cap")
+        cs = find(rows, "cmaspace", case, endpoint="cap")
+        if not (finished_closed(cma) and finished_closed(cs)):
+            continue
+        body.append([
+            label,
+            int(cma["makespan"]),
+            int(cs["makespan"]),
+            f"{rel(cs['makespan'], cma['makespan']):+.2f}%",
+        ])
+    for p in (0.5, 1.0):
+        cma = find(rows, "cma", op="read", p=p, endpoint="cap")
+        cs = find(rows, "cmaspace", op="read", p=p, endpoint="cap")
+        if not (finished_open(cma) and finished_open(cs)):
+            continue
+        body.append([
+            f"开环 p={p:.1f}（GB/s）",
+            num(cma["goodput_GBps"], 0),
+            num(cs["goodput_GBps"], 0),
+            f"{rel(cs['goodput_GBps'], cma['goodput_GBps']):+.2f}%",
+        ])
+    if not body:
+        return ""
+    return (
+        "<h3>cap 端点</h3>"
+        "<p>cap 把端点存储对齐文档。调参用的 vault 上，CMA+space 相对 CMA 的缩短几乎消失；"
+        "vault 46 仍有缩短；开环 goodput 一边低一边高。</p>"
+        + table(["流量", "CMA", "CMA+space", "相对 CMA"], body)
+    )
+
+
+def space_seed_window(rows):
+    bits = []
+    for case, label in (("hot24", "热点 24"), ("hot47", "热点 47")):
+        parts = []
+        for seed in (1, 3, 7):
+            cma = find(rows, "cma", case, seed=seed)
+            cs = find(rows, "cmaspace", case, seed=seed)
+            if finished_closed(cma) and finished_closed(cs):
+                parts.append(f"种子 {seed} {pct(shorten(cma['makespan'], cs['makespan']))}")
+        if parts:
+            bits.append(label + " 相对 CMA 的缩短：" + "，".join(parts))
+    wins = []
+    for variant in ("w28", "default", "w36"):
+        row = find(rows, "cmaspace", "hot47", variant=variant)
+        if finished_closed(row):
+            wins.append(str(int(row["makespan"])))
+    win_s = ""
+    if len(wins) == 3:
+        win_s = f"热点 47 在窗口 28/32/36 的 makespan 是 {' / '.join(wins)}。"
+    if not bits and not win_s:
+        return ""
+    return "<h3>种子和窗口</h3><p>" + "。".join(bits) + "。" + win_s + "</p>"
+
+
+def space_area_table(area):
+    if not area or not area.get("cmaspace"):
+        return "<p>面积文件里还没有 CMA+space。</p>"
+    order = (
+        ("doc", "文档默认"),
+        ("distributed", "i-tag + e-tag"),
+        ("distcap", "distcap + 标签"),
+        ("cma", "CMA 自身"),
+        ("cmaspace", "CMA+space"),
+    )
+    body = []
+    for key, label in order:
+        item = area[key]
+        body.append([
+            label, item["bits"],
+            num(item["fraction_of_storage"] * 100, 3) + "%",
+            num(item["ge"], 0),
+            num(item["mm2"], 4),
+        ])
+    tags = area["cma"]["with_itag_etag"]
+    body.append([
+        "CMA + 标签", tags["bits"],
+        num(tags["fraction_of_storage"] * 100, 3) + "%",
+        num(tags["ge"], 0),
+        num(tags["mm2"], 4),
+    ])
+    dlt = area["cmaspace"]["delta_vs_cma_with_tags"]
+    body.append([
+        "CMA+space 相对 CMA+标签", dlt["bits"],
+        num(dlt["fraction_of_storage"] * 100, 3) + "%",
+        num(dlt["ge"], 0),
+        num(dlt["mm2"], 4),
+    ])
+    return table(["方案", "bit", "占报文存储", "GE", "mm²"], body)
+
+
+def space_arb_table(area):
+    if not area or not area.get("arbitration"):
+        return "<p>还没有仲裁时间模型。</p>"
+    model = area["arbitration"]["model"]
+    measured = area["arbitration"].get("measured_read_hot47") or {}
+    body = []
+    for key, label in (
+        ("doc", "文档默认"),
+        ("dist", "dist"),
+        ("distcap", "distcap"),
+        ("cma", "CMA"),
+        ("cmaspace", "CMA+space"),
+    ):
+        item = model[key]
+        meas = measured.get(key) or {}
+        body.append([
+            label,
+            item["decision"],
+            item["loop"],
+            item["onset_response"],
+            num(meas.get("arb_onset_cycles"), 0),
+            num(meas.get("arb_token_wait_avg"), 1),
+            num(meas.get("arb_token_wait_p99"), 0),
+        ])
+    return (
+        "<p>决策列是算出授权要的拍数。本地方案同一拍做完。CMA 的计算是 ceil(K×14/7) = 16 拍，"
+        "环路是 L + 计算 + L = 8+16+8 = 32。最坏触发响应是 4 个 epoch 加上这条环路，4×16+32 = 96。"
+        "CMA+space 每个热点 sink 多一次比较，计算是 17，环路是 8+17+8 = 33，最坏触发响应是 4×16+33 = 97。"
+        "实测是读、热点 47。从第一次触发到第一次授权，两边都是 8 拍。"
+        "请求等 CMA 令牌的时间变长了：平均从 "
+        f"{num((measured.get('cma') or {}).get('arb_token_wait_avg'), 1)} 拍到 "
+        f"{num((measured.get('cmaspace') or {}).get('arb_token_wait_avg'), 1)} 拍，p99 从 "
+        f"{num((measured.get('cma') or {}).get('arb_token_wait_p99'), 0)} 拍到 "
+        f"{num((measured.get('cmaspace') or {}).get('arb_token_wait_p99'), 0)} 拍。没触发则为 0。</p>"
+        + table(
+            ["方案", "决策", "环路", "最坏触发响应", "实测触发到授权", "令牌等待平均", "令牌等待 p99"],
+            body,
+        )
+    )
+
+
+def space_write_note(rows):
+    gaps = []
+    same = 0
+    checked = 0
+    for case, label, _v in CASES:
+        a = find(rows, "cmaspace", case, "read")
+        b = find(rows, "cmaspace", case, "write")
+        if finished_closed(a) and finished_closed(b):
+            checked += 1
+            if a["makespan"] == b["makespan"]:
+                same += 1
+            else:
+                gaps.append(f"{label} 差 {pct(rel(b['makespan'], a['makespan']))}")
+    if not checked:
+        return ""
+    if same == checked:
+        return f"<p>CMA+space 的闭环写和读在 {checked} 个流量上 makespan 逐点相同。</p>"
+    return "<p>CMA+space 的写和读不完全相同：" + "，".join(gaps) + "。</p>"
+
+
+def space_section(rows, area, images):
+    algo = (
+        "<p>CMA+space 不改 CMA 的信用。它只给热点 sink 的跨环 flit 第二条路。</p>"
+        "<ul>"
+        "<li>路径只有 P0 和 P1。P0 是原来的 XY，P1 是 YX。同行或同列没有第二条路。默认不用 2 转路径。</li>"
+        "<li>每个交换节点的每个 V→H 转弯方向有 B_space = 5 个空间令牌，等于这条 FIFO 的普通深度。"
+        "令牌在发出时消耗，flit 离开该交换机的 V→H 侧时归还。计数随下一轮 epoch 报告送回仲裁器。</li>"
+        "<li>每个热点 sink 有两个分流，响应一个、请求一个，步进都是 1/8。"
+        "响应分流在响应队列长于 8，并且这个 epoch 该 sink 在 H 侧注入多于 V 侧时上升。"
+        "请求分流在 V 侧弹出达到每 16 拍 12 个或更多、并且多于 H 侧时上升，V 侧拒绝多于 H 侧时也同样上升。</li>"
+        "<li>请求仍然只由 CMA 令牌门控。响应从不被挡住，只是改路。没有空间令牌就退回 P0，所以选路不会把 flit 停住。"
+        "不拥堵的流量 q 保持 0，全部走 P0。</li>"
+        "</ul>"
+    )
+    return (
+        algo
+        + "<h3>结构</h3><div class=\"wrap\">" + space_structure_svg() + "</div>"
+        + "<p>左边是 6×8。红线是热点 sink 的响应沿拥塞的 H0 向东，再下到请求方。绿线是 P1：先沿 V0 向南，再沿请求方那一行的 H 环向东。"
+        "右边是令牌池和离开计数。计数回到仲裁器，仲裁器按 q_d 把下一轮的备用令牌发出去。</p>"
+        + "<h3>时序</h3><div class=\"wrap\">" + space_sequence_svg() + "</div>"
+        + "<p>上面一条是没有令牌：响应退回 P0，flit_cbusy 保持 0。下面一条是有令牌：flit_cbusy 写成 1，并带上 alt 位，"
+        "先走 V 再走 H。交换机在 V→H 侧数一次离开，下一轮报告把令牌还回来。</p>"
+        + space_write_note(rows)
+        + "<h3>和基线比</h3>"
+        + img(images["space_ms"], "cmaspace makespan")
+        + img(images["space_gp"], "cmaspace goodput")
+        + "<p>闭环格子是 makespan，中间六行是其他核的 makespan，最后三行是开环读 goodput（GB/s）。"
+        "闭环的 dist 列是调参里最短的那个，开环的 dist 列是 i64/e10。"
+        "distspace 停滞的格子写完成数，不把它的残值当成 goodput。</p>"
+        + space_compare_table(rows)
+        + space_cap_table(rows)
+        + space_seed_window(rows)
+        + "<h3>面积</h3>"
+        + space_area_table(area)
+        + "<p>CMA+space 的分母仍是 9208×512。增量是离开计数、令牌池、两个分流、节点上的空间令牌，以及每个 flit 上的路径位和 alt 回声位。"
+        "q_d 按热点项记两套分流，各 4 bit，K×2×4 = 64 bit。"
+        "路径选择是每个 epoch K 次比较，记 K 个 8 位比较器。"
+        "侧带是每个交换机每个平面每个 epoch 多一个 5 位离开计数，48×5×2/16 = 30 根共享上行线。</p>"
+        + "<h3>仲裁时间</h3>"
+        + space_arb_table(area)
+        + "<h3>灵敏度</h3>"
+        + space_sensitivity(rows)
+        + "<h3>distspace</h3>"
+        + space_distspace_text(rows)
     )
 
 
@@ -1202,6 +2047,8 @@ def main():
         "ol_write_offer": curve(rows, "write", "avg_latency_offer"),
         "makespan": makespan_bars(rows),
         "gain": gain_bars(rows),
+        "space_ms": space_makespan_bars(rows),
+        "space_gp": space_goodput_bars(rows),
     }
     names = {
         "ol_read_gp": "ol_read_goodput.png",
@@ -1212,6 +2059,8 @@ def main():
         "ol_write_offer": "ol_write_offer.png",
         "makespan": "closed_makespan.png",
         "gain": "cma_vs_dist.png",
+        "space_ms": "cmaspace_makespan.png",
+        "space_gp": "cmaspace_goodput.png",
     }
     images = {}
     for key, fig in charts.items():
@@ -1249,6 +2098,8 @@ pre {{ padding: 12px; overflow-x: auto; font-size: 13px; line-height: 1.45; }}
 {central(rows, area)}
 <h2>CMA 设计</h2>
 {cma_design(rows)}
+<h2>CMA+space</h2>
+{space_section(rows, area, images)}
 <h2>dist 调参</h2>
 {dist_grid(rows)}
 <h2>种子</h2>

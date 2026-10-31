@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "routehint-2026-10-21",
+  "baseline": "esl-2026-10-20-endpoint.json",
+  "gates": [
+    "routeHintEn"
+  ],
+  "note": "CMA+space route choice. When a port TOML sets routeHintEn, TBridge::initializeRoutingInfo (called from storeFlitFromOutside) takes the flit's m_routeSelect from NetworkFlit::m_routeHint (copied from the CHI flit_cbusy field) if that index is inside the SpecialRoute path list. The key defaults to false, in which case m_routeHint is stored but never read, so routing is unchanged.",
+  "files": [
+    {
+      "path": "include/TPortConfig.h",
+      "sha256": "129441ad74eff3819853b9f858f252d3b59da6092637992f56b216fccad5df68",
+      "baseline_sha256": "bfccd37741a398b6cafa2b3ea29fd3f8874c499aa9910e36f1a05d9d80d35d12"
+    },
+    {
+      "path": "src/TPortConfig.cpp",
+      "sha256": "90f688f8002237cbba8687712ac811cf8cf24f828986e4942239effd3279952b",
+      "baseline_sha256": "b7c414f76d82899068c0ee312d0f538ae505357ead26032701609c85981b635f"
+    },
+    {
+      "path": "include/chi_ring_common.h",
+      "sha256": "7ca50c00392dd629e9b0846b8fbafcef1e7a1be490b3db92be462e70ad3304da",
+      "baseline_sha256": "9f970fc61d2845dbb12cf547d5a40f07845c6a7fc32eb4c28536765d01508bd3"
+    },
+    {
+      "path": "src/TBridge.cpp",
+      "sha256": "e90e2e6d13cf752a0762400b07b4cf29d523bf60f1017c849ab4c50edc122bb8",
+      "baseline_sha256": "df146a631fb418316473617c076665be78badddc8215af4b9785c50d078f46e2"
+    }
+  ]
+}

@@ -84,6 +84,16 @@ GE_PER_CELL = 8
 CMA_FSM_STEPS = CMA_K * RINGS
 CMA_EPOCH_CYCLES = 16
 CMA_FSM_PARALLEL = CMA_FSM_STEPS // CMA_EPOCH_CYCLES  # 7
+# CMA+space, on top of CMA plus i-tag/e-tag.
+SPACE_DEPARTURE_BITS = CROSSINGS * 5 * PLANES          # 48 x 5b x 2 planes
+SPACE_POOL_BITS = CROSSINGS * 4 * PLANES               # B_space up to 8
+SPACE_Q_BITS = CMA_K * 2 * 4                           # two 4-bit splits per hot sink
+SPACE_NODE_BITS = CORES * CMA_K * 3                    # 3-bit space token x K
+SPACE_HEADER_BITS = 2 * PACKET_ENTRIES                 # path id + alt echo
+SPACE_BITS = SPACE_DEPARTURE_BITS + SPACE_POOL_BITS + SPACE_Q_BITS + SPACE_NODE_BITS + SPACE_HEADER_BITS
+SPACE_COMPARATORS = CMA_K
+SPACE_COMP_WIDTH = 8
+SPACE_SIDEBAND_WIRES = CROSSINGS * 5 * PLANES // CMA_EPOCH_CYCLES  # 30 shared upstream wires
 # Report ~70 bits/node/epoch upstream, grant ~80 bits downstream.
 CMA_REPORT_BITS = 70
 CMA_GRANT_BITS = 80
@@ -97,6 +107,60 @@ def block(bits, extra_ge=0):
         "mm2": ge * UM2_PER_GE / 1e6,
         "fraction_of_storage": bits / BASE_BITS,
     }
+
+
+def measured_arbitration():
+    """arb_* from sweep.json for read hot47, thr, seed 1. Missing runs stay null."""
+    sweep = Path(__file__).resolve().parents[2] / "artifacts/3ddram_soc_sim/sweep.json"
+    rows = json.loads(sweep.read_text()) if sweep.exists() else []
+    out = {}
+    for scheme in ("cma", "cmaspace"):
+        hit = None
+        for row in rows:
+            if row.get("scheme") != scheme or row.get("op") != "read":
+                continue
+            if row.get("mode") != "closed" or row.get("endpoint", "thr") != "thr":
+                continue
+            if row.get("variant", "default") != "default" or int(row.get("seed") or 1) != 1:
+                continue
+            if row.get("traffic") != "hotspot" or int(row.get("sources") or 0) != 47:
+                continue
+            if row.get("hotspot_vault"):
+                continue
+            hit = row
+            break
+        keys = ("arb_onset_cycles", "arb_token_wait_avg", "arb_token_wait_p99")
+        out[scheme] = {key: (None if hit is None else hit.get(key)) for key in keys}
+        if hit:
+            out[scheme]["name"] = hit.get("name")
+            out[scheme]["makespan"] = hit.get("makespan")
+    return out
+
+
+def arbitration_model():
+    # decision is the compute latency. Local schemes decide in the same cycle.
+    # CMA's loop is L + compute + L. The path split is one extra comparison, so
+    # cmaspace's loop is 8 + 17 + 8 = 33 and the worst-case onset response is 97.
+    cma_compute = (CMA_K * RINGS + CMA_FSM_PARALLEL - 1) // CMA_FSM_PARALLEL  # ceil(112/7) = 16
+    local = {"decision": 0, "loop": 0, "onset_response": 0, "ctrl_latency": 0, "compute": 0}
+    cma = {
+        "decision": cma_compute,
+        "loop": 8 + cma_compute + 8,
+        "onset_response": 4 * CMA_EPOCH_CYCLES + (8 + cma_compute + 8),
+        "ctrl_latency": 8,
+        "compute": cma_compute,
+        "note": "L=8 each way, compute=ceil(K*14/7)=16, loop=32, onset=4*16+32=96",
+    }
+    space_compute = cma_compute + 1
+    cmaspace = {
+        "decision": space_compute,
+        "loop": 8 + space_compute + 8,
+        "onset_response": 4 * CMA_EPOCH_CYCLES + (8 + space_compute + 8),
+        "ctrl_latency": 8,
+        "compute": space_compute,
+        "note": "path split adds one comparison per hot sink: loop=8+17+8=33, onset=4*16+33=97",
+    }
+    return {"doc": dict(local), "dist": dict(local), "distcap": dict(local), "cma": cma, "cmaspace": cmaspace}
 
 
 def report():
@@ -206,6 +270,39 @@ def report():
         "path. cap adds 0. Common to every scheme and excluded from the scheme ratios."
     )
 
+    space_cmp_ge = SPACE_COMPARATORS * SPACE_COMP_WIDTH * GE_PER_CELL
+    space_extra_ge = space_cmp_ge + SPACE_SIDEBAND_WIRES
+    cmaspace_bits = cma_bits + dist_bits + SPACE_BITS
+    cmaspace = block(cmaspace_bits, comparator_ge + fsm_ge + sideband + space_extra_ge)
+    cmaspace["components_bits"] = {
+        "cma": cma_bits,
+        "itag_etag": dist_bits,
+        "vh_departure_counters": SPACE_DEPARTURE_BITS,
+        "space_token_pools": SPACE_POOL_BITS,
+        "q_d": SPACE_Q_BITS,
+        "per_node_space_token": SPACE_NODE_BITS,
+        "path_header": SPACE_HEADER_BITS,
+    }
+    cmaspace["comparators"] = {
+        "count": SPACE_COMPARATORS,
+        "width_bits": SPACE_COMP_WIDTH,
+        "ge": space_cmp_ge,
+        "note": "K 8-bit comparators per epoch for the path split. Pool accounting is in the bits.",
+    }
+    cmaspace["sideband_wires_extra"] = SPACE_SIDEBAND_WIRES
+    cmaspace["sideband_note"] = (
+        "One extra 5-bit V->H departure counter per switch per plane per epoch: "
+        "48*5*2/16 = 30 shared upstream wires. The path hint rides in the flit header "
+        "and is already in path_header. q_d is two 4-bit splits per hot entry, K*2*4."
+    )
+    delta_bits = SPACE_BITS
+    delta = block(delta_bits, space_extra_ge)
+    delta["note"] = "CMA+space minus CMA+i-tag/e-tag. The tags and the CMA block are unchanged."
+    cmaspace["delta_vs_cma_with_tags"] = delta
+    cmaspace["scope_note"] = (
+        "cmaspace = cma + i-tag/e-tag + the space block. One instance, both planes where noted."
+    )
+
     doc = block(0)
     doc["note"] = (
         "No scheme-specific control storage. The doc-faithful endpoint "
@@ -236,8 +333,13 @@ def report():
         "hybrid": hybrid,
         "cma": cma,
         "cma_flat": cma_flat,
+        "cmaspace": cmaspace,
         "distcap": distcap,
         "endpoint_skid": skid,
+        "arbitration": {
+            "model": arbitration_model(),
+            "measured_read_hot47": measured_arbitration(),
+        },
     }
 
 
@@ -263,6 +365,16 @@ def main():
     print(
         f"cma+itag/etag {t['fraction_of_storage']*100:.3f}% of packet storage, {t['mm2']:.4f} mm2, "
         f"GE ratio vs dist {c['ge_ratio_vs_distributed']:.3f}"
+    )
+    cs = data["cmaspace"]
+    dlt = cs["delta_vs_cma_with_tags"]
+    print(
+        f"cmaspace {cs['bits']} bits, {cs['fraction_of_storage']*100:.3f}% of packet storage, "
+        f"{cs['mm2']:.4f} mm2"
+    )
+    print(
+        f"cmaspace delta vs cma+tags {dlt['bits']} bits, {dlt['fraction_of_storage']*100:.3f}%, "
+        f"{dlt['mm2']:.4f} mm2"
     )
     print(f"distcap counters {cap['counter_bits']} bits, with tags {cap['fraction_of_storage']*100:.3f}%")
     print(

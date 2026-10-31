@@ -11,6 +11,7 @@
 #include <deque>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace totem_v2_chi_ring {
@@ -41,6 +42,14 @@ inline uint32_t col_of(uint32_t id) { return id % kCols; }
 inline uint32_t h_ring(uint32_t row) { return row; }
 inline uint32_t v_ring(uint32_t col) { return kRows + col; }
 
+// Space pools: (network, switch, side). Network 0 is Req, 1 is Dat.
+// Side 0 is the H-side NI (H->V), side 1 the V-side NI (V->H).
+inline constexpr uint32_t kPools = 2 * kCores * 2;
+inline uint32_t pool_id(uint32_t net, uint32_t row, uint32_t col, uint32_t side) {
+    return ((net * kCores) + row * kCols + col) * 2 + side;
+}
+enum PathKind : uint32_t { kP0 = 0, kP1 = 1, kP2 = 2, kP3 = 3 };
+
 enum class Op { Read, Write };
 enum class Pattern { Uniform, Hotspot };
 
@@ -48,6 +57,8 @@ struct CoreState {
     struct Pending {
         uint32_t dst = 0;
         uint64_t offer_cycle = 0;
+        // Cycle this request first failed the CMA token check. ~0ull = not waiting.
+        uint64_t token_block_since = ~0ull;
     };
     uint32_t generated = 0;
     uint32_t completed = 0;
@@ -106,6 +117,14 @@ class Soc3d {
     // Static per-(src, dst) outstanding cap for the distcap scheme.
     uint32_t dst_cap = 4;
     bool fix_routes = false;
+    // Probe: non-empty writes multi-choice SpecialRoute lines (P0/P1 and one fixed 2-turn pair).
+    std::string multi_routes;
+    // CMA+space. B_space is the V->H token pool. q_step is in eighths. two_turn enables P2/P3.
+    uint32_t space_b = 5;
+    uint32_t space_qstep = 1;
+    bool two_turn = false;
+    // Cycles without a completion before a stalled run stops. 0 disables the watchdog.
+    uint64_t watchdog = 20000;
 
     void configure(const std::string& cfg, const std::string& out);
     int probe();
@@ -196,6 +215,66 @@ class Soc3d {
         // 1-bit field a request carries and the sink echoes.
         std::vector<uint8_t> credited;
     };
+    // Spatial split on top of CMA. mode 1 = cmaspace (bounded), 2 = distspace (oblivious).
+    struct Space {
+        uint32_t mode = 0;
+        bool two_turn = false;
+        uint32_t B = 5;
+        uint32_t qstep = 1;
+        uint32_t qmax = 8;
+        uint32_t margin = 0;
+        bool req_en = true;
+        bool resp_en = true;
+        int32_t used[kPools] = {};
+        uint8_t tok[kCores][kPools] = {};
+        uint32_t q_resp[kCores] = {};
+        uint32_t q_req[kCores] = {};
+        uint32_t mid_resp[kCores] = {};
+        uint32_t mid_req[kCores] = {};
+        uint32_t rr_dst[kCores] = {};
+        uint32_t ret[kPools] = {};
+        uint32_t expired[kPools] = {};
+        uint32_t inj_full[kCores][2] = {};
+        uint32_t ej_ref[kCores][2] = {};
+        uint64_t last_turn_refuse[kPools] = {};
+        totem_v2_chi_ring::TNetworkInterfaceBase* side_ni[2][kCores][2] = {};
+        totem_v2_chi_ring::TCsHighWay* side_hw[2][kCores][2] = {};
+        uint64_t last_inj[kCores][2] = {};
+        uint64_t last_ej[kCores][2] = {};
+        uint32_t sat = 12;
+        bool switch_echo = false;
+        uint32_t pend_sw[kPools] = {};
+        uint64_t last_left[kPools] = {};
+        uint32_t backlog_q = 8;
+        totem_v2_chi_ring::TNetworkInterfaceRbrg* rb[kPools] = {};
+        // Alt-path header: pools a flit holds (pool+1 in two 16-bit halves), indexed by txn.
+        std::vector<uint32_t> alt_req, alt_resp;
+        struct Report {
+            uint32_t ret[kPools] = {};
+            uint32_t expired[kPools] = {};
+            uint32_t inj_full[kCores][2] = {};
+            uint32_t ej_ref[kCores][2] = {};
+            uint32_t load[kPools] = {};
+            uint32_t inj[kCores][2] = {};
+            uint32_t respq[kCores] = {};
+            uint32_t ej[kCores][2] = {};
+            uint16_t dem[kCores][kCores] = {};
+        };
+        struct Grant {
+            uint32_t node = 0;
+            uint32_t pool = 0;
+            uint32_t n = 0;
+        };
+        std::deque<Report> reports;
+        std::deque<std::pair<uint64_t, std::vector<Grant>>> pending;
+        std::deque<std::pair<uint64_t, std::pair<std::vector<uint32_t>, std::vector<uint32_t>>>> pending_mid;
+        uint64_t rng = 0x5DEECE66Dull;
+        uint64_t mix[4] = {};
+        int32_t inflight[kPools] = {};
+        int32_t inflight_total = 0;
+        int32_t max_inflight_pool = 0;
+        uint64_t q_changes = 0;
+    };
     struct DelayedGrant {
         uint64_t apply = 0;
         uint32_t core = 0;
@@ -216,6 +295,12 @@ class Soc3d {
     std::vector<Live> live_;
     std::vector<Completion> done_;
     Cma cma_;
+    Space sp_;
+    bool frozen_ = false;
+    uint64_t last_progress_ = 0;
+    uint64_t arb_onset_tick_ = 0;
+    uint64_t arb_grant_tick_ = 0;
+    std::vector<uint32_t> token_waits_;
     uint32_t pair_outstanding_[kCores][kCores] = {};
     std::deque<DelayedGrant> grants_;
     uint64_t ticks_ = 0;
@@ -260,6 +345,13 @@ class Soc3d {
     void cma_commit(uint32_t src, uint32_t dst, uint32_t txn);
     void cma_note_return(uint32_t sink, uint32_t txn);
     static uint32_t cma_src_macro(uint32_t src, uint32_t dst);
+    void space_init();
+    void space_sample();
+    void space_apply();
+    void space_on_epoch(const std::vector<uint32_t>& hots, const std::vector<Cma::Grant>& cma_grants);
+    uint32_t space_choose(uint32_t s, uint32_t d, bool resp, uint32_t txn);
+    void space_echo(uint32_t txn, bool resp);
+    uint32_t net_of(bool resp) const;
     void sample_highway();
     void finish_one(uint32_t txn);
     bool all_done() const;

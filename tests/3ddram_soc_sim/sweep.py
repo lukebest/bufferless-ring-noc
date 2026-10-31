@@ -60,6 +60,9 @@ SUMMARY_FIELDS = (
     "turn_refuse", "starve", "fifo_stall", "switch_admitted", "switch_left",
     "switch_fifo_occ", "switches_counted", "vault_stall", "blocked", "token_blocked",
     "ring_util", "cycles", "offered", "accepted", "inflight", "measure_completed",
+    "path_p0", "path_p1", "path_p2", "path_p3", "space_token_max",
+    "hot_h_util", "hot_v_util", "arb_onset_cycles", "arb_token_wait_avg",
+    "arb_token_wait_p99", "arb_q_changes", "frozen",
 )
 
 
@@ -93,7 +96,7 @@ def parse_tags(scheme: str):
         return int(match.group(1)), int(match.group(2))
     if scheme == "doc":
         return 1000000, 0
-    if scheme in ("dist", "hybrid", "cma", "distcap"):
+    if scheme in ("dist", "hybrid", "cma", "distcap", "cmaspace", "distspace"):
         return 64, 10
     return None, None
 
@@ -108,8 +111,8 @@ def probe_list():
     return [(scheme, "thr") for scheme in thr] + [(scheme, "cap") for scheme in cap]
 
 
-def run_probe(scheme: str, endpoint: str):
-    name = cfg_name(scheme, endpoint)
+def run_probe(scheme: str, endpoint: str, multi=None, name=None):
+    name = name or cfg_name(scheme, endpoint)
     cfg = (ART / "cfg" / name).resolve()
     out = (RUNS / f"probe_{name}").resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -118,15 +121,23 @@ def run_probe(scheme: str, endpoint: str):
         "--jobs", "8", "--mode", "probe", "--scheme", scheme, "--endpoint", endpoint,
         "--config", str(cfg), "--output", str(out),
     ]
+    if multi:
+        cmd += ["--multi-routes", multi]
     print(" ".join(cmd), flush=True)
     code = subprocess.call(cmd, cwd=str(REPO))
     if code != 0:
         raise RuntimeError(f"probe {name} exit {code}")
 
 
-def ensure_binary():
+def ensure_binary(group="main"):
     RUNS.mkdir(parents=True, exist_ok=True)
-    for scheme, endpoint in probe_list():
+    pairs = probe_list()
+    if group == "space":
+        run_probe("cmaspace", "thr")
+        run_probe("distspace", "thr")
+        run_probe("cmaspace", "cap")
+        return max((ART / "build").glob("*/3ddram_soc_sim"), key=lambda p: p.stat().st_mtime)
+    for scheme, endpoint in pairs:
         run_probe(scheme, endpoint)
     bins = list((ART / "build").glob("*/3ddram_soc_sim"))
     if not bins:
@@ -139,10 +150,12 @@ def run_name(kind, scheme, op, traffic=None, p=None, seed=1, variant="default",
     if variant.startswith("w") and variant[1:].isdigit():
         name = f"{endpoint}_win_{variant}_cl_{scheme}_{op}_{traffic}"
     elif variant != "default":
+        # Existing CMA sensitivity names omit the scheme. Space variants include it.
+        sch = f"{scheme}_" if scheme in ("cmaspace", "distspace") else ""
         if kind == "ol":
-            name = f"{endpoint}_sens_{variant}_ol_{op}_p{p:.2f}"
+            name = f"{endpoint}_sens_{variant}_ol_{sch}{op}_p{p:.2f}"
         else:
-            name = f"{endpoint}_sens_{variant}_cl_{op}_{traffic}"
+            name = f"{endpoint}_sens_{variant}_cl_{sch}{op}_{traffic}"
     elif kind == "ol":
         name = f"{endpoint}_ol_{scheme}_{op}_p{p:.2f}"
     else:
@@ -157,15 +170,16 @@ def run_name(kind, scheme, op, traffic=None, p=None, seed=1, variant="default",
 
 
 def make_job(exe, scheme, kind, op, traffic, sources, p, seed, variant, overrides,
-             hotspot_vault=0, dst_cap=None, endpoint="thr", window=32):
+             hotspot_vault=0, dst_cap=None, endpoint="thr", window=32, cycles=None,
+             cfg_name_override=None):
     name = run_name(kind, scheme, op, traffic, p, seed, variant, hotspot_vault, dst_cap, endpoint)
     out = (RUNS / name).resolve()
-    cfg = (ART / "cfg" / cfg_name(scheme, endpoint)).resolve()
+    cfg = (ART / "cfg" / (cfg_name_override or cfg_name(scheme, endpoint))).resolve()
     itag, etag = parse_tags(scheme)
     if kind == "ol":
         args = [
             "--op", op, "--open-loop", "--inject-prob", f"{p:.2f}",
-            "--warmup", "2000", "--cycles", "10000",
+            "--warmup", "2000", "--cycles", str(10000 if cycles is None else cycles),
         ]
         mode, traffic_name = "open", "uniform"
         sources_out, p_out = 0, p
@@ -209,20 +223,22 @@ def make_job(exe, scheme, kind, op, traffic, sources, p, seed, variant, override
 
 
 def cl(exe, jobs, scheme, op, cases, seed=1, variant="default", overrides=(),
-       dst_cap=None, endpoint="thr", window=32):
+       dst_cap=None, endpoint="thr", window=32, cfg_name_override=None):
     for traffic, sources, vault in cases:
         jobs.append(make_job(
             exe, scheme, "cl", op, traffic, sources, None, seed, variant, overrides,
             hotspot_vault=vault, dst_cap=dst_cap, endpoint=endpoint, window=window,
+            cfg_name_override=cfg_name_override,
         ))
 
 
 def ol(exe, jobs, scheme, op, probs, seed=1, variant="default", overrides=(),
-       dst_cap=None, endpoint="thr"):
+       dst_cap=None, endpoint="thr", cycles=None, cfg_name_override=None):
     for p in probs:
         jobs.append(make_job(
             exe, scheme, "ol", op, "uniform", 0, p, seed, variant, overrides,
-            dst_cap=dst_cap, endpoint=endpoint,
+            dst_cap=dst_cap, endpoint=endpoint, cycles=cycles,
+            cfg_name_override=cfg_name_override,
         ))
 
 
@@ -282,6 +298,47 @@ def build_jobs(exe):
     for window in (28, 36):
         for scheme, cap in (("dist_i256_e0", None), ("distcap", 16), ("cma", None)):
             cl(exe, jobs, scheme, "read", cap_focus, variant=f"w{window}", dst_cap=cap, window=window)
+    return jobs
+
+
+def build_space_jobs(exe):
+    """CMA+space and distspace only. Does not repeat the main matrix."""
+    jobs = []
+    for scheme in ("cmaspace", "distspace"):
+        for op in ("read", "write"):
+            cl(exe, jobs, scheme, op, READ_CASES)
+        # The stall watchdog is 20000 cycles without a completion. Open-loop
+        # distspace freezes a few thousand cycles in, so the cap has to sit
+        # past that gap. 40000 is the prototype's long-run length. cmaspace
+        # stays on the 10000-cycle open-loop window.
+        ol_cycles = 40000 if scheme == "distspace" else None
+        for op in ("read", "write"):
+            ol(exe, jobs, scheme, op, PROBS, cycles=ol_cycles)
+    for seed in (3, 7):
+        cl(exe, jobs, "cmaspace", "read", READ_CASES, seed=seed)
+    hot47 = tuple(case for case in READ_CASES if case[0] == "hot47")
+    for window in (28, 36):
+        cl(exe, jobs, "cmaspace", "read", hot47, variant=f"w{window}", window=window)
+    cap_cases = (
+        ("uniform", 0, 0),
+        ("hot24", 24, 0),
+        ("hot47", 47, 0),
+        ("hot47", 47, 46),
+    )
+    cl(exe, jobs, "cmaspace", "read", cap_cases, endpoint="cap")
+    ol(exe, jobs, "cmaspace", "read", (0.50, 1.00), endpoint="cap")
+    sens_cases = (
+        ("uniform", 0, 0),
+        ("hot24", 24, 0),
+        ("hot47", 47, 0),
+    )
+    for variant, flags in (
+        ("b3", ["--b-space", "3"]),
+        ("b8", ["--b-space", "8"]),
+        ("q2", ["--q-step", "2"]),
+    ):
+        cl(exe, jobs, "cmaspace", "read", sens_cases, variant=variant, overrides=flags)
+        ol(exe, jobs, "cmaspace", "read", (1.00,), variant=variant, overrides=flags)
     return jobs
 
 
@@ -349,6 +406,8 @@ def infer_exit(summary, status):
         return status["exit_code"]
     if not summary:
         return None
+    if summary.get("frozen") is True:
+        return 5
     if summary.get("open_loop"):
         return 0
     return 0 if summary.get("completed", 0) >= FULL_TXNS else 3
@@ -386,7 +445,21 @@ def row_for(job):
 
 
 def write_sweep(jobs):
-    rows = [row_for(job) for job in jobs]
+    fresh = {job["name"]: row_for(job) for job in jobs}
+    old = json.loads(SWEEP.read_text()) if SWEEP.exists() else []
+    rows = []
+    seen = set()
+    for row in old:
+        name = row.get("name")
+        if name in fresh:
+            rows.append(fresh[name])
+            seen.add(name)
+        else:
+            rows.append(row)
+            seen.add(name)
+    for job in jobs:
+        if job["name"] not in seen:
+            rows.append(fresh[job["name"]])
     tmp = SWEEP.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(rows, indent=2) + "\n")
     tmp.replace(SWEEP)
@@ -398,18 +471,20 @@ def main():
     parser.add_argument("--workers", type=int, default=0, help="process pool size (default min(8, nproc))")
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="per-run wall seconds")
     parser.add_argument("--no-probe", action="store_true", help="reuse the newest binary and existing configs")
+    parser.add_argument("--group", choices=("main", "space"), default="main",
+                        help="main is the existing matrix; space adds cmaspace/distspace only")
     args = parser.parse_args()
     workers = worker_count(args.workers)
-    print(f"workers {workers} nproc {os.cpu_count()} timeout {args.timeout}s", flush=True)
+    print(f"workers {workers} nproc {os.cpu_count()} timeout {args.timeout}s group {args.group}", flush=True)
     if args.no_probe:
         bins = list((ART / "build").glob("*/3ddram_soc_sim"))
         if not bins:
             raise RuntimeError("no simulator binary")
         exe = max(bins, key=lambda p: p.stat().st_mtime)
     else:
-        exe = ensure_binary()
+        exe = ensure_binary(args.group)
     print(f"binary {exe}", flush=True)
-    jobs = build_jobs(exe)
+    jobs = build_space_jobs(exe) if args.group == "space" else build_jobs(exe)
     names = [job["name"] for job in jobs]
     if len(names) != len(set(names)):
         dup = sorted({n for n in names if names.count(n) > 1})

@@ -22,7 +22,8 @@ int main(int argc, char** argv) {
         else if (a == "--scheme") {
             soc.scheme = need(i, argc, argv);
             if (soc.scheme != "doc" && soc.scheme != "dist" && soc.scheme != "hybrid" &&
-                soc.scheme != "cma" && soc.scheme != "distcap") {
+                soc.scheme != "cma" && soc.scheme != "distcap" && soc.scheme != "cmaspace" &&
+                soc.scheme != "distspace") {
                 std::cerr << "unknown scheme " << soc.scheme << "\n";
                 return 2;
             }
@@ -61,6 +62,11 @@ int main(int argc, char** argv) {
         else if (a == "--cma-flat") soc.cma_flat = std::stoul(need(i, argc, argv));
         else if (a == "--dst-cap") soc.dst_cap = std::stoul(need(i, argc, argv));
         else if (a == "--fix-routes") soc.fix_routes = true;
+        else if (a == "--multi-routes") soc.multi_routes = need(i, argc, argv);
+        else if (a == "--b-space") soc.space_b = std::stoul(need(i, argc, argv));
+        else if (a == "--q-step") soc.space_qstep = std::stoul(need(i, argc, argv));
+        else if (a == "--two-turn") soc.two_turn = true;
+        else if (a == "--watchdog") soc.watchdog = std::stoull(need(i, argc, argv));
         else {
             std::cerr << "unknown arg " << a << "\n";
             return 2;

@@ -288,6 +288,8 @@ class NetworkFlit {
     uint32_t eject_failed_times;
     // Set from CHI flit_cbusy_src==7 by the 3ddram harness. Ignored unless innerSwitchEn.
     uint32_t m_turnResvId = 0;
+    // CMA+space route choice, from CHI flit_cbusy (0..4). Ignored unless routeHintEn.
+    uint32_t m_routeHint = 0;
     bool can_uturn;  // mark true when egress failed, mark false when u-turn is done
     uint32_t uturn_times;
     bool data_combine_delay_added;  //add extra delay for combining data, RTL requirement
@@ -338,6 +340,7 @@ class NetworkFlit {
         data_combine_delay_added = false;
         eject_failed_times = 0;
         m_turnResvId = 0;
+        m_routeHint = 0;
         can_uturn = false;
         uturn_times = 0;
         send_SLLC_stop_signal = false;
@@ -427,6 +430,7 @@ class NetworkFlit {
         Reqflit = _Req;
         m_nocRouterInfo = _Req->flit_router;
         m_turnResvId = (_Req->flit_cbusy_src == 7) ? 1 : 0;
+        m_routeHint = _Req->flit_cbusy;
     }
     NetworkFlit(ChiRingChiFlitRSP *_Rsp) {
         reset();
@@ -434,6 +438,7 @@ class NetworkFlit {
         Rspflit = _Rsp;
         m_nocRouterInfo = _Rsp->flit_router;
         m_turnResvId = (_Rsp->flit_cbusy_src == 7) ? 1 : 0;
+        m_routeHint = _Rsp->flit_cbusy;
     }
     NetworkFlit(ChiRingChiFlitSNP *_Snp) {
         reset();
@@ -441,6 +446,7 @@ class NetworkFlit {
         Snpflit = _Snp;
         m_nocRouterInfo = _Snp->flit_router;
         m_turnResvId = (_Snp->flit_cbusy_src == 7) ? 1 : 0;
+        m_routeHint = _Snp->flit_cbusy;
     }
     NetworkFlit(ChiRingChiFlitDAT *_Dat) {
         reset();
@@ -448,6 +454,7 @@ class NetworkFlit {
         Datflit = _Dat;
         m_nocRouterInfo = _Dat->flit_router;
         m_turnResvId = (_Dat->flit_cbusy_src == 7) ? 1 : 0;
+        m_routeHint = _Dat->flit_cbusy;
     }
 };
 

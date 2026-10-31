@@ -25,7 +25,7 @@ def sha(path: Path) -> str:
 def expected_sources():
     manifest = json.loads((REPO / "provenance/esl-2026-09-15.json").read_text())
     expected = {item["path"]: item["sha256"] for item in manifest["files"]}
-    for name in ("provenance/esl-2026-09-22-tagext.json", "provenance/esl-2026-10-20-innerswitch.json", "provenance/esl-2026-10-20-endpoint.json"):
+    for name in ("provenance/esl-2026-09-22-tagext.json", "provenance/esl-2026-10-20-innerswitch.json", "provenance/esl-2026-10-20-endpoint.json", "provenance/esl-2026-10-21-routehint.json"):
         path = REPO / name
         if not path.exists():
             continue
@@ -136,6 +136,7 @@ def main():
     p.add_argument("--mode", choices=("probe", "sim"), default="sim")
     p.add_argument("--skip-hash", action="store_true")
     p.add_argument("--no-gen", action="store_true")
+    p.add_argument("--multi-routes", default="", help="probe only: p01 or fixed")
     p.add_argument("sim_args", nargs=argparse.REMAINDER)
     args = p.parse_args()
     if not args.skip_hash:
@@ -148,6 +149,8 @@ def main():
     exe = build(args.jobs, not args.skip_hash)
     if args.mode == "probe":
         cmd = [str(exe), "--mode", "probe", "--config", str(cfg), "--output", str(out), "--fix-routes"]
+        if args.scheme in ("cmaspace", "distspace"):
+            cmd += ["--multi-routes", args.multi_routes or "p01"]
     else:
         extra = list(args.sim_args)
         if extra and extra[0] == "--":

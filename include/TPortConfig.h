@@ -115,6 +115,8 @@ class TPortConfig {
     uint32_t m_dualRingLowCrd;
     uint32_t m_dualRingHighCrd;
     bool m_dualRingRRFlag;
+    // CMA+space: let the CHI flit pick a route. Off by default, legacy behavior unchanged.
+    bool m_routeHintEn = false;
 
     bool m_busyDirectionEn;
     uint32_t m_busyDirection;

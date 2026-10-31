@@ -126,6 +126,7 @@ void TPortConfig::applySection(const toml::value& sec) {
     m_dualRingLowCrd       = toml::find_or<uint32_t>(sec, "dualRingLowCrd",        m_dualRingLowCrd);
     m_dualRingHighCrd      = toml::find_or<uint32_t>(sec, "dualRingHighCrd",       m_dualRingHighCrd);
     m_dualRingRRFlag       = toml::find_or<bool>(sec,     "dualRingRRFlag",        m_dualRingRRFlag);
+    m_routeHintEn          = toml::find_or<bool>(sec,     "routeHintEn",           m_routeHintEn);
     m_busyDirectionEn      = toml::find_or<bool>(sec,     "busyDirectionEn",       m_busyDirectionEn);
     m_busyDirection        = toml::find_or<uint32_t>(sec, "busyDirection",         m_busyDirection);
     m_busyDirectionTh      = toml::find_or<uint32_t>(sec, "busyDirectionTh",       m_busyDirectionTh);
@@ -258,6 +259,7 @@ void TPortConfig::reset() {
     m_dualRingLowCrd = 1;
     m_dualRingHighCrd = 4;
     m_dualRingRRFlag = false;
+    m_routeHintEn = false;
 
     m_busyDirectionEn = false;
     m_busyDirection = 0;
