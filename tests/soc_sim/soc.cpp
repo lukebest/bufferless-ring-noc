@@ -689,7 +689,25 @@ void Soc::program_traffic() {
     traffic.alw_selfc = alw_selfc;
     traffic.alw_selfmode = alw_selfmode;
     traffic.alw_hyst = alw_hyst;
+    traffic.alw_gate = alw_gate;
+    traffic.alw_hold = alw_hold;
+    traffic.alw_hold_div = alw_hold_div;
+    if (alw_sig == 4 || alw_sig == 5) {
+        lbw::Params lp;
+        lp.t1 = alw_t1;
+        lp.t2 = alw_t2;
+        lp.t3 = alw_t3;
+        lp.grow = alw_grow;
+        lp.cut = alw_cut;
+        lp.merge_level = alw_merge;
+        traffic.lbw_p = lp;
+    }
     traffic.alw_init();
+    if (const char* tr = std::getenv("SOC_LBW_TRACE")) lbw_trace = tr[0] == '1';
+    if (alw_sig == 4 || alw_sig == 5 || lbw_trace) {
+        mux.lbw_on = true;
+        mux.lbw_p = traffic.lbw_p;
+    }
     if (alw_sig == 2) {
         mux.alw_mode = alw_mux_mode;
         mux.alw_k = alw_mux_k;
@@ -1021,6 +1039,13 @@ void Soc::step() {
         for (auto* b : dies[i]->ring->m_schedulerBridgeList) b->xfer();
     });
     if (mux_edge) mux.tick();
+    if (lbw_trace && ticks % 100 == 0) {
+        std::vector<uint16_t> row;
+        row.reserve(mux.links.size());
+        for (const auto& link : mux.links)
+            row.push_back(static_cast<uint16_t>(std::min<uint32_t>(65535, link.lbw_mon.owed_beats())));
+        lbw_trace_rows.push_back(std::move(row));
+    }
     chi_interface::CHIPort::commit_all();
     if (strict_validate || ticks % kValidateStride == 0)
         chi_interface::CHIPort::validate_all();
@@ -1224,7 +1249,8 @@ void Soc::dump_artifacts() {
         uint32_t fmin = 0, fmax = 0;
         uint64_t fn = 0;
         traffic.alw_final(fmean, fmin, fmax, fn);
-        const char* sig = alw_sig == 1 ? "rtt" : alw_sig == 2 ? "mux" : alw_sig == 3 ? "psw" : "off";
+        const char* sig = alw_sig == 1 ? "rtt" : alw_sig == 2 ? "mux" : alw_sig == 3 ? "psw"
+                        : alw_sig == 4 ? "lbw" : alw_sig == 5 ? "pcb" : "off";
         const char* mm = alw_mux_mode == 1 ? "occ" : alw_mux_mode == 2 ? "bp" : "either";
         summary << "  \"alw\": {\"sig\": \"" << sig << "\", \"wmin\": " << alw_wmin
                 << ", \"wmax\": " << alw_wmax << ", \"winit\": " << alw_winit << ", \"bp_k\": " << alw_bp_k << ", \"md_shift\": " << alw_md_shift
@@ -1258,6 +1284,29 @@ void Soc::dump_artifacts() {
                                               static_cast<double>(traffic.alw_samples) : 0.0)
                 << ", \"final_pairs\": " << fn << ", \"w_final_mean\": " << fmean
                 << ", \"w_final_min\": " << fmin << ", \"w_final_max\": " << fmax;
+        if (alw_sig == 5) {
+            summary << ", \"priv\": " << alw_priv << ", \"pool\": " << alw_pool << ", \"gate\": " << alw_gate
+                    << ", \"t1\": " << alw_t1 << ", \"t2\": " << alw_t2 << ", \"t3\": " << alw_t3
+                    << ", \"psw_borrow_issues\": " << traffic.psw_borrow_issues
+                    << ", \"psw_pool_max\": " << traffic.psw_pool_max
+                    << ", \"hold\": " << alw_hold << ", \"hold_div\": " << alw_hold_div
+                    << ", \"pcb_hold_loads\": " << traffic.pcb_hold_loads
+                    << ", \"pcb_closed_frac\": "
+                    << (traffic.aic_cycle && !traffic.cores.empty()
+                            ? static_cast<double>(traffic.pcb_closed_cycles) /
+                                  (static_cast<double>(traffic.aic_cycle) * traffic.cores.size() * 8)
+                            : 0.0)
+                    << ", \"pcb_pool_mismatch\": " << traffic.pcb_pool_mismatch
+                    << ", \"pcb_first_busy_ns\": " << traffic.pcb_first_busy * kSimStepNs
+                    << ", \"lbw_aic_level\": [" << traffic.lbw_level_seen[0] << ", "
+                    << traffic.lbw_level_seen[1] << ", " << traffic.lbw_level_seen[2] << ", "
+                    << traffic.lbw_level_seen[3] << "]"
+                    << ", \"lbw_dio_level\": [" << mux.lbw_level_cnt[0] << ", " << mux.lbw_level_cnt[1]
+                    << ", " << mux.lbw_level_cnt[2] << ", " << mux.lbw_level_cnt[3] << "]";
+            uint64_t residual = 0;
+            for (const auto& link : mux.links) residual += link.lbw_mon.owed_beats();
+            summary << ", \"lbw_owed_beats_residual\": " << residual;
+        }
         if (alw_sig == 3) {
             summary << ", \"priv\": " << alw_priv << ", \"pool\": " << alw_pool
                     << ", \"epoch_ns\": " << alw_epoch_ns << ", \"k\": " << alw_k
@@ -1269,10 +1318,40 @@ void Soc::dump_artifacts() {
                     << ", \"psw_cong_epochs\": " << traffic.psw_cong_epochs
                     << ", \"psw_half_epochs\": " << traffic.psw_half_epochs
                     << ", \"psw_self_epochs\": " << traffic.psw_self_epochs
-                    << ", \"psw_pool_max\": " << traffic.psw_pool_max;
+                    << ", \"psw_pool_max\": " << traffic.psw_pool_max
+                    << ", \"psw_first_cong_ns\": " << traffic.psw_first_cong * kSimStepNs;
+        }
+        if (alw_sig == 4) {
+            summary << ", \"t1\": " << alw_t1 << ", \"t2\": " << alw_t2 << ", \"t3\": " << alw_t3
+                    << ", \"grow\": " << alw_grow << ", \"cut\": " << alw_cut
+                    << ", \"merge\": " << alw_merge
+                    << ", \"lbw_updates\": " << traffic.lbw_updates
+                    << ", \"lbw_grows\": " << traffic.lbw_grows
+                    << ", \"lbw_cuts\": " << traffic.lbw_cuts
+                    << ", \"lbw_aic_level\": [" << traffic.lbw_level_seen[0] << ", "
+                    << traffic.lbw_level_seen[1] << ", " << traffic.lbw_level_seen[2] << ", "
+                    << traffic.lbw_level_seen[3] << "]"
+                    << ", \"lbw_dio_dat\": " << mux.lbw_dat_seen
+                    << ", \"lbw_dio_level\": [" << mux.lbw_level_cnt[0] << ", " << mux.lbw_level_cnt[1]
+                    << ", " << mux.lbw_level_cnt[2] << ", " << mux.lbw_level_cnt[3] << "]"
+                    << ", \"lbw_owed_beats_max\": " << mux.lbw_owed_max
+                    << ", \"lbw_first_cut_ns\": " << traffic.lbw_first_cut * kSimStepNs;
+            // Counter drift check: every owed beat must have come back by the end of a closed-loop run.
+            uint64_t residual = 0;
+            for (const auto& link : mux.links) residual += link.lbw_mon.owed_beats();
+            summary << ", \"lbw_owed_beats_residual\": " << residual;
         }
         summary << "},";
         summary << "\n";
+    }
+    if (mux.lbw_on) {
+        double mean_max = 0;
+        for (const auto& link : mux.links)
+            if (mux.lbw_ticks)
+                mean_max = std::max(mean_max, static_cast<double>(link.lbw_owed_sum) / mux.lbw_ticks);
+        summary << "  \"lbw_mon\": {\"owed_beats_max\": " << mux.lbw_owed_max
+                << ", \"owed_beats_mean_hot\": " << mean_max << ", \"trace\": " << (lbw_trace ? 1 : 0)
+                << "},\n";
     }
     summary << "  \"inject_prob\": " << inject_prob << ",\n";
     summary << "  \"offered\": " << traffic.offered << ",\n";
@@ -1580,6 +1659,17 @@ void Soc::dump_artifacts() {
               << snap.bytes_done << ',' << first_ns << ',' << last_ns << ','
               << (last_ns - first_ns) << ',' << pct_ns(snap.latencies, 50) << ','
               << pct_ns(snap.latencies, 99) << '\n';
+    }
+    if (lbw_trace && !lbw_trace_rows.empty()) {
+        std::ofstream tr(text_dir + "/lbw_trace.csv");
+        tr << "ns";
+        for (const auto& link : mux.links) tr << ',' << link.stats.name;
+        tr << '\n';
+        for (size_t r = 0; r < lbw_trace_rows.size(); ++r) {
+            tr << (r + 1) * 20;
+            for (auto v : lbw_trace_rows[r]) tr << ',' << v;
+            tr << '\n';
+        }
     }
     std::ofstream phases(text_dir + "/phase_summary.csv");
     phases << "phase,traffic_pattern,txns,bytes,first_issue_ns,last_done_ns,makespan_ns\n";

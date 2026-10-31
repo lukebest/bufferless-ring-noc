@@ -328,8 +328,8 @@ def _parse_robust_alw(opts):
             raise SystemExit(f"bad alw option {o!r} (want key=value)")
         k, v = o.split("=", 1)
         if k == "sig":
-            if v not in ("rtt", "mux", "psw"):
-                raise SystemExit(f"alw sig must be rtt, mux or psw, got {v!r}")
+            if v not in ("rtt", "mux", "psw", "lbw", "pcb"):
+                raise SystemExit(f"alw sig must be rtt, mux, psw, lbw or pcb, got {v!r}")
             kv["alw_sig"] = v
         elif k == "mux_mode":
             kv["alw_mux_mode"] = v
@@ -337,8 +337,8 @@ def _parse_robust_alw(opts):
             kv["alw_share_frac"] = float(v)
         else:
             kv["alw_" + k] = int(v)
-    if kv.get("alw_sig") not in ("rtt", "mux", "psw"):
-        raise SystemExit("robust alw field requires sig=rtt, sig=mux or sig=psw")
+    if kv.get("alw_sig") not in ("rtt", "mux", "psw", "lbw", "pcb"):
+        raise SystemExit("robust alw field requires sig=rtt, mux, psw, lbw or pcb")
     return kv
 
 
@@ -796,7 +796,9 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "alw_cut_gap", "alw_rtt_ns", "alw_rtt0_ns", "alw_share", "alw_share_frac",
                     "alw_mux_mode", "alw_mux_k", "alw_multi", "alw_multi_epoch",
                     "alw_priv", "alw_pool", "alw_epoch_ns", "alw_k", "alw_kshift", "alw_halve",
-                    "alw_selfc", "alw_selfmode", "alw_hyst"):
+                    "alw_selfc", "alw_selfmode", "alw_hyst",
+                    "alw_t1", "alw_t2", "alw_t3", "alw_grow", "alw_cut", "alw_merge", "alw_gate",
+                    "alw_hold", "alw_hold_div"):
             if key in item:
                 setattr(local, key, item[key])
         cycles = item["cycles"] if "cycles" in item else args.cycles

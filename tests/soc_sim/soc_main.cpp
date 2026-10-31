@@ -63,6 +63,7 @@ int main(int argc, char** argv) {
     uint32_t alw_selfc = 0;
     uint32_t alw_selfmode = 1;
     uint32_t alw_hyst = 1;
+    uint32_t alw_t1 = 64, alw_t2 = 96, alw_t3 = 160, alw_grow = 1, alw_cut = 1, alw_merge = 0, alw_gate = 1, alw_hold = 0, alw_hold_div = 48;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;
@@ -140,7 +141,9 @@ int main(int argc, char** argv) {
             else if (v == "rtt") alw_sig = 1;
             else if (v == "mux") alw_sig = 2;
             else if (v == "psw") alw_sig = 3;
-            else { std::cerr << "--alw-sig must be off, rtt, mux or psw\n"; return 2; }
+            else if (v == "lbw") alw_sig = 4;
+            else if (v == "pcb") alw_sig = 5;
+            else { std::cerr << "--alw-sig must be off, rtt, mux, psw, lbw or pcb\n"; return 2; }
         }
         else if (take("--alw-mux-mode")) {
             const std::string v = argv[i];
@@ -173,6 +176,15 @@ int main(int argc, char** argv) {
         else if (take("--alw-selfc")) alw_selfc = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-selfmode")) alw_selfmode = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-hyst")) alw_hyst = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-t1")) alw_t1 = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-t2")) alw_t2 = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-t3")) alw_t3 = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-grow")) alw_grow = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-cut")) alw_cut = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-merge")) alw_merge = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-gate")) alw_gate = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-hold")) alw_hold = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-hold-div")) alw_hold_div = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
         else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
         else if (take("--order-seed")) order_seed = std::strtoull(argv[i], nullptr, 10);
@@ -312,6 +324,15 @@ int main(int argc, char** argv) {
     soc.alw_selfc = alw_selfc;
     soc.alw_selfmode = alw_selfmode;
     soc.alw_hyst = alw_hyst;
+    soc.alw_t1 = alw_t1;
+    soc.alw_t2 = alw_t2;
+    soc.alw_t3 = alw_t3;
+    soc.alw_grow = alw_grow;
+    soc.alw_cut = alw_cut;
+    soc.alw_merge = alw_merge;
+    soc.alw_gate = alw_gate;
+    soc.alw_hold = alw_hold;
+    soc.alw_hold_div = alw_hold_div;
     soc.inject_prob = inject_prob;
     soc.inject_seed = inject_seed;
     soc.order_seed = order_seed;

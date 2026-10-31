@@ -644,6 +644,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                     }
                 } else if (role == EndpointRole::Aic || role == EndpointRole::Coc) {
                     completed_dat_.push_back(dat.flit_txnid);
+                    completed_dat_cbusy_.push_back(dat.flit_cbusy);
                 } else if (role == EndpointRole::Dio || role == EndpointRole::Sllc) {
                     ingress_dat.push_back(dat);
                 }
@@ -710,6 +711,8 @@ class Endpoint : public chi_public_modules::ChiModule {
  public:
     std::deque<uint32_t> completed_rsp_;
     std::deque<uint32_t> completed_dat_;
+    // CBusy of each completed_dat_ entry, popped in lockstep (lbw reads the level of the last beat).
+    std::deque<uint32_t> completed_dat_cbusy_;
     std::deque<uint32_t> completed_snp_;
 };
 

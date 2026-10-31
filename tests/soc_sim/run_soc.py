@@ -298,7 +298,7 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                     "--alw-mux-k", str(getattr(args, "alw_mux_k", 32)),
                     "--alw-multi", str(getattr(args, "alw_multi", 0)),
                     "--alw-multi-epoch", str(getattr(args, "alw_multi_epoch", 100))]
-        if args.alw_sig == "psw":
+        if args.alw_sig in ("psw", "pcb"):
             command += ["--alw-priv", str(getattr(args, "alw_priv", 8)),
                         "--alw-pool", str(getattr(args, "alw_pool", 16)),
                         "--alw-epoch-ns", str(getattr(args, "alw_epoch_ns", 256)),
@@ -308,6 +308,16 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                         "--alw-selfc", str(getattr(args, "alw_selfc", 0)),
                         "--alw-selfmode", str(getattr(args, "alw_selfmode", 1)),
                         "--alw-hyst", str(getattr(args, "alw_hyst", 1))]
+        if args.alw_sig in ("lbw", "pcb"):
+            command += ["--alw-t1", str(getattr(args, "alw_t1", 64)),
+                        "--alw-t2", str(getattr(args, "alw_t2", 96)),
+                        "--alw-t3", str(getattr(args, "alw_t3", 160)),
+                        "--alw-grow", str(getattr(args, "alw_grow", 1)),
+                        "--alw-cut", str(getattr(args, "alw_cut", 1)),
+                        "--alw-merge", str(getattr(args, "alw_merge", 0)),
+                        "--alw-gate", str(getattr(args, "alw_gate", 1)),
+                        "--alw-hold", str(getattr(args, "alw_hold", 0)),
+                        "--alw-hold-div", str(getattr(args, "alw_hold_div", 48))]
     command += ["--inject-prob", str(args.inject_prob),
                 "--inject-seed", str(args.inject_seed),
                 "--hotspot-frac", str(getattr(args, "hotspot_frac", 0)),
@@ -406,7 +416,7 @@ def main():
     parser.add_argument("--dly-init", type=int, default=16, help="dlywin initial window")
     parser.add_argument("--dly-min", type=int, default=2, help="dlywin minimum window")
     parser.add_argument("--dly-add", type=int, default=1, help="dlywin minimum additive step")
-    parser.add_argument("--alw-sig", choices=("off", "rtt", "mux", "psw"), default="off",
+    parser.add_argument("--alw-sig", choices=("off", "rtt", "mux", "psw", "lbw", "pcb"), default="off",
                         help="alw: adaptive per-(core, 3DIO link) read window, congestion signal; off = disabled")
     parser.add_argument("--alw-wmin", type=int, default=4, help="alw minimum window")
     parser.add_argument("--alw-wmax", type=int, default=512, help="alw maximum / initial window")
@@ -442,6 +452,18 @@ def main():
                         help="psw: while self-limited, 1 = no read window, 2 = ignore congestion and keep P and the pool")
     parser.add_argument("--alw-hyst", type=int, default=1,
                         help="psw: consecutive epochs the congestion test must hold before a link is congested; 1 = immediate")
+    parser.add_argument("--alw-t1", type=int, default=64, help="lbw: 3DIO owed read txns for busy level 1 (hold)")
+    parser.add_argument("--alw-t2", type=int, default=96, help="lbw: owed read txns for level 2 (cut)")
+    parser.add_argument("--alw-t3", type=int, default=160, help="lbw: owed read txns for level 3 (cut twice)")
+    parser.add_argument("--alw-grow", type=int, default=1, help="lbw: window step on level 0 when the window is full")
+    parser.add_argument("--alw-cut", type=int, default=1, help="lbw: window step on level 2 (twice on level 3)")
+    parser.add_argument("--alw-merge", type=int, default=0,
+                        help="lbw: 0 = 3DIO overwrites CBusy; 1..3 = raise a nonzero incoming CBusy to at least this")
+    parser.add_argument("--alw-gate", type=int, default=1,
+                        help="pcb: a link may borrow from the pool only while its last CBusy level < gate")
+    parser.add_argument("--alw-hold", type=int, default=0,
+                        help="pcb: >0 = after a busy beat keep the link's borrow gate closed for this many strobes")
+    parser.add_argument("--alw-hold-div", type=int, default=48, help="pcb: AIC cycles per hold strobe (48 = 32 ns)")
     parser.add_argument("--inject-prob", type=float, default=1.0)
     parser.add_argument("--inject-seed", type=int, default=1)
     parser.add_argument("--active-cores", default="",

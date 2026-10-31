@@ -1,6 +1,7 @@
 #pragma once
 #include "CongestionCtrl.h"
 #include "Endpoint.h"
+#include "LinkBusyWindow.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -106,6 +107,12 @@ class TrafficGen {
     //       selfc > 0: a core whose completions in an epoch reach selfc is self-limited next
     //       epoch (selfmode 1 admits every read; selfmode 2 ignores congestion).
     //       hyst: consecutive epochs the congestion test must hold before psw_cong (default 1).
+    //   5 = pcb: psw's private window P and shared pool S, but a link may borrow only while the CBusy
+    //       level of the last read DAT beat it received is below alw_gate (3DIO owed-beat level,
+    //       LinkBusyWindow.h DioMonitor). No epoch, no completion counters.
+    //   4 = lbw: link-busy window (LinkBusyWindow.h). The top-side 3DIO stamps a 2-bit busy level
+    //       (owed read beats on the link vs t1/t2/t3) into the CBusy of read DAT; on the last beat of
+    //       each read, W_L grows (level 0, window full), holds (1) or is cut (2, 3). W_L in [wmin, wmax].
     // Issue/blocking is dstwin's (link_inflight, per-port HOL via dst_win_port, whole-core
     // in-order for collectives, release on the last DAT beat); only the per-link limit W_L
     // moves. Reads only; writes keep dst_win_write. psw keeps that issue path and replaces
@@ -155,6 +162,27 @@ class TrafficGen {
     uint64_t psw_half_epochs = 0;
     uint64_t psw_self_epochs = 0;  // core-epochs with psw_self true
     uint32_t psw_pool_max = 0;
+    // lbw (alw_sig == 4). w_min / w_max / w_init are taken from alw_wmin / alw_wmax / alw_winit.
+    lbw::Params lbw_p;
+    uint64_t lbw_updates = 0;
+    uint64_t lbw_grows = 0;
+    uint64_t lbw_cuts = 0;
+    uint64_t lbw_level_seen[4] = {};
+    // pcb (alw_sig == 5): P = alw_priv, S = alw_pool. State per core is lbw::PcbCore; these are its
+    // parameters and the diagnostic counters. Copied into pcb_p by alw_init().
+    uint32_t alw_gate = 1;
+    // alw_hold > 0: a beat with level >= alw_gate loads hold[L] = alw_hold; the gate is open only
+    // while hold[L] == 0. hold[L] counts down on a strobe every alw_hold_div AIC cycles.
+    uint32_t alw_hold = 0;
+    uint32_t alw_hold_div = 48;     // 48 AIC cycles at 1.5 GHz = 32 ns
+    lbw::PcbParams pcb_p;
+    uint64_t aic_cycle = 0;         // AIC cycles seen by tick() (prescaler time base)
+    uint64_t pcb_hold_loads = 0;    // (core, link) cycles in which a busy beat (re)loaded hold
+    uint64_t pcb_closed_cycles = 0; // sum over AIC cycles of (core, link) pairs with the gate closed
+    uint64_t pcb_first_busy = 0;    // AIC tick a core first latched a busy level (0 = never)
+    uint64_t pcb_pool_mismatch = 0; // incremental pool counter != derived sum (must stay 0)
+    uint64_t lbw_first_cut = 0;     // AIC tick of the first window cut (0 = none)
+    uint64_t psw_first_cong = 0;    // AIC tick of the first psw congested link-epoch (0 = none)
     // dlywin: delay-based adaptive per-core outstanding window. One RTT probe per core.
     // Targets are in ns (0 = disabled for that op; both 0 = feature off, bit-identical).
     // One TrafficGen cycle is one simulator step = kSimStepNs (0.2 ns), the same unit
@@ -258,6 +286,8 @@ class TrafficGen {
         bool psw_half[kMaxLinks] = {};
         // Own read-return port is the bottleneck this epoch (set at the epoch boundary).
         bool psw_self = false;
+        // pcb: private window, shared pool and the latched CBusy gate (LinkBusyWindow.h PcbCore).
+        lbw::PcbCore<kMaxLinks> pcb;
         // dlywin: current window and the single in-flight RTT probe.
         uint32_t win = 0;
         bool probe_valid = false;
@@ -318,6 +348,7 @@ class TrafficGen {
     // even while psw_self (selfmode 1) admits every read. Inflight may then exceed this cap;
     // that only increments dstwin_violations. Admission itself is link_ok, not this cap.
     uint32_t link_window(const Core& core, uint32_t link, TrafficOp o) const {
+        if (alw_sig == 5 && o == TrafficOp::Read) return core.pcb.window_limit(pcb_p);
         if (alw_sig == 3 && o == TrafficOp::Read) {
             const uint32_t l = link < kMaxLinks ? link : 0;
             return psw_peff(core, l) + alw_pool;
@@ -328,6 +359,10 @@ class TrafficGen {
     // Room under the window for a txn of op o to the given link?
     bool link_ok(const Core& core, uint32_t link, TrafficOp o) const {
         const uint32_t l = link < kMaxLinks ? link : 0;
+        if (alw_sig == 5 && o == TrafficOp::Read) {
+            // Private slot, or a borrow while the pool has room and the link's last level is idle.
+            return core.pcb.can_issue(pcb_p, l, core.link_inflight[l]);
+        }
         if (alw_sig == 3 && o == TrafficOp::Read) {
             // Self-limited core: the window cannot help, and only causes head-of-line blocking.
             if (core.psw_self && alw_selfmode == 1) return true;
@@ -355,6 +390,18 @@ class TrafficGen {
         alw_wmin = std::max<uint32_t>(1, alw_wmin);
         alw_wmax = std::max(alw_wmax, alw_wmin);
         const uint32_t w0 = alw_winit ? std::min(std::max(alw_winit, alw_wmin), alw_wmax) : alw_wmax;
+        if (alw_sig == 4) {
+            lbw_p.w_min = alw_wmin;
+            lbw_p.w_max = alw_wmax;
+            lbw_p.w_init = w0;
+        }
+        if (alw_sig == 5) {
+            pcb_p.priv = alw_priv;
+            pcb_p.pool = alw_pool;
+            pcb_p.gate = alw_gate;
+            pcb_p.hold = alw_hold;
+            pcb_p.hold_div = alw_hold_div;
+        }
         for (auto& c : cores)
             for (auto& w : c.alw_w) w = w0;
         alw_w_min_seen = w0;
@@ -485,7 +532,16 @@ class TrafficGen {
     void tick(uint64_t cycle) {
         // psw health is a snapshot at the epoch boundary, before this cycle issues.
         if (alw_sig == 3 && psw_epoch_cycles && cycle > 0 && cycle % psw_epoch_cycles == 0)
+        {
+            psw_now = cycle;
             psw_epoch_update();
+        }
+        if (alw_sig == 5 && alw_hold) {
+            // Strobe first: hold values registered at the end of the previous cycle count down.
+            const bool fire = lbw::Prescaler::strobe(pcb_p, aic_cycle);
+            for (auto& core : cores) pcb_closed_cycles += core.pcb.strobe(pcb_p, fire);
+        }
+        ++aic_cycle;
         if (dbid_mode) harvest_dbid();
         for (auto& core : cores) flush_write_data(core);
         for (auto& core : cores) issue(core, cycle);
@@ -565,6 +621,7 @@ class TrafficGen {
     // waits until that test has held for max(1, alw_hyst) consecutive epochs (hyst 1 is the
     // immediate rule). Halving stays on the instantaneous severe test, not the run. Then c[L]
     // resets. Self-limit is the sum of completions across the 8 links, taken before that reset.
+    uint64_t psw_now = 0;
     void psw_epoch_update() {
         for (auto& core : cores) {
             uint32_t sum_c = 0;
@@ -586,6 +643,7 @@ class TrafficGen {
                 }
                 const bool cong = run >= std::max<uint32_t>(1, alw_hyst);
                 core.psw_cong[L] = cong;
+                if (cong && !psw_first_cong) psw_first_cong = psw_now;
                 if (cong) ++psw_cong_epochs;
                 if (alw_halve) {
                     const uint64_t severe = rhs > (~uint64_t{0} / 4) ? ~uint64_t{0} : rhs * 4;
@@ -599,8 +657,36 @@ class TrafficGen {
     }
     // A windowed read finished on link t.link (last DAT beat). Called before release_link,
     // so link_inflight still counts this txn.
+    // lbw: per-cycle merge (lbw::CycleMerge). complete() calls lbw_begin before any release,
+    // lbw_note for the last DAT beat of each windowed read, and lbw_end after all ports.
+    lbw::CycleMerge lbw_m_[kMaxLinks];
+    void lbw_begin(const Core& core) {
+        for (uint32_t L = 0; L < kMaxLinks; ++L) lbw_m_[L].begin(core.link_inflight[L]);
+    }
+    void lbw_note(const Transaction& t, uint32_t level) {
+        lbw_m_[t.link].note(level);
+        ++lbw_level_seen[std::min<uint32_t>(level, 3)];
+    }
+    void lbw_end(Core& core, uint64_t cycle) {
+        for (uint32_t L = 0; L < kMaxLinks; ++L) {
+            if (lbw_m_[L].lv_max < 0) continue;
+            uint32_t& w = core.alw_w[L];
+            const uint32_t old = w;
+            w = lbw_m_[L].apply(lbw_p, old);
+            ++lbw_updates;
+            if (w > old) ++lbw_grows;
+            if (w < old) {
+                ++lbw_cuts;
+                if (!lbw_first_cut) lbw_first_cut = cycle;
+            }
+            ++alw_samples;
+            alw_w_sum += w;
+            alw_w_min_seen = std::min(alw_w_min_seen, w);
+            alw_w_max_seen = std::max(alw_w_max_seen, w);
+        }
+    }
     void alw_read_done(Core& core, const Transaction& t, uint64_t cycle) {
-        if (alw_sig == 3) return;
+        if (alw_sig >= 3) return;
         const uint32_t L = t.link;
         bool cong = false;
         if (alw_sig == 2) {
@@ -907,7 +993,7 @@ class TrafficGen {
             const uint32_t link = tgt.link < kMaxLinks ? tgt.link : 0;
             const uint32_t win = dstwin ? link_window(core, link, txn_op) : 0;
             // sig 3 admits with link_ok; win (P_eff+S) only makes the txn link-counted.
-            const bool over_window = (alw_sig == 3 && txn_op == TrafficOp::Read)
+            const bool over_window = ((alw_sig == 3 || alw_sig == 5) && txn_op == TrafficOp::Read)
                                          ? !link_ok(core, link, txn_op)
                                          : (win && core.link_inflight[link] >= win);
             if (over_window) {
@@ -990,12 +1076,20 @@ class TrafficGen {
                 }
                 if (alw_sig == 3 && core.link_inflight[link] >= psw_peff(core, link))
                     ++psw_borrow_issues;
+                if (alw_sig == 5 && core.link_inflight[link] >= alw_priv) {
+                    ++psw_borrow_issues;
+                    core.pcb.on_issue(pcb_p, link, core.link_inflight[link]);  // takes a pool slot
+                }
             }
             if (win) {
                 t.link_counted = true;
                 const uint32_t now_in = ++core.link_inflight[link];
                 if (now_in > dstwin_max_seen) dstwin_max_seen = now_in;
                 if (now_in > win) ++dstwin_violations;
+                if (alw_sig == 5 && txn_op == TrafficOp::Read) {
+                    if (core.pcb.pool_used() > psw_pool_max) psw_pool_max = core.pcb.pool_used();
+                    if (core.pcb.pool_used() != psw_pool_used(core)) ++pcb_pool_mismatch;
+                }
                 if (alw_sig == 3 && txn_op == TrafficOp::Read) {
                     const uint32_t used = psw_pool_used(core);
                     if (used > psw_pool_max) psw_pool_max = used;
@@ -1018,10 +1112,14 @@ class TrafficGen {
     void release_link(Core& core, Transaction& t) {
         if (!t.link_counted) return;
         t.link_counted = false;
+        // pcb: a completion above P frees one pool slot (keeps pool_used == sum of excess over P).
+        if (alw_sig == 5 && t.op == TrafficOp::Read)
+            core.pcb.on_release(pcb_p, t.link, core.link_inflight[t.link]);
         if (core.link_inflight[t.link]) --core.link_inflight[t.link];
     }
 
     void complete(Core& core, uint64_t cycle) {
+        if (alw_sig == 4) lbw_begin(core);
         for (Endpoint* port : core.ports) {
             if (!port) continue;
             while (!port->completed_rsp_.empty()) {
@@ -1046,17 +1144,29 @@ class TrafficGen {
                 if (!port->take_rd(beat_bytes)) break;
                 uint32_t id = port->completed_dat_.front();
                 port->completed_dat_.pop_front();
+                uint32_t cbusy = 0;
+                if (!port->completed_dat_cbusy_.empty()) {
+                    cbusy = port->completed_dat_cbusy_.front();
+                    port->completed_dat_cbusy_.pop_front();
+                }
                 auto it = by_id.find(id);
                 if (it == by_id.end()) continue;
                 auto& t = txns[it->second];
                 ++t.beats_done;
                 ++completed_dat;
+                // pcb: every read DAT beat refreshes its link's level; same-cycle beats keep the max.
+                if (alw_sig == 5 && t.op == TrafficOp::Read && t.link < kMaxLinks) {
+                    core.pcb.on_read_beat(t.link, cbusy);
+                    ++lbw_level_seen[std::min<uint32_t>(cbusy, 3)];
+                }
                 t.dat_at = cycle;
                 if (t.op == TrafficOp::Read && t.beats_done >= t.beats_total && !t.done_at) {
                     if (core.inflight) --core.inflight;
                     if (alw_sig == 3) {
                         if (t.link_counted && t.link < kMaxLinks && core.psw_c[t.link] < 65535)
                             ++core.psw_c[t.link];
+                    } else if (alw_sig == 4) {
+                        if (t.link_counted && t.link < kMaxLinks) lbw_note(t, cbusy);
                     } else if (alw_sig != 0 && t.link_counted)
                         alw_read_done(core, t, cycle);
                     release_link(core, t);
@@ -1070,6 +1180,13 @@ class TrafficGen {
                 port->completed_snp_.pop_front();
                 ++completed_snp;
             }
+        }
+        if (alw_sig == 4) lbw_end(core, cycle);
+        if (alw_sig == 5) {
+            // Registered: issue() of the next AIC cycle sees the new levels.
+            const lbw::PcbLatch lat = core.pcb.end_complete(pcb_p);
+            if (lat.busy && !pcb_first_busy) pcb_first_busy = cycle;
+            pcb_hold_loads += lat.loads;
         }
     }
 };

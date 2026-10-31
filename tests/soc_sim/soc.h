@@ -122,6 +122,20 @@ class Soc {
     uint32_t alw_selfc = 0;      // psw: completions/epoch that mark a core self-limited; 0 = off
     uint32_t alw_selfmode = 1;   // psw: 1 = no window while self-limited; 2 = ignore cong, keep P and pool
     uint32_t alw_hyst = 1;       // psw: consecutive epochs the congestion test must hold; 1 = immediate
+    // lbw (alw_sig == 4): 3DIO busy thresholds in owed read txns, AIC window steps, CBusy merge.
+    uint32_t alw_t1 = 64;
+    uint32_t alw_t2 = 96;
+    uint32_t alw_t3 = 160;
+    uint32_t alw_grow = 1;
+    uint32_t alw_cut = 1;
+    uint32_t alw_merge = 0;
+    uint32_t alw_gate = 1;  // pcb (alw_sig 5): borrow only while the link's CBusy level < gate
+    uint32_t alw_hold = 0;      // pcb: >0 = hold the gate closed this many strobes after a busy beat
+    uint32_t alw_hold_div = 48; // pcb: AIC cycles per hold strobe
+    // SOC_LBW_TRACE=1: run the 3DIO owed-beat counters in any config (stamps only a CBusy that
+    // non-lbw configs ignore) and write text/lbw_trace.csv every 20 ns.
+    bool lbw_trace = false;
+    std::vector<std::vector<uint16_t>> lbw_trace_rows;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;   // 0 = default HA walk order; else per-core cursor offset

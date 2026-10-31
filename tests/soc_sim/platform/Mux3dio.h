@@ -1,6 +1,7 @@
 #pragma once
 #include "Afifo.h"
 #include "Endpoint.h"
+#include "LinkBusyWindow.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -64,6 +65,13 @@ class Mux3dio {
     uint64_t alw_dat_seen = 0;
     uint64_t alw_dat_marked = 0;
     uint64_t alw_dat_multi_gated = 0;
+    // lbw (alw_sig 4): per-link owed-read-beat counter on the top side; stamps CBusy on read DAT
+    // going up. Off = no code runs (bit-identical).
+    bool lbw_on = false;
+    lbw::Params lbw_p;
+    uint64_t lbw_dat_seen = 0;
+    uint64_t lbw_level_cnt[4] = {};
+    uint32_t lbw_owed_max = 0;
 
     struct Link {
         Endpoint* a = nullptr;
@@ -86,6 +94,8 @@ class Mux3dio {
         uint64_t alw_epoch_start = 0;
         uint64_t alw_marks = 0;
         uint64_t alw_dat = 0;
+        lbw::DioMonitor lbw_mon;
+        uint64_t lbw_owed_sum = 0;  // sum over mux cycles of owed beats (diagnostic)
         MuxLinkStats stats;
     };
     std::vector<Link> links;
@@ -132,8 +142,11 @@ class Mux3dio {
                 pump_from(link.b, link, false);
             }
             deliver(link);
+            if (lbw_on) link.lbw_owed_sum += link.lbw_mon.owed_beats();
         }
+        if (lbw_on) ++lbw_ticks;
     }
+    uint64_t lbw_ticks = 0;
 
  private:
     void pump_from(Endpoint* src, Link& link, bool ab) {
@@ -161,6 +174,9 @@ class Mux3dio {
             if (q.empty() || fifo.size() + held_merged >= occupancy() || now < busy) return;
             if (!fifo.try_push(q.front(), now + hop_delay())) return;
             if (alw_mode != 0 || alw_multi) alw_observe(link, ab, ch, q.front(), fifo.size(), q.size() - 1);
+            // lbw: a read REQ going down adds the beats it will bring back (flit_paid, 64 B beats).
+            if (lbw_on && ab && ch == 0 && q.front().flit_opcode == 0)
+                link.lbw_mon.on_read_req(lbw_p, q.front().flit_paid ? q.front().flit_paid : 1);
             q.pop_front();
             busy = now + beat_cycles();
             ++link.stats.enqueued;
@@ -272,6 +288,26 @@ class Mux3dio {
         link.merged_out.push_back(flit);
         try_out();
     }
+    // lbw: read DAT leaving the link into the top ring. Stamp CBusy from the link's owed count; the
+    // beat is retired only if the top 3DIO port takes it (otherwise the flit is retried unchanged).
+    void pop_dat_up_lbw(Link& link) {
+        if (!link.dat_ba.ready(now)) return;
+        auto flit = link.dat_ba.pop();
+        Endpoint::reset_route(flit);
+        const uint32_t orig = flit.flit_cbusy;
+        const uint32_t lv = link.lbw_mon.stamp(lbw_p, orig);
+        flit.flit_cbusy = lv;
+        if (link.a->try_send_dat(flit)) {
+            ++link.stats.delivered;
+            ++lbw_dat_seen;
+            ++lbw_level_cnt[lv & 3];
+            lbw_owed_max = std::max(lbw_owed_max, link.lbw_mon.owed_beats());
+            link.lbw_mon.on_read_dat();
+        } else {
+            flit.flit_cbusy = orig;
+            link.dat_ba.push_front(flit, now);
+        }
+    }
     void deliver(Link& link) {
         pop_down(link.req_ab, link, [](Endpoint* e, auto f) { return e->try_send_req(f); }, link.stats);
         pop_down(link.rsp_ab, link, [](Endpoint* e, auto f) { return e->try_send_rsp(f); }, link.stats);
@@ -281,7 +317,8 @@ class Mux3dio {
         pop_one(link.req_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_req(f); }, link.stats);
         pop_one(link.rsp_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_rsp(f); }, link.stats);
         pop_one(link.snp_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_snp(f); }, link.stats);
-        pop_one(link.dat_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_dat(f); }, link.stats);
+        if (lbw_on) pop_dat_up_lbw(link);
+        else pop_one(link.dat_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_dat(f); }, link.stats);
     }
 };
 
