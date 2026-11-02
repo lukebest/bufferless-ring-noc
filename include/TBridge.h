@@ -19,6 +19,7 @@
 #include "TMultiRing.h"
 #include "TPortConfig.h"
 #include "TSpdLogger.h"
+#include "TSrcfcPcb.h"
 #include "TWrrArbitor.h++"
 #include "chi_ring_common.h"
 //=======================================================================================================================
@@ -95,8 +96,32 @@ class TBridge : public chi_public_modules::ChiModule {
     void updateCredit();
     void sendCredit();
 
+    // srcfc_pcb (read-side source flow control). All state is per bridge; nothing is shared across bridges.
+    // Off (the default: SRCFC_PCB_EN unset or 0) keeps PcbRole::None, so no hook below does anything.
+    enum class PcbRole { None, Dio, Aic };
+    srcfc_pcb::RunParams m_pcbParams;  // parsed once in the ctor from the environment
+    PcbRole m_pcbRole = PcbRole::None;
+    srcfc_pcb::DioMonitor m_pcbDio;  // 3DIO bridge only: read beats owed on this link
+    srcfc_pcb::PcbCore<8> m_pcbCore;  // AIC bridge only: per-link window/pool/hold
+    uint32_t m_pcbLink = 0;           // 3DIO bridge: own link index (own raw port - 0x50)
+    uint64_t m_pcbAicCycle = 0;       // AIC bridge: free-running AIC-cycle counter for the strobe
+    uint32_t m_pcbInflight[8] = {};   // AIC bridge: in-flight reads per 3DIO link
+    struct PcbTxn {
+        uint32_t link;
+        uint32_t beats_left;
+    };
+    std::unordered_map<uint32_t, PcbTxn> m_pcbTxn;  // AIC bridge: txnid -> link + remaining read DAT beats
+    // diagnostics (printed once at destruction)
+    uint64_t m_pcbFirstBusyNs = 0;  // 0 = never
+    uint64_t m_pcbBorrowIssues = 0;
+    uint64_t m_pcbPoolMismatch = 0;
+    uint64_t m_pcbBeatsReleased = 0;
+
    private:
     void setNi(vector<vector<vector<TNetworkInterface*>>> _NIs);
+    uint32_t pcb_derived_pool() const;                       // sum over links of max(0, inflight - priv)
+    bool pcb_req_blocked(uint32_t chn_id, uint32_t sub) const;  // AIC: slot holds a gated REQ
+    bool pcb_admit_req(NetworkFlit* flit);                   // AIC: window/pool admission for one REQ
 };
 //=======================================================================================================================
 } /* namespace totem_v2_chi_ring */

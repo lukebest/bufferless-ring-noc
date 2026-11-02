@@ -159,9 +159,31 @@ TBridge::TBridge(std::string name, uint32_t portID, chi_interface::TSocCfg* socC
 
     std::string debug_log_fullpath = name + "_Debug.txt";
     m_debugLogger = SPD_LOGGER::esl_log::create_logger("RingDebug", debug_log_fullpath);
+
+    // srcfc_pcb: resolve the role once. Nothing else runs while the switch is off.
+    // The two sides are identified by this bridge's own port id: devTypeByPort() reports the top
+    // die's 0x50..0x57 as COC, and the bottom die's 0x100.. has its own 3DIO bridges that must not
+    // join the window (only the top side of a 3DIO link counts beats).
+    m_pcbParams = srcfc_pcb::RunParams::from_env();
+    if (m_pcbParams.enabled && m_top != nullptr && m_pSocCfg != nullptr) {
+        const uint32_t rawPort = m_pSocCfg->m_pDaw->getPortId(m_portId);
+        if (m_pSocCfg->m_dieType == soc_platform::DIE_TYPE::AI_TOP_DIE && rawPort >= 0x50 && rawPort <= 0x57) {
+            m_pcbRole = PcbRole::Dio;
+            m_pcbLink = rawPort - 0x50;
+        } else if (m_top->devTypeByPort(m_portId) == chi_interface::AIC) {
+            m_pcbRole = PcbRole::Aic;
+            m_pcbCore.reset();
+            m_pcbCore.set_params(m_pcbParams);
+        }
+    }
 }
 //=======================================================================================================================
 TBridge::~TBridge() {
+    if (m_pcbRole != PcbRole::None) {
+        std::cout << "[srcfc_pcb] " << m_moduleName << " role=" << (m_pcbRole == PcbRole::Dio ? "Dio" : "Aic") << " link=" << m_pcbLink << " first_busy_ns=" << m_pcbFirstBusyNs
+                  << " borrow_issues=" << m_pcbBorrowIssues << " pool_mismatch=" << m_pcbPoolMismatch << " released_txns=" << m_pcbBeatsReleased
+                  << " owed_beats=" << m_pcbDio.owed_beats() << " txn_residual=" << m_pcbTxn.size() << "\n";
+    }
     for (uint32_t i = 0; i < CHANNEL_NUM; i++) {
         delete m_portCfg[i];
         m_portCfg[i] = nullptr;
@@ -173,11 +195,49 @@ void TBridge::work_phase() {
     while (m_ringTime_work < *(m_pSocCfg->m_pSocTime)) {
         m_ringTime_work += m_pSocCfg->m_nocClkPeriod;
         m_belongRingCycle_work++;
+        // srcfc_pcb: strobe first, so hold values registered at the end of the previous cycle count
+        // down before this cycle's reads are issued.
+        if (m_pcbRole == PcbRole::Aic) {
+            if (srcfc_pcb::Prescaler::strobe(m_pcbParams, m_pcbAicCycle)) m_pcbCore.strobe(true);
+            ++m_pcbAicCycle;
+        }
         if (m_belongRingCycle_work % m_freqDivision == 0) {
             sendCredit();
             sendFlitOutFromNI();  //FIXME: the clock freq ? store and send use different clock freq?
         }
+        // srcfc_pcb: registered latch at the end of the cycle; the next cycle's issue() sees it.
+        if (m_pcbRole == PcbRole::Aic) {
+            const srcfc_pcb::PcbLatch lat = m_pcbCore.end_complete();
+            if (lat.busy && !m_pcbFirstBusyNs) m_pcbFirstBusyNs = static_cast<uint64_t>(m_belongRingCycle_work * m_pSocCfg->m_nocClkPeriod);
+            if (m_pcbCore.pool_used() != pcb_derived_pool()) ++m_pcbPoolMismatch;
+        }
     }
+}
+//=======================================================================================================================
+uint32_t TBridge::pcb_derived_pool() const {
+    uint32_t used = 0;
+    for (uint32_t l = 0; l < 8; l++) {
+        if (m_pcbInflight[l] > m_pcbParams.priv) used += m_pcbInflight[l] - m_pcbParams.priv;
+    }
+    return used;
+}
+//=======================================================================================================================
+bool TBridge::pcb_req_blocked(uint32_t chn_id, uint32_t sub) const {
+    return m_pcbRole == PcbRole::Aic && m_flitToCs.at(chn_id).at(sub) != nullptr;
+}
+//=======================================================================================================================
+bool TBridge::pcb_admit_req(NetworkFlit* flit) {
+    if (m_pcbRole != PcbRole::Aic || flit->Reqflit->flit_opcode != 0) return true;  // reads only
+    const uint32_t localPort = m_pSocCfg->m_pDaw->getPortId(flit->m_nocRouterInfo.m_localDiePortId);
+    if (localPort < 0x50 || localPort > 0x57) return true;  // only cross-die reads use a 3DIO link
+    const uint32_t link = localPort - 0x50;
+    if (!m_pcbCore.can_issue(link, m_pcbInflight[link])) return false;
+    const uint32_t before = m_pcbInflight[link];
+    m_pcbCore.on_issue(link, before);
+    if (before >= m_pcbParams.priv) ++m_pcbBorrowIssues;
+    ++m_pcbInflight[link];
+    m_pcbTxn[flit->Reqflit->flit_txnid] = {link, m_pcbParams.read_beats};
+    return true;
 }
 //=======================================================================================================================
 uint32_t TBridge::pick_NI_to_insert(NetworkFlit* m_FlitToCs, EChannelType chnl_type, uint32_t sub_chnl_id) {
@@ -281,6 +341,10 @@ void TBridge::preXfer() {
         for (uint32_t sub = 0; sub < sub_channl_cnt.at(chn_id); sub++) {
             auto& flit = m_flitToCs.at(chn_id).at(sub);
             if (!flit) continue;
+
+            // srcfc_pcb: leave the read in the slot and send nothing else (no credit consumed) when the
+            // window/pool/gate refuses it this cycle.
+            if (chn_type == Req_CHANNEL && !pcb_admit_req(flit)) continue;
 
             uint32_t niIndex = pick_NI_to_insert(flit, chn_type, sub);
             flit->inject_time = m_belongRingCycle_xfer;
@@ -549,6 +613,9 @@ void TBridge::storeFlitFromOutside() {
     for (uint32_t chn_id = 0; chn_id < sub_channl_cnt.size(); chn_id++) {
         EChannelType chn_type = (EChannelType)chn_id;
         for (uint32_t sub = 0; sub < sub_channl_cnt.at(chn_id); sub++) {
+            // srcfc_pcb: a gated REQ is still sitting in the single slot; reading another flit would
+            // overwrite (and lose) it. Leave it in the device port instead.
+            if (pcb_req_blocked(chn_id, sub)) continue;
             if (chi_check_flit(chn_type, default_chi_port, sub)) {
                 switch (chn_id) {
                     case Req_CHANNEL: {
@@ -572,6 +639,13 @@ void TBridge::storeFlitFromOutside() {
                     case Dat_CHANNEL: {
                         CHIDatInfo* pChiFlit = new CHIDatInfo();
                         assert(chi_get_flit(chn_type, pChiFlit, default_chi_port, sub));
+                        // srcfc_pcb: read DAT leaving the 3DIO for the top ring. Countdown runs before
+                        // the ring accepts it, so the level stamped here still includes this beat.
+                        if (m_pcbRole == PcbRole::Dio) {
+                            pChiFlit->flit_cbusy = m_pcbDio.level(m_pcbParams);
+                            pChiFlit->flit_cbusy_src = srcfc_pcb::kCbusySrcDio;
+                            m_pcbDio.on_read_dat();
+                        }
                         newFlit = new NetworkFlit(pChiFlit);
                         break;
                     }
@@ -623,6 +697,13 @@ void TBridge::sendFlitOutFromNI() {
 
                 switch (chn_id) {
                     case Req_CHANNEL: {
+                        // srcfc_pcb: a read REQ is going down the 3DIO link, so that much read data
+                        // is now owed. flit_paid is a 64 B beat count only when it looks like one.
+                        if (m_pcbRole == PcbRole::Dio && cur_flit->Reqflit->flit_opcode == 0) {
+                            uint32_t beats = cur_flit->Reqflit->flit_paid;
+                            if (beats == 0 || beats > 64) beats = m_pcbParams.read_beats;
+                            m_pcbDio.on_read_req(m_pcbParams, beats);
+                        }
                         chi_send_req(*(cur_flit->Reqflit), default_portID, sub);
                         delete_req_flit(cur_flit->Reqflit);
                         break;
@@ -638,6 +719,22 @@ void TBridge::sendFlitOutFromNI() {
                         break;
                     }
                     case Dat_CHANNEL: {
+                        // srcfc_pcb: read DAT arriving at the AIC. The level is latched at the end of
+                        // the cycle; the txn's slot is released on its last beat, before the decrement.
+                        if (m_pcbRole == PcbRole::Aic) {
+                            auto it = m_pcbTxn.find(cur_flit->Datflit->flit_txnid);
+                            if (it != m_pcbTxn.end()) {
+                                const uint32_t link = it->second.link;
+                                m_pcbCore.on_read_beat(link, cur_flit->Datflit->flit_cbusy);
+                                if (it->second.beats_left) --it->second.beats_left;
+                                if (it->second.beats_left == 0) {
+                                    m_pcbCore.on_release(link, m_pcbInflight[link]);
+                                    if (m_pcbInflight[link]) --m_pcbInflight[link];
+                                    ++m_pcbBeatsReleased;
+                                    m_pcbTxn.erase(it);
+                                }
+                            }
+                        }
                         chi_send_dat(*(cur_flit->Datflit), default_portID, sub);
                         delete_dat_flit(cur_flit->Datflit);
                         break;

@@ -1,10 +1,18 @@
 # srcfc_pcb 平移手册（给自动编码 agent）
 
-目标：把 `srcfc_pcb`（读侧源端流控：私有窗 + 共享池 + 3DIO 链路忙等级门控）从本仓库的 soc_sim
-移植到**另一个全量 ESL model**（同样有 `src/`、`lib/`，版本可能不同）。
+目标：把 `srcfc_pcb`（读侧源端流控：私有窗 + 共享池 + 3DIO 链路忙等级门控）移植到**另一个全量
+ESL model**（同样有 `src/`、`lib/`，版本可能不同）。
 
-本文写给一个**没有本会话上下文**的编码 agent。请严格按步骤做：每步都有"完成判据"和"出错就停"。
-本文不假设目标仓库与本源相同——所有需要定位的东西都给了搜索方法，而不是写死行号。
+本文写给一个**没有本会话上下文**的编码 agent。它分两部分：
+
+- **已验证的落点**：本仓库（`totem_v2_chi_ring`，2026-11-02）把该方案实现在 `include/TSrcfcPcb.h`
+  与 `TBridge` 里，跑过下面 §8 的所有数据。这部分写"这里实际是什么"，带文件:行号。
+- **必须自己确认的部分**：目标仓库的桥/端口/配置体系可能完全不同。凡是函数名、行号、方向判断，
+  都给了搜索方法和判据，而不是让你照抄路径。
+
+行号是 2026-11-02 这棵树上的。**不要信行号，信函数名和注释**：`src/TBridge.cpp` 里每个钩子
+都带 `srcfc_pcb:` 注释，`grep -n "srcfc_pcb" src/TBridge.cpp` 一次列出全部钩子位置——这是最省的
+定位手段，移植时沿用这个约定。
 
 ---
 
@@ -14,26 +22,36 @@
 2. **小步前进，频繁编译。** 每一步改完就编译，编译不过不要继续下一步。
 3. **默认关闭。** 所有新逻辑必须由一个开关控制，默认关；关闭时结果必须与改动前**逐位相同**。
 4. **不要发明 API。** 目标仓库里没有的函数、字段、配置项一律不加（除非本文明确要求新增）。
-5. **不碰 `lib/`。** `lib/` 是外部依赖，不在本次范围。
-6. **遇到本文未覆盖的情况：停下来，写清楚你看到什么、为什么要停，交回报告。** 不要"猜一个合理做法"。
+5. **不碰 `lib/`。** 外部依赖，不在范围内。
+6. **遇到本文未覆盖的情况：停下来，写清楚你看到什么、为什么要停，交回报告。** 不要猜一个"合理做法"。
 7. 每完成一步，在 `PORT_LOG.md`（新建在目标仓库根目录）追加一行：步骤号、改了哪些文件、验证结果。
+8. 每改一个文件先跑一次全量 grep（大仓库用 `rg`），确认**同一字段没有第二处写入者**再动手。
+   本方案两次踩坑（`flit_cbusy` 的其他来源、`m_flitToCs` 的单槽）都是靠这一步提前发现的。
 
 ### 必须先回答的 8 个问题（不知道答案就不要动代码）
 
-在目标仓库里用 `grep` / `rg` 找到并记录下来：
+在目标仓库里用 `grep` / `rg` 找到并记录下来。"本仓库答案"一列是已验证的事实，**不是目标仓库的保证**：
 
-| # | 问题 | 怎么找 | 为什么重要 |
-| --- | --- | --- | --- |
-| Q1 | CHI flit 结构体在哪，`flit_cbusy` / `flit_cbusy_src` 字段叫什么 | `grep -rn "flit_cbusy" --include=*.h` | 等级信号的载体 |
-| Q2 | `flit_cbusy` 的枚举源标记有哪些 | `grep -rn "CBUSY_SRC" --include=*.h` | 判断是否需要新增 `CBUSY_SRC_DIO` |
-| Q3 | AIC 侧"决定发下一笔读请求"的代码在哪（traffic generator / source model / AIC 端口） | `grep -rn "dst_win_read\|outstanding\|txns_per_pair" --include=*.{h,cpp,h++}` | AIC 侧窗口逻辑的落点 |
-| Q4 | 3DIO 设备在模型里怎么表示（独立 cross station？桥接器？） | `grep -rn "3DIO\|3dio" --include=*.{h,cpp,h++,md} \| head -50` | 3DIO 侧计数器的落点 |
-| Q5 | 读请求下行的落点：顶层环 → 3DIO 设备的 REQ 接收 | 3DIO 设备端口的 Req 通道接收函数 | 计数器递增点 |
-| Q6 | 读数据上行的落点：3DIO 设备 → 顶层环的 DAT 发送 | 3DIO 设备"从设备取 flit 送进环"的函数 | 等级写入点 + 计数器递减点 |
-| Q7 | 一笔读要回来的 64 B 拍数从哪个字段读（`flit_paid`？） | `grep -rn "flit_paid" --include=*.{h,cpp}` | 计数器递增的量 |
-| Q8 | 构建入口 | `ls src/Makefile Makefile* CMakeLists.txt 2>/dev/null` | 编译验证 |
+| # | 问题 | 怎么找 | 本仓库答案（已验证） | 为什么重要 |
+| --- | --- | --- | --- | --- |
+| Q1 | CHI flit 结构体在哪，`flit_cbusy` / `flit_cbusy_src` 字段叫什么 | `grep -rn "flit_cbusy" --include=*.h*` | 在 DAT flit 结构里（`CHIDatInfo`）。仓库内可见的那份在 `tests/esl_wrapper/compat/chi_common.h:99-100`；全量构建用外部 `chi_interface` 头，两者字段同名（本仓库代码已编译通过，可直接用这两个名字） | 等级信号的载体 |
+| Q2 | `flit_cbusy` 的枚举源标记有哪些 | `grep -rn "CBUSY_SRC" --include=*.h*` | 只有 `CBUSY_SRC_NONE=0` / `CBUSY_SRC_NOC_RB=1`（`tests/esl_wrapper/compat/chi_common.h:79`），且**在 tests/ 下**——所以不改枚举，用裸常量 `srcfc_pcb::kCbusySrcDio = 2`（`include/TSrcfcPcb.h:27`） | 判断是否需要新增源标记 |
+| Q3 | AIC 侧"决定发下一笔读请求"的代码在哪 | `grep -rn "preXfer\|pick_NI_to_insert" --include=*.cpp` | 不是生成器，是 **AIC 端口的桥**：`TBridge::preXfer()` 的 `Req_CHANNEL` 分支（`src/TBridge.cpp:347`），实现在 `pcb_admit_req`（`:229`） | AIC 侧窗口逻辑的落点 |
+| Q4 | 3DIO 设备在模型里怎么表示 | `grep -rn "0x50\|3DIO\|is3DioPort" --include=*.h* --include=*.cpp` | 顶层 die 的 0x50..0x57 **每个端口一个 `TBridge`**（实例名如 `top1_1x2bridge_0x10057`），一桥恰好一条链路。注意：`devTypeByPort()` 把这些端口报成 **COC**，底层 die 的 0x100.. 另有一组 3DIO 桥；角色判定必须用 `m_dieType`+原始端口号（§5.1） | 3DIO 侧状态挂哪；判错会一个 Dio 都没有，或把底层桥也算进来 |
+| Q5 | 读请求下行的落点：环 → 3DIO 设备 | 3DIO 桥"发给设备"的函数 | `TBridge::sendFlitOutFromNI()` 的 `Req_CHANNEL`，**在 `chi_send_req` 之前**（`src/TBridge.cpp:700-706`）；此时 credit 已确认，flit 确实会下行 | 计数器递增点 |
+| Q6 | 读数据上行的落点：3DIO 设备 → 环 | 3DIO 桥"从设备取 flit 送进环"的函数 | `TBridge::storeFlitFromOutside()` 的 `Dat_CHANNEL`，**`chi_get_flit` 之后、`new NetworkFlit` 之前**（`src/TBridge.cpp:639-650`）。3DIO 桥是"设备侧"，方向与 AIC 相反 | 等级写入点 + 递减点 |
+| Q7 | 一笔读要回来的 64 B 拍数从哪个字段读 | `grep -rn "flit_paid" --include=*.h* --include=*.cpp` | `Reqflit->flit_paid` **就是拍数**；实现仍保留 `beats == 0 \|\| beats > 64 → read_beats(8)` 的钳位（`src/TBridge.cpp:701-704`） | 计数器递增的量 |
+| Q8 | 构建入口 | `ls src/Makefile Makefile* CMakeLists.txt 2>/dev/null` | `python3 tests/soc_sim/run_soc.py --build-only --jobs N`（编译 `src/`+`tests/esl_wrapper/`），仿真同一入口 | 编译验证 |
 
-把这 8 个答案写进 `PORT_LOG.md` 开头。**如果 Q3 或 Q4 找不到明确落点，停下报告**——这两个位置决定整个移植是否可行。
+把这 8 个答案写进 `PORT_LOG.md` 开头。**如果 Q3 或 Q4 找不到明确落点，停下报告**——这两个位置决定
+整个移植是否可行。
+
+**目标模型可能不同的地方（本仓库踩过的）：**
+
+- 顶层 die 的 0x50..0x57 在 `m_top->devTypeByPort()` 眼里是 **COC**，不是 `T_3DIO`；底层 die 还有
+  自己的 0x100.. 一组 3DIO 桥。角色判定不能只靠设备类型（见 §5.1）。
+- AIC 桥没有独立的"每拍"入口，用 `work_phase()` 的循环当 AIC 拍（见 §5.5）。
+- 一个"核"在 ESL 里是**两个 AIC 端口**（两个桥），所以参数默认值是**每端口**的（见 §1）。
 
 ---
 
@@ -43,10 +61,10 @@
 
 ```
 读请求下行（top → 3DIO → bottom）
-   → 3DIO 侧该链路"欠拍计数" cnt += 这笔读要回来的 64B 拍数
+   → 3DIO 桥该链路"欠拍计数" cnt += 这笔读要回来的 64B 拍数
 
 读数据上行（bottom → 3DIO → top）
-   → 按 cnt 算 2 bit 等级 level ∈ {0,1,2,3}，写进该拍读 DAT 的 flit_cbusy
+   → 按 cnt 算 2 bit 等级 level ∈ {0,1,2,3}，写进每一拍读 DAT 的 flit_cbusy
    → cnt -= 1
    → AIC 收到这一拍，若 level ≥ 1，把该链路的 hold 计数装成 4（每 48 个 AIC 拍减 1）
 
@@ -56,432 +74,521 @@ AIC 发读请求时（每条链路 L）：
    一笔读的最后一拍回来：若在途曾 > P，pool_used -= 1
 ```
 
-参数（推荐值，来自本仓库的筛选与验证）：
+参数（本仓库已验证的默认值，`srcfc_pcb::RunParams`）：
 
-| 参数 | 值 | 说明 |
-| --- | ---: | --- |
-| P (`priv`) | 12 | 每链路私有在途读笔数 |
-| S (`pool`) | 12 | 每核共享借入名额；P+S = 24 |
-| gate | 1 | 等级 ≥ 1 即视为拥塞 |
-| hold | 4 | 保持计数装载值 |
-| hold_div | 48 | 每 48 个 AIC 拍一个 strobe（1.5 GHz 下 32 ns） |
-| t1 / t2 / t3 | 40 / 64 / 128 | 欠读**笔数**阈值（cnt>>3 与之比较） |
-| 前瞻 | 4 项 | 端口队头被堵时可跳到别的链路（若目标模型没有前瞻，见 §5.5） |
+| 参数 | 值 | 单位 | 说明 |
+| --- | ---: | --- | --- |
+| P (`priv`) | 6 | 笔/链路 | **每 AIC 端口**。一核两端口 → 每核 12 |
+| S (`pool`) | 6 | 笔/端口 | **每 AIC 端口**。一核两端口 → 每核 12；P+S 每端口 12、每核 24 |
+| gate | 1 | 等级 | 等级 ≥ 1 即视为拥塞 |
+| hold | 4 | strobe | 保持计数装载值 |
+| hold_div | 48 | AIC 拍 | 每 48 拍一个 strobe（0.4 ns/拍，`tests/soc_sim/platform/TDaw.h++:202`） |
+| t1 / t2 / t3 | 40 / 64 / 128 | **欠读笔数** | 与 `cnt >> 3` 比较（8 拍一笔） |
+| read_beats | 8 | 64 B 拍 | `flit_paid` 不是合法拍数时的兜底 |
+| beat_shift | 3 | — | 固定，不可配 |
+| cnt_max | 4095 | — | 12 bit 饱和 |
+
+**为什么 P/S 是每端口而不是每核**：ESL 里没有"核"对象，一个核 = 两个 AIC 端口 = 两个 `TBridge`。
+按端口各给 6/6，两个端口加起来才回到参考实现的每核 12/12（总额 24），总量不变。代价是池不能
+跨端口流动：一个端口打满时不能借另一个端口的 6 个名额，可能出现"一端口闲着、另一端口被门控"。
+实测差异在大场景里可接受（见 §8：hotspot 比每核共享版慢 4.0%）。**若目标仓库里核是显式对象**，
+正确做法是在桥的构造期建一个共享对象（引用计数或工厂持有），让同核的桥共享一个 `PcbCore`；
+不要在桥上做跨实例静态指针——反复仿真会有残留状态。本仓库没有这么做，是因为 ESL 的桥生命周期
+由仿真器管，跨实例共享的清理点不好放。
 
 为什么这么设计（供你判断"翻译得对不对"）：
 
-- 等级反映的是"这条链路还欠多少读数据"，不是队列深度。它天然包含了在途、排队、返程。
+- 等级反映的是"这条链路还欠多少读数据"，不是队列深度。它天然包含在途、排队、返程。
 - 信号走已有的 CBusy 字段，**不加线**。
-- 门控是"快检测 + 一段保持"：检测在几十 ns，保持 128 ns 防止一闲下来就被下一波突发借满。
+- 门控是"快检测 + 一段保持"：检测在几十 ns，保持（4×48 拍）防止一闲下来就被下一波突发借满。
 - 只作用于读；写路径不动。
 
 ---
 
-## 2. 文件与改动清单
+## 2. 文件与改动清单（本仓库的实际改动面）
 
 | 动作 | 文件 | 说明 |
 | --- | --- | --- |
-| 新增 | `include/TSrcfcPcb.h`（或目标仓库已有的私有头目录） | §3 全文照抄，改 namespace |
-| 修改 | 3DIO 设备侧（Q5/Q6 的位置） | 3 个调用点：REQ 下行 +、DAT 上行写等级并 − |
-| 修改 | AIC 侧发读请求的位置（Q3） | 准入判断、借用记账、完成归还、每拍 latch |
-| 修改 | AIC 侧收 DAT 的位置 | 每拍传等级给 `on_read_beat` |
-| 修改 | AIC 每拍调度处 | 先 strobe，再发请求；每拍末尾 latch |
-| 新增/修改 | 配置读取处 | 一个使能开关，默认 false |
-| 新增 | 单元测试（可选但强烈建议） | §8 |
+| 新增 | `include/TSrcfcPcb.h` | §3：从本仓库**逐字复制**，只改 namespace |
+| 修改 | `include/TBridge.h` | 新增 `PcbRole` 枚举 + 8 个状态成员 + 4 个诊断计数 + 3 个私有函数声明（`:99-119`） |
+| 修改 | `src/TBridge.cpp` | 构造（角色判定/解析参数）、析构（打印）、`work_phase`（strobe/latch）、`preXfer`（准入）、`storeFlitFromOutside`（槽占用跳过 + Dio DAT 印章/递减）、`sendFlitOutFromNI`（Dio REQ 递增 + Aic 收 DAT） |
+| 修改 | `provenance/esl-2026-09-22-tagext.json` | 登记 `include/TBridge.h` / `src/TBridge.cpp` 的新 sha256（§11） |
+
+五个钩子函数（本文用这五个名字指代，目标仓库名字一定不同）：
+
+| 钩子 | 本仓库行 | 做什么 |
+| --- | --- | --- |
+| `TBridge::work_phase` | `198-213` | AIC 每拍：先 strobe，末尾 latch + 不变式自检 |
+| `TBridge::preXfer` | `345-347` | AIC 读准入（拒绝时 `continue`，不动 credit） |
+| `TBridge::storeFlitFromOutside` | `616-618`, `642-648` | AIC：槽占用时跳过；Dio：DAT 写等级 + 递减 |
+| `TBridge::sendFlitOutFromNI` | `700-706`, `722-737` | Dio：REQ 递增；Aic：每拍收 DAT / 最后一拍释放 |
+| 构造函数 / 析构 | `163-186` | 角色判定、`from_env()`、结束打印 |
 
 **不要**改：`lib/`、写路径、`srcfc` 本身的令牌桶/限速、任何已有拥塞控制。
 
 ---
 
-## 3. 核心头文件（照抄）
+## 3. 核心头文件（复制，不要重写）
 
-把下面内容保存为 `include/TSrcfcPcb.h`。只允许改两处：`namespace` 名（改成目标仓库的命名空间或不加），
-以及（若目标仓库的 flit 拍长不是 64 B）改 `beat_shift` 的含义。**其余逻辑一行都不要改。**
+`include/TSrcfcPcb.h` 已经存在且被本仓库的仿真验证过。移植时**把它整份复制到目标仓库**，
+只允许改一处：namespace（本仓库是 `totem_v2_chi_ring { namespace srcfc_pcb { ... } }`）。
+若目标仓库的 flit 拍长不是 64 B，改 `beat_shift` 的注释含义即可，数值仍由参数推。
 
-> 这段代码已单独抽出并编译验证（`-std=c++17 -Wall -Wextra -Werror` 无警告），冒烟测试通过：
-> 等级边界（319/320 拍）、计数器饱和与不借位、私有 12 + 借用 12 后拒绝、忙拍装载 hold、
-> 第 4 个 strobe 打开门、归还借入读释放池位。可照抄。
+不要凭记忆重打这个头文件，也不要"顺手优化"——下面每个细节都在实测中起作用。
 
-```cpp
-#pragma once
-// srcfc_pcb: read-side source flow control, per (AIC core, 3DIO link).
-//   DioMonitor  one per 3DIO link, top-die side. Counts the read data still owed on the link
-//               (beats requested by read REQs going down, minus read DAT beats coming up) and stamps
-//               a 2-bit busy level into the CBusy field of every read DAT flit leaving for the top ring.
-//   PcbCore     one per AIC core. A private in-flight window P per link plus one shared pool S per core.
-//               A link may exceed P only by borrowing, and only while its gate is open (hold == 0).
-// The per-link in-flight counter is NOT owned here: it belongs to the existing request-issue logic and
-// is passed in. Nothing here depends on any simulator.
-#include <algorithm>
-#include <array>
-#include <cstdint>
+### 3.1 真实 API
 
-namespace srcfc_pcb {
+| 类型 | 成员 | 语义 |
+| --- | --- | --- |
+| `kCbusySrcDio` | 常量 `= 2` | 写进 `flit_cbusy_src`，标明等级来自 3DIO。不新增枚举（枚举在 `tests/` 下，属 compat 层） |
+| `RunParams` | `enabled, priv, pool, gate, hold, hold_div, t1, t2, t3, read_beats, beat_shift, cnt_max` | 运行期参数；`from_env()` 读环境变量（§6） |
+| `level_of(p, owed_beats)` | 纯函数 | `owed>>3` 与 t1/t2/t3 比较，返回 0..3 |
+| `DioMonitor` | `on_read_req(p, beats)` / `level(p)` / `on_read_dat()` / `owed_beats()` | 一个 3DIO 链路一个。`on_read_dat` 只减 1 拍且不借位 |
+| `PcbCore<8>` | `set_params(p)` / `params()` / `reset()` / `can_issue(link, inflight)` / `window_limit()` / `on_issue(link, inflight_before)` / `on_release(link, inflight_before)` / `on_read_beat(link, level)` / `end_complete()` / `strobe(fire)` / `pool_used()` / `level(link)` / `hold(link)` | 一个 AIC 端口一个。模板参数是链路数（8） |
+| `Prescaler::strobe(p, aic_cycle)` | 静态 | `hold && hold_div && aic_cycle % hold_div == hold_div - 1` |
+| `PcbLatch` | `loads` / `busy` | `end_complete()` 的返回值，只用于诊断 |
 
-// ---- 3DIO side -------------------------------------------------------------
-struct DioParams {
-    // Thresholds in read transactions owed on the link. The counter counts 64 B beats and is compared
-    // after >> beat_shift (8 beats per 512 B transaction). Constants: do not make them configurable
-    // unless the target model already has a place for such constants.
-    uint32_t t1 = 40;   // >= t1: level 1
-    uint32_t t2 = 64;   // >= t2: level 2
-    uint32_t t3 = 128;  // >= t3: level 3
-    uint32_t beat_shift = 3;
-    uint32_t cnt_max = 4095;  // 12-bit saturating counter
-};
+注意新版与旧版草稿的签名差异（照旧版写会编译不过）：
 
-inline uint32_t level_of(const DioParams& p, uint32_t owed_beats) {
-    const uint32_t txns = owed_beats >> p.beat_shift;
-    if (txns >= p.t3) return 3;
-    if (txns >= p.t2) return 2;
-    if (txns >= p.t1) return 1;
-    return 0;
-}
+- `PcbCore` **持有** `RunParams`：`reset()` 是 `*this = PcbCore()`，会把参数一并抹回默认值。
+  所以顺序永远是 **先 `reset()`、再 `set_params(m_pcbParams)`**（本仓库构造函数
+  `src/TBridge.cpp:174-176` 就是这个顺序）；环境变量覆盖才不会丢。反复仿真时同样先 reset 再 set。
+- `can_issue(link, inflight)`、`on_issue(link, before)`、`on_release(link, before)`、
+  `strobe(fire)`、`end_complete()` 都**不再接收 `Params` 参数**。
+- `DioMonitor` 仍需 `p`（它不持有参数）。
 
-class DioMonitor {
- public:
-    // A read REQ for `beats` 64 B beats was accepted going towards the bottom die.
-    void on_read_req(const DioParams& p, uint32_t beats) {
-        cnt_ = std::min<uint32_t>(p.cnt_max, cnt_ + beats);
-    }
-    // Level to stamp into a read DAT flit leaving for the top ring.
-    uint32_t level(const DioParams& p) const { return level_of(p, cnt_); }
-    // That DAT beat was accepted by the top ring: one beat is no longer owed.
-    void on_read_dat() {
-        if (cnt_) --cnt_;
-    }
-    uint32_t owed_beats() const { return cnt_; }
+**未交付的东西**：参考头 `tests/soc_sim/platform/LinkBusyWindow.h` 里还有 `Params`、`CoreWindow`
+（`srcfc_lbw` 方案的窗口类）。本仓库交付的 `include/TSrcfcPcb.h` **有意不含**它们——同进程里两套
+方案并存会让人误改。目标仓库若也要移植 lbw，另开一个头文件。
 
- private:
-    uint32_t cnt_ = 0;
-};
+### 3.2 不能走样的语义
 
-// ---- AIC side --------------------------------------------------------------
-struct PcbParams {
-    uint32_t priv = 12;     // P: private in-flight reads per link
-    uint32_t pool = 12;     // S: shared borrow slots per core
-    uint32_t gate = 1;      // borrow blocked once the latched level reaches this
-    uint32_t hold = 4;      // a busy beat loads hold[L] = hold; 0 disables the hold (gate on level)
-    uint32_t hold_div = 48; // hold[L] counts down once per this many AIC cycles
-};
-
-// One prescaler per core in hardware. `aic_cycle` is the core's own cycle counter, incremented after
-// the strobe is consumed, so the strobe fires on cycles where aic_cycle % hold_div == hold_div - 1.
-struct Prescaler {
-    static bool strobe(const PcbParams& p, uint64_t aic_cycle) {
-        return p.hold && p.hold_div && aic_cycle % p.hold_div == p.hold_div - 1;
-    }
-};
-
-struct PcbLatch {
-    uint32_t loads = 0;  // links whose hold a busy beat reloaded this cycle
-    bool busy = false;   // some beat this cycle latched a level >= gate
-};
-
-template <uint32_t kLinks = 8>
-class PcbCore {
- public:
-    PcbCore() { cb_new_.fill(-1); }
-    // Private slot, or a borrow while the pool has room and the link's gate is open.
-    bool can_issue(const PcbParams& p, uint32_t link, uint32_t inflight) const {
-        const bool open = p.hold ? hold_[link] == 0 : cb_lv_[link] < p.gate;
-        return inflight < p.priv || (pool_used_ < p.pool && open);
-    }
-    // Ceiling for a lookahead/scan window. Admission is can_issue, not this value.
-    uint32_t window_limit(const PcbParams& p) const { return p.priv + p.pool; }
-    // A read was issued on `link`; `inflight_before` is the count before it is incremented.
-    void on_issue(const PcbParams& p, uint32_t /*link*/, uint32_t inflight_before) {
-        if (inflight_before >= p.priv) ++pool_used_;
-    }
-    // A read on `link` released its slot; `inflight_before` still counts it.
-    void on_release(const PcbParams& p, uint32_t /*link*/, uint32_t inflight_before) {
-        if (inflight_before > p.priv && pool_used_) --pool_used_;
-    }
-    // One read DAT beat on `link` carrying CBusy `level`. Same-cycle beats keep the worst level.
-    void on_read_beat(uint32_t link, uint32_t level) {
-        const int8_t lv = static_cast<int8_t>(std::min<uint32_t>(level, 3));
-        if (lv > cb_new_[link]) cb_new_[link] = lv;
-    }
-    // End of the AIC cycle: latch this cycle's levels (visible to the next cycle's issue).
-    PcbLatch end_complete(const PcbParams& p) {
-        PcbLatch r;
-        for (uint32_t l = 0; l < kLinks; ++l) {
-            if (cb_new_[l] < 0) continue;
-            cb_lv_[l] = static_cast<uint8_t>(cb_new_[l]);
-            if (cb_lv_[l] >= p.gate) {
-                r.busy = true;
-                if (p.hold) {
-                    hold_[l] = static_cast<uint8_t>(std::min<uint32_t>(p.hold, 255));
-                    ++r.loads;
-                }
-            }
-            cb_new_[l] = -1;
-        }
-        return r;
-    }
-    // Start of the cycle, before issue: count hold down on the strobe. Returns links still gated.
-    uint32_t strobe(const PcbParams& /*p*/, bool fire) {
-        uint32_t closed = 0;
-        for (uint32_t l = 0; l < kLinks; ++l) {
-            if (fire && hold_[l]) --hold_[l];
-            if (hold_[l]) ++closed;
-        }
-        return closed;
-    }
-    uint32_t pool_used() const { return pool_used_; }
-    uint32_t level(uint32_t link) const { return cb_lv_[link]; }
-    uint32_t hold(uint32_t link) const { return hold_[link]; }
-
- private:
-    uint32_t pool_used_ = 0;
-    std::array<uint8_t, kLinks> cb_lv_{};
-    std::array<int8_t, kLinks> cb_new_{};
-    std::array<uint8_t, kLinks> hold_{};
-};
-
-} // namespace srcfc_pcb
-```
-
-**关键语义，移植时不能走样：**
-
-- `on_issue` 的 `inflight_before` 是**加一之前**的值：第 13 笔（P=12）算借用。
+- `on_issue` 的 `inflight_before` 是**加一之前**的值：第 7 笔（P=6）算借用。
 - `on_release` 的 `inflight_before` 是**减一之前**的值：借来的那笔完成时它仍 ≥ P+1。
-- 每拍先 `strobe` 再发请求；每拍末尾 `end_complete`。锁存是**寄存**的：本拍收到的等级，下一拍发射才生效。
+- 每拍先 `strobe` 再发请求；每拍末尾 `end_complete`。锁存是**寄存**的：本拍收到的等级，
+  下一拍发射才生效。
 - 同拍多拍：取最大等级；hold 只装一次。
+- 计数器饱和在 `cnt_max`（4095），饱和不回绕。
 
 ---
 
 ## 4. 3DIO 侧集成（第一个改动点）
 
-### 4.1 找到位置
+### 4.1 找到位置并确认方向
 
-按 Q5/Q6 的答案，在目标模型里定位两个函数：
+按 Q5/Q6 的答案，在目标模型里定位两个函数（本仓库都是 `TBridge` 的成员）：
 
-- **A：读 REQ 从顶层环交给 3DIO 设备**（读请求"下行"）。等价物：3DIO 设备端口的 Req 接收、
-  或桥接器把 flit 交给设备的那一步。
-- **B：读 DAT 从 3DIO 设备交给顶层环**（读数据"上行"）。等价物：桥接器从设备取 flit
-  （`chi_get_flit` 类调用）之后、把 flit 送进环之前。
+- **A：读 REQ 从顶层环交给 3DIO 设备**（"下行"）。本仓库：`sendFlitOutFromNI()` 的 `Req_CHANNEL`。
+- **B：读 DAT 从 3DIO 设备交给顶层环**（"上行"）。本仓库：`storeFlitFromOutside()` 的 `Dat_CHANNEL`。
 
-判断方向的方法：看 flit 的源/目的。A 处 flit 的 src 属于顶层环、dst 属于 3DIO/底层；
-B 处恰好相反。**如果分不清哪个是 A 哪个是 B，停下报告**（写反了会导致计数器永远在增长）。
+**3DIO 桥的方向与 AIC 桥相反，这是本方案最常见的错误。** 3DIO 桥是"设备侧"：从设备取 flit 的
+函数（`storeFlitFromOutside`）对应"设备→环"，即读数据上行；把 flit 交给设备/信用的函数
+（`sendFlitOutFromNI`）对应"环→设备"，即请求下行。
 
-### 4.2 加状态
+判断方法：看 `chi_get_flit` / `chi_send_*` 出现在哪个函数里，以及 flit 的 src/dst 属于哪一侧。
+本仓库 `storeFlitFromOutside` 里 `assert(chi_get_flit(...))` 之后立刻 `new NetworkFlit(pChiFlit)`、
+再 `initializeRoutingInfo` 把路由装进环，所以它是"设备→环"。
 
-每条 3DIO 链路一个 `DioMonitor`。放哪：
+**写反的症状**：计数器单调增长，或在另一个桥上恒 0。§4.6 给了唯一的判据。
 
-- 若 3DIO 设备是"每链路一个对象"（如每链路一个 cross station / 每链路一个 NI 实例），
-  就直接作为该对象成员。
+### 4.2 加状态与链路号
+
+每条 3DIO 链路一个 `DioMonitor`。挂法：
+
+- 若 3DIO 是"每链路一个对象"（本仓库：每 3DIO 端口一个 `TBridge`，天然一桥一链路），直接作成员。
 - 若是"一个对象管多条链路"，用 `std::array<DioMonitor, N>`，索引用链路号。
 
-链路号必须与"AIC 侧用来索引 `inflight[]` 的链路号"是同一套编号（0..7 每 top die）。
-目标仓库里通常已有 HA→3DIO 链路的映射函数（本仓库是 `ha_3dio_route(ha_partition, top_die)`
-返回 `dio_idx`）。**在 AIC 侧和 3DIO 侧都记录你用哪个函数得到链路号，确保两边一致。**
+链路号必须与 AIC 侧 `m_pcbInflight[]` 用同一套编号。本仓库两边都用 **`0x50..0x57` 减 0x50**：
+
+- 3DIO 桥（构造时一次）：`rawPort = m_pSocCfg->m_pDaw->getPortId(m_portId)` → `link = rawPort - 0x50`。
+- AIC 桥（每笔读）：`getPortId(flit->m_nocRouterInfo.m_localDiePortId)` → 落在 0x50..0x57 才是
+  跨 die 读，`link = localPort - 0x50`。
+
+**不要**为了求链路号在运行期调 `getPaPort`：compat 构建（`tests/esl_wrapper/compat/TDaw.h++:53`）里
+它会抛 `unsupported`。`getPortId` 两种构建都有（platform `TDaw::getPortId`，compat 同签名）。
 
 ### 4.3 改 A：REQ 下行时递增
 
-在"REQ 被 3DIO 侧接收/链路接受"的那一点，且**只对读**：
+在"REQ 确实交给设备"的那一点，且**只对读**。本仓库写法（`src/TBridge.cpp:700-706`）：
 
 ```cpp
-// 只在读请求上计数（opcode 判断按目标仓库的写法）
-if (读请求) {
-    uint32_t beats = flit_paid;                       // 目标仓库的字段名按 Q7
-    if (beats == 0) beats = 事务字节数 / 64;           // 兜底：512 B → 8
-    monitor[link].on_read_req(p, beats);
+if (m_pcbRole == PcbRole::Dio && cur_flit->Reqflit->flit_opcode == 0) {
+    uint32_t beats = cur_flit->Reqflit->flit_paid;
+    if (beats == 0 || beats > 64) beats = m_pcbParams.read_beats;   // 见下
+    m_pcbDio.on_read_req(m_pcbParams, beats);
 }
+chi_send_req(*(cur_flit->Reqflit), default_portID, sub);
 ```
 
-判据：**递增点必须在该读请求确实已经下行之后**（被设备接收 / 进入下行链路队列），
-不能在"环上准备发出"就提前加——否则请求被环丢弃时计数器永远回不来。
+判据：递增点必须在**该读请求确实已经下行之后**（credit 已确认、马上 `chi_send_req`），
+不能在"环上准备发出"就提前加——请求被环丢弃时计数器永远回不来。
+
+**关于 `flit_paid`**：本仓库里它就是该读要回来的 64 B 拍数（不是旧稿说的"无关字段"）。流量发生器
+在 `tests/soc_sim/platform/TrafficGen.h:1034` 用 `req.flit_paid = beats_per_txn`
+（`bytes_per_txn / beat_bytes` = 512/64 = 8）写入，整条路径上没有第二处写它，到 3DIO 桥时仍是 8。
+
+实现仍保留 `beats == 0 || beats > 64 → read_beats` 的钳位作为**防御**：因为这里的 8 恰好等于
+`read_beats`，两条分支在本仓库数值上完全一致，**这套跑法其实没有真正走到钳位分支**。所以：
+
+- 不要因为"它就是拍数"删掉钳位——目标仓库若用字节数或 flit 数填 `flit_paid`，钳位是唯一的护栏。
+- 也不要以为钳位已被验证。若目标仓库的 `flit_paid` 单位不同，先在一个单核读场景里把
+  `flit_paid` 和实际 DAT 拍数各打一次日志，确认单位后再决定用哪个分支。
 
 ### 4.4 改 B：DAT 上行时写等级并递减
 
-在 B 点，分两步，顺序不能反：
+在 B 点，分两步，顺序不能反（本仓库 `src/TBridge.cpp:642-648`）：
 
 ```cpp
-// 1) 先算等级并写入 flit（此时 cnt 还没减）
-flit->flit_cbusy      = monitor[link].level(p);       // 0..3
-flit->flit_cbusy_src  = CBUSY_SRC_DIO;                // 见 §4.5；没有该枚举就先不加 sourced 判断
-// 2) 只有该 flit 真正被顶层环接收（调用返回成功）后，才递减
-if (送进环成功) monitor[link].on_read_dat();
-// 若被拒（credits 不够 / 放回队列），flit 原样保留，cnt 不变，下一拍重试
+CHIDatInfo* pChiFlit = new CHIDatInfo();
+assert(chi_get_flit(chn_type, pChiFlit, default_chi_port, sub));
+if (m_pcbRole == PcbRole::Dio) {
+    pChiFlit->flit_cbusy     = m_pcbDio.level(m_pcbParams);   // 1) 先算等级：此时 cnt 还没减
+    pChiFlit->flit_cbusy_src = srcfc_pcb::kCbusySrcDio;
+    m_pcbDio.on_read_dat();                                   // 2) 这一拍已从设备端口取走，不再欠
+}
+newFlit = new NetworkFlit(pChiFlit);
 ```
 
-判据：**递减必须与"被接收"绑定**。若在被拒的分支也减，计数器会越来越小，最终恒为 0，
-表现为"门永远开着、完全没效果"（这种错误不会崩，只会让结果等于 baseline）。
+- **只对读 DAT 计**：本仓库这条路径上到达 3DIO 桥的设备→环 DAT 只有读数据（写走 AIC 侧 DAT 下行），
+  所以没加 opcode 判断；目标仓库若同一分支也承载别的 DAT，必须补判断，否则写场景会变。
+- **递减绑定的是"这一拍离开设备端口"**，不是"环已经收下"：本仓库在 `chi_get_flit` 之后立刻调用，
+  之后 `m_flitToCs` 的写入按该函数注释是"保证成功"。这是有意的简化（少一层状态），代价是
+  3DIO 桥的 `m_flitToCs` 槽必须保证每拍都会被 `preXfer` 清空——所以 §5.2 的门控只加在 AIC 桥上，
+  **绝不能加到 Dio 桥**，否则 3DIO 侧会出现"取走一拍但没送进环"，`owed_beats` 偏小而等级偏低。
+- 若目标模型没有"取走即保证送达"的语义，改成在真正入环成功之后再减；两种都行，但递增和递减
+  必须覆盖同一个集合。若在"被拒/放回队列"的分支也算递减，计数器会越来越小、最终恒 0，
+  表现为"门永远开着、完全没效果"（不崩，结果等于 baseline）。
 
 ### 4.5 `flit_cbusy` 的来源标记（Q2）
 
-- 若目标仓库已有源标记枚举：新增 `CBUSY_SRC_DIO`（值取下一个未使用的整数），B 点写入它。
-  AIC 侧只认 `CBUSY_SRC_DIO` 的等级。
-- 若没有源标记：可以只写 `flit_cbusy`，但**必须先确认**这条路径上没有别的模块抬高 CBusy。
-  检查方法：`grep -rn "flit_cbusy" src/`，逐处看是否在"3DIO → AIC"这段上；再看 AIC 端口与
-  top 3DIO 端口的 `ejectCbusyEn` / `bufCbusyEn` / `cbusyAicEn` 之类开关是否关闭。
-  若有关闭不了的来源，**停下报告**，不要硬上。
+- 本仓库：不加枚举，写 `kCbusySrcDio = 2`（`include/TSrcfcPcb.h:27`）。理由：compat 枚举在
+  `tests/` 下，改它就越过了 `include/src` 边界。
+- AIC 侧**不**按 `flit_cbusy_src` 过滤（本仓库实现直接读 `flit_cbusy`）。理由见下条：
+  这条路径上没有别的写入者，加过滤只增加出错面。目标仓库若已有该字段的使用者，再按源过滤。
+- 若目标仓库没有源标记字段：可以只写 `flit_cbusy`，但**必须先确认**这条路径上没有别的模块抬高
+  CBusy。检查方法：`grep -rn "flit_cbusy" src/ include/`，逐处看是否落在"3DIO → AIC"这段上；
+  再看 AIC 端口与 3DIO 端口的 `ejectCbusyEn` / `bufCbusyEn` 是否关闭（本仓库 `docs/port_3dio.toml:11,13`
+  与 `docs/top_ring_cfg/ring_cfg/port_aic.toml:10` 都是 `false`；环上只有 `TCsHighWay` /
+  `TNetworkInterface` 抬高 CBusy，且不在这一段）。若有关闭不了的来源，**停下报告**。
 
-### 4.6 计数器标定（必做）
+### 4.6 计数器标定（必做的唯一判据）
 
-跑一个最简单的场景：**1 个核、只读、均匀**。稳态下该链路的 `cnt` 应该约等于
-"该链路在途读笔数 × 8"（Little 定律）。检查方法二选一：
+**不要用"owed_beats / 在途笔数 ≈ 8"这条旧规则。** 底层 die 走 128 B flit，同一笔读在 3DIO 侧的
+64 B 拍数与 AIC 侧登记的拍数不必相等，而且在途笔数本身也在变；按这个比值判断，单位正确时也可能
+落不到 8 附近，会把对的实现误判成"单位错了"。本仓库没有把这条比值作为判据（也没有记录过它的实测值）。
 
-- 打印 `cnt` 与 AIC 侧 `inflight[L]` 的比值，稳态应在 8 左右（允许 6–10）。
-- 或看等级直方图：单核场景不应长时间出现 level ≥ 2。
+正确判据只有两条：
 
-若比值是 1 或 64 之类的整数量级偏差，说明 `beats` 的单位错了（拍/字节/笔数混用），
-**停下来修正单位，再继续**。
+1. **会涨会落**：跑单核均匀读，在 3DIO 桥里临时把 `owed_beats()` 每若干拍打进日志，
+   曲线必须上下波动；**单调增长或恒 0 都是错的**。
+2. **最后回 0**：仿真结束时该桥打印的 `owed_beats=0`（§7）。因为 `on_read_dat` 按拍递减，
+   只有"读 REQ 加 8、读 DAT 逐拍减"两边对上了才会归零。
+
+再看等级分布是否合理：满载链路上 `owed_beats >> 3` 应明显超过 t1(40)，即本应出现 level 1 以上；
+若 `owed_beats` 明显非零而 level 恒 0，说明 `level_of` 的 `beat_shift` 或阈值单位被改过
+（本仓库 `beat_shift = 3`，即 8 拍折 1 笔）。
 
 ---
 
 ## 5. AIC 侧集成（第二个改动点）
 
-### 5.1 找到位置（Q3）
+### 5.1 找到位置并判定角色（Q3）
 
-目标模型里"每次决定发下一笔读请求"的地方，通常是：
+本仓库的 AIC 侧是**端口的桥**，不是生成器：读请求由设备侧送进 AIC 桥的 `m_flitToCs` 单槽，
+再在 `preXfer()` 里交给 NI。所以窗口逻辑放在桥上，用不上生成器的 `outstanding`。
 
-- AIC 的 traffic generator / source model（本仓库在 `TrafficGen::issue`）；
-- 或 AIC CHI 端口上的请求发送函数。
-
-如果目标模型**根本没有读窗口/在途上限**（即所有请求一有信用就发），则你还需要补一个
-**每 (core, link) 在途计数**：
-
-- 发读请求时 `++inflight[link]`，并记 `txnid → link`；
-- 该 txn 的**最后一拍** DAT 回来时 `--inflight[link]`；
-- "最后一拍"的判断：该事务剩余拍数为 0 的那一拍（按目标模型的写法）。
-
-这一步没有现成实现可抄时，**先只做计数、不接门控，跑一次确认在途数会涨会落**，再接 §5.2。
-
-### 5.2 改发请求的准入
-
-原来发读请求前的判断（可能是 `outstanding < limit` 或 `inflight < W`）改成：
+**角色判定（本仓库已验证的写法）**：
 
 ```cpp
-const uint32_t link = link_of(dst);                 // 与 3DIO 侧同一套链路编号
-if (!pcb.can_issue(pp, link, inflight[link])) {      // 不满足：本拍不发这笔
-    // 保持原代码"队列头不动、下拍重试"的写法，不要丢弃或重排
-    return / continue;                               // 按原函数结构
+m_pcbParams = srcfc_pcb::RunParams::from_env();
+if (m_pcbParams.enabled && m_top != nullptr && m_pSocCfg != nullptr) {
+    const uint32_t rawPort = m_pSocCfg->m_pDaw->getPortId(m_portId);
+    if (m_pSocCfg->m_dieType == soc_platform::DIE_TYPE::AI_TOP_DIE && rawPort >= 0x50 && rawPort <= 0x57) {
+        m_pcbRole = PcbRole::Dio;
+        m_pcbLink = rawPort - 0x50;
+    } else if (m_top->devTypeByPort(m_portId) == chi_interface::AIC) {
+        m_pcbRole = PcbRole::Aic;
+        m_pcbCore.reset();
+        m_pcbCore.set_params(m_pcbParams);
+    }
 }
-// 发出成功之后（不是之前）：
-pcb.on_issue(pp, link, inflight[link]);              // 传入加一之前的在途数
-++inflight[link];
 ```
 
-### 5.3 改读数据完成
+**必须用 `m_dieType` + 原始端口号判 3DIO，不能只用 `devTypeByPort`**：顶层 die 的 0x50..0x57 在
+`devTypeByPort()` 眼里是 **COC**，永远不会返回 `T_3DIO`；而底层 die 的 0x100.. 是另一组 3DIO 桥
+（`is3DioPort` 同时认这两段），它们不该加入窗口——只有链路"上端"才计拍。AIC 仍可按设备类型判。
 
-在 AIC 侧收到读 DAT 的**每一拍**：
+在途计数：本仓库用 `uint32_t m_pcbInflight[8]` + `std::unordered_map<uint32_t, PcbTxn> m_pcbTxn`
+（txnid → {link, 剩余拍数}）。桥本来就能看到 REQ 和该 txn 的每一拍 DAT，不需要额外接线。
+
+### 5.2 为什么 AIC 准入**不能**放在 `storeFlitFromOutside`
+
+`m_flitToCs` 每个通道每个子通道**只有一个槽**：
+
+```
+storeFlitFromOutside:  chi_check_flit？ → chi_get_flit → 装路由 → m_flitToCs[ch][sub] = newFlit
+preXfer:               m_flitToCs[ch][sub] → 推 NI → flit = nullptr
+```
+
+如果在 `storeFlitFromOutside` 里做门控，被拒的 flit 仍占着槽；下一拍 `storeFlitFromOutside` 会
+再从设备端口读一个 REQ 写进同一个槽——**前一个被门控的读被覆盖丢失**。不崩、不报错，只是少发
+请求且 `m_pcbTxn` 残留（`txn_residual` 变大，AIC 侧在途数永不下降 → 最终死锁）。
+
+所以必须拆成两步：
+
+1. **`storeFlitFromOutside` 入口**：槽非空就 `continue`，不读新 flit（让请求留在设备端口 = 天然反压）。
+2. **`preXfer`**：真正做准入，拒绝时 `continue`（flit 留在槽里，下拍重试）。
+
+本仓库实现（`src/TBridge.cpp:616-618` / `:225-227` / `:345-347`）：
 
 ```cpp
-pcb.on_read_beat(link, flit->flit_cbusy);            // 每拍都传，同拍取最大
+// storeFlitFromOutside，循环体第一句（在 chi_check_flit 之前）
+if (pcb_req_blocked(chn_id, sub)) continue;              // Aic 且槽非空
+
+// preXfer，取到 flit 之后
+if (chn_type == Req_CHANNEL && !pcb_admit_req(flit)) continue;
 ```
 
-在该读事务**完成**（最后一拍）时，先归还再减计数：
+### 5.3 准入与记账
 
 ```cpp
-pcb.on_release(pp, link, inflight[link]);            // 传入减一之前的在途数
-if (inflight[link]) --inflight[link];
+bool TBridge::pcb_admit_req(NetworkFlit* flit) {
+    if (m_pcbRole != PcbRole::Aic || flit->Reqflit->flit_opcode != 0) return true;   // 只读
+    const uint32_t localPort = m_pSocCfg->m_pDaw->getPortId(flit->m_nocRouterInfo.m_localDiePortId);
+    if (localPort < 0x50 || localPort > 0x57) return true;    // 只有跨 die 读用 3DIO 链路
+    const uint32_t link = localPort - 0x50;
+    if (!m_pcbCore.can_issue(link, m_pcbInflight[link])) return false;
+    const uint32_t before = m_pcbInflight[link];
+    m_pcbCore.on_issue(link, before);                         // 传加一之前的值
+    if (before >= m_pcbParams.priv) ++m_pcbBorrowIssues;
+    ++m_pcbInflight[link];
+    m_pcbTxn[flit->Reqflit->flit_txnid] = {link, m_pcbParams.read_beats};
+    return true;
+}
 ```
 
-顺序不能反：先 `on_release` 再 `--inflight`，否则借用归还判断会错，`pool_used` 会漂移。
+- **拒绝分支什么都不能动**：不能在 `m_credits_sent.at(chn_id).at(sub)--` **之后** `continue`。
+  `preXfer` 里推 NI 之后紧跟着 `assert(m_credits_sent > 0); m_credits_sent--;`，
+  在减完之后拒绝会让信用永久少一个（发送侧以为还有一个在途，实际没有）→ 慢慢死锁。
+  拒绝必须在 `pick_NI_to_insert` **之前**、任何 credit 操作之前。
+- 同 die 读（`m_localDiePortId` 落在 0x00..0x13 / 0x40..0x4f）不经过 3DIO，不设窗口。
+- `m_pcbTxn` 的拍数用 `read_beats`，与 §4.3 里 3DIO 侧计入的拍数同值。两边必须一致：
+  3DIO 侧加了几拍，AIC 侧就要等几拍才会释放，否则要么 `txn_residual` 残留，要么提前归还。
+  **本仓库这里有一个潜在的坑**：3DIO 侧用的是 `flit_paid`（钳位后），AIC 侧固定用
+  `read_beats`。当前两者都是 8 所以没问题；若把 `SRCFC_PCB_BEATS` 或事务大小改了，
+  3DIO 侧会变成 16 而 AIC 侧仍登记 8 → 每笔读只等一半的拍就释放。改事务大小必须两处一起改，
+  或把 3DIO 侧实际的 `beats` 通过 flit（比如 `flit_paid`）传到 AIC 桥再登记，而不是各算各的。
 
-### 5.4 每拍顺序与锁存
+### 5.4 收 DAT 与释放
 
-AIC 每拍的主循环里，顺序必须是：
+AIC 桥的 DAT 来自 NI（`sendFlitOutFromNI()` 的 `Dat_CHANNEL`，注意与 3DIO 桥的
+`storeFlitFromOutside` 不是同一个函数）。本仓库 `src/TBridge.cpp:722-737`：
+
+```cpp
+if (m_pcbRole == PcbRole::Aic) {
+    auto it = m_pcbTxn.find(cur_flit->Datflit->flit_txnid);
+    if (it != m_pcbTxn.end()) {
+        const uint32_t link = it->second.link;
+        m_pcbCore.on_read_beat(link, cur_flit->Datflit->flit_cbusy);   // 每拍都传，同拍取最大
+        if (it->second.beats_left) --it->second.beats_left;
+        if (it->second.beats_left == 0) {
+            m_pcbCore.on_release(link, m_pcbInflight[link]);           // 先归还（传减一之前的值）
+            if (m_pcbInflight[link]) --m_pcbInflight[link];            // 再减计数
+            ++m_pcbBeatsReleased;
+            m_pcbTxn.erase(it);
+        }
+    }
+}
+```
+
+顺序不能反：先 `on_release` 再 `--inflight`，否则借用归还判断会错，`pool_used` 一直漂。
+`m_pcbBeatsReleased` 名字叫 beats，实际记的是**完成的事务数**（打印成 `released_txns`），
+别拿它当拍数用。
+
+### 5.5 每拍顺序与锁存
+
+AIC 桥没有独立时钟回调，用 `work_phase()` 的 `while (m_ringTime_work < *m_pSocTime)` 当 AIC 拍
+（本仓库 `src/TBridge.cpp:198-213`）：
 
 ```
-1) if (Prescaler::strobe(pp, aic_cycle)) { for each core: pcb.strobe(pp, true); }
-   aic_cycle++;
-2) 发读请求（准入用 can_issue，发出后 on_issue）
-3) 收 DAT（每拍 on_read_beat；完成时 on_release + 减计数）
-4) 每核每拍末尾：pcb.end_complete(pp)
+每拍开始： if (Prescaler::strobe(params, aic_cycle)) core.strobe(true);  ++aic_cycle;
+           —— 必须在发请求之前，让上一拍末尾装的 hold 先减
+中间：     sendCredit(); sendFlitOutFromNI();
+每拍末尾： latch = core.end_complete();
+           if (latch.busy && !first_busy_ns) first_busy_ns = cycle * clk_period;
+           if (core.pool_used() != Σ_L max(0, inflight[L] - priv)) ++pool_mismatch;
 ```
 
-如果目标模型的"发请求"和"收数据"不在同一个函数里，也必须在**每一拍**的边界上各调用一次，
-并保证"发"发生在"latch"之前。
+- `m_pcbAicCycle` 随 `work_phase` 每拍自增，与 `m_belongRingCycle_work` 平行；不要直接拿
+  `m_belongRingCycle_work` 当 strobe 相位（它另有 `m_freqDivision` 的取模逻辑，混用会让 strobe
+  周期不再等于 `hold_div`）。
+- 时间单位：`m_pcbFirstBusyNs = m_belongRingCycle_work * m_pSocCfg->m_nocClkPeriod`
+  （本仓库 0.4 ns/拍）。
+- 如果目标模型"发请求"和"收数据"不在同一个函数里，也必须在**每一拍**的边界上各调用一次，
+  并保证"发"发生在"latch"之前。
 
-### 5.5 前瞻（可选）
+### 5.6 前瞻（本仓库未移植）
 
-本仓库的参考实现有 4 项前瞻（端口队头被堵时，在前 4 项里找第一条 `can_issue` 为真的链路先发），
-去掉时单核均匀读退化约 12%。
+参考实现有 4 项前瞻（端口队头被堵时，在前 4 项里找第一条 `can_issue` 为真的链路先发）。
+ESL 的 AIC 桥每通道一个单槽，天然是**严格顺序**，所以本移植没有前瞻：
 
-- 若目标 AIC 源已有类似的乱序/扫表能力，把它的"上限"改成 `pcb.window_limit(pp)` 即可。
-- 若没有：**先不做前瞻**，把 §5.2 当成严格的队头阻塞。功能正确，只是单核表现略差。
-  在报告里注明"未实现前瞻"，不要自行发明队列结构。
+- 均匀读 makespan 因此 +2.24%（§8.2，时延反而 −49.9%）；hotspot 比每核共享参考慢 4.0%。
+- 目标仓库若已有乱序/扫表能力，把它的"上限"改成 `pcb.window_limit()`（= `priv + pool`）即可。
+- 若没有：**先不做前瞻**，把 §5.3 当成严格的队头阻塞。功能正确，只是单端口表现略差。
+  报告里注明"未实现前瞻"，不要自行发明队列结构。
 
 ---
 
-## 6. 配置（只加一个开关）
+## 6. 配置（只加开关，参数走环境变量）
 
-推荐做法：参数用 §3 里的默认常数，**只增加一个使能开关**，默认关闭。
+本仓库实现：`srcfc_pcb::RunParams::from_env()`，在 `TBridge` 构造函数里**每桥调用一次**。
 
-- 在目标仓库读配置的地方（`grep -rn "flowCtrl_En\|congestion\|unit_test" --include=*.{toml,csv,cpp,h}`）
-  加一项，例如 `srcfcPcbEn`（或沿用目标仓库的命名风格）。
-- 关闭时：`DioMonitor` 不计数、不写 CBusy；`PcbCore` 的 `can_issue` 恒真（等价于没有窗口）。
-- 若目标仓库有"per-port 配置"体系（本仓库是 `TPortConfig` + toml），开关放在 AIC 端口与
-  3DIO 端口两处，或放在全局 flow-control 配置里——**选改动面最小的那个，并写进报告**。
+| 变量 | 默认 | 说明 |
+| --- | ---: | --- |
+| `SRCFC_PCB_EN` | `0` | `1` 打开；为 0 时 `m_pcbRole` 保持 `None`，所有钩子都不执行 |
+| `SRCFC_PCB_PRIV` | 6 | 每 AIC 端口私有窗 |
+| `SRCFC_PCB_POOL` | 6 | 每 AIC 端口共享池 |
+| `SRCFC_PCB_GATE` | 1 | 等级门限 |
+| `SRCFC_PCB_HOLD` | 4 | 保持计数装载值（0 = 关掉 hold，直接按等级门控） |
+| `SRCFC_PCB_HOLD_DIV` | 48 | 每多少 AIC 拍一个 strobe |
+| `SRCFC_PCB_T1` / `_T2` / `_T3` | 40 / 64 / 128 | 欠读笔数阈值 |
+| `SRCFC_PCB_BEATS` | 8 | 一笔读的 64 B 拍数（`flit_paid` 钳位后的兜底值） |
 
-**不要**把 P/S/t1/t2/t3 做成配置项，除非目标仓库本来就有同类常量表；把这些做成配置会显著增加出错面。
+**为什么这里不用 toml**：本仓库的 AIC/3DIO 端口 toml 由 `tests/soc_sim/gen_config.py` 生成
+（顶层 `port_aic.toml` 还是从 `docs/top_ring_cfg/ring_cfg` 原样复制、并做逐字节一致性校验）。
+往 toml 里加 key 会越过 `include/`+`src/` 的改动边界，还会让生成器与 docs 的校验失败。
+`TPortConfig` 这边的默认值也要在 `applySection` 里写死一份，否则"库里没这个 key"就不生效。
+
+**目标仓库若本来就有配置系统**，三条即可接上（本仓库模式，`include/TPortConfig.h:158` /
+`src/TPortConfig.cpp:157` / `:285`）：
+
+1. `include/TPortConfig.h`：在端口配置类里加成员，声明处给默认值，例如
+   `bool m_srcfcPcbEn = false; uint32_t m_srcfcPcbPriv = 6; uint32_t m_srcfcPcbPool = 6;`
+2. `src/TPortConfig.cpp` 的 `applySection` 里，逐行 `toml::find_or<bool>(sec, "srcfcPcbEn", m_srcfcPcbEn);`
+3. `reset()`/默认值函数里再写一份同样的默认值（库里没有该 key 时走这条）。
+
+之后把 `RunParams::from_env()` 换成"从 `m_portCfg` 读"，构造函数里依然只调用一次。
+
+**不要**把 t1/t2/t3、`beat_shift`、`cnt_max` 做成配置项（除非目标仓库本来就有同类常量表）——
+这些做成配置明显增加出错面，且没有对应的调优需求。
 
 ---
 
 ## 7. 可观测项（必须加，用来判断对错）
 
-在 AIC 侧或统计输出里加 5 个计数（名字保持 `srcfc_pcb_*` 前缀，便于检索）：
+本仓库在 `~TBridge()` 里为每个参与（`m_pcbRole != None`）的桥打印**一行**：
 
-| 计数 | 含义 | 期望 |
+```
+[srcfc_pcb] <moduleName> role=Dio|Aic link=<n> first_busy_ns=<..> borrow_issues=<..>
+            pool_mismatch=<..> released_txns=<..> owed_beats=<..> txn_residual=<..>
+```
+
+（实际是一行，上面为排版折行。）字段读法：
+
+| 字段 | 含义 | 期望 |
 | --- | --- | --- |
-| `srcfc_pcb_first_busy_ns` | 第一次把 level ≥ gate 锁存的时间（仿真时间 ns） | 拥塞场景下几十 ns 量级；若为 0 说明等级没通 |
-| `srcfc_pcb_pool_mismatch` | `pool_used` 与 `Σ max(0, inflight−P)` 不一致的次数 | **必须恒为 0** |
-| `srcfc_pcb_owed_residual` | 结束时所有链路 `owed_beats` 之和 | **必须为 0**（所有读都回来了） |
-| `srcfc_pcb_borrow_issues` | 借用（`inflight ≥ P`）发出的读笔数 | 少核/空闲场景 > 0，重载场景可接近 0 |
-| `srcfc_pcb_level_hist[4]` | AIC 锁存到的等级直方图 | 单核几乎全 0；hotspot 应出现 1/2/3 |
+| `role` / `link` | 桥的角色与链路号 | 顶层 0x50..0x57 → `Dio link=0..7`；AIC → `Aic` |
+| `first_busy_ns` | 第一次锁存到 level ≥ gate 的仿真时间 | 0 = 从未。实测 46–364 ns（uniform 中位 73），hotspot 48–540 |
+| `borrow_issues` | 借用（`inflight ≥ P`）发出的读笔数 | 轻载 > 0；重载可接近 0（本仓库 uniform 每桥 33–78，中位 55） |
+| `pool_mismatch` | `pool_used` 与 `Σ max(0, inflight−P)` 不一致的次数 | **必须恒为 0** |
+| `released_txns` | 完成并释放的读笔数 | 全部桥之和 = 完成事务数（本仓库 23040） |
+| `owed_beats` | 结束时该 Dio 链路的欠拍数（Aic 桥恒 0） | **Dio 桥必须为 0** |
+| `txn_residual` | 结束时未释放的 txn 表项（Dio 桥恒 0） | **必须为 0** |
 
-这三个"必须"不成立的排查顺序见 §9。
+读法很省事：`grep '\[srcfc_pcb\]' <log>` 一个桥一行。Dio 行看 `owed_beats`，Aic 行看
+`first_busy_ns` / `borrow_issues`。关闭时**一行都不应出现**（`m_pcbRole == None`）。
+
+可选（本仓库未做，但排查时好用）：在 3DIO 桥里每 N 拍打一次 `owed_beats` 曲线，用于 §4.6 的
+"会涨会落"判据；确认方向正确后删掉。
 
 ---
 
-## 8. 验收
+## 8. 验收（本仓库实测数据，可按此量级对照）
+
+环境：1 个 bottom die + 6 个 top die，`bytes_per_txn=512`，`txns_per_pair=4`，`bottom_flit_bytes=128`，
+flow control 关闭，seed 与 deck 基线一致（uniform s0 / hotspot f50n6 s1）。命令都是
+`run_soc.py --batch-robust --output out/pcb_v2_*`。
 
 ### 8.1 关闭时逐位不变（第一道关）
 
-同一配置、同一随机种子，开关关闭：
-- 完成的事务数、总时延/平均时延、makespan（若有）与改动前**完全一致**；
-- 不能出现新的断言、警告、日志。
-
-不通过 → 说明新代码在关闭时仍有副作用（最常见：`on_issue`/`on_release` 被无条件调用，
-或者 `flit_cbusy` 被无条件写入）。修到逐位一致再继续。
-
-### 8.2 打开后的行为检查
-
-跑三类场景（目标仓库里能找到的最接近的）：
-
-| 场景 | 期望 |
+| 检查 | 结果 |
 | --- | --- |
-| 单核均匀读 | 不劣化（≤ 2%）；`first_busy` 为 0 或很晚；等级直方图几乎全 0 |
-| 单核读单个 HA（热点） | 不劣化（这是静态窗口会退化 +40% 的场景；本方案靠共享池应基本无损） |
-| 多核热点读（incast） | 明显改善；`first_busy` 几十 ns；等级出现 2/3 |
-| 写场景 | 与关闭时**逐位相同**（本方案不作用于写） |
+| `out/pcb_v2_off` 的 `summary.json` 与改动前基线（`out/pcb_base`） | **byte-identical**（`cmp` 通过；3423.2 ns / 17120 ticks / lat 1639.83 / gp 3811.33 完全相同） |
+| 关闭时的 `[srcfc_pcb]` 行数 | **0** |
+| 写场景 off vs on | `summary.json` **byte-identical**（4712 ns / 23564 ticks / lat 2302.52 / gp 2775.77） |
+
+不通过 → 说明新代码在关闭时仍有副作用（最常见：钩子没判 `m_pcbRole`，或 `flit_cbusy` 被无条件写）。
+修到逐位一致再继续。
+
+### 8.2 打开后的行为（本仓库数据）
+
+| 检查 | cell | off | on | 结论 |
+| --- | --- | --- | --- | --- |
+| 均匀读 | `uniform_read` s0 | 3423.2 ns / 17120 ticks / lat 1639.83 / gp 3811.33 | 3500 ns / 17504 ticks（+2.24%）/ lat 822.32（−49.9%）/ gp 3745.02 | 跑完，无死锁 |
+| 热点读 incast | `hotspot_read_f50n6` s1 | 26844.6 ns / 134227 ticks / lat 5978.49 | 14734 ns / 73674 ticks / lat 1785.07 | **makespan −45.1%** |
+| 写（不应受影响） | `uniform_write` s0 | 4712 ns / 23564 ticks / lat 2302.52 | 同左 | byte-identical |
+| 结构不变式 | 所有运行 | — | 48 个 Dio + 120 个 Aic 桥；`pool_mismatch` 全 0；`txn_residual` 全 0；`released_txns` 合计 23040 = done | 通过 |
+| 检测速度 | — | — | `first_busy_ns` 46–364（uniform 中位 73），hotspot 48–540 | 几十 ns 量级 |
+
+参照：`tests/soc_sim` 里的**每核共享**变体（`--alw-sig pcb`，`out/rwc_regress_8s/hotspot_read_f50n6_pcb_s1`）
+在同一个 hotspot cell 上 makespan 14166.6 ns。本移植 14734 ns，**慢 4.0%**，仍比无控制低约 45%。
+这就是"每端口 P/S + 无前瞻"的代价，属预期。
+
+**数据在哪**：`out/pcb_v2_off`、`out/pcb_v2_on`（uniform）、`out/pcb_v2_hs_off`、`out/pcb_v2_hs_on`
+（hotspot）、`out/pcb_v2_w_off`、`out/pcb_v2_w_on`（write）。makespan 在
+`<cell>/C/out/phase_summary.csv`，`g_soc_time`/`avg_latency`/`goodput` 在 `<cell>/C/summary.json`。
 
 ### 8.3 结构不变式（每个场景都要看）
 
 - `pool_mismatch == 0`
-- `owed_residual == 0`
-- 没有死锁（所有事务完成）
+- Dio 桥 `owed_beats == 0`、所有桥 `txn_residual == 0`
+- 没有死锁（`done == expected`，本仓库 23040）
 - 没有信用/缓冲区泄漏的断言
 
-### 8.4 单元测试（建议）
+### 8.4 单元测试（本仓库已提供，实测通过）
 
-把 §3 的头文件单独编译并跑断言测试，覆盖：
-
-1. `level_of` 边界：`t1*8-1` 拍 → 0，`t1*8` 拍 → 1；`t3` 同理。
-2. `DioMonitor`：饱和不回绕；`on_read_dat` 不借位；`residual` 在成对调用后为 0。
-3. `PcbCore` 私有/借用：发满 P 笔后第 P+1 笔借用；池满拒绝；另一条链路的私有名额不受影响；
-   归还借来的那笔时 `pool_used` 减一，归还私有的不减。
-4. hold 相位：`hold=4, hold_div=48`，装载后门关闭到第 4 个 strobe 才打开；strobe 在发射之前。
-5. 随机压力 2 万步：每步随机发/还/收拍，断言 `pool_used == Σ max(0, inflight−P)` 且 `≤ S`。
-
-编译命令（按目标仓库的编译器调整）：
+`out/rwc_tools/srcfc_pcb_test/test_srcfc_pcb.cpp` 直接 `#include "TSrcfcPcb.h"`（靠 `-I include` 引到
+**真实的交付头文件**，不是副本），10 组断言、20,160 次检查：
 
 ```bash
-${CXX:-g++} -std=c++17 -O2 -Wall -Wextra -Werror -I include tests/test_srcfc_pcb.cpp -o /tmp/t && /tmp/t
+cd <repo> && clang++ -std=c++17 -O2 -Wall -Wextra -Werror -I include \
+  out/rwc_tools/srcfc_pcb_test/test_srcfc_pcb.cpp -o /tmp/t_srcfc_pcb && /tmp/t_srcfc_pcb
+# 输出：ok (20160 checks)
 ```
+
+覆盖点（移植到目标仓库后应逐条对应）：
+
+1. `level_of` 边界：默认阈值下 319 拍 → 0、320 → 1、511 → 1、512 → 2、1023 → 2、1024 → 3；
+   再用一组非默认阈值证明参数生效、不是写死的常数。
+2. `DioMonitor`：累加；在 `cnt_max` 饱和不回绕；`on_read_dat` 不借位；成对的加/减回到 0。
+3. `PcbCore` 私有与借用（P=6/S=6）：前 6 笔 `pool_used()==0`；第 7 笔借用后为 1；池满拒绝；
+   另一条链路仍可用私有名额；`window_limit()==12`。
+4. 归还记账：`inflight_before > P` 的完成释放一个池位，`<= P` 的不释放；
+   `pool_used == Σ max(0, inflight−P)` 始终成立。
+5. 等级与门：`level >= gate` 在 `end_complete()` 锁存并装载 hold；低于 gate 既不装载也不清除；
+   没有数据时 `end_complete()` 不改变任何状态；锁存是寄存的（`level()` 在 `end_complete()` 前不变）。
+6. hold 相位：`hold=4, hold_div=48`，装载后到第 4 个 strobe 才开门；`Prescaler::strobe` 在
+   47/95/143/191 触发、0–46 不触发。
+7. `hold==0`：门改看锁存等级。
+8. `gate==2`：level 1 不关门，level 2 关门。
+9. 随机不变式 2 万步（固定种子 `0x5EED1234`，可复现）：`pool_used` 恒等于导出式、恒 ≤ S、
+   无在途下溢；并断言确实发生过借用。
+10. `RunParams::from_env()`：默认 `enabled==false`；`SRCFC_PCB_EN=1` 时为 true、其余取默认值。
+
+两个实现细节，移植时照做：
+
+- `reset()` 用整体赋值重建对象（含参数），因此顺序必须是 `reset()` 再 `set_params()`。
+- 第 9 条把 `hold_div` 设为 1 再跑随机压力：默认 48 时一个忙拍会让门关约 192 步，
+  2 万步内一次借用都不会发生，随机测试就测不到借用路径。不变式本身不变。
+
+### 8.5 已知局限（写进交付说明）
+
+1. 每端口 P=6/S=6 与每核共享 P=12/S=12 不等价（池不跨端口流动）；hotspot 实测 +4.0%。
+2. 拍数走常数兜底 `read_beats=8`（本仓库 `flit_paid` 也是 8，两者一致；换事务大小时改
+   `SRCFC_PCB_BEATS`，并先确认 `flit_paid` 的单位）。
+3. 只处理跨 die 读；同 die 读不经过 3DIO，不设窗口。
+4. 无 4 项前瞻：AIC 桥每通道单槽，严格顺序；均匀读 makespan +2.24%（平均时延 −49.9%）。
+5. 依赖 `flit_cbusy` 在 3DIO→AIC 路径上无其他写入者（`ejectCbusyEn`/`bufCbusyEn` 为 false）。
 
 ---
 
@@ -489,14 +596,20 @@ ${CXX:-g++} -std=c++17 -O2 -Wall -Wextra -Werror -I include tests/test_srcfc_pcb
 
 | 现象 | 最可能的原因 | 查什么 |
 | --- | --- | --- |
-| 开关打开完全没效果 | ① DAT 上行没写 CBusy；② 递减在"被拒"分支也执行了，cnt 恒 0；③ AIC 侧读的 `flit_cbusy` 被 NI 清零 | §4.4、§4.5、Q1 |
-| `first_busy` 一直 0 | 等级恒 0：`beats` 单位错（加了 1 而不是 8）或阈值太大 | §4.6 标定 |
-| `owed_residual != 0` | 递增/递减不成对：请求被丢弃仍加了；或重试时重复减 | §4.3/§4.4 的判据 |
-| `pool_mismatch != 0` | `on_issue`/`on_release` 传的是加/减**之后**的值；或先减计数再 `on_release` | §5.2/§5.3 顺序 |
-| 写场景变慢 | 写路径也被门控了 | §5.2 的 `can_issue` 只对读调用 |
-| 死锁 | 门永远关：hold 从不递减（strobe 没接上） | §5.4 |
-| 关闭时结果变了 | 新代码在关闭时仍执行 | §8.1 |
-| 单核退化很多 | 没有前瞻，且 P+S 太小 | §5.5；可把 P+S 提到 24 |
+| 开关打开完全没效果 | ① DAT 上行没写 CBusy；② 递减在"被拒"分支也执行了，cnt 恒 0；③ AIC 侧读到的 `flit_cbusy` 被 NI 清零 | §4.4、§4.5、Q1 |
+| 一个 Dio 都没打印 / Dio 数为 0 | **角色用 `devTypeByPort()` 判 3DIO**：顶层 0x50..0x57 报的是 COC，永远不返回 `T_3DIO` | §5.1；应改判 `m_dieType == AI_TOP_DIE && rawPort in 0x50..0x57` |
+| Dio 数为 2 倍（96） | 底层 die 的 0x100.. 3DIO 桥也加入了 | §5.1；只有顶层侧计拍 |
+| `first_busy_ns` 一直 0 | 等级恒 0：`beats` 为 0（`flit_paid` 没取到且兜底被删）或阈值太大 | §4.3、§4.6 |
+| `owed_beats` 结束时非 0 | 递增/递减不成对：请求被丢弃仍加了；或重试时重复减；或 `on_read_dat` 放错分支 | §4.3/§4.4 的判据 |
+| `owed_beats` 单调增长不回落 | **DAT 上行方向反了**：把递减/印章放在了 `sendFlitOutFromNI`（环→设备）而不是 `storeFlitFromOutside`（设备→环） | §4.1；单核读一次，看曲线是否回落 |
+| `txn_residual` 涨、最终死锁 | ① 被门控的 REQ 被 `m_flitToCs` 覆盖丢失；② `beats_left` 与实际拍数不符（3DIO 加 8、AIC 等别的数）；③ AIC 桥的 DAT 钩子放在了 3DIO 分支上 | §5.2、§5.3、§5.4 |
+| 打开后慢慢卡死、信用越来越少 | 在 `m_credits_sent--` **之后**才 `continue` 拒绝 | §5.3；拒绝必须在 `pick_NI_to_insert` 之前 |
+| `pool_mismatch != 0` | `on_issue`/`on_release` 传的是加/减**之后**的值；或先减计数再 `on_release` | §5.3/§5.4 顺序 |
+| 写场景变慢 | 写路径也被门控了（`flit_opcode` 判断漏，或 DAT 钩子没区分方向） | §5.3、§4.4 |
+| 门永远关、死锁 | hold 从不递减（strobe 没接上，或 `Prescaler` 用错了 cycle 计数） | §5.5 |
+| 关闭时结果变了 | 钩子没判 `m_pcbRole`，或 `set_params` 没调（默认值不同） | §8.1、§3.1 |
+| 单端口退化很多 | 没有前瞻，且 P+S 太小 | §5.6；可把端口 P+S 从 6/6 提到 12/12（等于每核总额翻倍，先量再定） |
+| `run_soc.py` 拒绝运行（原始源码与基线不符） | 改了 `include/TBridge.h` / `src/TBridge.cpp` 但没登记 provenance | §11 |
 
 ---
 
@@ -506,6 +619,10 @@ ${CXX:-g++} -std=c++17 -O2 -Wall -Wextra -Werror -I include tests/test_srcfc_pcb
 - 不要用 Mux FIFO 占用率代替欠拍计数（那是另一种信号，本仓库实测收益很小）。
 - 不要把 hold 做成"收到就永久关"——它会饿死链路。
 - 不要在 3DIO 侧读取 AIC 侧状态（跨模块反压）；两边只通过 flit 上的 CBusy 耦合。
+- 不要在 AIC 侧的 `storeFlitFromOutside` 里做门控（单槽会被覆盖，见 §5.2）。
+- 不要在 `preXfer` 里 `pick_NI_to_insert` 之后、`m_credits_sent--` 之后才决定拒绝（信用泄漏）。
+- 不要为了求链路号调用 `getPaPort`（compat 构建会抛异常）。
+- 不要用"`owed_beats` ≈ 在途笔数 × 8"标定（该比值在单位正确时也未必接近 8，见 §4.6）。
 - 不要动 `srcfc` 的令牌桶/限速、也不要动写路径的拥塞控制。
 - 不要为了让结果"看起来更好"去调参数；先让结构不变式成立。
 
@@ -518,35 +635,56 @@ ${CXX:-g++} -std=c++17 -O2 -Wall -Wextra -Werror -I include tests/test_srcfc_pcb
 - 目标仓库/分支/构建入口：
 - Q1..Q8 的答案（每个一行，带文件:行号）：
 - 新增文件：
-- 修改文件（每处：文件:行号，改了什么）：
+- 修改文件（每处：文件:行号，改了什么；五个钩子逐条列出）：
+- 角色判定方法（Dio / Aic 各一行，说明为什么不会误判到 COC 或底层 3DIO 桥）：
 - 链路编号来源（AIC 侧 / 3DIO 侧是否同一函数）：
-- 配置开关名与默认值：
+- 配置开关名与默认值（含 P/S 是每端口还是每核）：
+- provenance 登记（改了哪些基线文件、新 sha256 写进哪个 json；或"未改动基线文件"）：
 - 8.1 关闭逐位不变：通过 / 未通过（贴对比方式与数据）
-- 8.2 场景结果表（场景 / 改动前 / 改动后 / first_busy / 等级直方图）：
-- 8.3 不变式：pool_mismatch=… owed_residual=… 死锁=…
+- 8.2 场景结果表（场景 / 改动前 / 改动后 / makespan / first_busy_ns）：
+- 8.3 不变式：pool_mismatch=… owed_beats=… txn_residual=… 死锁=…
 - 8.4 单测：命令与输出
 - 未实现项（如前瞻）与原因：
 - 停下来过的问题与结论：
 ```
 
+### provenance 登记（改基线文件时必做）
+
+本仓库 `tests/soc_sim/run_soc.py:30 verify_originals()` 的做法（它在 `build()` 第一行调用，
+`--build-only` 也绕不过去）：以 `provenance/esl-2026-09-15.json` 为基线清单，若某文件出现在
+`provenance/esl-2026-09-22-tagext.json` 的 `files` 里，就比对该 json 的 `sha256`，否则比对基线
+清单的 `sha256`；不一致直接抛
+`RuntimeError("Original source differs from the locked baseline: ...")`，连编译都起不来。
+
+因此：
+
+- 改 `include/TBridge.h` 与 `src/TBridge.cpp` 后，必须把这两个条目（已存在）的 `sha256`
+  更新为**新文件**的哈希，`baseline_sha256` 保持 `esl-2026-09-15.json` 里的原值。
+  `python3 -c "import hashlib;print(hashlib.sha256(open('src/TBridge.cpp','rb').read()).hexdigest())"`。
+- 新增的 `include/TSrcfcPcb.h` **不在清单里**，不需要登记（`verify_originals` 只遍历基线清单）。
+- 这是**纯数据变更，不影响任何仿真行为**；但它等于显式登记"这两个基线文件被有意修改"，
+  报告里要写清楚。目标仓库若没有这类校验，就在报告里写"无 provenance 机制"。
+
 ---
 
-## 12. 参考：本仓库的对应实现（只看结构，不要照搬路径）
+## 12. 参考：本仓库的真实实现（结构可抄，路径不要抄）
 
-- 头文件：`tests/soc_sim/platform/LinkBusyWindow.h`（`DioMonitor`、`PcbCore`、`Params`、`Prescaler`）
-- 3DIO 侧两个调用点：`tests/soc_sim/platform/Mux3dio.h`
-  - `pump_from(...)` 里 REQ 下行处 `on_read_req`
-  - `pop_dat_up_lbw(...)` 里写 `flit_cbusy` 并在成功投递后 `on_read_dat`
-- AIC 侧：`tests/soc_sim/platform/TrafficGen.h` 的 `alw_sig == 5` 路径
-  - `link_ok()` → `can_issue`
-  - `issue()` → `on_issue` + `++link_inflight`
-  - `release_link()` → `on_release` + `--link_inflight`
-  - `complete()` → 每拍 `on_read_beat`，末尾 `end_complete`
-  - `tick()` → 先 `strobe` 再 `issue`
-- CBusy 透传的证据链：`tests/soc_sim/platform/Endpoint.h`（`completed_dat_cbusy_`），
-  `src/TCsHighWay.cpp`（只抬高 CBusy）、`src/TNetworkInterface.cpp`（bufCbusy）
-- 验证数据与文档：`docs/srcfc_ca_model/srcfc_pcb_{design,uarch,esl_handoff}.md`、
-  `out/rwc_tools/{area.md,full.json,regress.md}`
+- 头文件（**逐字复制**）：`include/TSrcfcPcb.h`
+- 桥头成员与声明：`include/TBridge.h:99-119`（`PcbRole`、`m_pcbParams`、`m_pcbRole`、`m_pcbDio`、
+  `m_pcbCore<8>`、`m_pcbLink`、`m_pcbAicCycle`、`m_pcbInflight[8]`、`m_pcbTxn`、4 个诊断计数、
+  `pcb_derived_pool`/`pcb_req_blocked`/`pcb_admit_req`）
+- 五个钩子：`src/TBridge.cpp`
+  - `work_phase()`（`198-213`）：strobe、latch、`first_busy_ns`、`pool_mismatch`
+  - `preXfer()`（`345-347`）：`pcb_admit_req` 拒绝即 `continue`
+  - `storeFlitFromOutside()`（`616-618` 槽占用跳过；`642-648` Dio DAT 印章 + 递减）
+  - `sendFlitOutFromNI()`（`700-706` Dio REQ 递增；`722-737` Aic 收 DAT / 释放）
+  - 构造/析构（`163-186`）：角色判定、`from_env()`、结束时一行打印
+- 实现规格（与代码一一对应，可对照抄决策）：`docs/srcfc_ca_model/srcfc_pcb_src_impl_spec.md`
+- 参考实现（`tests/soc_sim`，**未在交付路径上使用**，`--alw-sig pcb` 才启用）：
+  `tests/soc_sim/platform/LinkBusyWindow.h`、`Mux3dio.h`、`TrafficGen.h`
+- 实测数据目录：`out/pcb_v2_{off,on,hs_off,hs_on,w_off,w_on}`；改动前基线 `out/pcb_base`；
+  每核共享参考 `out/rwc_regress_8s/hotspot_read_f50n6_pcb_s1`
+- 设计方案（为什么这么设计）：`docs/srcfc_ca_model/srcfc_pcb_{design,uarch}.md`
 
-本仓库的实测结果（仅供参考量级，目标拓扑不同不要直接对比）：读 incast −24%～−44%、
-单核读单 HA 不劣化、写场景逐位不变、首次检测约 50 ns（对比 psw 的 256 ns）。
+数据量级（仅作 sanity check，目标拓扑不同不要直接对比）：hotspot 读 makespan −45%，均匀读
+平均时延 −50%、makespan +2.2%，写逐位不变，首次检测 46–364 ns（对比 psw 的 256 ns 量级）。

@@ -13,9 +13,10 @@
     "etagFcWindow",
     "etagFcLevel",
     "itagUarch",
-    "etagUarch"
+    "etagUarch",
+    "srcfcPcbEn"
   ],
-  "note": "Default values reproduce the baseline i-tag/e-tag behavior. Counters m_itagIssuedCnt and m_etagIssuedCnt do not affect arbitration. itagUarch and etagUarch default false and keep the ideal path.",
+  "note": "Default values reproduce the baseline i-tag/e-tag behavior. Counters m_itagIssuedCnt and m_etagIssuedCnt do not affect arbitration. itagUarch and etagUarch default false and keep the ideal path. srcfcPcbEn defaults off (SRCFC_PCB_EN unset/0) and adds no executed path: read-side source flow control in TBridge is inert when the switch is off.",
   "files": [
     {
       "path": "include/TCsHighWay.h",
@@ -66,6 +67,16 @@
       "path": "src/TRingConfig.cpp",
       "sha256": "44b92224e6d77f335beb46f9d76672e6506393eb6351e7cc682d38d8138aa88d",
       "baseline_sha256": "8dedab0997d13480654909a709f0f44bc1aeb05b8fb8c53e19e8000d53dd4e31"
+    },
+    {
+      "path": "include/TBridge.h",
+      "sha256": "c6be29f07c62611551cc6f8971748ec74cbc846117537dd9c3d7a8e25113774a",
+      "baseline_sha256": "64640adf8bc7e0e4e114b3441d2f1a46393ee5f5670208a2b01aea9cfb804741"
+    },
+    {
+      "path": "src/TBridge.cpp",
+      "sha256": "9345ffb2126972d5f7121df2bd8ef7c2a36028a7053129fde0c25a6eecffc5b5",
+      "baseline_sha256": "780efc0cea3a3ebbb2f6ec10ea49bf6124099ae9aed10d6568d2c9d3b8f74ee3"
     }
   ]
 }
