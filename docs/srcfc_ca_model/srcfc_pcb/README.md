@@ -7,6 +7,7 @@
 | --- | --- |
 | [srcfc_pcb_design.md](../srcfc_pcb_design.md) | 问题、方案、试过并否掉的方案、结果表、面积、证据边界、复现、待硬件确认 |
 | [srcfc_pcb_uarch.md](../srcfc_pcb_uarch.md) | 两个硬件块、逐拍时序、位宽、边界情况、参数敏感度、位表 |
+| [srcfc_pcb_impl_guide.md](../srcfc_pcb_impl_guide.md) | **自包含实现指南**（给另一 SoC 的 CA 模型实现 agent）：原理、微架构、逐拍时序、参数换算、可复制的参考代码与单测、集成钩子、验收与排查 |
 | [srcfc_pcb_esl_handoff.md](../srcfc_pcb_esl_handoff.md) | 交给 ESL：要集成的代码、与 `src/` 的对接点、配置、验证清单 |
 
 数据与代码：
