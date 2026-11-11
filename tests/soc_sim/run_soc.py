@@ -219,7 +219,7 @@ MEM_ARGS = (
     ("dat_dir_sub", "--dat-dir-sub", 0),
 )
 # pcb-only extensions, passed to soc_sim only when nonzero (see TrafficGen.h alw_beats / local_exempt).
-PCB_EXTRA_ARGS = ("alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool")
+PCB_EXTRA_ARGS = ("alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool", "alw_rfloor", "alw_ct1", "alw_ct2", "alw_ct3", "alw_lpred")
 
 
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
@@ -530,6 +530,13 @@ def main():
     parser.add_argument("--alw-wtot", type=int, default=0,
                         help="pcb: >0 = a write above the per-link window may borrow while the core's writes "
                              "on all links stay within this many units")
+    parser.add_argument("--alw-rfloor", type=int, default=0,
+                        help="pcb beats: a read weighs at least this many beats in its link window")
+    for k in ("ct1", "ct2", "ct3"):
+        parser.add_argument(f"--alw-{k}", type=int, default=0,
+                            help="COC busy monitor (l15): owed read beats for CBusy level 1/2/3; ct1 0 = off")
+    parser.add_argument("--alw-lpred", type=int, default=0,
+                        help="pcb lwin: classify a read as L1.5 by the COC hit mark on the last read DAT of its link group")
     parser.add_argument("--alw-lpool", type=int, default=0,
                         help="pcb lwin: >0 = an L1.5 group at its window may borrow while the core's L1.5 "
                              "beats above lwin, over all groups, stay within this many beats")

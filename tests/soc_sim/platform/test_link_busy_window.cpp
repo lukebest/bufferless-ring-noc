@@ -21,6 +21,7 @@ int g_fails = 0;
 using soc_sim::lbw::CoreWindow;
 using soc_sim::lbw::CycleMerge;
 using soc_sim::lbw::DioMonitor;
+using soc_sim::lbw::L15Mark;
 using soc_sim::lbw::Params;
 using soc_sim::lbw::PcbCore;
 using soc_sim::lbw::PcbParams;
@@ -72,6 +73,54 @@ void test_dio_monitor() {
     CHECK(m.stamp(p, 3) == 3);
     p.merge_level = 0;
     CHECK(m.stamp(p, 3) == 0);  // overwrite, not raise
+}
+
+// COC busy monitor (Endpoint coc_cb): thresholds in beats (beat_shift 0); the level stamped on a
+// DAT is taken before that beat retires, so a lone 64 B read sees its own owed beat.
+void test_coc_monitor() {
+    Params p;
+    p.t1 = 4;
+    p.t2 = 6;
+    p.t3 = 8;
+    p.beat_shift = 0;
+    CHECK(level_of(p, 3) == 0);
+    CHECK(level_of(p, 4) == 1);
+    CHECK(level_of(p, 6) == 2);
+    CHECK(level_of(p, 8) == 3);
+    DioMonitor m;
+    for (int i = 0; i < 5; ++i) m.on_read_req(p, 1);  // five 64 B reads accepted
+    std::vector<uint32_t> lv;
+    for (int i = 0; i < 5; ++i) {
+        lv.push_back(m.stamp(p, 0));
+        m.on_read_dat();
+    }
+    CHECK((lv == std::vector<uint32_t>{1, 1, 0, 0, 0}));
+    CHECK(m.owed_beats() == 0);
+    m.on_read_req(p, 8);  // one 512 B read: level 3 on its first beat, 0 on its last four
+    CHECK(m.stamp(p, 0) == 3);
+    for (int i = 0; i < 4; ++i) m.on_read_dat();
+    CHECK(m.stamp(p, 0) == 1);
+    m.on_read_dat();
+    CHECK(m.stamp(p, 0) == 0);
+}
+
+// L1.5 class: one bit per link group, set by the COC hit mark of the last read DAT on that group.
+void test_l15_mark() {
+    L15Mark<8> m;
+    for (uint32_t l = 0; l < 8; ++l) CHECK(!m.is_l15(l));  // reset: every group is a 3DIO group
+    CHECK(m.on_read_dat(3, true));                         // first marked DAT flips the bit
+    CHECK(m.is_l15(3));
+    CHECK(!m.is_l15(2));                                   // other groups untouched
+    CHECK(!m.on_read_dat(3, true));                        // same verdict: no flip
+    CHECK(m.on_read_dat(3, false));                        // an unmarked DAT (a miss) clears it
+    CHECK(!m.is_l15(3));
+    CHECK(!m.on_read_dat(9, true));                        // out-of-range link is ignored
+    CHECK(!m.is_l15(9));
+    m.reset(true);                                         // reset to "L1.5": the first DAT decides
+    for (uint32_t l = 0; l < 8; ++l) CHECK(m.is_l15(l));
+    CHECK(m.on_read_dat(5, false));
+    CHECK(!m.is_l15(5));
+    CHECK(m.is_l15(4));
 }
 
 void test_next_window() {
@@ -434,6 +483,8 @@ void test_pcb_open() {
 int main() {
     test_level_of();
     test_dio_monitor();
+    test_coc_monitor();
+    test_l15_mark();
     test_next_window();
     test_cycle_merge();
     test_core_window_registered();

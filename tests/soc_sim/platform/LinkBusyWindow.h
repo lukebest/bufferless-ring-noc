@@ -250,4 +250,24 @@ class PcbCore {
     std::array<uint8_t, kLinks> hold_{};
 };
 
+// AIC side of the L1.5 class: one bit per link group holding the COC's L1.5-hit mark of the last read DAT
+// seen on that group. The AIC cannot tell at issue whether a read will hit the COC, so a new read on the
+// group is classed by the COC's verdict on the group's previous read.
+template <uint32_t kLinks = 8>
+class L15Mark {
+ public:
+    // A read DAT beat on `link` arrived, marked (`coc_hit`) or not. Returns true if the bit changed.
+    bool on_read_dat(uint32_t link, bool coc_hit) {
+        if (link >= kLinks || bit_[link] == coc_hit) return false;
+        bit_[link] = coc_hit;
+        return true;
+    }
+    bool is_l15(uint32_t link) const { return link < kLinks && bit_[link]; }
+    // Reset value of every group's bit.
+    void reset(bool l15) { bit_.fill(l15); }
+
+ private:
+    std::array<bool, kLinks> bit_{};
+};
+
 } // namespace soc_sim::lbw

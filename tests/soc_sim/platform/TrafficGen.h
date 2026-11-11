@@ -194,6 +194,14 @@ class TrafficGen {
     // local_win: a group at or above local_win may still issue while the core's L1.5 beats above
     // local_win, summed over groups, stay within local_pool.
     uint32_t local_pool = 0;
+    // alw_beats: a read weighs max(beats, read_floor) beats in its link window (any target; the AIC
+    // knows the size at issue, not whether the read will hit the COC).
+    uint32_t read_floor = 0;
+    // local_win: a read is an L1.5 read when the last read DAT of its link group came back with the COC's
+    // L1.5-hit mark (kCbusySrcCoc), not by its target (the AIC cannot tell a COC hit at issue).
+    // 1: marks reset to "3DIO"; 2: marks reset to "L1.5" (a group's first reads use the L1.5 window).
+    uint32_t local_pred = 0;
+    uint64_t l15_mark_flips = 0, l15_mispredict = 0;
     // pcb writes: dst_win_write is the per-link private write window; wpool > 0 adds a per-core pool
     // of write units above it. wgate 1: a borrow needs the link's read gate open; 2: it needs the
     // link's write gate open (hold loaded by the CBusy of write Comp, stamped from the 3DIO's owed
@@ -297,6 +305,7 @@ class TrafficGen {
         // head-of-line target per port (so blocked requests are not re-rolled).
         uint32_t link_inflight[kMaxLinks] = {};
         uint32_t local_inflight[kMaxLinks] = {};  // local_win: in-flight L1.5 read beats per link group
+        lbw::L15Mark<kMaxLinks> l15_mark;  // local_pred: COC hit mark of the last read DAT per link group
         uint32_t link_inflight_w[kMaxLinks] = {}; // pcb with a write window: in-flight writes per link
         bool pending_valid[2] = {false, false};
         HaTarget pending_tgt[2] = {};
@@ -405,8 +414,10 @@ class TrafficGen {
         return dstwin_window(o);
     }
     // Units a txn of op o holds in its per-link count (beats under alw_beats).
-    uint32_t link_weight(TrafficOp) const {
-        return (alw_beats && alw_sig == 5) ? std::max<uint32_t>(1, beats_per_txn) : 1;
+    uint32_t link_weight(TrafficOp o) const {
+        if (!(alw_beats && alw_sig == 5)) return 1;
+        const uint32_t b = std::max<uint32_t>(1, beats_per_txn);
+        return o == TrafficOp::Read ? std::max(b, read_floor) : b;
     }
     // pcb counts writes (dst_win_write) apart from reads, so the read pool sees reads only. Other
     // schemes share one per-link count between the ops.
@@ -457,7 +468,11 @@ class TrafficGen {
         return !win || core.link_inflight[l] < win;
     }
     uint32_t local_weight() const { return std::max(beats_per_txn, local_floor); }
-    bool tgt_exempt(const HaTarget& t) const { return (local_exempt || local_win) && t.local; }
+    bool tgt_exempt(const Core& core, const HaTarget& t) const {
+        if (local_pred)
+            return local_win && op_of(t) == TrafficOp::Read && core.l15_mark.is_l15(t.link);
+        return (local_exempt || local_win) && t.local;
+    }
     bool local_ok(const Core& core, const HaTarget& t) const {
         if (!local_win) return true;
         const uint32_t n = core.local_inflight[t.link < kMaxLinks ? t.link : 0];
@@ -468,7 +483,7 @@ class TrafficGen {
         return used + (n + local_weight() - local_win) - (n - local_win) <= local_pool;
     }
     bool tgt_ok(const Core& core, const HaTarget& t) const {
-        return tgt_exempt(t) ? local_ok(core, t) : link_ok(core, t.link, op_of(t));
+        return tgt_exempt(core, t) ? local_ok(core, t) : link_ok(core, t.link, op_of(t));
     }
     void note_bypass(uint32_t dist) {
         ++look_bypassed;
@@ -496,8 +511,10 @@ class TrafficGen {
             pcb_p.hold = alw_hold;
             pcb_p.hold_div = alw_hold_div;
         }
-        for (auto& c : cores)
+        for (auto& c : cores) {
             for (auto& w : c.alw_w) w = w0;
+            if (local_pred >= 2) c.l15_mark.reset(true);
+        }
         alw_w_min_seen = w0;
         alw_w_max_seen = w0;
     }
@@ -1096,7 +1113,7 @@ class TrafficGen {
             }
             if (!collective()) txn_op = op_of(tgt);
             const uint32_t link = tgt.link < kMaxLinks ? tgt.link : 0;
-            const bool exempt = tgt_exempt(tgt);
+            const bool exempt = tgt_exempt(core, tgt);
             const uint32_t win = (dstwin && !exempt) ? link_window(core, link, txn_op) : 0;
             // sig 3 admits with link_ok; win (P_eff+S) only makes the txn link-counted.
             const bool over_window = op_full(core, txn_op) ||
@@ -1165,6 +1182,7 @@ class TrafficGen {
             }
             t.accepted = cycle;
             ++accepted;
+            if (local_pred && txn_op == TrafficOp::Read && exempt != tgt.local) ++l15_mispredict;
             ++core.issued;
             ++core.issued_port[pick];
             if (collective()) ++core.phase_cursor;
@@ -1276,16 +1294,22 @@ class TrafficGen {
                 if (!port->take_rd(beat_bytes)) break;
                 uint32_t id = port->completed_dat_.front();
                 port->completed_dat_.pop_front();
-                uint32_t cbusy = 0;
+                uint32_t cbusy = 0, src = 0;
                 if (!port->completed_dat_cbusy_.empty()) {
                     cbusy = port->completed_dat_cbusy_.front();
                     port->completed_dat_cbusy_.pop_front();
+                }
+                if (!port->completed_dat_src_.empty()) {
+                    src = port->completed_dat_src_.front();
+                    port->completed_dat_src_.pop_front();
                 }
                 auto it = by_id.find(id);
                 if (it == by_id.end()) continue;
                 auto& t = txns[it->second];
                 ++t.beats_done;
                 ++completed_dat;
+                if (local_pred && t.op == TrafficOp::Read && core.l15_mark.on_read_dat(t.link, src == kCbusySrcCoc))
+                    ++l15_mark_flips;
                 // pcb: every read DAT beat refreshes its link's level; same-cycle beats keep the max.
                 if (alw_sig == 5 && t.op == TrafficOp::Read && t.link < kMaxLinks &&
                     (t.link_counted || !local_exempt)) {

@@ -142,6 +142,9 @@ class Soc {
     uint32_t alw_wt1 = 0;       // pcb wgate 2: owed-write threshold (txns) for level 1; 0 = t1
     uint32_t alw_lfloor = 0;    // pcb lwin: minimum weight (beats) of one L1.5 read
     uint32_t alw_wbusy = 0;     // pcb: no write borrow while the core holds more unsent write beats
+    uint32_t alw_rfloor = 0;    // pcb beats: minimum weight (beats) of any read in its link window
+    uint32_t alw_ct1 = 0, alw_ct2 = 0, alw_ct3 = 0;  // l15: COC owed-read-beat thresholds for CBusy 1/2/3
+    uint32_t alw_lpred = 0;  // lwin: L1.5 class from the COC hit mark on earlier read DATs, not the target
     uint32_t alw_lpool = 0;     // pcb lwin: shared L1.5 pool (beats) above lwin, summed over groups
     uint32_t alw_wtot = 0;      // pcb: per-core cap on all write units, gating borrows above the link window
     // SOC_LBW_TRACE=1: run the 3DIO owed-beat counters in any config (stamps only a CBusy that

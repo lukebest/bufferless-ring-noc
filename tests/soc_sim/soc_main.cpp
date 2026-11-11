@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
     uint32_t alw_selfmode = 1;
     uint32_t alw_hyst = 1;
     uint32_t alw_t1 = 64, alw_t2 = 96, alw_t3 = 160, alw_grow = 1, alw_cut = 1, alw_merge = 0, alw_gate = 1, alw_hold = 0, alw_hold_div = 48;
-    uint32_t alw_beats = 0, alw_local = 0, alw_lwin = 0, alw_wpool = 0, alw_wgate = 0, alw_wt1 = 0, alw_lfloor = 0, alw_wtot = 0, alw_wbusy = 0, alw_lpool = 0;
+    uint32_t alw_beats = 0, alw_local = 0, alw_lwin = 0, alw_wpool = 0, alw_wgate = 0, alw_wt1 = 0, alw_lfloor = 0, alw_wtot = 0, alw_wbusy = 0, alw_lpool = 0, alw_rfloor = 0, alw_ct1 = 0, alw_ct2 = 0, alw_ct3 = 0, alw_lpred = 0;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;
@@ -196,6 +196,11 @@ int main(int argc, char** argv) {
         else if (take("--alw-wt1")) alw_wt1 = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-lfloor")) alw_lfloor = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-wtot")) alw_wtot = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-rfloor")) alw_rfloor = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-ct1")) alw_ct1 = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-ct2")) alw_ct2 = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-ct3")) alw_ct3 = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-lpred")) alw_lpred = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-lpool")) alw_lpool = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-wbusy")) alw_wbusy = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--l2-mode")) {
@@ -389,6 +394,11 @@ int main(int argc, char** argv) {
     soc.alw_wtot = alw_wtot;
     soc.alw_wbusy = alw_wbusy;
     soc.alw_lpool = alw_lpool;
+    soc.alw_rfloor = alw_rfloor;
+    soc.alw_ct1 = alw_ct1;
+    soc.alw_ct2 = alw_ct2;
+    soc.alw_ct3 = alw_ct3;
+    soc.alw_lpred = alw_lpred;
     soc.mem = mem;
     soc.dat_dir_sub = dat_dir_sub;
     soc.inject_prob = inject_prob;

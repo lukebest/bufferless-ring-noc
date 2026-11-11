@@ -845,7 +845,7 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "alw_priv", "alw_pool", "alw_epoch_ns", "alw_k", "alw_kshift", "alw_halve",
                     "alw_selfc", "alw_selfmode", "alw_hyst",
                     "alw_t1", "alw_t2", "alw_t3", "alw_grow", "alw_cut", "alw_merge", "alw_gate",
-                    "alw_hold", "alw_hold_div", "alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool",
+                    "alw_hold", "alw_hold_div", "alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool", "alw_rfloor", "alw_ct1", "alw_ct2", "alw_ct3", "alw_lpred",
                     "l2_mode", "l2_hit_ns", "hbm_lat_ns", "hbm_bw", "l2_sector_bytes", "l2_partial_fill",
                     "l15", "l15_lat_ns", "l15_bw", "dat_dir_sub"):
             if key in item:

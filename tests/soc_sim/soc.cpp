@@ -722,6 +722,25 @@ void Soc::program_traffic() {
     traffic.wtot = alw_wtot;
     traffic.wbusy = alw_wbusy;
     traffic.local_pool = alw_lpool;
+    traffic.read_floor = alw_rfloor;
+    traffic.local_pred = alw_lpred;
+    if (alw_lpred && mem.l15)
+        for (auto& die : dies)
+            for (auto& ep : die->endpoints)
+                if (ep->role == EndpointRole::Coc) ep->coc_mark = true;
+    if (alw_ct1 && mem.l15) {
+        lbw::Params cp;
+        cp.t1 = alw_ct1;
+        cp.t2 = std::max(alw_ct2, alw_ct1);
+        cp.t3 = std::max(alw_ct3, cp.t2);
+        cp.beat_shift = 0;
+        for (auto& die : dies)
+            for (auto& ep : die->endpoints)
+                if (ep->role == EndpointRole::Coc) {
+                    ep->coc_cb = true;
+                    ep->coc_p = cp;
+                }
+    }
     if (alw_sig == 4 || alw_sig == 5) {
         lbw::Params lp;
         lp.t1 = alw_t1;
@@ -1364,6 +1383,25 @@ void Soc::dump_artifacts() {
                         << ", \"wgate\": " << alw_wgate << ", \"wt1\": " << alw_wt1
                         << ", \"lfloor\": " << alw_lfloor << ", \"wtot\": " << alw_wtot
                         << ", \"wbusy\": " << alw_wbusy << ", \"lpool\": " << alw_lpool;
+            if (alw_lpred)
+                summary << ", \"lpred\": " << alw_lpred << ", \"l15_mark_flips\": " << traffic.l15_mark_flips
+                        << ", \"l15_mispredict\": " << traffic.l15_mispredict;
+            if (alw_rfloor || alw_ct1) {
+                uint32_t owed_max = 0, owed_res = 0;
+                uint64_t lv[4] = {};
+                for (const auto& die : dies)
+                    for (const auto& ep : die->endpoints)
+                        if (ep->coc_cb) {
+                            owed_max = std::max(owed_max, ep->coc_owed_max);
+                            owed_res += ep->coc_mon.owed_beats();
+                            for (int k = 0; k < 4; ++k) lv[k] += ep->coc_level_sent[k];
+                        }
+                summary << ", \"rfloor\": " << alw_rfloor << ", \"ct1\": " << alw_ct1
+                        << ", \"ct2\": " << alw_ct2 << ", \"ct3\": " << alw_ct3
+                        << ", \"coc_owed_max\": " << owed_max << ", \"coc_owed_residual\": " << owed_res
+                        << ", \"coc_level\": [" << lv[0] << ", " << lv[1] << ", " << lv[2] << ", "
+                        << lv[3] << "]";
+            }
             if (alw_wgate == 2) {
                 uint64_t wres = 0;
                 for (const auto& link : mux.links) wres += link.lbw_wmon.owed_beats();

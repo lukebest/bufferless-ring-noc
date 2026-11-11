@@ -2,6 +2,7 @@
 #include "Afifo.h"
 #include "CHIPort.h"
 #include "ChiModule.h"
+#include "LinkBusyWindow.h"
 #include "MemModel.h"
 #include "TDaw.h++"
 #include <algorithm>
@@ -27,6 +28,7 @@ inline constexpr uint32_t kHaTrackers = 512;            // hardware_setup 2.7 p_
 inline constexpr uint32_t kDioBuffer = 5;               // noc_setup mux3dio rx/tx buffer
 inline constexpr uint32_t kTerminalRx = 4;              // esl_wrapper contract; no AIC RX depth in the docs
 inline constexpr uint32_t kBeatBytes = 64;              // top ai_flit_min_size
+inline constexpr uint32_t kCbusySrcCoc = 3;             // flit_cbusy_src: DAT served by the COC from L1.5
 
 enum class EndpointRole { Aic, Coc, Ha, Dio, Sllc, Stars, Other };
 
@@ -306,6 +308,15 @@ class Endpoint : public chi_public_modules::ChiModule {
     MemParams mem;
     HbmServer hbm;
     uint32_t tracked_max = 0;
+    // COC busy monitor (L1.5 on): read beats this COC owes (REQs accepted, DAT not yet sent),
+    // stamped as a level into the CBusy of every read DAT it sends. Off when coc_cb is false.
+    bool coc_cb = false;
+    lbw::Params coc_p{};
+    lbw::DioMonitor coc_mon;
+    uint32_t coc_owed_max = 0;
+    uint64_t coc_level_sent[4] = {};
+    // L1.5 hit mark: the COC tags every read DAT it serves from L1.5 with flit_cbusy_src = kCbusySrcCoc.
+    bool coc_mark = false;
 
     bool l2_on() const { return role == EndpointRole::Ha && mem.l2_mode != 0; }
     bool l15_on() const { return role == EndpointRole::Coc && mem.l15; }
@@ -680,6 +691,10 @@ class Endpoint : public chi_public_modules::ChiModule {
                     held.req = req;
                     held.ready_ns = g_soc_time + mem.l15_lat_ns;
                     held_.push_back(held);
+                    if (coc_cb) {
+                        coc_mon.on_read_req(coc_p, txn_beats(req));
+                        coc_owed_max = std::max(coc_owed_max, coc_mon.owed_beats());
+                    }
                 } else if (role == EndpointRole::Dio || role == EndpointRole::Sllc) {
                     ingress_req.push_back(req);
                 }
@@ -736,6 +751,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                 } else if (role == EndpointRole::Aic || role == EndpointRole::Coc) {
                     completed_dat_.push_back(dat.flit_txnid);
                     completed_dat_cbusy_.push_back(dat.flit_cbusy);
+                    completed_dat_src_.push_back(dat.flit_cbusy_src);
                 } else if (role == EndpointRole::Dio || role == EndpointRole::Sllc) {
                     ingress_dat.push_back(dat);
                 }
@@ -787,6 +803,13 @@ class Endpoint : public chi_public_modules::ChiModule {
                     // A transaction smaller than one flit marks how many top-die beats are valid.
                     if (reply.req.flit_paid && reply.req.flit_paid * kBeatBytes < flit_bytes)
                         dat.flit_paid = reply.req.flit_paid;
+                    if (coc_cb && l15_on()) {
+                        const uint32_t lv = coc_mon.stamp(coc_p, 0);
+                        dat.flit_cbusy = lv;
+                        ++coc_level_sent[lv];
+                        coc_mon.on_read_dat();
+                    }
+                    if (coc_mark && l15_on()) dat.flit_cbusy_src = kCbusySrcCoc;
                     reset_route(dat);
                     send_dat_on(dat, sub);
                     ++tx_dat;
@@ -809,6 +832,7 @@ class Endpoint : public chi_public_modules::ChiModule {
     std::deque<uint32_t> completed_dat_;
     // CBusy of each completed_dat_ entry, popped in lockstep (lbw reads the level of the last beat).
     std::deque<uint32_t> completed_dat_cbusy_;
+    std::deque<uint32_t> completed_dat_src_;  // flit_cbusy_src of each completed_dat_ entry, same lockstep
     std::deque<uint32_t> completed_snp_;
     std::deque<uint32_t> completed_rsp_cbusy_;  // CBusy of each completed_rsp_ entry, in lockstep
 };
