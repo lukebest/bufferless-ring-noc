@@ -112,6 +112,14 @@ def optimization_flags(opt: str, march_native: bool, lto: bool):
 
 
 def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False, lto: bool = False):
+    pinned = os.environ.get("SOC_SIM_BUILD_DIR", "").strip()
+    if pinned:
+        # Reuse an existing build (e.g. keep one binary across a long batch while sources change).
+        build_dir = Path(pinned).resolve()
+        executable = build_dir / "soc_sim"
+        if not executable.exists():
+            raise RuntimeError("SOC_SIM_BUILD_DIR has no soc_sim: " + str(build_dir))
+        return executable, build_dir, json.loads((build_dir / "build.json").read_text())
     originals = verify_originals()
     lock = json.loads((WRAPPER / "dependencies.json").read_text())
     for name, entry in lock.items():
@@ -196,6 +204,22 @@ def build(sanitize: bool, jobs: int, opt: str = "o3", march_native: bool = False
 # Set from --bottom-latency-source / --top-source / --bottom-flit-bytes in main(); generate_config falls
 # back to them so the batch drivers (collapse_batch.py) inherit the command-line choice.
 DEFAULTS = {"bottom_latency_source": "real", "top_source": "real", "bottom_flit_bytes": 128}
+# HA L2/HBM and COC L1.5 knobs (soc_main.cpp): (args attribute, CLI flag, default). Passed only when
+# they differ from the default, so old command lines and run directories are unchanged.
+MEM_ARGS = (
+    ("l2_mode", "--l2-mode", "off"),
+    ("l2_hit_ns", "--l2-hit-ns", 20.0),
+    ("hbm_lat_ns", "--hbm-lat-ns", 100.0),
+    ("hbm_bw", "--hbm-bw", 134.0),
+    ("l2_sector_bytes", "--l2-sector-bytes", 128),
+    ("l2_partial_fill", "--l2-partial-fill", 1),
+    ("l15", "--l15", 0),
+    ("l15_lat_ns", "--l15-lat-ns", 20.0),
+    ("l15_bw", "--l15-bw", 160.0),
+    ("dat_dir_sub", "--dat-dir-sub", 0),
+)
+# pcb-only extensions, passed to soc_sim only when nonzero (see TrafficGen.h alw_beats / local_exempt).
+PCB_EXTRA_ARGS = ("alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool")
 
 
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
@@ -318,6 +342,10 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                         "--alw-gate", str(getattr(args, "alw_gate", 1)),
                         "--alw-hold", str(getattr(args, "alw_hold", 0)),
                         "--alw-hold-div", str(getattr(args, "alw_hold_div", 48))]
+        if args.alw_sig == "pcb":
+            for key in PCB_EXTRA_ARGS:
+                if getattr(args, key, 0):
+                    command += ["--" + key.replace("_", "-"), str(getattr(args, key))]
     command += ["--inject-prob", str(args.inject_prob),
                 "--inject-seed", str(args.inject_seed),
                 "--hotspot-frac", str(getattr(args, "hotspot_frac", 0)),
@@ -340,6 +368,10 @@ def run_stage(exe, stage, config, run_dir, cycles, env, timeout, args):
                 "--dbid-policy", getattr(args, "dbid_policy", "fcfs")]
     if getattr(args, "hotspot_ha_count", 6) != 6:
         command += ["--hotspot-ha-count", str(args.hotspot_ha_count)]
+    for key, flag, default in MEM_ARGS:
+        value = getattr(args, key, default)
+        if value != default:
+            command += [flag, str(value)]
     if getattr(args, "strict_validate", False):
         command.append("--strict-validate")
     command += ["--die-threads", str(getattr(args, "die_threads", 1))]
@@ -374,7 +406,23 @@ def main():
     parser.add_argument("--itag-window", type=int, default=64)
     parser.add_argument("--etag-fc", action="store_true")
     parser.add_argument("--etag-max-slots", type=int, default=1)
-    parser.add_argument("--op", choices=("read", "write"), default="read")
+    parser.add_argument("--op", choices=("read", "write", "rw"), default="read",
+                        help="rw: each AIC port alternates read and write targets 1:1 (closed-loop uniform)")
+    parser.add_argument("--l2-mode", choices=("off", "hit", "miss_clean", "miss_dirty"), default="off",
+                        help="HA L2 outcome of every request; off = legacy fixed-pipeline HA without memory")
+    parser.add_argument("--l2-hit-ns", type=float, default=20.0, help="L2 lookup/data latency, ns")
+    parser.add_argument("--hbm-lat-ns", type=float, default=100.0, help="HBM read latency after the slot, ns")
+    parser.add_argument("--hbm-bw", type=float, default=134.0, help="HBM B/ns per HA, reads and writes shared")
+    parser.add_argument("--l2-sector-bytes", type=int, default=128, help="L2 fill granularity")
+    parser.add_argument("--l2-partial-fill", type=int, default=1,
+                        help="1 = a miss write smaller than a sector first reads the sector from HBM")
+    parser.add_argument("--l15", type=int, default=0,
+                        help="1 = reads target same-die COC ports, which answer as L1.5 hits")
+    parser.add_argument("--l15-lat-ns", type=float, default=20.0, help="COC L1.5 hit latency, ns")
+    parser.add_argument("--l15-bw", type=float, default=160.0, help="COC L1.5 read B/ns per port")
+    parser.add_argument("--dat-dir-sub", type=int, default=0,
+                        help="1 = write DAT on subchannel 1 and read DAT on subchannel 0 (no 3DIO DAT deadlock "
+                             "when reads and writes cross in opposite directions)")
     parser.add_argument("--traffic-pattern",
                         choices=("uniform", "broadcast", "gather", "reduce",
                                  "allgather", "allreduce", "alltoall"),
@@ -464,6 +512,30 @@ def main():
     parser.add_argument("--alw-hold", type=int, default=0,
                         help="pcb: >0 = after a busy beat keep the link's borrow gate closed for this many strobes")
     parser.add_argument("--alw-hold-div", type=int, default=48, help="pcb: AIC cycles per hold strobe (48 = 32 ns)")
+    parser.add_argument("--alw-beats", type=int, default=0,
+                        help="pcb: 1 = P, S and the per-link read count are in 64 B beats, not read txns")
+    parser.add_argument("--alw-local", type=int, default=0,
+                        help="pcb: 1 = reads that do not cross 3DIO (L1.5 COC hits) bypass the link window")
+    parser.add_argument("--alw-lwin", type=int, default=0,
+                        help="pcb: >0 = L1.5 (COC) reads get their own per-(core, link group) window of this many 64 B beats")
+    parser.add_argument("--alw-wpool", type=int, default=0,
+                        help="pcb: >0 = per-core pool of write units above the per-link write window (dst_win_write)")
+    parser.add_argument("--alw-wgate", type=int, default=0,
+                        help="pcb: 1 = a write borrow needs the link's read CBusy gate open; 2 = its write gate "
+                             "(3DIO owed write-data level carried on write Comp)")
+    parser.add_argument("--alw-wt1", type=int, default=0,
+                        help="pcb wgate 2: owed-write threshold in txns for CBusy level 1 (0 = --alw-t1)")
+    parser.add_argument("--alw-lfloor", type=int, default=0,
+                        help="pcb lwin: minimum weight in 64 B beats of one L1.5 read")
+    parser.add_argument("--alw-wtot", type=int, default=0,
+                        help="pcb: >0 = a write above the per-link window may borrow while the core's writes "
+                             "on all links stay within this many units")
+    parser.add_argument("--alw-lpool", type=int, default=0,
+                        help="pcb lwin: >0 = an L1.5 group at its window may borrow while the core's L1.5 "
+                             "beats above lwin, over all groups, stay within this many beats")
+    parser.add_argument("--alw-wbusy", type=int, default=0,
+                        help="pcb: >0 = no write borrow while the core holds more than this many write-data "
+                             "beats not yet handed to its ports")
     parser.add_argument("--inject-prob", type=float, default=1.0)
     parser.add_argument("--inject-seed", type=int, default=1)
     parser.add_argument("--active-cores", default="",

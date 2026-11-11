@@ -181,20 +181,31 @@ template <uint32_t kLinks = 8>
 class PcbCore {
  public:
     PcbCore() { cb_new_.fill(-1); }
-    bool can_issue(const PcbParams& p, uint32_t link, uint32_t inflight) const {
-        const bool open = p.hold ? hold_[link] == 0 : cb_lv_[link] < p.gate;
-        return inflight < p.priv || (pool_used_ < p.pool && open);
+    // A read weighing w units (1 read, or its beats under beat accounting) fits if it stays within P,
+    // or if the part above P fits in the pool and the link's gate is open.
+    bool can_issue(const PcbParams& p, uint32_t link, uint32_t inflight, uint32_t w = 1) const {
+        const uint32_t take = excess(p, inflight + w) - excess(p, inflight);
+        return inflight + w <= p.priv || (pool_used_ + take <= p.pool && open(p, link));
+    }
+    // Borrow gate of `link`: no busy hold pending (hold mode) or last latched level below gate.
+    bool open(const PcbParams& p, uint32_t link) const {
+        return p.hold ? hold_[link] == 0 : cb_lv_[link] < p.gate;
     }
     // Lookahead cap: P + S. The 4-entry lookahead only needs a nonzero ceiling; admission is can_issue.
     uint32_t window_limit(const PcbParams& p) const { return p.priv + p.pool; }
-    // A read was issued on `link`. `inflight_before` is the count before it was incremented.
-    void on_issue(const PcbParams& p, uint32_t /*link*/, uint32_t inflight_before) {
-        if (inflight_before >= p.priv) ++pool_used_;
+    // A read was issued on `link`. `inflight_before` is the count before it was incremented. With
+    // beat accounting the counts are in beats and the read weighs `w` beats; it takes the part of
+    // [inflight_before, inflight_before + w) that lies above P from the pool.
+    void on_issue(const PcbParams& p, uint32_t /*link*/, uint32_t inflight_before, uint32_t w = 1) {
+        pool_used_ += excess(p, inflight_before + w) - excess(p, inflight_before);
     }
     // A read on `link` released its slot. `inflight_before` still counts it.
-    void on_release(const PcbParams& p, uint32_t /*link*/, uint32_t inflight_before) {
-        if (inflight_before > p.priv && pool_used_) --pool_used_;
+    void on_release(const PcbParams& p, uint32_t /*link*/, uint32_t inflight_before, uint32_t w = 1) {
+        const uint32_t after = inflight_before > w ? inflight_before - w : 0;
+        const uint32_t d = excess(p, inflight_before) - excess(p, after);
+        pool_used_ = pool_used_ > d ? pool_used_ - d : 0;
     }
+    static uint32_t excess(const PcbParams& p, uint32_t n) { return n > p.priv ? n - p.priv : 0; }
     // One read DAT beat on `link` carrying CBusy `level`. Same-cycle beats keep the worst level.
     void on_read_beat(uint32_t link, uint32_t level) {
         const int8_t lv = static_cast<int8_t>(std::min<uint32_t>(level, 3));

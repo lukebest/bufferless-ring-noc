@@ -77,6 +77,8 @@ class Soc {
     uint32_t bytes_per_txn = 512;
     uint32_t beat_bytes = kBeatBytes;           // top-die DAT flit bytes
     uint32_t bottom_flit_bytes = 128;           // bottom-die DAT flit bytes (noc_setup.md:307)
+    MemParams mem;                              // HA L2/HBM and COC L1.5 behaviour (MemModel.h)
+    bool dat_dir_sub = false;                   // write DAT on sub 1, read DAT on sub 0 (Endpoint.h)
     uint32_t sample_every = 500;
     bool strict_validate = false;
     uint32_t die_threads = 1;
@@ -132,10 +134,24 @@ class Soc {
     uint32_t alw_gate = 1;  // pcb (alw_sig 5): borrow only while the link's CBusy level < gate
     uint32_t alw_hold = 0;      // pcb: >0 = hold the gate closed this many strobes after a busy beat
     uint32_t alw_hold_div = 48; // pcb: AIC cycles per hold strobe
+    uint32_t alw_beats = 0;     // pcb: window units are 64 B read beats
+    uint32_t alw_local = 0;     // pcb: L1.5 (COC) reads bypass the link window
+    uint32_t alw_lwin = 0;      // pcb: L1.5 reads use their own window of this many beats
+    uint32_t alw_wpool = 0;     // pcb: per-core write pool above the per-link write window
+    uint32_t alw_wgate = 0;     // pcb: 1 = write borrows need the read gate open, 2 = the write gate
+    uint32_t alw_wt1 = 0;       // pcb wgate 2: owed-write threshold (txns) for level 1; 0 = t1
+    uint32_t alw_lfloor = 0;    // pcb lwin: minimum weight (beats) of one L1.5 read
+    uint32_t alw_wbusy = 0;     // pcb: no write borrow while the core holds more unsent write beats
+    uint32_t alw_lpool = 0;     // pcb lwin: shared L1.5 pool (beats) above lwin, summed over groups
+    uint32_t alw_wtot = 0;      // pcb: per-core cap on all write units, gating borrows above the link window
     // SOC_LBW_TRACE=1: run the 3DIO owed-beat counters in any config (stamps only a CBusy that
     // non-lbw configs ignore) and write text/lbw_trace.csv every 20 ns.
     bool lbw_trace = false;
     std::vector<std::vector<uint16_t>> lbw_trace_rows;
+    // SOC_LINK_TS=1: every 20 ns, per 3DIO link, cumulative DAT flits up/down and the DAT ingress
+    // queue on each side; written to text/link_ts.csv. Diagnostic only.
+    bool link_ts = false;
+    std::vector<std::vector<uint32_t>> link_ts_rows;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;   // 0 = default HA walk order; else per-core cursor offset

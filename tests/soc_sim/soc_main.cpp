@@ -64,6 +64,7 @@ int main(int argc, char** argv) {
     uint32_t alw_selfmode = 1;
     uint32_t alw_hyst = 1;
     uint32_t alw_t1 = 64, alw_t2 = 96, alw_t3 = 160, alw_grow = 1, alw_cut = 1, alw_merge = 0, alw_gate = 1, alw_hold = 0, alw_hold_div = 48;
+    uint32_t alw_beats = 0, alw_local = 0, alw_lwin = 0, alw_wpool = 0, alw_wgate = 0, alw_wt1 = 0, alw_lfloor = 0, alw_wtot = 0, alw_wbusy = 0, alw_lpool = 0;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;
@@ -89,6 +90,8 @@ int main(int argc, char** argv) {
     uint32_t dbid_max_depth = 32;
     bool strict_validate = false;
     uint32_t die_threads = 1;
+    soc_sim::MemParams mem;
+    bool dat_dir_sub = false;
     for (int i = 1; i < argc; ++i) {
         auto take = [&](const char* key) {
             if (std::strcmp(argv[i], key) || i + 1 >= argc) return false;
@@ -185,6 +188,34 @@ int main(int argc, char** argv) {
         else if (take("--alw-gate")) alw_gate = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-hold")) alw_hold = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-hold-div")) alw_hold_div = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-beats")) alw_beats = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-local")) alw_local = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-lwin")) alw_lwin = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-wpool")) alw_wpool = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-wgate")) alw_wgate = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-wt1")) alw_wt1 = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-lfloor")) alw_lfloor = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-wtot")) alw_wtot = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-lpool")) alw_lpool = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-wbusy")) alw_wbusy = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--l2-mode")) {
+            const std::string v = argv[i];
+            if (v == "off") mem.l2_mode = 0;
+            else if (v == "hit") mem.l2_mode = 1;
+            else if (v == "miss_clean") mem.l2_mode = 2;
+            else if (v == "miss_dirty") mem.l2_mode = 3;
+            else { std::cerr << "--l2-mode must be off, hit, miss_clean or miss_dirty\n"; return 2; }
+        }
+        else if (take("--l2-hit-ns")) mem.l2_hit_ns = std::strtod(argv[i], nullptr);
+        else if (take("--hbm-lat-ns")) mem.hbm_lat_ns = std::strtod(argv[i], nullptr);
+        else if (take("--hbm-bw")) mem.hbm_bw = std::strtod(argv[i], nullptr);
+        else if (take("--l2-sector-bytes"))
+            mem.sector_bytes = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--l2-partial-fill")) mem.partial_fill = std::strtoul(argv[i], nullptr, 10) != 0;
+        else if (take("--l15")) mem.l15 = std::strtoul(argv[i], nullptr, 10) != 0;
+        else if (take("--dat-dir-sub")) dat_dir_sub = std::strtoul(argv[i], nullptr, 10) != 0;
+        else if (take("--l15-lat-ns")) mem.l15_lat_ns = std::strtod(argv[i], nullptr);
+        else if (take("--l15-bw")) mem.l15_bw = std::strtod(argv[i], nullptr);
         else if (take("--inject-prob")) inject_prob = std::strtod(argv[i], nullptr);
         else if (take("--inject-seed")) inject_seed = std::strtoull(argv[i], nullptr, 10);
         else if (take("--order-seed")) order_seed = std::strtoull(argv[i], nullptr, 10);
@@ -233,16 +264,31 @@ int main(int argc, char** argv) {
         std::cerr << "--mode must be A, B or C\n";
         return 2;
     }
-    if (op != "read" && op != "write") {
-        std::cerr << "--op must be read or write\n";
+    if (op != "read" && op != "write" && op != "rw") {
+        std::cerr << "--op must be read, write or rw\n";
+        return 2;
+    }
+    if (op == "rw" && (open_loop || traffic_pattern != "uniform")) {
+        std::cerr << "--op rw needs closed-loop uniform traffic\n";
+        return 2;
+    }
+    if (mem.l15 && (op != "read" || mem.l2_mode)) {
+        std::cerr << "--l15 1 needs --op read and --l2-mode off\n";
+        return 2;
+    }
+    if (!(mem.hbm_bw > 0) || !mem.sector_bytes) {
+        std::cerr << "--hbm-bw and --l2-sector-bytes must be positive\n";
         return 2;
     }
     if (bottom_flit_bytes < soc_sim::kBeatBytes || bottom_flit_bytes % soc_sim::kBeatBytes) {
         std::cerr << "--bottom-flit-bytes must be a multiple of " << soc_sim::kBeatBytes << "\n";
         return 2;
     }
-    if (bottom_flit_bytes > soc_sim::kBeatBytes && bytes_per_txn % bottom_flit_bytes) {
-        std::cerr << "--bytes-per-txn must be a multiple of --bottom-flit-bytes\n";
+    // A txn is whole top beats, and either fits in one bottom flit or is whole bottom flits.
+    if (!bytes_per_txn || bytes_per_txn % soc_sim::kBeatBytes ||
+        (bytes_per_txn > bottom_flit_bytes && bytes_per_txn % bottom_flit_bytes)) {
+        std::cerr << "--bytes-per-txn must be a multiple of " << soc_sim::kBeatBytes
+                  << " and below or a multiple of --bottom-flit-bytes\n";
         return 2;
     }
     if (flow != "off" && flow != "on") {
@@ -333,6 +379,18 @@ int main(int argc, char** argv) {
     soc.alw_gate = alw_gate;
     soc.alw_hold = alw_hold;
     soc.alw_hold_div = alw_hold_div;
+    soc.alw_beats = alw_beats;
+    soc.alw_local = alw_local;
+    soc.alw_lwin = alw_lwin;
+    soc.alw_wpool = alw_wpool;
+    soc.alw_wgate = alw_wgate;
+    soc.alw_wt1 = alw_wt1;
+    soc.alw_lfloor = alw_lfloor;
+    soc.alw_wtot = alw_wtot;
+    soc.alw_wbusy = alw_wbusy;
+    soc.alw_lpool = alw_lpool;
+    soc.mem = mem;
+    soc.dat_dir_sub = dat_dir_sub;
     soc.inject_prob = inject_prob;
     soc.inject_seed = inject_seed;
     soc.order_seed = order_seed;

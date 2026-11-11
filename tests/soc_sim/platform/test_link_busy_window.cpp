@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 namespace {
 
@@ -322,6 +323,112 @@ void test_pcb_random() {
     }
 }
 
+// Beat accounting (alw_beats): counts and P/S are in beats, a read weighs its beat count.
+void test_pcb_beats() {
+    PcbParams p;
+    p.priv = 96;
+    p.pool = 96;
+    PcbCore<8> core;
+    uint32_t n = 0;
+    for (int i = 0; i < 12; ++i) {  // twelve 512 B reads fill P exactly
+        CHECK(core.can_issue(p, 0, n, 8));
+        core.on_issue(p, 0, n, 8);
+        n += 8;
+    }
+    CHECK(core.pool_used() == 0);
+    CHECK(core.can_issue(p, 0, n, 8));
+    core.on_issue(p, 0, n, 8);
+    n += 8;
+    CHECK(core.pool_used() == 8);
+    // A read straddling P takes only its part above P from the pool.
+    PcbCore<8> c2;
+    c2.on_issue(p, 1, 92, 8);
+    CHECK(c2.pool_used() == 4);
+    c2.on_release(p, 1, 100, 8);
+    CHECK(c2.pool_used() == 0);
+    // 64 B reads: 96 of them fit in P, the 97th borrows one beat.
+    PcbCore<8> c3;
+    uint32_t m = 0;
+    for (int i = 0; i < 96; ++i) {
+        c3.on_issue(p, 2, m, 1);
+        ++m;
+    }
+    CHECK(c3.pool_used() == 0);
+    c3.on_issue(p, 2, m, 1);
+    CHECK(c3.pool_used() == 1);
+    // Pool with 4 beats left: a 512 B read that needs 8 of them is refused, a 64 B one fits.
+    PcbCore<8> c4;
+    c4.on_issue(p, 3, 96, 92);
+    CHECK(c4.pool_used() == 92);
+    CHECK(!c4.can_issue(p, 4, 96, 8));
+    CHECK(c4.can_issue(p, 4, 96, 1));
+    CHECK(c4.can_issue(p, 4, 88, 8));  // still inside P on that link
+}
+
+void test_pcb_beats_random() {
+    PcbParams p;
+    p.priv = 96;
+    p.pool = 96;
+    p.hold = 0;
+    PcbCore<8> core;
+    std::vector<uint32_t> held[8];
+    uint32_t inflight[8] = {};
+    uint64_t rng = 0xfeedfacecafebeefull;
+    auto next = [&]() {
+        rng = rng * 0x9e3779b97f4a7c15ull + 1;
+        return rng >> 17;
+    };
+    const uint32_t weights[3] = {1, 2, 8};
+    for (int step = 0; step < 20000; ++step) {
+        for (int i = 0, k = static_cast<int>(next() % 6); i < k; ++i) {
+            const uint32_t l = static_cast<uint32_t>(next() % 8);
+            const uint32_t w = weights[next() % 3];
+            if (!core.can_issue(p, l, inflight[l], w)) continue;
+            core.on_issue(p, l, inflight[l], w);
+            inflight[l] += w;
+            held[l].push_back(w);
+        }
+        for (int i = 0, k = static_cast<int>(next() % 6); i < k; ++i) {
+            const uint32_t l = static_cast<uint32_t>(next() % 8);
+            if (held[l].empty()) continue;
+            const size_t j = next() % held[l].size();
+            const uint32_t w = held[l][j];
+            held[l].erase(held[l].begin() + static_cast<long>(j));
+            core.on_release(p, l, inflight[l], w);
+            inflight[l] -= w;
+        }
+        uint32_t ex = 0;
+        for (uint32_t l = 0; l < 8; ++l) ex += inflight[l] > p.priv ? inflight[l] - p.priv : 0;
+        CHECK(core.pool_used() == ex);
+        CHECK(core.pool_used() <= p.pool);
+        if (g_fails) return;
+    }
+}
+
+// open() is the borrow gate can_issue applies above P (the write pool reuses it on its own core).
+void test_pcb_open() {
+    for (uint32_t hold : {0u, 4u}) {
+        PcbEnv e;
+        e.p.hold = hold;
+        for (uint32_t i = 0; i < e.p.priv; ++i) e.issue(5);
+        CHECK(e.core.open(e.p, 5));
+        e.strobe();
+        e.beat(5, 1);
+        e.finish();
+        e.strobe();
+        CHECK(!e.core.open(e.p, 5));
+        CHECK(!e.issue(5));
+        CHECK(e.core.open(e.p, 6));
+        for (int c = 0; c < 400 && !e.core.open(e.p, 5); ++c) {
+            if (!hold) e.beat(5, 0);
+            e.finish();
+            e.strobe();
+        }
+        CHECK(e.core.open(e.p, 5));
+        CHECK(e.issue(5));
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -336,6 +443,9 @@ int main() {
     test_pcb_same_cycle_max();
     test_pcb_hold_phase();
     test_pcb_random();
+    test_pcb_beats();
+    test_pcb_beats_random();
+    test_pcb_open();
     if (g_fails) {
         std::fprintf(stderr, "%d check(s) failed\n", g_fails);
         return 1;

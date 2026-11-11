@@ -2,10 +2,12 @@
 #include "Afifo.h"
 #include "CHIPort.h"
 #include "ChiModule.h"
+#include "MemModel.h"
 #include "TDaw.h++"
 #include <algorithm>
 #include <cstdint>
 #include <deque>
+#include <queue>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -40,6 +42,15 @@ struct HeldReq {
     chi_interface::CHIReqInfo req{};
 };
 
+struct MemWait {
+    double ready_ns = 0;
+    uint64_t seq = 0;
+    PendingReply reply{};
+    bool operator>(const MemWait& o) const {
+        return ready_ns != o.ready_ns ? ready_ns > o.ready_ns : seq > o.seq;
+    }
+};
+
 class Endpoint : public chi_public_modules::ChiModule {
  public:
     EndpointRole role = EndpointRole::Other;
@@ -71,6 +82,10 @@ class Endpoint : public chi_public_modules::ChiModule {
     bool dbid_mode = false;
     // Round-robin Rsp/Dat across CHI subchannels. Off keeps every send on sub 0.
     bool sub_rr = false;
+    // Write data on DAT sub 1, read data on sub 0. With reads and writes crossing 3DIO in opposite
+    // directions on one DAT lane, both rings can fill with data that only a full 3DIO port can sink
+    // (each port waits on the other ring). Splitting the lanes by direction removes that cycle.
+    bool dat_dir_sub = false;
     uint32_t sub_next_[4] = {0, 0, 0, 0};
     // Finite grant table and a 4-cycle HA grant pipe. Off keeps the ideal bypass.
     bool dbid_uarch = false;
@@ -151,17 +166,21 @@ class Endpoint : public chi_public_modules::ChiModule {
 
     void refill_bw() {
         const double step = kSimStepNs;
+        double rate = 0, cap_ns = 0;
         if (role == EndpointRole::Aic) {
-            rd_bw += step * kAicBandwidthBPerNs;
-            wr_bw += step * kAicBandwidthBPerNs;
+            rate = kAicBandwidthBPerNs;
+            cap_ns = kAicPeriodNs * 4;
         } else if (role == EndpointRole::Ha) {
-            rd_bw += step * kHaBandwidthBPerNs;
-            wr_bw += step * kHaBandwidthBPerNs;
+            rate = kHaBandwidthBPerNs;
+            cap_ns = kHaPeriodNs * 4;
+        } else if (l15_on()) {
+            rate = mem.l15_bw;
+            cap_ns = kAicPeriodNs * 4;
         } else {
             return;
         }
-        const double cap_ns = (role == EndpointRole::Aic) ? kAicPeriodNs * 4 : kHaPeriodNs * 4;
-        const double rate = (role == EndpointRole::Aic) ? kAicBandwidthBPerNs : kHaBandwidthBPerNs;
+        rd_bw += step * rate;
+        wr_bw += step * rate;
         const double cap = rate * cap_ns;
         if (rd_bw > cap) rd_bw = cap;
         if (wr_bw > cap) wr_bw = cap;
@@ -202,6 +221,12 @@ class Endpoint : public chi_public_modules::ChiModule {
                 return static_cast<int>(sub);
         }
         return -1;
+    }
+
+    int pick_dat_sub(bool write) {
+        if (!dat_dir_sub) return pick_sub(chi_interface::Dat_CHANNEL);
+        const uint32_t sub = (write && port()->sub_count(chi_interface::Dat_CHANNEL) > 1) ? 1 : 0;
+        return chi_exist_credit(chi_interface::Dat_CHANNEL, 0, sub) ? static_cast<int>(sub) : -1;
     }
 
     void send_rsp_on(const chi_interface::CHIRspInfo& flit, int sub) {
@@ -255,7 +280,7 @@ class Endpoint : public chi_public_modules::ChiModule {
     }
     bool try_send_dat(chi_interface::CHIDatInfo flit) {
         reset_route(flit);
-        const int sub = pick_sub(chi_interface::Dat_CHANNEL);
+        const int sub = pick_dat_sub(flit.flit_opcode == kWriteOp);
         if (sub < 0) {
             ++blocked_sends;
             return false;
@@ -275,10 +300,53 @@ class Endpoint : public chi_public_modules::ChiModule {
 
     uint32_t tracked() const {
         return static_cast<uint32_t>(held_.size() + replies_.size() + write_beats_left_.size() +
-                                     dbid_pending.size() + grant_pipe_.size());
+                                     dbid_pending.size() + grant_pipe_.size() + mem_wait_.size());
     }
 
+    MemParams mem;
+    HbmServer hbm;
+    uint32_t tracked_max = 0;
+
+    bool l2_on() const { return role == EndpointRole::Ha && mem.l2_mode != 0; }
+    bool l15_on() const { return role == EndpointRole::Coc && mem.l15; }
+
  private:
+    std::priority_queue<MemWait, std::vector<MemWait>, std::greater<MemWait>> mem_wait_;
+    uint64_t mem_seq_ = 0;
+    std::unordered_map<uint32_t, double> write_gate_;
+
+    uint32_t req_bytes(const chi_interface::CHIReqInfo& req) const {
+        return req.flit_paid ? req.flit_paid * kBeatBytes : beats_per_txn * flit_bytes;
+    }
+    void mem_push(double ready, const PendingReply& reply) {
+        MemWait w;
+        w.ready_ns = ready;
+        w.seq = mem_seq_++;
+        w.reply = reply;
+        w.reply.ready_ns = ready;
+        mem_wait_.push(w);
+    }
+    void mem_read(const chi_interface::CHIReqInfo& req) {
+        PendingReply reply;
+        reply.dat_beats = txn_beats(req);
+        reply.req = req;
+        mem_push(mem_read_ready(mem, hbm, req_bytes(req), g_soc_time), reply);
+    }
+    void mem_write(const chi_interface::CHIReqInfo& req) {
+        const double gate = mem_write_gate(mem, hbm, req_bytes(req), g_soc_time);
+        if (gate > 0) write_gate_[req.flit_txnid] = gate;
+    }
+    void drain_mem_wait() {
+        while (!mem_wait_.empty() && mem_wait_.top().ready_ns <= g_soc_time) {
+            const PendingReply& r = mem_wait_.top().reply;
+            if (r.dat_beats &&
+                tx_queued(chi_interface::Dat_CHANNEL) + r.dat_beats > tx_depth_[chi_interface::Dat_CHANNEL])
+                break;
+            replies_.push_back(r);
+            mem_wait_.pop();
+        }
+    }
+
     static constexpr uint32_t kWriteOp = 1;
     uint32_t rx_depth_[4] = {kTerminalRx, kTerminalRx, kTerminalRx, kTerminalRx};
     uint32_t tx_depth_[4] = {64, 64, 64, 64};
@@ -320,7 +388,7 @@ class Endpoint : public chi_public_modules::ChiModule {
             for (uint32_t sub = 0; sub < port()->sub_count(channel); ++sub) {
                 const uint64_t reserved = port()->outstanding_reservations(channel, sub);
                 uint32_t held = ingress_size(ch) + port()->ready_count(channel, sub);
-                if (role == EndpointRole::Ha && ch == chi_interface::Req_CHANNEL &&
+                if ((role == EndpointRole::Ha || l15_on()) && ch == chi_interface::Req_CHANNEL &&
                     tracked() >= kHaTrackers)
                     continue;
                 if (held >= rx_depth_[ch] || reserved >= rx_depth_[ch]) continue;
@@ -532,6 +600,16 @@ class Endpoint : public chi_public_modules::ChiModule {
         reply.ready_ns = g_soc_time + ha_delay_ns(chi_interface::Rsp_CHANNEL);
         reply.send_rsp = true;
         reply.req = req;
+        if (l2_on()) {
+            double ready = reply.ready_ns + mem.l2_hit_ns;
+            auto it = write_gate_.find(req.flit_txnid);
+            if (it != write_gate_.end()) {
+                ready = std::max(ready, it->second);
+                write_gate_.erase(it);
+            }
+            mem_push(ready, reply);
+            return;
+        }
         replies_.push_back(reply);
     }
 
@@ -560,7 +638,12 @@ class Endpoint : public chi_public_modules::ChiModule {
                 continue;
             }
             if (held.req.flit_opcode == kWriteOp) {
+                if (l2_on()) mem_write(held.req);
                 accept_write_req(held.req);
+                continue;
+            }
+            if (l2_on()) {
+                mem_read(held.req);
                 continue;
             }
             uint32_t beats = txn_beats(held.req);
@@ -592,6 +675,11 @@ class Endpoint : public chi_public_modules::ChiModule {
                 ++rx_req;
                 if (role == EndpointRole::Ha) {
                     accept_read(req);
+                } else if (l15_on()) {
+                    HeldReq held;
+                    held.req = req;
+                    held.ready_ns = g_soc_time + mem.l15_lat_ns;
+                    held_.push_back(held);
                 } else if (role == EndpointRole::Dio || role == EndpointRole::Sllc) {
                     ingress_req.push_back(req);
                 }
@@ -604,7 +692,10 @@ class Endpoint : public chi_public_modules::ChiModule {
                 ++rx_rsp;
                 if (role == EndpointRole::Aic || role == EndpointRole::Coc) {
                     if (rsp.flit_opcode == kDbidOp) dbid_grants.push_back(rsp.flit_txnid);
-                    else completed_rsp_.push_back(rsp.flit_txnid);
+                    else {
+                        completed_rsp_.push_back(rsp.flit_txnid);
+                        completed_rsp_cbusy_.push_back(rsp.flit_cbusy);
+                    }
                 }
                 else if (role == EndpointRole::Dio || role == EndpointRole::Sllc)
                     ingress_rsp.push_back(rsp);
@@ -650,7 +741,9 @@ class Endpoint : public chi_public_modules::ChiModule {
                 }
             }
         }
-        if (role == EndpointRole::Ha) promote_held();
+        if (role == EndpointRole::Ha || l15_on()) promote_held();
+        if (l2_on()) drain_mem_wait();
+        if (role == EndpointRole::Ha || l15_on()) tracked_max = std::max(tracked_max, tracked());
     }
 
     void service_replies() {
@@ -682,7 +775,7 @@ class Endpoint : public chi_public_modules::ChiModule {
                 }
             }
             if (!stalled && reply.dat_beats) {
-                const int sub = pick_sub(chi_interface::Dat_CHANNEL);
+                const int sub = pick_dat_sub(false);
                 if (sub < 0 || !take_rd(flit_bytes)) {
                     stalled = true;
                 } else {
@@ -691,6 +784,9 @@ class Endpoint : public chi_public_modules::ChiModule {
                     dat.flit_tgtid = reply.req.flit_srcid;
                     dat.flit_txnid = reply.req.flit_txnid;
                     dat.flit_addr = reply.req.flit_addr;
+                    // A transaction smaller than one flit marks how many top-die beats are valid.
+                    if (reply.req.flit_paid && reply.req.flit_paid * kBeatBytes < flit_bytes)
+                        dat.flit_paid = reply.req.flit_paid;
                     reset_route(dat);
                     send_dat_on(dat, sub);
                     ++tx_dat;
@@ -714,6 +810,7 @@ class Endpoint : public chi_public_modules::ChiModule {
     // CBusy of each completed_dat_ entry, popped in lockstep (lbw reads the level of the last beat).
     std::deque<uint32_t> completed_dat_cbusy_;
     std::deque<uint32_t> completed_snp_;
+    std::deque<uint32_t> completed_rsp_cbusy_;  // CBusy of each completed_rsp_ entry, in lockstep
 };
 
 } // namespace soc_sim

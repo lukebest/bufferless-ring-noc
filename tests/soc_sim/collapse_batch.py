@@ -317,6 +317,42 @@ def dstwin_jobs():
 # SOC_TOP_DIES (see run_mode).
 ROBUST_CONFIGS = "off:off:0:0,srcfc:srcfc:0:0,r10w10:off:10:10,r12w32:off:12:32"
 
+# Data-flow scenes with the HA L2/HBM and COC L1.5 models (Endpoint.h MemParams), uniform address walk,
+# 4 txns per (core, HA). Name -> op, bytes per txn, l2_mode, l15. "<name>_hs" is the hotspot variant
+# (hotspot frac 0.5, SOC_ROBUST_HOT_PATTERNS, inject seeds); it exists only for scenes that cross 3DIO.
+# All of them split DAT subchannels by direction (dat_dir_sub): with one shared lane, reads and writes
+# crossing 3DIO in opposite directions deadlock the 512 B rw scenes under off and srcfc.
+# SOC_ROBUST_HBM_LAT overrides hbm_lat_ns for every job (sensitivity runs).
+FLOW_SCENES = {
+    "mc_rw": ("rw", 512, "miss_clean", 0),
+    "mc_rw128": ("rw", 128, "miss_clean", 0),
+    "mc_rw64": ("rw", 64, "miss_clean", 0),
+    "l2_rw": ("rw", 512, "hit", 0),
+    "l2_rw128": ("rw", 128, "hit", 0),
+    "l15_rd": ("read", 512, "off", 1),
+    "l15_rd64": ("read", 64, "off", 1),
+    "l2_rd": ("read", 512, "hit", 0),
+    "l2_rd128": ("read", 128, "hit", 0),
+    "mc_hbmrd": ("read", 512, "miss_clean", 0),
+    "mc_l2wr": ("write", 512, "miss_clean", 0),
+    "md_hbmwr": ("write", 512, "miss_dirty", 0),
+}
+
+
+def _flow_scene_rows():
+    """(scene, op, hotspot frac, item extras) for every FLOW_SCENES entry and its hotspot variant."""
+    rows = []
+    for name, (op, size, l2, l15) in FLOW_SCENES.items():
+        extra = {"bytes_per_txn": size, "dat_dir_sub": 1}
+        if l2 != "off":
+            extra["l2_mode"] = l2
+        if l15:
+            extra["l15"] = 1
+        rows.append((name, op, 0.0, extra))
+        if not l15:
+            rows.append((name + "_hs", op, 0.5, extra))
+    return rows
+
 
 def _parse_robust_alw(opts):
     """8th robust-config field -> item keys. sig=rtt|mux|psw is required."""
@@ -405,13 +441,21 @@ def robust_jobs():
                 raise SystemExit(f"bad SOC_ROBUST_HOT_PATTERNS entry {tok!r} (want fPCTnN, N 1..6)")
             patterns.append((tok, int(m.group(1)) / 100.0, int(m.group(2))))
     schemes = dict(SCHEMES)
+    hbm_lat = os.environ.get("SOC_ROBUST_HBM_LAT", "").strip()
     jobs = []
-    for scene, op, hot in (
-        ("uniform_read", "read", 0.0),
-        ("uniform_write", "write", 0.0),
-        ("hotspot_read", "read", 0.5),
-        ("hotspot_write", "write", 0.5),
-    ):
+    rows = [
+        ("uniform_read", "read", 0.0, {}),
+        ("uniform_write", "write", 0.0, {}),
+        ("hotspot_read", "read", 0.5, {}),
+        ("hotspot_write", "write", 0.5, {}),
+    ]
+    flow_rows = _flow_scene_rows()
+    unknown = set(scenes) - {r[0] for r in rows + flow_rows}
+    if unknown:
+        raise SystemExit(f"unknown SOC_ROBUST_SCENES entries: {sorted(unknown)}")
+    if scenes:
+        rows += flow_rows
+    for scene, op, hot, scene_extra in rows:
         if scenes and scene not in scenes:
             continue
         variants = patterns if (patterns and hot) else [(None, hot, None)]
@@ -428,6 +472,9 @@ def robust_jobs():
                     item = _base(label, op=op, traffic_pattern="uniform",
                                  hotspot_frac=hot_frac, hotspot_partition=0, txns_per_pair=4,
                                  outstanding=0)
+                    item.update(scene_extra)
+                    if hbm_lat:
+                        item["hbm_lat_ns"] = float(hbm_lat)
                     item.update(schemes[base])
                     if wr:
                         item["dst_win_read"] = wr
@@ -798,7 +845,9 @@ def _execute(jobs, args, exe, env, timeouts, run_dir, generate_config, run_stage
                     "alw_priv", "alw_pool", "alw_epoch_ns", "alw_k", "alw_kshift", "alw_halve",
                     "alw_selfc", "alw_selfmode", "alw_hyst",
                     "alw_t1", "alw_t2", "alw_t3", "alw_grow", "alw_cut", "alw_merge", "alw_gate",
-                    "alw_hold", "alw_hold_div"):
+                    "alw_hold", "alw_hold_div", "alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool",
+                    "l2_mode", "l2_hit_ns", "hbm_lat_ns", "hbm_bw", "l2_sector_bytes", "l2_partial_fill",
+                    "l15", "l15_lat_ns", "l15_bw", "dat_dir_sub"):
             if key in item:
                 setattr(local, key, item[key])
         cycles = item["cycles"] if "cycles" in item else args.cycles

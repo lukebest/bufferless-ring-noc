@@ -72,6 +72,11 @@ class Mux3dio {
     uint64_t lbw_dat_seen = 0;
     uint64_t lbw_level_cnt[4] = {};
     uint32_t lbw_owed_max = 0;
+    // pcb wgate 2: per-link owed write-data counter on the top side (write REQ down +beats, write DAT
+    // down -1 per beat); stamps CBusy on every RSP going up. Off = no code runs.
+    bool lbw_wr = false;
+    lbw::Params lbw_wp;  // lbw_p with the write threshold (wt1) in place of t1
+    uint32_t lbw_wowed_max = 0;
 
     struct Link {
         Endpoint* a = nullptr;
@@ -95,7 +100,9 @@ class Mux3dio {
         uint64_t alw_marks = 0;
         uint64_t alw_dat = 0;
         lbw::DioMonitor lbw_mon;
+        lbw::DioMonitor lbw_wmon;
         uint64_t lbw_owed_sum = 0;  // sum over mux cycles of owed beats (diagnostic)
+        uint64_t dat_up = 0, dat_down = 0;  // top-sized (64 B) DAT flits that entered the link, per direction
         MuxLinkStats stats;
     };
     std::vector<Link> links;
@@ -153,7 +160,9 @@ class Mux3dio {
         if (!src) return;
         // bottom->top DAT with 128 B bottom flits: split into top flits on entry (see dat_ratio()).
         auto take_dat_split = [&](auto& q, auto& fifo, uint64_t& busy) {
-            const uint32_t ratio = dat_ratio();
+            // flit_paid below the ratio: a short transaction, only that many top beats are valid.
+            const uint32_t paid = q.empty() ? 0 : q.front().flit_paid;
+            const uint32_t ratio = (paid && paid < dat_ratio()) ? paid : dat_ratio();
             fifo.depth = occupancy();
             if (q.empty() || fifo.size() + ratio > occupancy() || now < busy) return;
             const auto flit = q.front();
@@ -164,8 +173,9 @@ class Mux3dio {
             // One mark per bottom flit; the txn is congested if any of its flits was marked.
             if (alw_mode != 0 || alw_multi) alw_observe(link, ab, 3, flit, fifo.size(), q.size() - 1);
             q.pop_front();
-            busy = now + cycles_for(bottom_flit_bytes);
+            busy = now + cycles_for(ratio * kBeatBytes);
             link.stats.enqueued += ratio;
+            link.dat_up += ratio;
         };
         auto take_one = [&](uint32_t ch, auto& q, auto& fifo, uint64_t& busy) {
             fifo.depth = occupancy();
@@ -177,9 +187,15 @@ class Mux3dio {
             // lbw: a read REQ going down adds the beats it will bring back (flit_paid, 64 B beats).
             if (lbw_on && ab && ch == 0 && q.front().flit_opcode == 0)
                 link.lbw_mon.on_read_req(lbw_p, q.front().flit_paid ? q.front().flit_paid : 1);
+            if (lbw_wr && ab && ch == 0 && q.front().flit_opcode != 0) {
+                link.lbw_wmon.on_read_req(lbw_wp, q.front().flit_paid ? q.front().flit_paid : 1);
+                lbw_wowed_max = std::max(lbw_wowed_max, link.lbw_wmon.owed_beats());
+            }
+            if (lbw_wr && ab && ch == 3) link.lbw_wmon.on_read_dat();
             q.pop_front();
             busy = now + beat_cycles();
             ++link.stats.enqueued;
+            if (ch == 3) ++(ab ? link.dat_down : link.dat_up);
         };
         if (ab) {
             take_one(0, src->ingress_req, link.req_ab, link.busy_ab[0]);
@@ -281,7 +297,8 @@ class Mux3dio {
         if (!link.merged_out.empty() || !link.dat_ab.ready(now)) return;
         auto flit = link.dat_ab.pop();
         ++link.stats.delivered;
-        const uint32_t ratio = dat_ratio();
+        const uint32_t ratio =
+            (flit.flit_paid && flit.flit_paid < dat_ratio()) ? flit.flit_paid : dat_ratio();
         uint32_t& cnt = link.merge_cnt[flit.flit_txnid];
         if (++cnt < ratio) return;
         link.merge_cnt.erase(flit.flit_txnid);
@@ -315,7 +332,13 @@ class Mux3dio {
         if (dat_ratio() > 1) merge_dat_ab(link);
         else pop_down(link.dat_ab, link, [](Endpoint* e, auto f) { return e->try_send_dat(f); }, link.stats);
         pop_one(link.req_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_req(f); }, link.stats);
-        pop_one(link.rsp_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_rsp(f); }, link.stats);
+        if (lbw_wr) {
+            const uint32_t lv = lbw::level_of(lbw_wp, link.lbw_wmon.owed_beats());
+            pop_one(link.rsp_ba, link.a, [lv](Endpoint* e, auto f) { f.flit_cbusy = lv; return e->try_send_rsp(f); },
+                    link.stats);
+        } else {
+            pop_one(link.rsp_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_rsp(f); }, link.stats);
+        }
         pop_one(link.snp_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_snp(f); }, link.stats);
         if (lbw_on) pop_dat_up_lbw(link);
         else pop_one(link.dat_ba, link.a, [](Endpoint* e, auto f) { return e->try_send_dat(f); }, link.stats);

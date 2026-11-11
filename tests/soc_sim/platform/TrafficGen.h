@@ -29,6 +29,8 @@ struct Transaction {
     // 3DIO link (index on the source top die) that the data of this txn crosses.
     uint32_t link = 0;
     bool link_counted = false;
+    uint32_t link_w = 1;  // units this txn holds in link_inflight (beats under alw_beats)
+    bool local_counted = false;  // holds beats_total in Core::local_inflight[link]
     TrafficOp op = TrafficOp::Read;
     uint32_t bytes = 0;
     uint32_t beats_total = 1;
@@ -58,6 +60,11 @@ class TrafficGen {
     uint32_t bytes_per_txn = 512;
     uint32_t beat_bytes = kBeatBytes;
     uint32_t beats_per_txn = 8;
+    // Closed-loop uniform/hotspot only: each port alternates read and write targets (1:1), with
+    // separate read/write outstanding limits. op stays Read and selects nothing else.
+    bool mixed_rw = false;
+    // Write DAT flit_paid: valid top beats of a txn shorter than one bottom flit (0 = full flits).
+    uint32_t partial_beats = 0;
     uint64_t accepted = 0;
     uint64_t completed_rsp = 0;
     uint64_t completed_dat = 0;
@@ -176,11 +183,36 @@ class TrafficGen {
     uint32_t alw_hold = 0;
     uint32_t alw_hold_div = 48;     // 48 AIC cycles at 1.5 GHz = 32 ns
     lbw::PcbParams pcb_p;
+    // pcb only. alw_beats: link_inflight, P and S count read beats (64 B) instead of read txns, so a
+    // 64/128 B read takes 1/8 or 1/4 of a 512 B read's window. local_exempt: a target that does not
+    // cross 3DIO (HaTarget::local, the L1.5 COC) bypasses the link window. local_win > 0: such reads
+    // instead have their own per-(core, link group) window of local_win beats (local_inflight).
+    uint32_t alw_beats = 0;
+    uint32_t local_exempt = 0;
+    uint32_t local_win = 0;
+    uint32_t local_floor = 0;  // local_win: an L1.5 read weighs max(beats, local_floor) beats
+    // local_win: a group at or above local_win may still issue while the core's L1.5 beats above
+    // local_win, summed over groups, stay within local_pool.
+    uint32_t local_pool = 0;
+    // pcb writes: dst_win_write is the per-link private write window; wpool > 0 adds a per-core pool
+    // of write units above it. wgate 1: a borrow needs the link's read gate open; 2: it needs the
+    // link's write gate open (hold loaded by the CBusy of write Comp, stamped from the 3DIO's owed
+    // write-data counter, Mux3dio lbw_wr).
+    uint32_t wpool = 0;
+    uint32_t wgate = 0;
+    // wtot > 0 replaces the pool: above dst_win_write a write may borrow while the core's writes on
+    // all links stay within wtot units (so a core spread over every link never borrows).
+    uint32_t wtot = 0;
+    // wbusy > 0: no write borrow while the core holds more than wbusy write-data beats it has not yet
+    // handed to its ports (awaiting DBID, or granted but the port is full).
+    uint32_t wbusy = 0;
     uint64_t aic_cycle = 0;         // AIC cycles seen by tick() (prescaler time base)
     uint64_t pcb_hold_loads = 0;    // (core, link) cycles in which a busy beat (re)loaded hold
     uint64_t pcb_closed_cycles = 0; // sum over AIC cycles of (core, link) pairs with the gate closed
     uint64_t pcb_first_busy = 0;    // AIC tick a core first latched a busy level (0 = never)
     uint64_t pcb_pool_mismatch = 0; // incremental pool counter != derived sum (must stay 0)
+    uint64_t pcbw_closed_cycles = 0;  // wgate 2: as pcb_closed_cycles, for the write gate
+    uint64_t wlevel_seen[4] = {};     // wgate 2: CBusy levels of write Comp responses
     uint64_t lbw_first_cut = 0;     // AIC tick of the first window cut (0 = none)
     uint64_t psw_first_cong = 0;    // AIC tick of the first psw congested link-epoch (0 = none)
     // dlywin: delay-based adaptive per-core outstanding window. One RTT probe per core.
@@ -229,6 +261,8 @@ class TrafficGen {
         uint32_t raw = 0;
         // 3DIO link index (0..7) on the core's top die, derived from the HA partition.
         uint32_t link = 0;
+        TrafficOp op = TrafficOp::Read;  // mixed_rw only
+        bool local = false;  // served on the core's own die (COC), never crosses 3DIO
     };
 
     struct Core {
@@ -240,6 +274,8 @@ class TrafficGen {
         uint32_t port_rr = 0;
         uint32_t issued = 0;
         uint32_t inflight = 0;
+        uint32_t inflight_w = 0;      // mixed_rw: writes among inflight
+        uint32_t rw_seq[2] = {0, 0};  // mixed_rw: targets generated per port
         uint32_t cursor[2] = {0, 0};
         uint32_t issued_port[2] = {0, 0};
         uint32_t quota_port[2] = {0, 0};
@@ -254,11 +290,14 @@ class TrafficGen {
             bool granted = true;
         };
         std::vector<WriteBurst> write_q;
+        uint32_t wq_beats = 0;  // write data beats in write_q (awaiting DBID or the port), wbusy only
         uint64_t rng = 0;
         std::vector<HaTarget> targets[2];
         // dstwin: in-flight txns per 3DIO link (shared by both ports) and the held
         // head-of-line target per port (so blocked requests are not re-rolled).
         uint32_t link_inflight[kMaxLinks] = {};
+        uint32_t local_inflight[kMaxLinks] = {};  // local_win: in-flight L1.5 read beats per link group
+        uint32_t link_inflight_w[kMaxLinks] = {}; // pcb with a write window: in-flight writes per link
         bool pending_valid[2] = {false, false};
         HaTarget pending_tgt[2] = {};
         std::vector<HaTarget> lookq[2];  // port_hol: held targets per port; lookq[0] = L >= 2 sequence
@@ -288,6 +327,7 @@ class TrafficGen {
         bool psw_self = false;
         // pcb: private window, shared pool and the latched CBusy gate (LinkBusyWindow.h PcbCore).
         lbw::PcbCore<kMaxLinks> pcb;
+        lbw::PcbCore<kMaxLinks> pcbw;  // wgate 2: write gate only (hold per link); pool is wpool_used
         // dlywin: current window and the single in-flight RTT probe.
         uint32_t win = 0;
         bool probe_valid = false;
@@ -299,8 +339,16 @@ class TrafficGen {
 
     uint32_t outstanding_limit() const {
         if (max_outstanding) return max_outstanding;
-        // hardware_setup 1.3: Rd 128 x 4 ports, Wr 64 x 4 ports.
-        return op == TrafficOp::Write ? 256u : 512u;
+        if (mixed_rw) return op_limit(TrafficOp::Read) + op_limit(TrafficOp::Write);
+        return op_limit(op);
+    }
+    // hardware_setup 1.3: Rd 128 x 4 ports, Wr 64 x 4 ports.
+    static uint32_t op_limit(TrafficOp o) { return o == TrafficOp::Write ? 256u : 512u; }
+    TrafficOp op_of(const HaTarget& t) const { return mixed_rw ? t.op : op; }
+    bool op_full(const Core& core, TrafficOp o) const {
+        if (!mixed_rw) return false;
+        const uint32_t n = o == TrafficOp::Write ? core.inflight_w : core.inflight - core.inflight_w;
+        return n >= op_limit(o);
     }
 
     void add_core(uint32_t group, Endpoint* even, Endpoint* odd,
@@ -356,12 +404,44 @@ class TrafficGen {
         if (alw_sig != 0 && o == TrafficOp::Read) return core.alw_w[link];
         return dstwin_window(o);
     }
+    // Units a txn of op o holds in its per-link count (beats under alw_beats).
+    uint32_t link_weight(TrafficOp) const {
+        return (alw_beats && alw_sig == 5) ? std::max<uint32_t>(1, beats_per_txn) : 1;
+    }
+    // pcb counts writes (dst_win_write) apart from reads, so the read pool sees reads only. Other
+    // schemes share one per-link count between the ops.
+    static uint32_t& link_count(Core& core, uint32_t link, TrafficOp o, uint32_t sig) {
+        return (sig == 5 && o == TrafficOp::Write) ? core.link_inflight_w[link] : core.link_inflight[link];
+    }
+    uint32_t wsum(const Core& core) const {
+        uint32_t s = 0;
+        for (uint32_t i = 0; i < kMaxLinks; ++i) s += core.link_inflight_w[i];
+        return s;
+    }
+    // pcb write pool occupancy: write units above dst_win_write summed over links.
+    uint32_t wpool_used(const Core& core) const {
+        uint32_t used = 0;
+        for (uint32_t i = 0; i < kMaxLinks; ++i)
+            if (core.link_inflight_w[i] > dst_win_write) used += core.link_inflight_w[i] - dst_win_write;
+        return used;
+    }
     // Room under the window for a txn of op o to the given link?
     bool link_ok(const Core& core, uint32_t link, TrafficOp o) const {
         const uint32_t l = link < kMaxLinks ? link : 0;
         if (alw_sig == 5 && o == TrafficOp::Read) {
             // Private slot, or a borrow while the pool has room and the link's last level is idle.
-            return core.pcb.can_issue(pcb_p, l, core.link_inflight[l]);
+            return core.pcb.can_issue(pcb_p, l, core.link_inflight[l], link_weight(o));
+        }
+        if (alw_sig == 5) {
+            const uint32_t win = dstwin_window(o);
+            const uint32_t n = core.link_inflight_w[l];
+            if (!win || n < win) return true;
+            if (wbusy && core.wq_beats > wbusy) return false;
+            if (wtot) return wsum(core) + link_weight(o) <= wtot;
+            if (!wpool) return false;
+            if (wgate == 1 && !core.pcb.open(pcb_p, l)) return false;
+            if (wgate == 2 && !core.pcbw.open(pcb_p, l)) return false;
+            return wpool_used(core) + (n + link_weight(o) - win) - (n - win) <= wpool;
         }
         if (alw_sig == 3 && o == TrafficOp::Read) {
             // Self-limited core: the window cannot help, and only causes head-of-line blocking.
@@ -375,6 +455,20 @@ class TrafficGen {
         }
         const uint32_t win = link_window(core, l, o);
         return !win || core.link_inflight[l] < win;
+    }
+    uint32_t local_weight() const { return std::max(beats_per_txn, local_floor); }
+    bool tgt_exempt(const HaTarget& t) const { return (local_exempt || local_win) && t.local; }
+    bool local_ok(const Core& core, const HaTarget& t) const {
+        if (!local_win) return true;
+        const uint32_t n = core.local_inflight[t.link < kMaxLinks ? t.link : 0];
+        if (n < local_win) return true;
+        if (!local_pool) return false;
+        uint32_t used = 0;
+        for (uint32_t v : core.local_inflight) used += v > local_win ? v - local_win : 0;
+        return used + (n + local_weight() - local_win) - (n - local_win) <= local_pool;
+    }
+    bool tgt_ok(const Core& core, const HaTarget& t) const {
+        return tgt_exempt(t) ? local_ok(core, t) : link_ok(core, t.link, op_of(t));
     }
     void note_bypass(uint32_t dist) {
         ++look_bypassed;
@@ -540,6 +634,8 @@ class TrafficGen {
             // Strobe first: hold values registered at the end of the previous cycle count down.
             const bool fire = lbw::Prescaler::strobe(pcb_p, aic_cycle);
             for (auto& core : cores) pcb_closed_cycles += core.pcb.strobe(pcb_p, fire);
+            if (wgate == 2)
+                for (auto& core : cores) pcbw_closed_cycles += core.pcbw.strobe(pcb_p, fire);
         }
         ++aic_cycle;
         if (dbid_mode) harvest_dbid();
@@ -809,7 +905,7 @@ class TrafficGen {
         for (auto burst : core.write_q) {
             while (burst.beats_left && (!dbid_mode || burst.granted)) {
                 if (!admit(burst.port) || !burst.port || !burst.port->take_wr(beat_bytes) ||
-                    burst.port->pick_sub(chi_interface::Dat_CHANNEL) < 0) {
+                    burst.port->pick_dat_sub(true) < 0) {
                     ++blocked;
                     break;
                 }
@@ -818,12 +914,14 @@ class TrafficGen {
                 dat.flit_tgtid = burst.tgt_enc;
                 dat.flit_txnid = burst.txn_id;
                 dat.flit_opcode = kWriteOp;
+                dat.flit_paid = partial_beats;
                 if (!burst.port->try_send_dat(dat)) {
                     burst.port->wr_bw += beat_bytes;
                     ++blocked;
                     break;
                 }
                 --burst.beats_left;
+                if (core.wq_beats) --core.wq_beats;
             }
             if (burst.beats_left) keep.push_back(burst);
         }
@@ -854,6 +952,11 @@ class TrafficGen {
         else
             tgt = core.targets[pick][core.cursor[pick] % n];
         core.cursor[pick] = (core.cursor[pick] + 1) % n;
+        if (mixed_rw) {
+            // Alternate per port, and flip the phase every lap so each HA sees both ops.
+            const uint32_t s = core.rw_seq[pick]++;
+            tgt.op = ((s + s / n) & 1) ? TrafficOp::Write : TrafficOp::Read;
+        }
         return tgt;
     }
 
@@ -883,7 +986,8 @@ class TrafficGen {
         // read-only window) the whole dstwin machinery, lookahead queue included, is bypassed so
         // the run is bit-identical to the same config with no window at all.
         const bool op_windowed =
-            collective() || (alw_sig != 0 && op == TrafficOp::Read) || dstwin_window(op) > 0;
+            collective() || (alw_sig != 0 && op == TrafficOp::Read) || dstwin_window(op) > 0 ||
+            (mixed_rw && dstwin_window(TrafficOp::Write) > 0);
         const bool dstwin_on = dstwin_enabled() && op_windowed;
         const bool port_hol = dst_win_port && dstwin_on && !collective();
         const bool look_pre = port_hol && dst_win_lookahead > 1 && !open_loop;
@@ -919,7 +1023,7 @@ class TrafficGen {
                     const size_t nwin = std::min(q.size(), look_cap);
                     bool room = false;
                     for (size_t e = 0; e < nwin; ++e)
-                        if (link_ok(core, q[e].link, op)) {
+                        if (tgt_ok(core, q[e]) && !op_full(core, op_of(q[e]))) {
                             room = true;
                             break;
                         }
@@ -973,7 +1077,7 @@ class TrafficGen {
                 auto& q = core.lookq[lq];
                 const size_t nwin = std::min(q.size(), look_cap);
                 for (size_t e = 0; e < nwin; ++e)
-                    if (link_ok(core, q[e].link, op)) {
+                    if (tgt_ok(core, q[e]) && !op_full(core, op_of(q[e]))) {
                         qi = static_cast<int>(e);
                         break;
                     }
@@ -983,19 +1087,23 @@ class TrafficGen {
                     tgt = next_target(core, pick);
                     gen_new = true;
                 }
-            } else if (dstwin && core.pending_valid[pick]) {
+            } else if ((dstwin || mixed_rw) && core.pending_valid[pick]) {
                 // Re-issue the held head exactly: no bernoulli re-roll, no cursor advance.
                 tgt = core.pending_tgt[pick];
                 core.pending_valid[pick] = false;
             } else {
                 tgt = next_target(core, pick);
             }
+            if (!collective()) txn_op = op_of(tgt);
             const uint32_t link = tgt.link < kMaxLinks ? tgt.link : 0;
-            const uint32_t win = dstwin ? link_window(core, link, txn_op) : 0;
+            const bool exempt = tgt_exempt(tgt);
+            const uint32_t win = (dstwin && !exempt) ? link_window(core, link, txn_op) : 0;
             // sig 3 admits with link_ok; win (P_eff+S) only makes the txn link-counted.
-            const bool over_window = ((alw_sig == 3 || alw_sig == 5) && txn_op == TrafficOp::Read)
-                                         ? !link_ok(core, link, txn_op)
-                                         : (win && core.link_inflight[link] >= win);
+            const bool over_window = op_full(core, txn_op) ||
+                                     (exempt ? !local_ok(core, tgt)
+                                      : ((alw_sig == 5 || (alw_sig == 3 && txn_op == TrafficOp::Read))
+                                           ? !link_ok(core, link, txn_op)
+                                           : (win && core.link_inflight[link] >= win)));
             if (over_window) {
                 ++dstwin_blocked;
                 if (port_hol) {
@@ -1014,6 +1122,7 @@ class TrafficGen {
             Transaction t;
             t.id = next_id++;
             t.link = link;
+            t.link_w = link_weight(txn_op);
             t.src_die = port->die_id;
             t.src_port = port->encoded_port;
             t.dst_die = tgt.die;
@@ -1032,9 +1141,10 @@ class TrafficGen {
             req.flit_addr = collective() ? address : 0x100000ull + uint64_t(t.id) * 64;
             req.flit_opcode = (txn_op == TrafficOp::Write) ? kWriteOp : kReadOp;
             req.flit_paid = beats_per_txn;
-            if (!admit(port) || !port->try_send_req(req)) {
+            const bool gated = !(mixed_rw && txn_op == TrafficOp::Read);
+            if ((gated && !admit(port)) || !port->try_send_req(req)) {
                 ++blocked;
-                if (dstwin) {
+                if (dstwin || mixed_rw) {
                     // Hold the head: today's re-roll would change the workload mix.
                     if (port_hol) {
                         if (gen_new) core.lookq[lq].push_back(tgt);
@@ -1060,12 +1170,13 @@ class TrafficGen {
             if (collective()) ++core.phase_cursor;
             ++issued_now;
             ++core.inflight;
+            if (mixed_rw && txn_op == TrafficOp::Write) ++core.inflight_w;
             if (dlywin_enabled() && !core.probe_valid && dly_target_ns(txn_op)) {
                 core.probe_valid = true;
                 core.probe_id = t.id;
                 core.probe_t0 = cycle;
             }
-            if (alw_sig != 0 && txn_op == TrafficOp::Read) {
+            if (alw_sig != 0 && txn_op == TrafficOp::Read && !exempt) {
                 core.alw_touched[link] = true;
                 ++alw_issues;
                 alw_issue_w_sum += win;
@@ -1076,14 +1187,18 @@ class TrafficGen {
                 }
                 if (alw_sig == 3 && core.link_inflight[link] >= psw_peff(core, link))
                     ++psw_borrow_issues;
-                if (alw_sig == 5 && core.link_inflight[link] >= alw_priv) {
+                if (alw_sig == 5 && core.link_inflight[link] + t.link_w > alw_priv) {
                     ++psw_borrow_issues;
-                    core.pcb.on_issue(pcb_p, link, core.link_inflight[link]);  // takes a pool slot
+                    core.pcb.on_issue(pcb_p, link, core.link_inflight[link], t.link_w);  // takes pool slots
                 }
+            }
+            if (exempt && local_win) {
+                t.local_counted = true;
+                core.local_inflight[link] += local_weight();
             }
             if (win) {
                 t.link_counted = true;
-                const uint32_t now_in = ++core.link_inflight[link];
+                const uint32_t now_in = (link_count(core, link, txn_op, alw_sig) += t.link_w);
                 if (now_in > dstwin_max_seen) dstwin_max_seen = now_in;
                 if (now_in > win) ++dstwin_violations;
                 if (alw_sig == 5 && txn_op == TrafficOp::Read) {
@@ -1105,17 +1220,24 @@ class TrafficGen {
                 core.write_q.push_back(
                     {port, tgt.encoded, tgt.die, t.id, beats_per_txn, !dbid_mode});
                 if (dbid_mode) ++core.awaiting_grant;
+                core.wq_beats += beats_per_txn;
             }
         }
     }
 
     void release_link(Core& core, Transaction& t) {
+        if (t.local_counted) {
+            t.local_counted = false;
+            uint32_t& n = core.local_inflight[t.link];
+            n = n > local_weight() ? n - local_weight() : 0;
+        }
         if (!t.link_counted) return;
         t.link_counted = false;
         // pcb: a completion above P frees one pool slot (keeps pool_used == sum of excess over P).
         if (alw_sig == 5 && t.op == TrafficOp::Read)
-            core.pcb.on_release(pcb_p, t.link, core.link_inflight[t.link]);
-        if (core.link_inflight[t.link]) --core.link_inflight[t.link];
+            core.pcb.on_release(pcb_p, t.link, core.link_inflight[t.link], t.link_w);
+        uint32_t& n = link_count(core, t.link, t.op, alw_sig);
+        n = n > t.link_w ? n - t.link_w : 0;
     }
 
     void complete(Core& core, uint64_t cycle) {
@@ -1125,15 +1247,25 @@ class TrafficGen {
             while (!port->completed_rsp_.empty()) {
                 uint32_t id = port->completed_rsp_.front();
                 port->completed_rsp_.pop_front();
+                uint32_t rsp_cbusy = 0;
+                if (!port->completed_rsp_cbusy_.empty()) {
+                    rsp_cbusy = port->completed_rsp_cbusy_.front();
+                    port->completed_rsp_cbusy_.pop_front();
+                }
                 auto it = by_id.find(id);
                 if (it == by_id.end()) continue;
                 auto& t = txns[it->second];
+                if (alw_sig == 5 && wgate == 2 && t.op == TrafficOp::Write && t.link_counted) {
+                    core.pcbw.on_read_beat(t.link, rsp_cbusy);
+                    ++wlevel_seen[std::min<uint32_t>(rsp_cbusy, 3)];
+                }
                 if (!t.rsp_at) {
                     t.rsp_at = cycle;
                     ++completed_rsp;
                 }
                 if (t.op == TrafficOp::Write && !t.done_at) {
                     if (core.inflight) --core.inflight;
+                    if (mixed_rw && core.inflight_w) --core.inflight_w;
                     release_link(core, t);
                     mark_done(t, cycle);
                     if (dlywin_enabled()) dly_probe_done(core, t, cycle);
@@ -1155,7 +1287,8 @@ class TrafficGen {
                 ++t.beats_done;
                 ++completed_dat;
                 // pcb: every read DAT beat refreshes its link's level; same-cycle beats keep the max.
-                if (alw_sig == 5 && t.op == TrafficOp::Read && t.link < kMaxLinks) {
+                if (alw_sig == 5 && t.op == TrafficOp::Read && t.link < kMaxLinks &&
+                    (t.link_counted || !local_exempt)) {
                     core.pcb.on_read_beat(t.link, cbusy);
                     ++lbw_level_seen[std::min<uint32_t>(cbusy, 3)];
                 }
@@ -1187,6 +1320,7 @@ class TrafficGen {
             const lbw::PcbLatch lat = core.pcb.end_complete(pcb_p);
             if (lat.busy && !pcb_first_busy) pcb_first_busy = cycle;
             pcb_hold_loads += lat.loads;
+            if (wgate == 2) core.pcbw.end_complete(pcb_p);
         }
     }
 };

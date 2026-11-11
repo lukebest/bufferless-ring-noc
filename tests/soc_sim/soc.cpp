@@ -444,6 +444,8 @@ void Soc::connect() {
             ep->sub_rr = sub_rr;
             ep->flit_bytes = top ? beat_bytes : bottom_flit_bytes;
             ep->beats_per_txn = std::max<uint32_t>(1, bytes_per_txn / std::max<uint32_t>(1, ep->flit_bytes));
+            ep->mem = mem;
+            ep->dat_dir_sub = dat_dir_sub;
             ep->configure_rx();
             if (!die->ring->connectDevice(ep->port(), encoded, freq, ctype, cross)) {
                 abort_note = "connectDevice failed die=" + std::to_string(die->die_id);
@@ -544,6 +546,8 @@ bool Soc::route_ok(DieBox& die, uint32_t channel, uint32_t src_enc, uint32_t dst
 void Soc::program_traffic() {
     if (!run_traffic) return;
     traffic.op = (op_name == "write") ? TrafficOp::Write : TrafficOp::Read;
+    traffic.mixed_rw = op_name == "rw";
+    traffic.partial_beats = bytes_per_txn < bottom_flit_bytes ? bytes_per_txn / beat_bytes : 0;
     traffic.max_outstanding = max_outstanding;
     traffic.txns_per_pair = txns_per_pair;
     traffic.bytes_per_txn = bytes_per_txn;
@@ -559,6 +563,7 @@ void Soc::program_traffic() {
         auto* bottom = find_die(bot);
         if (!bottom) continue;
         std::vector<TrafficGen::HaTarget> targets;
+        std::vector<TrafficGen::HaTarget> coc_targets[2];
         for (uint32_t i = 0; i < chi_interface::kHaCount; ++i) {
             uint32_t ha_raw = 0x200 + i;
             // 3DIO link on this top die that carries HA ha_raw: same function as
@@ -572,6 +577,19 @@ void Soc::program_traffic() {
             TrafficGen::HaTarget target{bottom->cfg.catDiePortId(ha_raw), bot, ha_raw,
                                         route.dio_idx % chi_interface::kTop3dioPerDie};
             targets.push_back(target);
+            if (mem.l15) {
+                // All L1.5 hits: the read is served by the same-die COC of the HA's link group
+                // (COC 0x40 + 2g and 0x41 + 2g sit with 3DIO link g). Even AIC ports only reach
+                // even COCs and odd ports odd ones (top_routes.csv). link keeps the address map.
+                for (uint32_t side = 0; side < 2; ++side) {
+                    TrafficGen::HaTarget coc = target;
+                    coc.raw = 0x40 + 2 * target.link + side;
+                    coc.encoded = die->cfg.catDiePortId(coc.raw);
+                    coc.die = die->die_id;
+                    coc.local = true;
+                    coc_targets[side].push_back(coc);
+                }
+            }
         }
         for (uint32_t c = 0; c < 10; ++c) {
             auto* even = find_ep(die->die_id, 2 * c);
@@ -592,7 +610,10 @@ void Soc::program_traffic() {
                 even_start = static_cast<uint32_t>((start + splitmix64(state) % n) % n);
                 odd_start = static_cast<uint32_t>((start + splitmix64(state) % n) % n);
             }
-            traffic.add_core(group, even, odd, targets, targets, even_start, odd_start);
+            if (mem.l15)
+                traffic.add_core(group, even, odd, coc_targets[0], coc_targets[1], even_start, odd_start);
+            else
+                traffic.add_core(group, even, odd, targets, targets, even_start, odd_start);
             // Both ports may inject. The core stops at 96*txns_per_pair total.
             auto& core = traffic.cores.back();
             const uint32_t per = static_cast<uint32_t>(targets.size()) * txns_per_pair;
@@ -692,6 +713,15 @@ void Soc::program_traffic() {
     traffic.alw_gate = alw_gate;
     traffic.alw_hold = alw_hold;
     traffic.alw_hold_div = alw_hold_div;
+    traffic.alw_beats = alw_beats;
+    traffic.local_exempt = alw_local;
+    traffic.local_win = alw_lwin;
+    traffic.wpool = alw_wpool;
+    traffic.wgate = alw_wgate;
+    traffic.local_floor = alw_lfloor;
+    traffic.wtot = alw_wtot;
+    traffic.wbusy = alw_wbusy;
+    traffic.local_pool = alw_lpool;
     if (alw_sig == 4 || alw_sig == 5) {
         lbw::Params lp;
         lp.t1 = alw_t1;
@@ -704,9 +734,17 @@ void Soc::program_traffic() {
     }
     traffic.alw_init();
     if (const char* tr = std::getenv("SOC_LBW_TRACE")) lbw_trace = tr[0] == '1';
+    if (const char* ts = std::getenv("SOC_LINK_TS")) link_ts = ts[0] == '1';
     if (alw_sig == 4 || alw_sig == 5 || lbw_trace) {
         mux.lbw_on = true;
         mux.lbw_p = traffic.lbw_p;
+    }
+    mux.lbw_wr = alw_sig == 5 && alw_wgate == 2;
+    mux.lbw_wp = mux.lbw_p;
+    if (alw_wt1) {
+        mux.lbw_wp.t1 = alw_wt1;
+        mux.lbw_wp.t2 = std::max(mux.lbw_wp.t2, alw_wt1);
+        mux.lbw_wp.t3 = std::max(mux.lbw_wp.t3, alw_wt1);
     }
     if (alw_sig == 2) {
         mux.alw_mode = alw_mux_mode;
@@ -737,7 +775,8 @@ void Soc::bind_control() {
         base == "aimd" || base == "hat" || base == "ecn" ||
         base == "ecn_adaptive" || base == "aimd_age" || base == "tagwin";
     traffic.dbid_mode = dbid_control;
-    const bool srcfc_write = (base == "srcfc" && op_name == "write");
+    // srcfc's AIC-side rate gates writes; under --op rw TrafficGen admits only the writes through it.
+    const bool srcfc_write = (base == "srcfc" && (op_name == "write" || op_name == "rw"));
     congestion.enabled = (base == "deficit" || srcfc_write || adaptive_rate);
     congestion.uarch = uarch && congestion.enabled;
     if (srcfc_write) congestion.law = "srcfc";
@@ -1046,6 +1085,19 @@ void Soc::step() {
             row.push_back(static_cast<uint16_t>(std::min<uint32_t>(65535, link.lbw_mon.owed_beats())));
         lbw_trace_rows.push_back(std::move(row));
     }
+    if (link_ts && ticks % 100 == 0) {
+        std::vector<uint32_t> row;
+        row.reserve(mux.links.size() * 4);
+        for (const auto& link : mux.links) {
+            size_t bq = link.b ? link.b->ingress_dat.size() : 0;
+            if (link.b2) bq += link.b2->ingress_dat.size();
+            row.push_back(static_cast<uint32_t>(link.dat_up));
+            row.push_back(static_cast<uint32_t>(link.dat_down));
+            row.push_back(static_cast<uint32_t>(bq));
+            row.push_back(static_cast<uint32_t>(link.a ? link.a->ingress_dat.size() : 0));
+        }
+        link_ts_rows.push_back(std::move(row));
+    }
     chi_interface::CHIPort::commit_all();
     if (strict_validate || ticks % kValidateStride == 0)
         chi_interface::CHIPort::validate_all();
@@ -1306,6 +1358,25 @@ void Soc::dump_artifacts() {
             uint64_t residual = 0;
             for (const auto& link : mux.links) residual += link.lbw_mon.owed_beats();
             summary << ", \"lbw_owed_beats_residual\": " << residual;
+            if (alw_beats || alw_local || alw_lwin || alw_wpool || alw_wgate || alw_wt1 || alw_lfloor || alw_wtot || alw_wbusy || alw_lpool)
+                summary << ", \"beats\": " << alw_beats << ", \"local\": " << alw_local
+                        << ", \"lwin\": " << alw_lwin << ", \"wpool\": " << alw_wpool
+                        << ", \"wgate\": " << alw_wgate << ", \"wt1\": " << alw_wt1
+                        << ", \"lfloor\": " << alw_lfloor << ", \"wtot\": " << alw_wtot
+                        << ", \"wbusy\": " << alw_wbusy << ", \"lpool\": " << alw_lpool;
+            if (alw_wgate == 2) {
+                uint64_t wres = 0;
+                for (const auto& link : mux.links) wres += link.lbw_wmon.owed_beats();
+                summary << ", \"pcbw_closed_frac\": "
+                        << (traffic.aic_cycle && !traffic.cores.empty()
+                                ? static_cast<double>(traffic.pcbw_closed_cycles) /
+                                      (static_cast<double>(traffic.aic_cycle) * traffic.cores.size() * 8)
+                                : 0.0)
+                        << ", \"wlevel_aic\": [" << traffic.wlevel_seen[0] << ", " << traffic.wlevel_seen[1]
+                        << ", " << traffic.wlevel_seen[2] << ", " << traffic.wlevel_seen[3] << "]"
+                        << ", \"wowed_beats_max\": " << mux.lbw_wowed_max
+                        << ", \"wowed_beats_residual\": " << wres;
+            }
         }
         if (alw_sig == 3) {
             summary << ", \"priv\": " << alw_priv << ", \"pool\": " << alw_pool
@@ -1366,7 +1437,49 @@ void Soc::dump_artifacts() {
     summary << "  \"ha_trackers\": " << kHaTrackers << ",\n";
     summary << "  \"ha_bandwidth_B_per_ns\": " << kHaBandwidthBPerNs << ",\n";
     summary << "  \"aic_bandwidth_B_per_ns\": " << kAicBandwidthBPerNs << ",\n";
-    summary << "  \"hbm_latency_ns\": 0,\n";
+    summary << "  \"hbm_latency_ns\": " << (mem.l2_mode >= 2 ? mem.hbm_lat_ns : 0.0) << ",\n";
+    if (mem.l2_mode || mem.l15 || traffic.mixed_rw || traffic.partial_beats || dat_dir_sub) {
+        uint64_t hbm_rd = 0, hbm_wr = 0, hbm_ha_max = 0, coc_tx_dat = 0;
+        double hbm_busy_max = 0;
+        uint32_t trk_max = 0;
+        for (auto& die : dies)
+            for (auto& ep : die->endpoints) {
+                if (ep->role == EndpointRole::Ha) {
+                    hbm_rd += ep->hbm.rd_bytes;
+                    hbm_wr += ep->hbm.wr_bytes;
+                    hbm_ha_max = std::max(hbm_ha_max, ep->hbm.rd_bytes + ep->hbm.wr_bytes);
+                    hbm_busy_max = std::max(hbm_busy_max, ep->hbm.busy_ns);
+                    trk_max = std::max(trk_max, ep->tracked_max);
+                } else if (ep->role == EndpointRole::Coc) {
+                    coc_tx_dat += ep->tx_dat;
+                    if (mem.l15) trk_max = std::max(trk_max, ep->tracked_max);
+                }
+            }
+        uint64_t n_op[2] = {0, 0}, last_op[2] = {0, 0}, lat_op[2] = {0, 0};
+        for (const auto& t : traffic.txns) {
+            if (!t.done_at) continue;
+            const int o = t.op == TrafficOp::Write ? 1 : 0;
+            ++n_op[o];
+            last_op[o] = std::max(last_op[o], t.done_at);
+            lat_op[o] += t.done_at - t.accepted;
+        }
+        static const char* kL2[] = {"off", "hit", "miss_clean", "miss_dirty"};
+        summary << "  \"mem\": {\"op\": \"" << op_name << "\", \"l2_mode\": \""
+                << kL2[std::min<uint32_t>(mem.l2_mode, 3)] << "\", \"l2_hit_ns\": " << mem.l2_hit_ns
+                << ", \"hbm_lat_ns\": " << mem.hbm_lat_ns << ", \"hbm_bw\": " << mem.hbm_bw
+                << ", \"sector_bytes\": " << mem.sector_bytes << ", \"partial_fill\": " << mem.partial_fill
+                << ", \"l15\": " << mem.l15 << ", \"l15_lat_ns\": " << mem.l15_lat_ns
+                << ", \"l15_bw\": " << mem.l15_bw << ", \"hbm_rd_bytes\": " << hbm_rd
+                << ", \"hbm_wr_bytes\": " << hbm_wr << ", \"hbm_bytes_max_ha\": " << hbm_ha_max
+                << ", \"hbm_busy_ns_max_ha\": " << hbm_busy_max << ", \"tracked_max\": " << trk_max
+                << ", \"coc_tx_dat\": " << coc_tx_dat << ", \"partial_beats\": " << traffic.partial_beats
+                << ", \"dat_dir_sub\": " << dat_dir_sub
+                << ", \"rd_done\": " << n_op[0] << ", \"wr_done\": " << n_op[1]
+                << ", \"rd_last_ns\": " << last_op[0] * kSimStepNs
+                << ", \"wr_last_ns\": " << last_op[1] * kSimStepNs
+                << ", \"rd_lat_ns\": " << (n_op[0] ? lat_op[0] * kSimStepNs / n_op[0] : 0)
+                << ", \"wr_lat_ns\": " << (n_op[1] ? lat_op[1] * kSimStepNs / n_op[1] : 0) << "},\n";
+    }
     summary << "  \"traffic\": {\"accepted\": " << traffic.accepted
             << ", \"done\": " << traffic.completed_txns
             << ", \"bytes\": " << traffic.bytes_done
@@ -1476,6 +1589,29 @@ void Soc::dump_artifacts() {
         for (const auto& s : traffic.dly_samples)
             dly << s.tick << ',' << s.mean_win << ',' << s.min_win << ',' << s.max_win << ','
                 << s.mean_inflight << '\n';
+    }
+
+    if (std::getenv("SOC_LINK_STATE_DUMP")) {
+        // End-of-run 3DIO queue occupancy (diagnoses a run that stopped making progress).
+        std::ofstream ls(text_dir + "/link_state.csv");
+        ls << "link,req_ab,dat_ab,merged_out,rsp_ba,dat_ba,top_in_req,top_in_dat,bot_in_dat,bot2_in_dat,"
+              "bot_in_rsp,top_credit_dat,bot_credit_dat\n";
+        for (auto& l : mux.links) {
+            auto qd = [](Endpoint* e) { return e ? e->ingress_dat.size() : 0; };
+            ls << l.stats.name << ',' << l.req_ab.size() << ',' << l.dat_ab.size() << ','
+               << l.merged_out.size() << ',' << l.rsp_ba.size() << ',' << l.dat_ba.size() << ','
+               << l.a->ingress_req.size() << ',' << qd(l.a) << ',' << qd(l.b) << ',' << qd(l.b2) << ','
+               << l.b->ingress_rsp.size() << ','
+               << l.a->pick_sub(chi_interface::Dat_CHANNEL) << ','
+               << l.b->pick_sub(chi_interface::Dat_CHANNEL) << '\n';
+        }
+        std::ofstream hs(text_dir + "/ha_state.csv");
+        hs << "die,port,tracked,rx_req,tx_dat,rx_dat\n";
+        for (auto& die : dies)
+            for (auto& ep : die->endpoints)
+                if (ep->role == EndpointRole::Ha)
+                    hs << ep->die_id << ',' << ep->raw_port << ',' << ep->tracked() << ',' << ep->rx_req
+                       << ',' << ep->tx_dat << ',' << ep->rx_dat << '\n';
     }
 
     std::ofstream ha(text_dir + "/ha_counts.csv");
@@ -1670,6 +1806,16 @@ void Soc::dump_artifacts() {
             for (auto v : lbw_trace_rows[r]) tr << ',' << v;
             tr << '\n';
         }
+    }
+    if (link_ts && !link_ts_rows.empty()) {
+        std::ofstream ts(text_dir + "/link_ts.csv");
+        ts << "ns,link,top_die,dat_up,dat_down,bot_q,top_q\n";
+        for (size_t r = 0; r < link_ts_rows.size(); ++r)
+            for (size_t l = 0; l < mux.links.size(); ++l) {
+                const auto* v = &link_ts_rows[r][l * 4];
+                ts << (r + 1) * 20 << ',' << l << ',' << mux.links[l].top_die << ',' << v[0] << ',' << v[1]
+                   << ',' << v[2] << ',' << v[3] << '\n';
+            }
     }
     std::ofstream phases(text_dir + "/phase_summary.csv");
     phases << "phase,traffic_pattern,txns,bytes,first_issue_ns,last_done_ns,makespan_ns\n";
