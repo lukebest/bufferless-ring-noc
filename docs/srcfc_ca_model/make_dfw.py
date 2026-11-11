@@ -220,21 +220,26 @@ def area():
     the srcfc hardware (net = total - 5,520)."""
     P, S, PW, WTOT, WBUSY, LWIN, LFLOOR, LPOOL, LOOK = 24, 192, 32, 384, 64, 32, 3, 36, 16
     RD_TRACK = 512                     # outstanding reads per core
-    rd_cnt = bl(P + S)                 # read beats in flight per link
-    wr_cnt = bl(WTOT)                  # write beats per link (a borrow can put all of wtot on one link)
-    lo_cnt = bl(LWIN + 8 - 1)          # L1.5 beats per link group (last issue may overshoot by one 512 B read)
-    wq_cnt = bl(256 * 8)               # unsent write beats per core (256 writes x 8 beats)
+    W = 8                              # largest txn, beats (512 B)
+    # Maxima. A private admission tests only "below the window", so the admitted txn may overshoot it by
+    # up to W-1; a borrow is tested against the pool / total, so it cannot overshoot those.
+    rd_cnt = bl(P + S)                 # 3DIO read beats per link: n + w <= P, or total excess <= S
+    wr_cnt = bl(WTOT)                  # write beats per link: one link can borrow all of wtot
+    wsum_cnt = bl(WTOT + 7 * (PW + W - 1))  # all links: wtot reached on one link, the other 7 at PW+W-1
+    lo_cnt = bl(LWIN + LPOOL)          # L1.5 beats per group: excess <= lpool once it borrows
+    lpool_cnt = bl(LPOOL + 7 * (W - 1))  # L1.5 excess: lpool by borrowing + 7 groups overshooting by W-1
+    wq_cnt = bl(256 * W)               # unsent write beats per core (256 writes x 8 beats)
     rows = [
         ("读：在途拍数 / 链路", rd_cnt, 8), ("读：hold 计数（装 4）", 3, 8), ("读：P / S 寄存器", bl(P) + bl(S), 1),
         ("读：在途 < P 比较", rd_cnt, 8), ("读：池计数 + 池 < S 比较", 2 * bl(S), 1), ("读：预分频 ÷48", 6, 1),
         ("写：在途拍数 / 链路", wr_cnt, 8), ("写：在途 < P_w 比较", wr_cnt, 8), ("写：P_w 寄存器", bl(PW), 1),
-        ("写：全链路总在途 + wtot 寄存器 + 比较", 3 * wr_cnt, 1),
+        ("写：全链路总在途 + wtot 寄存器 + 比较", 2 * wsum_cnt + bl(WTOT), 1),
         ("写：未发出拍数 + wbusy 寄存器 + 比较", wq_cnt + bl(WBUSY) + wq_cnt, 1),
         ("L1.5：COC 命中标记位 / 链路组", 1, 8),
         ("L1.5：每笔读进了哪个窗口（读跟踪项）", 1, RD_TRACK),
         ("L1.5：在途拍数 / 链路组", lo_cnt, 8), ("L1.5：在途 < lwin 比较", lo_cnt, 8),
         ("L1.5：lwin + lfloor 寄存器", bl(LWIN) + bl(LFLOOR), 1),
-        ("L1.5：池计数 + lpool 寄存器 + 比较", 3 * bl(LPOOL + 8), 1),
+        ("L1.5：池计数 + lpool 寄存器 + 比较", 2 * lpool_cnt + bl(LPOOL), 1),
         (f"前瞻队列 2 端口 × {LOOK} 项（HA 编号）", 7, 2 * LOOK),
     ]
     core = sum(w * n for _, w, n in rows)
@@ -243,11 +248,14 @@ def area():
     total = 120 * core + dio + coc
     alt_core = core - RD_TRACK
     alt_total = 120 * alt_core + dio + coc
+    v1_core = alt_core - 8             # v1 classed by target: no per-read bit, no group marks
+    v1_total = 120 * v1_core + dio
     res = {"rows": [{"field": f, "bits": w, "count": n, "per_core": w * n} for f, w, n in rows],
            "per_core_bits": core, "dio_bits": dio, "coc_bits": coc, "total_bits": total,
            "proxy": 1 + total / 1e5, "srcfc_bits_credited": SRCFC_BITS,
            "net_vs_srcfc_bits": total - SRCFC_BITS, "vs_srcfc": (total - SRCFC_BITS) / 1e5,
-           "pcb_proxy": 1.2938, "vs_pcb": 1 + total / 1e5 - 1.2938, "v1_proxy": 1.9094,
+           "pcb_proxy": 1.2938, "vs_pcb": 1 + total / 1e5 - 1.2938,
+           "v1_per_core_bits": v1_core, "v1_proxy": 1 + v1_total / 1e5,
            "alt_txnid": {"per_core_bits": alt_core, "total_bits": alt_total, "proxy": 1 + alt_total / 1e5,
                          "vs_srcfc": (alt_total - SRCFC_BITS) / 1e5, "vs_pcb": 1 + alt_total / 1e5 - 1.2938}}
     print("\n### 面积代理（120 核 + 96 条 3DIO 链路）\n")
@@ -259,7 +267,7 @@ def area():
     print(f"\n3DIO {dio:,} bit（96 × 21，与 pcb 相同）；COC 0 bit（只在已有的 flit_cbusy_src 写一个源编码）。"
           f"新增 {total:,} 位，面积代理 {res['proxy']:.4f}（相对无流控）。去掉 srcfc 的 {SRCFC_BITS:,} 位后，"
           f"相对现有 srcfc 硬件净增 {total - SRCFC_BITS:,} 位（{res['vs_srcfc']:+.4f}）；对 pcb {res['vs_pcb']:+.4f}；"
-          f"对 v1（AIC 侧 L1.5 窗口，1.9094）{res['proxy'] - 1.9094:+.4f}。"
+          f"对 v1（AIC 侧 L1.5 窗口，同口径 {v1_core} bit/核，{res['v1_proxy']:.4f}）{res['proxy'] - res['v1_proxy']:+.4f}。"
           f"若两类读从不相交的 TxnID 段分配、由 DAT 的 TxnID 判断退出哪个窗口（每笔 1 bit 省掉）：每核 {alt_core}，"
           f"新增 {alt_total:,} 位，代理 {res['alt_txnid']['proxy']:.4f}，对 srcfc 硬件 {res['alt_txnid']['vs_srcfc']:+.4f}，"
           f"对 pcb {res['alt_txnid']['vs_pcb']:+.4f}。")

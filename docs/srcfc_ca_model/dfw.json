@@ -4506,9 +4506,9 @@
    },
    {
     "field": "\u5199\uff1a\u5168\u94fe\u8def\u603b\u5728\u9014 + wtot \u5bc4\u5b58\u5668 + \u6bd4\u8f83",
-    "bits": 27,
+    "bits": 29,
     "count": 1,
-    "per_core": 27
+    "per_core": 29
    },
    {
     "field": "\u5199\uff1a\u672a\u53d1\u51fa\u62cd\u6570 + wbusy \u5bc4\u5b58\u5668 + \u6bd4\u8f83",
@@ -4530,15 +4530,15 @@
    },
    {
     "field": "L1.5\uff1a\u5728\u9014\u62cd\u6570 / \u94fe\u8def\u7ec4",
-    "bits": 6,
+    "bits": 7,
     "count": 8,
-    "per_core": 48
+    "per_core": 56
    },
    {
     "field": "L1.5\uff1a\u5728\u9014 < lwin \u6bd4\u8f83",
-    "bits": 6,
+    "bits": 7,
     "count": 8,
-    "per_core": 48
+    "per_core": 56
    },
    {
     "field": "L1.5\uff1alwin + lfloor \u5bc4\u5b58\u5668",
@@ -4548,9 +4548,9 @@
    },
    {
     "field": "L1.5\uff1a\u6c60\u8ba1\u6570 + lpool \u5bc4\u5b58\u5668 + \u6bd4\u8f83",
-    "bits": 18,
+    "bits": 20,
     "count": 1,
-    "per_core": 18
+    "per_core": 20
    },
    {
     "field": "\u524d\u77bb\u961f\u5217 2 \u7aef\u53e3 \u00d7 16 \u9879\uff08HA \u7f16\u53f7\uff09",
@@ -4559,23 +4559,24 @@
     "per_core": 224
    }
   ],
-  "per_core_bits": 1261,
+  "per_core_bits": 1281,
   "dio_bits": 2016,
   "coc_bits": 0,
-  "total_bits": 153336,
-  "proxy": 2.53336,
+  "total_bits": 155736,
+  "proxy": 2.55736,
   "srcfc_bits_credited": 5520,
-  "net_vs_srcfc_bits": 147816,
-  "vs_srcfc": 1.47816,
+  "net_vs_srcfc_bits": 150216,
+  "vs_srcfc": 1.50216,
   "pcb_proxy": 1.2938,
-  "vs_pcb": 1.23956,
-  "v1_proxy": 1.9094,
+  "vs_pcb": 1.26356,
+  "v1_per_core_bits": 761,
+  "v1_proxy": 1.93336,
   "alt_txnid": {
-   "per_core_bits": 749,
-   "total_bits": 91896,
-   "proxy": 1.91896,
-   "vs_srcfc": 0.86376,
-   "vs_pcb": 0.6251599999999999
+   "per_core_bits": 769,
+   "total_bits": 94296,
+   "proxy": 1.94296,
+   "vs_srcfc": 0.88776,
+   "vs_pcb": 0.64916
   }
  },
  "bad_cells": []
