@@ -31,6 +31,7 @@ struct Transaction {
     bool link_counted = false;
     uint32_t link_w = 1;  // units this txn holds in link_inflight (beats under alw_beats)
     bool local_counted = false;  // holds beats_total in Core::local_inflight[link]
+    uint32_t local_w = 0;        // units charged to Core::local_inflight[link] (released exactly)
     TrafficOp op = TrafficOp::Read;
     uint32_t bytes = 0;
     uint32_t beats_total = 1;
@@ -201,7 +202,29 @@ class TrafficGen {
     // L1.5-hit mark (kCbusySrcCoc), not by its target (the AIC cannot tell a COC hit at issue).
     // 1: marks reset to "3DIO"; 2: marks reset to "L1.5" (a group's first reads use the L1.5 window).
     uint32_t local_pred = 0;
-    uint64_t l15_mark_flips = 0, l15_mispredict = 0;
+    // local_pred: ltmo_ns > 0 arms a per-(core, group) timer when a read goes to the L1.5 window; any read DAT
+    // on the group disarms it, and on expiry an L1.5 mark falls back to 3DIO (stale-mark guard). 0 = off.
+    uint32_t ltmo_ns = 0;
+    uint64_t ltmo_cycles = 0;
+    // local_pred: lunf 1 charges an L1.5 read on a group with no COC-marked DAT seen yet (not "confirmed")
+    // beats_per_txn instead of the lfloor floor. 0 = off.
+    uint32_t lunf = 0;
+    // local_pred + ltmo: ltmode 1 arms the timer only while the group is not confirmed. 0 = always arm.
+    uint32_t ltmode = 0;
+    // local_pred: lsize > 0 makes a read with beats_per_txn >= lsize on an unconfirmed group a 3DIO read (not L1.5-exempt),
+    // overriding the group mark. Confirmed groups and smaller reads are unchanged. 0 = off.
+    uint32_t lsize = 0;
+    // mixed_rw + lookahead: rdpri > 0 issues the first issuable Read within the first max(lookahead, rdpri)
+    // queue entries before falling back to the plain first-issuable-any-op scan. 0 = off.
+    uint32_t rdpri = 0;
+    uint64_t rdpri_picks = 0;  // issued reads the deeper read scan chose differently from the plain scan
+    // rdlat > 0 (ns) with rdpri active: the deeper read scan runs only while the core's read-latency EWMA exceeds
+    // its write-latency EWMA by more than rdlat (both need >= 8 samples). 0 = rdpri unconditional (as before).
+    uint32_t rdlat = 0;
+    uint64_t rdlat_cycles = 0;
+    // Gate-on count, summed over per-core look_pick calls made by issue() (room check and pick both count).
+    mutable uint64_t rdpri_on_cycles = 0;
+    uint64_t l15_mark_flips = 0, l15_mispredict = 0, l15_mark_timeouts = 0, l15_unconf_issues = 0;
     // pcb writes: dst_win_write is the per-link private write window; wpool > 0 adds a per-core pool
     // of write units above it. wgate 1: a borrow needs the link's read gate open; 2: it needs the
     // link's write gate open (hold loaded by the CBusy of write Comp, stamped from the 3DIO's owed
@@ -281,6 +304,9 @@ class TrafficGen {
         Endpoint* ports[2] = {nullptr, nullptr};
         uint32_t port_rr = 0;
         uint32_t issued = 0;
+        // rdlat gate: per-op completion-latency EWMAs (sim cycles, scaled by 16, alpha 1/16) and saturating counts.
+        uint32_t lat_rd_ewma = 0, lat_wr_ewma = 0;
+        uint32_t n_rd_done = 0, n_wr_done = 0;
         uint32_t inflight = 0;
         uint32_t inflight_w = 0;      // mixed_rw: writes among inflight
         uint32_t rw_seq[2] = {0, 0};  // mixed_rw: targets generated per port
@@ -468,9 +494,17 @@ class TrafficGen {
         return !win || core.link_inflight[l] < win;
     }
     uint32_t local_weight() const { return std::max(beats_per_txn, local_floor); }
+    bool unconf_read(const Core& core, uint32_t link) const {
+        return lunf == 1 && local_pred && !core.l15_mark.confirmed(link);
+    }
+    // Units an L1.5 read on `link` holds in local_inflight (call only for L1.5-classified reads).
+    uint32_t local_w_for(const Core& core, uint32_t link) const {
+        return unconf_read(core, link) ? beats_per_txn : local_weight();
+    }
     bool tgt_exempt(const Core& core, const HaTarget& t) const {
         if (local_pred)
-            return local_win && op_of(t) == TrafficOp::Read && core.l15_mark.is_l15(t.link);
+            return local_win && op_of(t) == TrafficOp::Read && core.l15_mark.is_l15(t.link) &&
+                   !(lsize && beats_per_txn >= lsize && !core.l15_mark.confirmed(t.link));
         return (local_exempt || local_win) && t.local;
     }
     bool local_ok(const Core& core, const HaTarget& t) const {
@@ -480,7 +514,7 @@ class TrafficGen {
         if (!local_pool) return false;
         uint32_t used = 0;
         for (uint32_t v : core.local_inflight) used += v > local_win ? v - local_win : 0;
-        return used + (n + local_weight() - local_win) - (n - local_win) <= local_pool;
+        return used + (n + local_w_for(core, t.link < kMaxLinks ? t.link : 0) - local_win) - (n - local_win) <= local_pool;
     }
     bool tgt_ok(const Core& core, const HaTarget& t) const {
         return tgt_exempt(core, t) ? local_ok(core, t) : link_ok(core, t.link, op_of(t));
@@ -492,10 +526,12 @@ class TrafficGen {
     }
     // Call once after cores are added and the parameters are set.
     void alw_init() {
+        rdlat_cycles = static_cast<uint64_t>(std::llround(static_cast<double>(rdlat) / kSimStepNs));
         if (!alw_enabled()) return;
         if (alw_sig == 3)
             psw_epoch_cycles = static_cast<uint64_t>(
                 std::llround(static_cast<double>(alw_epoch_ns) / kSimStepNs));
+        ltmo_cycles = local_pred ? static_cast<uint64_t>(std::llround(static_cast<double>(ltmo_ns) / kSimStepNs)) : 0;
         alw_wmin = std::max<uint32_t>(1, alw_wmin);
         alw_wmax = std::max(alw_wmax, alw_wmin);
         const uint32_t w0 = alw_winit ? std::min(std::max(alw_winit, alw_wmin), alw_wmax) : alw_wmax;
@@ -657,6 +693,13 @@ class TrafficGen {
         ++aic_cycle;
         if (dbid_mode) harvest_dbid();
         for (auto& core : cores) flush_write_data(core);
+        if (ltmo_cycles)
+            for (auto& core : cores)
+                for (uint32_t g = 0; g < kMaxLinks; ++g)
+                    if (core.l15_mark.expire(g, cycle)) {
+                        ++l15_mark_timeouts;
+                        ++l15_mark_flips;
+                    }
         for (auto& core : cores) issue(core, cycle);
         for (auto& core : cores) complete(core, cycle);
         if (collective()) advance_collective_phase(cycle);
@@ -986,6 +1029,34 @@ class TrafficGen {
         return static_cast<uint32_t>((z ^ (z >> 31)) % 16);
     }
 
+    // First issuable queue entry: plain scan over the first look_cap entries (any op); with rdpri on, the first
+    // issuable Read within the first max(look_cap, rdpri) entries wins when there is one.
+    static void lat_note(uint32_t& ewma, uint32_t& n, uint64_t lat_cycles) {
+        const uint32_t x = static_cast<uint32_t>(std::min<uint64_t>(lat_cycles, 0x0fffffffull)) << 4;
+        if (n == 0) ewma = x;
+        else if (x >= ewma) ewma += (x - ewma) >> 4;
+        else ewma -= (ewma - x) >> 4;
+        if (n < 0xffffffffu) ++n;
+    }
+    bool rdpri_on(const Core& core) const {
+        return core.n_rd_done >= 8 && core.n_wr_done >= 8 &&
+               static_cast<uint64_t>(core.lat_rd_ewma) > static_cast<uint64_t>(core.lat_wr_ewma) + (rdlat_cycles << 4);
+    }
+
+    int look_pick(const Core& core, const std::vector<HaTarget>& q, size_t look_cap) const {
+        if (mixed_rw && rdpri > 0 && (rdlat == 0 || rdpri_on(core))) {
+            if (rdlat) ++rdpri_on_cycles;
+            const size_t ndeep = std::min(q.size(), std::max(look_cap, static_cast<size_t>(rdpri)));
+            for (size_t e = 0; e < ndeep; ++e)
+                if (op_of(q[e]) == TrafficOp::Read && tgt_ok(core, q[e]) && !op_full(core, TrafficOp::Read))
+                    return static_cast<int>(e);
+        }
+        const size_t nwin = std::min(q.size(), look_cap);
+        for (size_t e = 0; e < nwin; ++e)
+            if (tgt_ok(core, q[e]) && !op_full(core, op_of(q[e]))) return static_cast<int>(e);
+        return -1;
+    }
+
     void issue(Core& core, uint64_t cycle) {
         if (!core.active) return;
         if (start_jitter_seed != 0 && cycle < phase_start_cycle + start_delay(core)) return;
@@ -1037,13 +1108,7 @@ class TrafficGen {
                 if (port_hol) {
                     if (win_blocked_mask & (1u << i)) continue;
                     const auto& q = core.lookq[look_pre ? 0 : i];
-                    const size_t nwin = std::min(q.size(), look_cap);
-                    bool room = false;
-                    for (size_t e = 0; e < nwin; ++e)
-                        if (tgt_ok(core, q[e]) && !op_full(core, op_of(q[e]))) {
-                            room = true;
-                            break;
-                        }
+                    const bool room = look_pick(core, q, look_cap) >= 0;
                     const bool can_grow =
                         !look_pre && q.size() < look_cap &&
                         (open_loop || core.issued_port[i] + q.size() < core.quota_port[i]);
@@ -1073,6 +1138,7 @@ class TrafficGen {
             int qi = -1;           // port_hol: index of the queued target being issued
             const int lq = look_pre ? 0 : pick;  // port_hol: queue holding it
             bool gen_new = false;  // port_hol: target freshly generated this iteration
+            bool rdpri_diff = false;  // port_hol: rdpri chose an entry the plain scan would not have
             if (collective()) {
                 auto& plan = core.plans[collective_phase];
                 if (coll_look) {
@@ -1092,12 +1158,18 @@ class TrafficGen {
                 peer = planned.peer;
             } else if (port_hol) {
                 auto& q = core.lookq[lq];
-                const size_t nwin = std::min(q.size(), look_cap);
-                for (size_t e = 0; e < nwin; ++e)
-                    if (tgt_ok(core, q[e]) && !op_full(core, op_of(q[e]))) {
-                        qi = static_cast<int>(e);
-                        break;
-                    }
+                qi = look_pick(core, q, look_cap);
+                if (qi >= 0 && look_pre && mixed_rw && rdpri > 0) {
+                    // Count when the deeper read scan picked something the plain scan would not have.
+                    const size_t nwin = std::min(q.size(), look_cap);
+                    int plain = -1;
+                    for (size_t e = 0; e < nwin; ++e)
+                        if (tgt_ok(core, q[e]) && !op_full(core, op_of(q[e]))) {
+                            plain = static_cast<int>(e);
+                            break;
+                        }
+                    rdpri_diff = (plain != qi);
+                }
                 if (qi >= 0) {
                     tgt = q[qi];
                 } else {
@@ -1182,6 +1254,7 @@ class TrafficGen {
             }
             t.accepted = cycle;
             ++accepted;
+            if (rdpri_diff) ++rdpri_picks;
             if (local_pred && txn_op == TrafficOp::Read && exempt != tgt.local) ++l15_mispredict;
             ++core.issued;
             ++core.issued_port[pick];
@@ -1211,8 +1284,11 @@ class TrafficGen {
                 }
             }
             if (exempt && local_win) {
+                if (ltmo_cycles && !(ltmode == 1 && core.l15_mark.confirmed(link))) core.l15_mark.arm(link, cycle + ltmo_cycles);
                 t.local_counted = true;
-                core.local_inflight[link] += local_weight();
+                t.local_w = local_w_for(core, link);
+                if (unconf_read(core, link)) ++l15_unconf_issues;
+                core.local_inflight[link] += t.local_w;
             }
             if (win) {
                 t.link_counted = true;
@@ -1247,7 +1323,7 @@ class TrafficGen {
         if (t.local_counted) {
             t.local_counted = false;
             uint32_t& n = core.local_inflight[t.link];
-            n = n > local_weight() ? n - local_weight() : 0;
+            n = n > t.local_w ? n - t.local_w : 0;
         }
         if (!t.link_counted) return;
         t.link_counted = false;
@@ -1286,6 +1362,7 @@ class TrafficGen {
                     if (mixed_rw && core.inflight_w) --core.inflight_w;
                     release_link(core, t);
                     mark_done(t, cycle);
+                    lat_note(core.lat_wr_ewma, core.n_wr_done, cycle - t.accepted);
                     if (dlywin_enabled()) dly_probe_done(core, t, cycle);
                     record_event("rsp", cycle, t, cycle - t.accepted, 0);
                 }
@@ -1310,6 +1387,7 @@ class TrafficGen {
                 ++completed_dat;
                 if (local_pred && t.op == TrafficOp::Read && core.l15_mark.on_read_dat(t.link, src == kCbusySrcCoc))
                     ++l15_mark_flips;
+                if (ltmo_cycles && t.op == TrafficOp::Read) core.l15_mark.disarm(t.link);
                 // pcb: every read DAT beat refreshes its link's level; same-cycle beats keep the max.
                 if (alw_sig == 5 && t.op == TrafficOp::Read && t.link < kMaxLinks &&
                     (t.link_counted || !local_exempt)) {
@@ -1328,6 +1406,7 @@ class TrafficGen {
                         alw_read_done(core, t, cycle);
                     release_link(core, t);
                     mark_done(t, cycle);
+                    lat_note(core.lat_rd_ewma, core.n_rd_done, cycle - t.accepted);
                     if (dlywin_enabled()) dly_probe_done(core, t, cycle);
                     record_event("dat", cycle, t, t.rsp_at ? t.rsp_at - t.accepted : 0,
                                  cycle - t.accepted);

@@ -144,6 +144,12 @@ class Soc {
     uint32_t alw_wbusy = 0;     // pcb: no write borrow while the core holds more unsent write beats
     uint32_t alw_rfloor = 0;    // pcb beats: minimum weight (beats) of any read in its link window
     uint32_t alw_ct1 = 0, alw_ct2 = 0, alw_ct3 = 0;  // l15: COC owed-read-beat thresholds for CBusy 1/2/3
+    uint32_t alw_ltmo = 0;      // lpred: ns before an unrefreshed L1.5 mark falls back to 3DIO (0 = off)
+    uint32_t alw_lunf = 0;      // lpred: 1 = an L1.5 read on a group with no COC-marked DAT yet weighs beats, not lfloor
+    uint32_t alw_rdlat = 0;     // rdpri gate (ns): deeper read scan only while the core's read-latency EWMA exceeds its write-latency EWMA by more than this; 0 = rdpri unconditional
+    uint32_t alw_rdpri = 0;     // mixed_rw + lookahead: >0 = read-priority scan over the first max(lookahead, rdpri) entries
+    uint32_t alw_lsize = 0;     // lpred: >0 = reads with beats >= lsize on an unconfirmed group are not L1.5-exempt (3DIO)
+    uint32_t alw_ltmode = 0;    // lpred+ltmo: 1 = arm the timeout timer only while the group is not confirmed
     uint32_t alw_lpred = 0;  // lwin: L1.5 class from the COC hit mark on earlier read DATs, not the target
     uint32_t alw_lpool = 0;     // pcb lwin: shared L1.5 pool (beats) above lwin, summed over groups
     uint32_t alw_wtot = 0;      // pcb: per-core cap on all write units, gating borrows above the link window
