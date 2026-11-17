@@ -146,6 +146,7 @@ class Soc {
     uint32_t alw_ct1 = 0, alw_ct2 = 0, alw_ct3 = 0;  // l15: COC owed-read-beat thresholds for CBusy 1/2/3
     uint32_t alw_ltmo = 0;      // lpred: ns before an unrefreshed L1.5 mark falls back to 3DIO (0 = off)
     uint32_t alw_lunf = 0;      // lpred: 1 = an L1.5 read on a group with no COC-marked DAT yet weighs beats, not lfloor
+    uint32_t alw_hwla = 0;      // 1 = one-cycle hardware lookahead: admission on a start-of-AIC-cycle snapshot, one accept per port per cycle (needs lookahead); 0 = live checks, unlimited accepts
     uint32_t alw_rdlat = 0;     // rdpri gate (ns): deeper read scan only while the core's read-latency EWMA exceeds its write-latency EWMA by more than this; 0 = rdpri unconditional
     uint32_t alw_rdpri = 0;     // mixed_rw + lookahead: >0 = read-priority scan over the first max(lookahead, rdpri) entries
     uint32_t alw_lsize = 0;     // lpred: >0 = reads with beats >= lsize on an unconfirmed group are not L1.5-exempt (3DIO)

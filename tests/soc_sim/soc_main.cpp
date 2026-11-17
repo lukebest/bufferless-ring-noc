@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
     uint32_t alw_selfmode = 1;
     uint32_t alw_hyst = 1;
     uint32_t alw_t1 = 64, alw_t2 = 96, alw_t3 = 160, alw_grow = 1, alw_cut = 1, alw_merge = 0, alw_gate = 1, alw_hold = 0, alw_hold_div = 48;
-    uint32_t alw_beats = 0, alw_local = 0, alw_lwin = 0, alw_wpool = 0, alw_wgate = 0, alw_wt1 = 0, alw_lfloor = 0, alw_wtot = 0, alw_wbusy = 0, alw_lpool = 0, alw_rfloor = 0, alw_ct1 = 0, alw_ct2 = 0, alw_ct3 = 0, alw_lpred = 0, alw_ltmo = 0, alw_lunf = 0, alw_ltmode = 0, alw_lsize = 0, alw_rdpri = 0, alw_rdlat = 0;
+    uint32_t alw_beats = 0, alw_local = 0, alw_lwin = 0, alw_wpool = 0, alw_wgate = 0, alw_wt1 = 0, alw_lfloor = 0, alw_wtot = 0, alw_wbusy = 0, alw_lpool = 0, alw_rfloor = 0, alw_ct1 = 0, alw_ct2 = 0, alw_ct3 = 0, alw_lpred = 0, alw_ltmo = 0, alw_lunf = 0, alw_ltmode = 0, alw_lsize = 0, alw_rdpri = 0, alw_rdlat = 0, alw_hwla = 0;
     double inject_prob = 1.0;
     uint64_t inject_seed = 1;
     uint64_t order_seed = 0;
@@ -207,6 +207,7 @@ int main(int argc, char** argv) {
         else if (take("--alw-lsize")) alw_lsize = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-rdpri")) alw_rdpri = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-rdlat")) alw_rdlat = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
+        else if (take("--alw-hwla")) alw_hwla = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-lpool")) alw_lpool = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--alw-wbusy")) alw_wbusy = static_cast<uint32_t>(std::strtoul(argv[i], nullptr, 10));
         else if (take("--l2-mode")) {
@@ -411,6 +412,7 @@ int main(int argc, char** argv) {
     soc.alw_lsize = alw_lsize;
     soc.alw_rdpri = alw_rdpri;
     soc.alw_rdlat = alw_rdlat;
+    soc.alw_hwla = alw_hwla;
     soc.mem = mem;
     soc.dat_dir_sub = dat_dir_sub;
     soc.inject_prob = inject_prob;

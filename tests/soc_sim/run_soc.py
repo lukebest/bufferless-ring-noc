@@ -219,7 +219,7 @@ MEM_ARGS = (
     ("dat_dir_sub", "--dat-dir-sub", 0),
 )
 # pcb-only extensions, passed to soc_sim only when nonzero (see TrafficGen.h alw_beats / local_exempt).
-PCB_EXTRA_ARGS = ("alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool", "alw_rfloor", "alw_ct1", "alw_ct2", "alw_ct3", "alw_lpred", "alw_ltmo", "alw_lunf", "alw_ltmode", "alw_lsize", "alw_rdpri", "alw_rdlat")
+PCB_EXTRA_ARGS = ("alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool", "alw_rfloor", "alw_ct1", "alw_ct2", "alw_ct3", "alw_lpred", "alw_ltmo", "alw_lunf", "alw_ltmode", "alw_lsize", "alw_rdpri", "alw_rdlat", "alw_hwla")
 
 
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
@@ -549,6 +549,8 @@ def main():
                         help="pcb mixed_rw + lookahead: >0 = issue the first issuable read within the first max(lookahead, N) queue entries before the plain scan; 0 = off")
     parser.add_argument("--alw-rdlat", type=int, default=0,
                         help="pcb rdpri gate (ns): >0 = read priority applies only while the core's read-latency EWMA exceeds its write-latency EWMA by more than N ns (needs 8 samples of each); 0 = rdpri unconditional")
+    parser.add_argument("--alw-hwla", type=int, default=0,
+                        help="pcb closed-loop lookahead: 1 = one-cycle hardware lookahead (admission on a start-of-AIC-cycle snapshot, at most one accept per port per cycle); 0 = live checks, unlimited accepts per cycle")
     parser.add_argument("--alw-lpool", type=int, default=0,
                         help="pcb lwin: >0 = an L1.5 group at its window may borrow while the core's L1.5 "
                              "beats above lwin, over all groups, stay within this many beats")

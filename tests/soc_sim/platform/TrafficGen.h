@@ -224,6 +224,14 @@ class TrafficGen {
     uint64_t rdlat_cycles = 0;
     // Gate-on count, summed over per-core look_pick calls made by issue() (room check and pick both count).
     mutable uint64_t rdpri_on_cycles = 0;
+    // hwla 1 + closed-loop lookahead (look_pre): one-cycle hardware lookahead. Admission checks of one issue() call
+    // evaluate a snapshot of the core's window state taken at its start, and each port accepts at most one txn per call.
+    // Live counters still update on accept, so the second pick can overshoot a window by one txn (hwla_overshoot).
+    uint32_t hwla = 0;
+    uint64_t hwla_overshoot = 0;
+    // Accepts per (core, AIC cycle) with >= 1 accept (any hwla): buckets 1, 2, 3, 4+; max accepts on one port in one call.
+    uint64_t issue_per_cycle_hist[4] = {0, 0, 0, 0};
+    uint32_t issue_per_port_cycle_max = 0;
     uint64_t l15_mark_flips = 0, l15_mispredict = 0, l15_mark_timeouts = 0, l15_unconf_issues = 0;
     // pcb writes: dst_win_write is the per-link private write window; wpool > 0 adds a per-core pool
     // of write units above it. wgate 1: a borrow needs the link's read gate open; 2: it needs the
@@ -370,6 +378,7 @@ class TrafficGen {
         uint64_t probe_t0 = 0;
     };
     std::vector<Core> cores;
+    Core hwla_snap;  // hwla: scratch snapshot of the admission-visible fields of one core
     uint32_t next_id = 1;
 
     uint32_t outstanding_limit() const {
@@ -1043,6 +1052,27 @@ class TrafficGen {
                static_cast<uint64_t>(core.lat_rd_ewma) > static_cast<uint64_t>(core.lat_wr_ewma) + (rdlat_cycles << 4);
     }
 
+    // Copy of the Core fields the admission checks read (tgt_ok / op_full / rdpri_on); the queues stay empty.
+    static void hwla_snapshot(Core& s, const Core& c) {
+        s.inflight = c.inflight;
+        s.inflight_w = c.inflight_w;
+        s.wq_beats = c.wq_beats;
+        std::copy(std::begin(c.link_inflight), std::end(c.link_inflight), std::begin(s.link_inflight));
+        std::copy(std::begin(c.link_inflight_w), std::end(c.link_inflight_w), std::begin(s.link_inflight_w));
+        std::copy(std::begin(c.local_inflight), std::end(c.local_inflight), std::begin(s.local_inflight));
+        std::copy(std::begin(c.alw_w), std::end(c.alw_w), std::begin(s.alw_w));
+        std::copy(std::begin(c.psw_cong), std::end(c.psw_cong), std::begin(s.psw_cong));
+        std::copy(std::begin(c.psw_half), std::end(c.psw_half), std::begin(s.psw_half));
+        s.psw_self = c.psw_self;
+        s.l15_mark = c.l15_mark;
+        s.pcb = c.pcb;
+        s.pcbw = c.pcbw;
+        s.lat_rd_ewma = c.lat_rd_ewma;
+        s.lat_wr_ewma = c.lat_wr_ewma;
+        s.n_rd_done = c.n_rd_done;
+        s.n_wr_done = c.n_wr_done;
+    }
+
     int look_pick(const Core& core, const std::vector<HaTarget>& q, size_t look_cap) const {
         if (mixed_rw && rdpri > 0 && (rdlat == 0 || rdpri_on(core))) {
             if (rdlat) ++rdpri_on_cycles;
@@ -1090,6 +1120,12 @@ class TrafficGen {
             }
         }
         unsigned win_blocked_mask = 0;  // ports found window-blocked in this call
+        // hwla: admission reads `adm` (start-of-call snapshot); everything else reads the live core.
+        const bool hwla_on = hwla == 1 && look_pre;
+        if (hwla_on) hwla_snapshot(hwla_snap, core);
+        const Core& adm = hwla_on ? hwla_snap : core;
+        unsigned issued_port_mask = 0;   // hwla: ports that already accepted in this call
+        uint32_t accepted_port[2] = {0, 0};
         while (core.inflight < limit && dly_gate_ok(core) &&
                (open_loop || core.issued < core.quota)) {
             if (open_loop && issued_now) break;
@@ -1101,6 +1137,7 @@ class TrafficGen {
             bool any_credit_miss = false;
             for (int k = 0; k < 2; ++k) {
                 int i = static_cast<int>((core.port_rr + static_cast<uint32_t>(k)) & 1);
+                if (hwla_on && (issued_port_mask & (1u << i))) continue;
                 if (!core.ports[i] ||
                     (!open_loop && !collective() && core.issued_port[i] >= core.quota_port[i]) ||
                     core.targets[i].empty())
@@ -1108,7 +1145,7 @@ class TrafficGen {
                 if (port_hol) {
                     if (win_blocked_mask & (1u << i)) continue;
                     const auto& q = core.lookq[look_pre ? 0 : i];
-                    const bool room = look_pick(core, q, look_cap) >= 0;
+                    const bool room = look_pick(adm, q, look_cap) >= 0;
                     const bool can_grow =
                         !look_pre && q.size() < look_cap &&
                         (open_loop || core.issued_port[i] + q.size() < core.quota_port[i]);
@@ -1158,13 +1195,13 @@ class TrafficGen {
                 peer = planned.peer;
             } else if (port_hol) {
                 auto& q = core.lookq[lq];
-                qi = look_pick(core, q, look_cap);
+                qi = look_pick(adm, q, look_cap);
                 if (qi >= 0 && look_pre && mixed_rw && rdpri > 0) {
                     // Count when the deeper read scan picked something the plain scan would not have.
                     const size_t nwin = std::min(q.size(), look_cap);
                     int plain = -1;
                     for (size_t e = 0; e < nwin; ++e)
-                        if (tgt_ok(core, q[e]) && !op_full(core, op_of(q[e]))) {
+                        if (tgt_ok(adm, q[e]) && !op_full(adm, op_of(q[e]))) {
                             plain = static_cast<int>(e);
                             break;
                         }
@@ -1188,11 +1225,13 @@ class TrafficGen {
             const bool exempt = tgt_exempt(core, tgt);
             const uint32_t win = (dstwin && !exempt) ? link_window(core, link, txn_op) : 0;
             // sig 3 admits with link_ok; win (P_eff+S) only makes the txn link-counted.
-            const bool over_window = op_full(core, txn_op) ||
-                                     (exempt ? !local_ok(core, tgt)
+            const bool over_window = op_full(adm, txn_op) ||
+                                     (exempt ? !local_ok(adm, tgt)
                                       : ((alw_sig == 5 || (alw_sig == 3 && txn_op == TrafficOp::Read))
-                                           ? !link_ok(core, link, txn_op)
-                                           : (win && core.link_inflight[link] >= win)));
+                                           ? !link_ok(adm, link, txn_op)
+                                           : (win && adm.link_inflight[link] >= win)));
+            // hwla: would the live window state have refused this txn at accept time?
+            const bool hwla_live_bad = hwla_on && (!tgt_ok(core, tgt) || op_full(core, txn_op));
             if (over_window) {
                 ++dstwin_blocked;
                 if (port_hol) {
@@ -1254,6 +1293,9 @@ class TrafficGen {
             }
             t.accepted = cycle;
             ++accepted;
+            if (hwla_live_bad) ++hwla_overshoot;
+            issued_port_mask |= 1u << pick;
+            ++accepted_port[pick];
             if (rdpri_diff) ++rdpri_picks;
             if (local_pred && txn_op == TrafficOp::Read && exempt != tgt.local) ++l15_mispredict;
             ++core.issued;
@@ -1316,6 +1358,10 @@ class TrafficGen {
                 if (dbid_mode) ++core.awaiting_grant;
                 core.wq_beats += beats_per_txn;
             }
+        }
+        if (issued_now) {
+            ++issue_per_cycle_hist[std::min<uint32_t>(issued_now, 4) - 1];
+            issue_per_port_cycle_max = std::max({issue_per_port_cycle_max, accepted_port[0], accepted_port[1]});
         }
     }
 

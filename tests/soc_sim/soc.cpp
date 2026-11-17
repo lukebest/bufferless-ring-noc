@@ -730,6 +730,7 @@ void Soc::program_traffic() {
     traffic.lsize = alw_lsize;
     traffic.rdpri = alw_rdpri;
     traffic.rdlat = alw_rdlat;
+    traffic.hwla = alw_hwla;
     if (alw_lpred && mem.l15)
         for (auto& die : dies)
             for (auto& ep : die->endpoints)
@@ -1407,6 +1408,8 @@ void Soc::dump_artifacts() {
                         << ", \"lat_rd_ewma_ns\": " << (rd_n ? rd_sum / rd_n * kSimStepNs : 0.0)
                         << ", \"lat_wr_ewma_ns\": " << (wr_n ? wr_sum / wr_n * kSimStepNs : 0.0);
             }
+            if (alw_hwla)
+                summary << ", \"hwla\": " << alw_hwla << ", \"hwla_overshoot\": " << traffic.hwla_overshoot;
             if (alw_rfloor || alw_ct1) {
                 uint32_t owed_max = 0, owed_res = 0;
                 uint64_t lv[4] = {};
@@ -1539,6 +1542,10 @@ void Soc::dump_artifacts() {
                 << ", \"rd_lat_ns\": " << (n_op[0] ? lat_op[0] * kSimStepNs / n_op[0] : 0)
                 << ", \"wr_lat_ns\": " << (n_op[1] ? lat_op[1] * kSimStepNs / n_op[1] : 0) << "},\n";
     }
+    summary << "  \"issue_rate\": {\"issue_per_cycle_hist\": [" << traffic.issue_per_cycle_hist[0] << ", "
+            << traffic.issue_per_cycle_hist[1] << ", " << traffic.issue_per_cycle_hist[2] << ", "
+            << traffic.issue_per_cycle_hist[3] << "], \"issue_per_port_cycle_max\": "
+            << traffic.issue_per_port_cycle_max << "},\n";
     summary << "  \"traffic\": {\"accepted\": " << traffic.accepted
             << ", \"done\": " << traffic.completed_txns
             << ", \"bytes\": " << traffic.bytes_done

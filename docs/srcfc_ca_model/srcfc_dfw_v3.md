@@ -222,12 +222,20 @@ clang++ -std=c++17 -O2 -Wall -Wextra -Werror -I tests/soc_sim/platform tests/soc
 - `tests/soc_sim/platform/TrafficGen.h`：`tgt_exempt`、`ltmo`、`ltmode`、`lsize`。
 - `tests/soc_sim/platform/LinkBusyWindow.h`：`L15Mark::arm` / `disarm` / `expire` / `confirmed`。
 
-## 8. 硬件需确认
+## 8. 硬件确认
 
-1. COC 在读 DAT 上写命中标记（与 v2 相同，v3 的确认位也依赖它）。
-2. AIC / NI 里每链路组一个定时器和一个已确认位。
-3. ltmo 可编程（默认值取决于 COC 空载 RTT 与 HBM 延迟）。
-4. AIC 在发射时知道这笔读的大小（lsize 门限要用）。
+已确认（2026-11-17）：
+
+1. COC 可以在 L1.5 命中的读 DAT 上写源标记（v2 的分类与 v3 的确认位都依赖它）。
+2. 3DIO 可以把欠拍等级写进读 DAT 的 CBusy（读侧门控的前提）。
+3. AIC / NI 每链路组可以放一个已确认位和一个定时器。
+
+前瞻 16 项的时序：按实际硬件实现建模重测，见文末「前瞻按硬件时序」。
+
+仍需确认：
+
+1. ltmo 可编程（默认值取决于 COC 空载 RTT 与 HBM 延迟）。
+2. AIC 在发射时知道这笔读的大小（lsize 门限要用）。
 
 ---
 
