@@ -258,16 +258,51 @@ class L15Mark {
  public:
     // A read DAT beat on `link` arrived, marked (`coc_hit`) or not. Returns true if the bit changed.
     bool on_read_dat(uint32_t link, bool coc_hit) {
-        if (link >= kLinks || bit_[link] == coc_hit) return false;
+        if (link >= kLinks) return false;
+        if (coc_hit) confirmed_[link] = true;
+        if (bit_[link] == coc_hit) return false;
         bit_[link] = coc_hit;
+        if (!coc_hit) confirmed_[link] = false;
         return true;
     }
     bool is_l15(uint32_t link) const { return link < kLinks && bit_[link]; }
-    // Reset value of every group's bit.
-    void reset(bool l15) { bit_.fill(l15); }
+    // A COC-marked read DAT has arrived on the group and the bit has not gone back to 3DIO since.
+    bool confirmed(uint32_t link) const { return link < kLinks && confirmed_[link]; }
+    // Reset value of every group's bit (nothing is confirmed after a reset).
+    void reset(bool l15) {
+        bit_.fill(l15);
+        confirmed_.fill(false);
+    }
+
+    // Optional per-group stale-mark timer: armed when a read goes out on an L1.5-classed group, disarmed by
+    // any read DAT on the group; if it expires first, an L1.5 bit falls back to 3DIO.
+    bool armed(uint32_t link) const { return link < kLinks && armed_[link]; }
+    // Arms only if not already armed (the original deadline stands). Returns true if it armed.
+    bool arm(uint32_t link, uint64_t deadline) {
+        if (link >= kLinks || armed_[link]) return false;
+        armed_[link] = true;
+        deadline_[link] = deadline;
+        return true;
+    }
+    void disarm(uint32_t link) {
+        if (link < kLinks) armed_[link] = false;
+    }
+    // If `link` is armed and now >= deadline: disarm it and clear an L1.5 bit to 3DIO.
+    // Returns true if a bit was cleared (the mark flipped L1.5 -> 3DIO).
+    bool expire(uint32_t link, uint64_t now) {
+        if (link >= kLinks || !armed_[link] || now < deadline_[link]) return false;
+        armed_[link] = false;
+        if (!bit_[link]) return false;
+        bit_[link] = false;
+        confirmed_[link] = false;
+        return true;
+    }
 
  private:
     std::array<bool, kLinks> bit_{};
+    std::array<bool, kLinks> confirmed_{};
+    std::array<bool, kLinks> armed_{};
+    std::array<uint64_t, kLinks> deadline_{};
 };
 
 } // namespace soc_sim::lbw

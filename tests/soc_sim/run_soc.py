@@ -219,7 +219,7 @@ MEM_ARGS = (
     ("dat_dir_sub", "--dat-dir-sub", 0),
 )
 # pcb-only extensions, passed to soc_sim only when nonzero (see TrafficGen.h alw_beats / local_exempt).
-PCB_EXTRA_ARGS = ("alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool", "alw_rfloor", "alw_ct1", "alw_ct2", "alw_ct3", "alw_lpred")
+PCB_EXTRA_ARGS = ("alw_beats", "alw_local", "alw_lwin", "alw_wpool", "alw_wgate", "alw_wt1", "alw_lfloor", "alw_wtot", "alw_wbusy", "alw_lpool", "alw_rfloor", "alw_ct1", "alw_ct2", "alw_ct3", "alw_lpred", "alw_ltmo", "alw_lunf", "alw_ltmode", "alw_lsize", "alw_rdpri", "alw_rdlat", "alw_hwla")
 
 
 def generate_config(output: Path, flow: str, profile="hardware", itag_policy="fixed",
@@ -537,6 +537,20 @@ def main():
                             help="COC busy monitor (l15): owed read beats for CBusy level 1/2/3; ct1 0 = off")
     parser.add_argument("--alw-lpred", type=int, default=0,
                         help="pcb lwin: classify a read as L1.5 by the COC hit mark on the last read DAT of its link group")
+    parser.add_argument("--alw-ltmo", type=int, default=0,
+                        help="pcb lwin + lpred: ns after which an L1.5 mark with no read DAT on its link group falls back to 3DIO; 0 = off")
+    parser.add_argument("--alw-lunf", type=int, default=0,
+                        help="pcb lwin + lpred: 1 = an L1.5 read on a link group with no COC-marked read DAT yet weighs beats (no lfloor); 0 = off")
+    parser.add_argument("--alw-ltmode", type=int, default=0,
+                        help="pcb lwin + lpred + ltmo: 1 = the ltmo timer is armed only while the link group is not confirmed (no COC-marked read DAT); 0 = always arm")
+    parser.add_argument("--alw-lsize", type=int, default=0,
+                        help="pcb lwin + lpred: >0 = a read with beats >= this on a link group that is not confirmed is treated as 3DIO even if the group mark says L1.5; 0 = off")
+    parser.add_argument("--alw-rdpri", type=int, default=0,
+                        help="pcb mixed_rw + lookahead: >0 = issue the first issuable read within the first max(lookahead, N) queue entries before the plain scan; 0 = off")
+    parser.add_argument("--alw-rdlat", type=int, default=0,
+                        help="pcb rdpri gate (ns): >0 = read priority applies only while the core's read-latency EWMA exceeds its write-latency EWMA by more than N ns (needs 8 samples of each); 0 = rdpri unconditional")
+    parser.add_argument("--alw-hwla", type=int, default=0,
+                        help="pcb closed-loop lookahead: 1 = one-cycle hardware lookahead (admission on a start-of-AIC-cycle snapshot, at most one accept per port per cycle); 0 = live checks, unlimited accepts per cycle")
     parser.add_argument("--alw-lpool", type=int, default=0,
                         help="pcb lwin: >0 = an L1.5 group at its window may borrow while the core's L1.5 "
                              "beats above lwin, over all groups, stay within this many beats")

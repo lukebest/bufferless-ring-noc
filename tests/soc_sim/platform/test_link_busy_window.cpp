@@ -123,6 +123,94 @@ void test_l15_mark() {
     CHECK(m.is_l15(4));
 }
 
+// L1.5 stale-mark timer: arm on an L1.5 issue, a DAT disarms it, expiry drops an L1.5 bit to 3DIO.
+void test_l15_timer() {
+    L15Mark<8> m;
+    m.reset(true);
+    CHECK(!m.armed(2));
+    CHECK(!m.expire(2, 1000));          // never armed: no-op
+    CHECK(m.is_l15(2));
+    CHECK(m.arm(2, 100));
+    CHECK(m.armed(2));
+    CHECK(!m.arm(2, 500));              // already armed: the first deadline stands
+    CHECK(!m.expire(2, 99));            // before the deadline
+    CHECK(m.armed(2) && m.is_l15(2));
+    CHECK(m.expire(2, 100));            // at the deadline: L1.5 -> 3DIO
+    CHECK(!m.is_l15(2));
+    CHECK(!m.armed(2));
+    CHECK(!m.expire(2, 200));           // disarmed by the expiry
+    CHECK(m.is_l15(3));                 // other groups untouched
+    // A DAT disarms: same-verdict DAT keeps the bit, the timer no longer fires.
+    CHECK(m.arm(3, 50));
+    CHECK(!m.on_read_dat(3, true));
+    m.disarm(3);
+    CHECK(!m.armed(3));
+    CHECK(!m.expire(3, 1000));
+    CHECK(m.is_l15(3));
+    // Expiry on a 3DIO bit disarms but is not a flip.
+    CHECK(m.on_read_dat(4, false));
+    CHECK(!m.is_l15(4));
+    CHECK(m.arm(4, 10));
+    CHECK(!m.expire(4, 10));
+    CHECK(!m.is_l15(4));
+    CHECK(!m.armed(4));
+    // Re-arm after disarm and after expiry, with a fresh deadline.
+    CHECK(m.arm(3, 300));
+    m.disarm(3);
+    CHECK(m.arm(3, 400));
+    CHECK(!m.expire(3, 399));
+    CHECK(m.expire(3, 400));
+    CHECK(!m.is_l15(3));
+    CHECK(m.arm(3, 900));               // re-arm after an expiry
+    CHECK(m.armed(3));
+    CHECK(!m.arm(9, 1));                // out-of-range link is ignored
+    CHECK(!m.armed(9));
+    CHECK(!m.expire(9, 1000));
+    m.disarm(9);
+    // reset() leaves timer state alone; the timer is per group.
+    CHECK(m.arm(5, 20));
+    m.reset(false);
+    CHECK(m.armed(5));
+    CHECK(!m.expire(5, 20));            // bit is 3DIO after reset: no flip
+}
+
+// L1.5 confirmed bit: a COC-marked DAT sets it; any fall back to 3DIO (unmarked DAT, timeout) clears it.
+void test_l15_confirmed() {
+    L15Mark<8> m;
+    for (uint32_t l = 0; l < 8; ++l) CHECK(!m.confirmed(l));  // reset value: nothing confirmed
+    m.reset(true);
+    CHECK(m.is_l15(1) && !m.confirmed(1));                    // reset-to-L1.5 does not confirm
+    CHECK(!m.on_read_dat(1, true));                           // same verdict: no flip, but now confirmed
+    CHECK(m.confirmed(1));
+    CHECK(!m.confirmed(2));                                   // other groups untouched
+    CHECK(m.on_read_dat(1, false));                           // unmarked DAT clears both
+    CHECK(!m.is_l15(1) && !m.confirmed(1));
+    CHECK(m.on_read_dat(1, true));                            // re-confirm
+    CHECK(m.is_l15(1) && m.confirmed(1));
+    CHECK(!m.on_read_dat(1, true));
+    CHECK(m.confirmed(1));
+    // Timeout expiry of an L1.5 bit clears confirmed.
+    CHECK(m.arm(1, 100));
+    CHECK(!m.expire(1, 99));
+    CHECK(m.confirmed(1));
+    CHECK(m.expire(1, 100));
+    CHECK(!m.is_l15(1) && !m.confirmed(1));
+    CHECK(m.on_read_dat(1, true));                            // re-confirm after a timeout
+    CHECK(m.confirmed(1));
+    // A DAT that disarms the timer leaves confirmed alone.
+    CHECK(m.arm(1, 500));
+    m.disarm(1);
+    CHECK(!m.expire(1, 1000));
+    CHECK(m.confirmed(1));
+    // reset() clears confirmed.
+    m.reset(false);
+    CHECK(!m.confirmed(1));
+    m.reset(true);
+    CHECK(!m.confirmed(1));
+    CHECK(!m.on_read_dat(9, true));                           // out-of-range link is ignored
+    CHECK(!m.confirmed(9));
+}
+
 void test_next_window() {
     Params p;
     p.w_min = 12;
@@ -485,6 +573,8 @@ int main() {
     test_dio_monitor();
     test_coc_monitor();
     test_l15_mark();
+    test_l15_confirmed();
+    test_l15_timer();
     test_next_window();
     test_cycle_merge();
     test_core_window_registered();

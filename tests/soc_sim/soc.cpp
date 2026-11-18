@@ -724,6 +724,13 @@ void Soc::program_traffic() {
     traffic.local_pool = alw_lpool;
     traffic.read_floor = alw_rfloor;
     traffic.local_pred = alw_lpred;
+    traffic.ltmo_ns = alw_ltmo;
+    traffic.lunf = alw_lunf;
+    traffic.ltmode = alw_ltmode;
+    traffic.lsize = alw_lsize;
+    traffic.rdpri = alw_rdpri;
+    traffic.rdlat = alw_rdlat;
+    traffic.hwla = alw_hwla;
     if (alw_lpred && mem.l15)
         for (auto& die : dies)
             for (auto& ep : die->endpoints)
@@ -1385,7 +1392,24 @@ void Soc::dump_artifacts() {
                         << ", \"wbusy\": " << alw_wbusy << ", \"lpool\": " << alw_lpool;
             if (alw_lpred)
                 summary << ", \"lpred\": " << alw_lpred << ", \"l15_mark_flips\": " << traffic.l15_mark_flips
-                        << ", \"l15_mispredict\": " << traffic.l15_mispredict;
+                        << ", \"l15_mispredict\": " << traffic.l15_mispredict
+                        << ", \"ltmo\": " << alw_ltmo << ", \"l15_mark_timeouts\": " << traffic.l15_mark_timeouts
+                        << ", \"lunf\": " << alw_lunf << ", \"ltmode\": " << alw_ltmode << ", \"lsize\": " << alw_lsize << ", \"rdpri\": " << alw_rdpri << ", \"rdpri_picks\": " << traffic.rdpri_picks << ", \"l15_unconf_issues\": " << traffic.l15_unconf_issues;
+            if (alw_rdlat) {
+                // lat_*_ewma_ns: mean over cores with >= 1 sample of that op of the final per-core EWMA (cycles/16 * kSimStepNs).
+                double rd_sum = 0, wr_sum = 0;
+                uint32_t rd_n = 0, wr_n = 0;
+                for (const auto& c : traffic.cores) {
+                    if (c.n_rd_done) { rd_sum += c.lat_rd_ewma / 16.0; ++rd_n; }
+                    if (c.n_wr_done) { wr_sum += c.lat_wr_ewma / 16.0; ++wr_n; }
+                }
+                summary << ", \"rdlat\": " << alw_rdlat
+                        << ", \"rdpri_on_cycles\": " << traffic.rdpri_on_cycles
+                        << ", \"lat_rd_ewma_ns\": " << (rd_n ? rd_sum / rd_n * kSimStepNs : 0.0)
+                        << ", \"lat_wr_ewma_ns\": " << (wr_n ? wr_sum / wr_n * kSimStepNs : 0.0);
+            }
+            if (alw_hwla)
+                summary << ", \"hwla\": " << alw_hwla << ", \"hwla_overshoot\": " << traffic.hwla_overshoot;
             if (alw_rfloor || alw_ct1) {
                 uint32_t owed_max = 0, owed_res = 0;
                 uint64_t lv[4] = {};
@@ -1518,6 +1542,10 @@ void Soc::dump_artifacts() {
                 << ", \"rd_lat_ns\": " << (n_op[0] ? lat_op[0] * kSimStepNs / n_op[0] : 0)
                 << ", \"wr_lat_ns\": " << (n_op[1] ? lat_op[1] * kSimStepNs / n_op[1] : 0) << "},\n";
     }
+    summary << "  \"issue_rate\": {\"issue_per_cycle_hist\": [" << traffic.issue_per_cycle_hist[0] << ", "
+            << traffic.issue_per_cycle_hist[1] << ", " << traffic.issue_per_cycle_hist[2] << ", "
+            << traffic.issue_per_cycle_hist[3] << "], \"issue_per_port_cycle_max\": "
+            << traffic.issue_per_port_cycle_max << "},\n";
     summary << "  \"traffic\": {\"accepted\": " << traffic.accepted
             << ", \"done\": " << traffic.completed_txns
             << ", \"bytes\": " << traffic.bytes_done
