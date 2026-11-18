@@ -1,5 +1,7 @@
 # 02 HA 节点（HHA）：外部实现方案
 
+> English version: `en/02_ha_node.en.md`
+
 ## 1. 文档定位与证据分级
 
 本文覆盖 DV200 的 Home Agent 节点：顶层 `hha_top` 与核心 `hha_core`（`esl/MODEL/MATA`）。

@@ -7,13 +7,14 @@
 
 | 文件 | 覆盖对象 | 主要源码/配置依据 |
 | --- | --- | --- |
-| `01_buffer_hierarchy.md` | 各层级 buffer 节点：L1.5→L2→L3 节点链（L2Buffer、L3TAG、L4DAT）与 SLLC；COC 见 03，HHA 见 02，核内 L1 不在范围 | `esl/MODEL/L2Buffer`、`L3TAG`、`L4DAT`、`SLLC`、`CoreL3Wrapper` |
-| `02_ha_node.md` | HA / HHA 节点（`hha_top` + `hha_core`） | `esl/MODEL/MATA`、`parameter_AI_bottom/hha.conf` |
-| `03_coc_coalesce_buffer.md` | COC 模块（`TCoalesceBuf`，L1.5 聚合 buffer） | `esl/MODEL/TOP_DIE/COALESCE_BUFFER`、`parameter_AI_top/coalesce_buffer.cfg` |
-| `04_3dio.md` | 3DIO 模块（`T3Dio`，跨 die 链路控制器） | `esl/MODEL/3DIO`、`parameter_base/3Dio.cfg`、`SoC_MD.cpp` |
-| `05_memory_subsystem.md` | Memory 子系统：功能型 `MemoryModule` + `HBM_121` 时序模型 | `esl/MODEL/Memory`、`esl/MODEL/HBM_121`、`parameter_base/HBM/*.ini` |
-| `06_aicore.md` | AI Core（Davinci 核）：`TEslIntfBase` 语义接口、CHI 端口、核内 Cube/Vector/SIMT/MTE/BIU | `esl/MODEL/Davinci`、`davinci_model_v350_supercube`、`aic_chi_wrap.csv`、`davidV200_cloud_config.toml` |
-| `07_topology_node_tradeoff.md` | 外部复刻 DV200 拓扑、跑真实 LLM 算子级负载时的节点取舍：必需 / 按需保留 / 可省略或高度抽象，以及最小闭环实施顺序 | `DV200_NOC_TOPOLOGY.md`、`SoC_MP_1982/src/SoC.cpp`、`parameter_AI_*/ring_cfg/manyring.csv`、`parameter_AI_*/daw.cfg` |
+| `01_buffer_hierarchy.md` | 各层级 buffer 节点概览：L1.5→L2→L3 节点链（L2Buffer、L3TAG、L4DAT）与 SLLC；L2Buffer 的实现细节见 07，COC 见 03，HHA 见 02，核内 L1 不在范围 | `esl/MODEL/L2Buffer`、`L3TAG`、`L4DAT`、`SLLC`、`CoreL3Wrapper`；英文版 `en/01_buffer_hierarchy.en.md` |
+| `02_ha_node.md` | HA / HHA 节点（`hha_top` + `hha_core`） | `esl/MODEL/MATA`、`parameter_AI_bottom/hha.conf`；英文版 `en/02_ha_node.en.md` |
+| `03_coc_coalesce_buffer.md` | COC 模块（`TCoalesceBuf`，L1.5 聚合 buffer） | `esl/MODEL/TOP_DIE/COALESCE_BUFFER`、`parameter_AI_top/coalesce_buffer.cfg`；英文版 `en/03_coc_coalesce_buffer.en.md` |
+| `04_3dio.md` | 3DIO 模块（`T3Dio`，跨 die 链路控制器） | `esl/MODEL/3DIO`、`parameter_base/3Dio.cfg`、`SoC_MD.cpp`；英文版 `en/04_3dio.en.md` |
+| `05_memory_subsystem.md` | Memory 子系统：功能型 `MemoryModule` + `HBM_121` 时序模型 | `esl/MODEL/Memory`、`esl/MODEL/HBM_121`、`parameter_base/HBM/*.ini`；英文版 `en/05_memory_subsystem.en.md` |
+| `06_aicore.md` | AI Core（Davinci 核）：`TEslIntfBase` 语义接口、CHI 端口、核内 Cube/Vector/SIMT/MTE/BIU | `esl/MODEL/Davinci`、`davinci_model_v350_supercube`、`aic_chi_wrap.csv`、`davidV200_cloud_config.toml`；英文版 `en/06_aicore.en.md` |
+| `07_topology_node_tradeoff.md` | 外部复刻 DV200 拓扑、跑真实 LLM 算子级负载时的节点取舍：必需 / 按需保留 / 可省略或高度抽象，以及最小闭环实施顺序 | `DV200_NOC_TOPOLOGY.md`、`SoC_MP_1982/src/SoC.cpp`、`parameter_AI_*/ring_cfg/manyring.csv`、`parameter_AI_*/daw.cfg`；英文版 `en/07_topology_node_tradeoff.en.md` |
+| `07_l2buffer.md` / `07_l2buffer_en.md` | L2Buffer（`TL2BufTop` / `TL2Bufless` / `TL2TxnMgr`）外部实现：direct-link 端口绑定、bank 调度、credit、读延迟链路、计数器口径与验证方法（中英各一份，章节对应） | `esl/MODEL/L2Buffer`、`SoC_MP_1982/src/SoC.cpp:844,1097-1120`、`parameter_AI_bottom/L2Buf.csv`、`parameter_AI_bottom/TopologyAndIDMap.cfg` |
 
 ## 阅读约定
 
@@ -23,6 +24,11 @@
 - 配置数值均取自 `esl/TOP/top_Davinci/export_dv200_12top_2bot/` 下的参考工程；不同导出工程可能不同。
 
 ## 统一文档模板
+
+> `07_l2buffer.md` 沿用本模板，§7「源码/配置索引」下的 `### 与 01 的差异（修正项）` 小节给出与 `01` 的差异修正。
+> 它附有英文版 `07_l2buffer_en.md`，章节编号与中文版一一对应；英文版命名沿用 `DV200_*_en.md` 的 `*_en.md` 惯例。
+> `en/` 子目录存放 `01`–`07_topology_node_tradeoff` 的完整英文版（`<name>.en.md`），每份文件顶部均给出中英互链；
+> `07_l2buffer` 的英文版按既有命名放在本目录 `07_l2buffer_en.md`。
 
 每份文档包含：
 

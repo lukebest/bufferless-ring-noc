@@ -1,5 +1,7 @@
 # 03 COC 模块（Coalesce Buffer / L1.5）：外部实现方案
 
+> English version: `en/03_coc_coalesce_buffer.en.md`
+
 ## 1. 文档定位与证据分级
 
 本文覆盖 DV200 的 COC 模块，即 `TOP_DIE/COALESCE_BUFFER` 下的 `TCoalesceBuf`。

@@ -1,5 +1,7 @@
 # 06 AI Core：外部实现方案
 
+> English version: `en/06_aicore.en.md`
+
 ## 1. 文档定位与证据分级
 
 本文给出 DV200 AI Core（Davinci 核）**在 ESL 模型之外独立实现**（自研 CA 模型 / RTL + 行为模型 / 第三方核 IP）时需要的方案：

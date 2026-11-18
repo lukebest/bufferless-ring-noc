@@ -1,5 +1,7 @@
 # 01 各层级 Buffer 节点：外部实现方案
 
+> English version: `en/01_buffer_hierarchy.en.md`
+
 ## 1. 文档定位与证据分级
 
 本文覆盖 DV200 中显式实现的缓存/缓冲层级节点（L1.5 COC 见 03，HHA 见 02）：
@@ -10,6 +12,8 @@
 - **SLLC**——跨 die 的 CHI 链路控制器（已有独立建模方案文档）。
 
 COC（L1.5 聚合 buffer）单列于 `03_coc_coalesce_buffer.md`；HHA（L2 tag/dir 主机侧）单列于 `02_ha_node.md`。
+**L2Buffer 已独立成篇**：`07_l2buffer.md`（英文版 `07_l2buffer_en.md`）。端口绑定、bank 调度、credit 与读延迟链路以该文为准；
+本文只保留跨节点概览，两者冲突时以 07 为准（差异清单见 `07_l2buffer.md` §7 下的小节）。
 
 范围说明（仓库事实）：
 
@@ -48,7 +52,7 @@ AI_TOP_DIE:    COC（L1.5，见 03）
 
 | 节点 | 职责 | 边界 |
 | --- | --- | --- |
-| L2Buffer | 承接 HHA 与 NOC 之间的 L2 数据缓冲；写合并、读缓冲、bank 调度、SRAM 访问调度 | 不含 LLC tag/dir 语义（tag 在 HHA 侧） |
+| L2Buffer | 承接 HHA 与 NOC 之间的 L2 数据缓冲；写合并、读缓冲、bank 调度、SRAM 访问调度（实现细节见 07） | 不含 LLC tag/dir 语义（tag 在 HHA 侧）；本身不是 ring 节点，只经 direct-link 连 HHA |
 | L3TAG | LLC tag 查找、directory 维护、snoop 决策、grant/comp 响应 | 不存数据，数据由 L4DAT 承担 |
 | L4DAT | L3 数据阵列读写、数据转发、pending forwarding | 不含 tag 语义 |
 | SLLC | 跨 die CHI 链路：异步 FIFO、credit、低功耗、PMU | 不做缓存语义，仅链路控制 |
@@ -111,6 +115,8 @@ AI_TOP_DIE:    COC（L1.5，见 03）
 | `level1_bank_log_size` / `level1_bank_cnt` | 9 / 2 | 3DSRAM 变体的一级 bank 参数 |
 
 **时序/握手**：CHI flit 级握手 + credit 流控；内部 bank 调度与 SRAM 访问按 `bank_frequency_ratio` 分频推进。
+每实例端口数由 `l2buf_per_port + 4` 决定（参考工程 `l2buf_per_port 0` → 4 个 direct-link 口），
+txn 容量 `mix_queue_capacity=64`、`l2_fifolist_en=true` 时另有 128 个 fifolist 专用 entry（见 `07_l2buffer.md` §3.3、§4.6）。
 
 **上下游**：
 

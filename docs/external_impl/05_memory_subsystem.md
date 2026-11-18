@@ -1,5 +1,7 @@
 # 05 Memory 子系统：外部实现方案
 
+> English version: `en/05_memory_subsystem.en.md`
+
 ## 1. 文档定位与证据分级
 
 本文覆盖 DV200 的存储子系统，分为三层：
