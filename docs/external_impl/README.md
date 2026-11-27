@@ -1,77 +1,116 @@
-# DV200 外部实现方案文档集
+# DV200 外部仿真器（12top_2bot）规范文档集
 
-本目录面向“用外部实现（自研 RTL / 第三方 IP / 行为模型）替换或对接 DV200 ESL 模型中对应模块”的场景，
-按模块给出职责边界、对外接口、内部结构、性能对齐方法与风险清单。
+> 适用硬件：`esl/TOP/top_Davinci/export_dv200_12top_2bot`（chip_version 1982，单 chip，12 top die + 2 bottom die）。
+> 文档语言：中文为唯一维护版本；旧英文镜像已归档，不再同步。
+> 修订：2026-11-26 全量重写，替代 `archive/legacy_6top/` 下的 6top/1bot 版本。
 
-## 文档索引
+## 1. 目标与范围
 
-| 文件 | 覆盖对象 | 主要源码/配置依据 |
-| --- | --- | --- |
-| `01_buffer_hierarchy.md` | 各层级 buffer 节点概览：L1.5→L2→L3 节点链（L2Buffer、L3TAG、L4DAT）与 SLLC；L2Buffer 的实现细节见 07，COC 见 03，HHA 见 02，核内 L1 不在范围 | `esl/MODEL/L2Buffer`、`L3TAG`、`L4DAT`、`SLLC`、`CoreL3Wrapper`；英文版 `en/01_buffer_hierarchy.en.md` |
-| `02_ha_node.md` | HA / HHA 节点（`hha_top` + `hha_core`） | `esl/MODEL/MATA`、`parameter_AI_bottom/hha.conf`；英文版 `en/02_ha_node.en.md` |
-| `03_coc_coalesce_buffer.md` | COC 模块（`TCoalesceBuf`，L1.5 聚合 buffer） | `esl/MODEL/TOP_DIE/COALESCE_BUFFER`、`parameter_AI_top/coalesce_buffer.cfg`；英文版 `en/03_coc_coalesce_buffer.en.md` |
-| `04_3dio.md` | 3DIO 模块（`T3Dio`，跨 die 链路控制器） | `esl/MODEL/3DIO`、`parameter_base/3Dio.cfg`、`SoC_MD.cpp`；英文版 `en/04_3dio.en.md` |
-| `05_memory_subsystem.md` | Memory 子系统：功能型 `MemoryModule` + `HBM_121` 时序模型 | `esl/MODEL/Memory`、`esl/MODEL/HBM_121`、`parameter_base/HBM/*.ini`；英文版 `en/05_memory_subsystem.en.md` |
-| `06_aicore.md` | AI Core（Davinci 核）：`TEslIntfBase` 语义接口、CHI 端口、核内 Cube/Vector/SIMT/MTE/BIU | `esl/MODEL/Davinci`、`davinci_model_v350_supercube`、`aic_chi_wrap.csv`、`davidV200_cloud_config.toml`；英文版 `en/06_aicore.en.md` |
-| `07_topology_node_tradeoff.md` | 外部复刻 DV200 拓扑、跑真实 LLM 算子级负载时的节点取舍：必需 / 按需保留 / 可省略或高度抽象，以及最小闭环实施顺序 | `DV200_NOC_TOPOLOGY.md`、`SoC_MP_1982/src/SoC.cpp`、`parameter_AI_*/ring_cfg/manyring.csv`、`parameter_AI_*/daw.cfg`；英文版 `en/07_topology_node_tradeoff.en.md` |
-| `07_l2buffer.md` / `07_l2buffer_en.md` | L2Buffer（`TL2BufTop` / `TL2Bufless` / `TL2TxnMgr`）外部实现：direct-link 端口绑定、bank 调度、credit、读延迟链路、计数器口径与验证方法（中英各一份，章节对应） | `esl/MODEL/L2Buffer`、`SoC_MP_1982/src/SoC.cpp:844,1097-1120`、`parameter_AI_bottom/L2Buf.csv`、`parameter_AI_bottom/TopologyAndIDMap.cfg` |
+本目录定义一套**与 ESL 模型行为可对齐、但实现独立**的 DV200 系统仿真器规范，用于在 `esl/MODEL` 之外重建整芯片性能模型：
 
-## 阅读约定
+- 运行与 ESL 相同的负载（以 12top_2bot 的 af01 为基线），输出可比较的事务/flit 行为与端到端指标。
+- 地址交织、端口编号、拓扑连接、频率与带宽口径必须与 12top_2bot 配置一致。
+- 不要求复刻 ESL 的全部实现细节：按第 2 节的保真度契约实现即可。
 
-- **仓库事实**：直接来自代码、配置或日志的内容，标注源码路径（`file:line` 形式）。
-- **外部实现建议**：为替换实现给出的工程建议，属于推断，不表示仓库已有实现。
-- **待确认**：现有代码/配置不足以确定的项，明确列出，不做臆造。
-- 配置数值均取自 `esl/TOP/top_Davinci/export_dv200_12top_2bot/` 下的参考工程；不同导出工程可能不同。
+**不在本目录范围**：ESL 模型代码修改、RTL、真实芯片流片配置的修正、6top/1bot 工程、英文翻译。
 
-## 统一文档模板
+## 2. 保真度契约（本项目的核心约束）
 
-> `07_l2buffer.md` 沿用本模板，§7「源码/配置索引」下的 `### 与 01 的差异（修正项）` 小节给出与 `01` 的差异修正。
-> 它附有英文版 `07_l2buffer_en.md`，章节编号与中文版一一对应；英文版命名沿用 `DV200_*_en.md` 的 `*_en.md` 惯例。
-> `en/` 子目录存放 `01`–`07_topology_node_tradeoff` 的完整英文版（`<name>.en.md`），每份文件顶部均给出中英互链；
-> `07_l2buffer` 的英文版按既有命名放在本目录 `07_l2buffer_en.md`。
+| 模块 | 保真度 | 必须建模 | 明确不建模 |
+| --- | --- | --- | --- |
+| Ring / NoC | **周期精确** | flit 级注入/弹出、NI 缓冲、credit、RBRG、路由、L1/L2 swap、每域时钟 | — |
+| COC | **周期精确** | 8 实例/die、coalesce/lock/conflict、pipe/set/channel、DAT 吞吐、反压 | tag 语义（`p_tag_enable=false`） |
+| 3DIO + SLLC | **周期精确** | 96 链路、128 B flit、RX/pipe/TX、credit/cbusy、跨时钟 | 真实 TSV/PHY 电气细节 |
+| AI Core | **算子/block 级** | block 调度、读写流量、地址序列、2 个 CA 口、CHI 注入 | ISA/opcode 执行、SPR、`.bin` 取指译码、核内流水线 |
+| HHA | **功能级** | home 选择、tag/容量、写分配/写回、同 line 合并、固定延迟、背压、2 DMC/HA | 周期级 pipeline、snoop 目录、DRAM 命令调度 |
+| L2Buffer | **功能级** | 8 bank（2×4）、3 周期 bank 忙、约 170 B/cycle 服务率、固定读延迟、写合并、背压 | 逐周期 SRAM/bank 仲裁 |
+| HBM | **功能级** | 376 pseudo-channel、38.4 GB/s/通道、固定读延迟、写完成、可选 TDM | bank/row/refresh 时序、ECC、DFI 细节 |
+| L3TAG / L4DAT / AICPU | **默认不在路径** | 仅在 `l3_cache_ca_en=true` 时按原样实例化 | 12top 默认配置不启用 |
 
-每份文档包含：
+> “功能级 + 固定延迟/带宽”指：事务计数、地址、顺序、容量和平均时延必须正确；允许用服务时间/队列近似替代逐周期微架构。精度门槛见 `10_verification.md`。
 
-1. 文档定位与证据分级
-2. 模块职责、实现边界、外部实现方式与集成依赖
-3. 对外接口：输入输出、参数、时序/握手协议、上下游交互
-4. 内部结构与关键处理流程、异常与边界处理、配置与扩展性
-5. 性能对齐方案：目标、关键指标、对齐依据、对比对象、验证方法
-6. 实现风险、待确认问题与假设
-7. 源码/配置索引
+## 3. 12top_2bot 速查
 
-## 构建与运行（仓库既有命令）
+| 项 | 值 |
+| --- | --- |
+| Die | 14 dies：die0/die7 = BOTTOM；die1-6、die8-13 = TOP；IO die14/15 未实例化 |
+| AIC / AIV | 120 / 120（10 AIC/top die，每核 2 个 CA port；每 top die 20 个 port） |
+| COC | 96（8/top die；每 die 16 ring port + 8 IO port） |
+| HHA / L2Buf | 188 / 188（94/bottom die） |
+| DMC / HBM pseudo-channel | 376 / 376 |
+| 3DIO 链路 | 96（48/bottom，8/top die） |
+| D2D SLLC | 28 条（配置列 die0→die7，按双向物理链路），32 port/bottom |
+| Ring | bottom 28 ring（12 H + 16 V，840 CS）；top 2 ring × 21 CS |
+| 时钟 | SoC 2.8；top NoC 2.5 / AIC 1.5 / HHA·L2B 2.2；bottom NoC·HHA·L2B·SLLC 1.8 / AIC 1.4；COC·3DIO 2.5；DMC 1.6 GHz |
+| L2 容量 | 3.75 MiB/HA × 188 ≈ 705 MiB（739 MB） |
+| HBM 带宽 | 38.4 GB/s × 376 ≈ 14.4 TB/s（理论峰值） |
+| af01 基线 | 43120 cycles；HBM 读 108.4 MB / 写 2.36 MB；L2 命中 0.018% |
+
+完整数值、地址窗口与配置来源见 `01_system_config.md`；它是全文档集的唯一数值基准。
+
+## 4. 文档索引
+
+| 文件 | 内容 |
+| --- | --- |
+| `01_system_config.md` | 12top_2bot 唯一硬件基线：die 图、计数、时钟、容量、地址窗口、生效配置文件、已知异常 |
+| `02_simulator_architecture.md` | 仿真器总体架构：多时钟事件模型、模块图、CHI 端口/flit 契约、配置解析、简化规则、bring-up 顺序 |
+| `03_ring_noc.md` | 周期精确 Ring/NoC：拓扑、CS/NI/RBRG、flit、credit、路由、L1/L2 swap、频比、计数器 |
+| `04_coc.md` | 周期精确 COC：实例/端口、聚合与锁表、DAW pipe/set/channel、延迟与 DAT 带宽 |
+| `05_3dio_sllc.md` | 周期精确 3DIO + D2D/D2U SLLC：链路映射、128 B flit、credit/cbusy、SLLC 数据通路 |
+| `06_hha_l2buf.md` | 简化 HHA + L2Buffer：功能语义、L2 容量/tag、写合并、固定延迟/带宽、背压 |
+| `07_aicore.md` | 算子/block 级 Core：无 ISA/opcode；af01 流量生成、CHI 注入契约、吞吐参数 |
+| `08_hbm.md` | 简化 HBM：pseudo-channel、38.4 GB/s、固定延迟服务、TDM、地址映射 |
+| `09_interleaving.md` | MSD/DAW/COC/HHA/L2Buf/DMC 全链路地址映射公式、12top 锚点与自检方法 |
+| `10_verification.md` | af01 12top 验证：运行命令、基线指标、分模块验收门槛、日志口径、环境问题 |
+| `11_decisions_and_open_items.md` | 设计决策、待确认项、相对旧文档的修正表 |
+| `archive/README.md` | 归档说明；旧 6top 文档与英文镜像仅作历史参考 |
+
+## 5. 证据分级与写法约定
+
+- **仓库事实**：可由本仓库代码/配置/日志直接核对，给出 `文件:行号`。
+- **实测**：来自 `AF01_L2_REPORT.md` 或 12top `log/` 的实测数值，注明运行条件。
+- **设计决策**：为实现选择的口径，记录在 `11`。
+- **待确认**：仓库材料不足以确定，统一写“待确认”，不臆造。
+
+所有模块文档的硬件数值必须引用 `01`；模块文档只补充该模块特有的接口、算法和验收项。
+
+## 6. 生效配置来源（只读）
+
+实现应直接解析 12top_2bot 工程下的配置，不复制 6top 数值：
+
+- `soc_md.cfg`、`soc_mp.cfg`
+- `parameter_AI_top/{TopologyAndIDMap.cfg,daw.cfg,coalesce_buffer.cfg,ring_cfg/manyring.csv,ring_cfg/port_*.toml}`
+- `parameter_AI_bottom/{TopologyAndIDMap.cfg,daw.cfg,hha.conf,L2Buf.csv,ring_cfg/manyring.csv,ring_cfg/port_*.toml,nixbar_d2u_*.toml}`
+- `parameter_base/{3Dio.cfg,msd.cfg,sllc_d2d_common.toml,public.ini,pi_tdm.ini,HBM/hbmsystem.ini,HBM/48BA_zhuque_hbm3_9600M.ini}`
+- `case/mbtest_af01_nz_req256_stride512_tsize64512_rd903168_wr903168_loop1_atomic0/`
+
+## 7. 缺失产物的处理
+
+以下路径在本仓库中**不存在**，新文档不依赖它们：
+
+- `docs/dv200_external_impl/tools/`（含 `dv200_intlv`、`trace_perf.py`）
+- 仓库根 `noc_hook/`、`noc_trace/`
+- `microbench_all/`、`DV200_NOC_TOPOLOGY.md`
+
+因此 `09` 只给公式与用 ESL 现有日志对照的自检方法；`10` 把历史 trace 数值标为“不可复现参考”，验证以 `AF01_L2_REPORT.md` 与 12top `log/` 为准。
+
+## 8. 构建与运行（12top_2bot）
 
 ```csh
-# 全芯片构建
-cd esl/TOP/top_Davinci && csh build_david_v200.csh
-
-# 参考导出工程：构建 + 运行
 cd esl/TOP/top_Davinci/export_dv200_12top_2bot
 csh run.csh 0 make
 csh run.csh 0 run [threads] [cycles]
 ```
 
-仿真正常结束会打印 `whole system exit at cycles : <N>`（`export_dv200_12top_2bot/sim_main.cpp:50`），以此判断干净退出。
+直接运行 `./sim` 时需要库路径：
 
-> 本机验证提示：直接执行 `./sim 50` 会因缺 `liblzma.so.0` 无法启动（该库在 `lib/` 下）；`run.csh:10` 会设 `LD_LIBRARY_PATH`，已实测 `csh run.csh 0 run` 等价命令 `LD_LIBRARY_PATH=$PWD/../lib ./sim 50` 正常打印 `whole system exit at cycles : 50`，详见 `06_aicore.md` §5.3。
+```bash
+export LD_LIBRARY_PATH=$PWD/../lib:$LD_LIBRARY_PATH   # ../lib 由 run.csh 0 make 生成
+./sim 200
+```
 
+正常退出会打印 `whole system exit at cycles : <N>`（`sim_main.cpp:50`）。af01 的完整运行与临时改动见 `10_verification.md`。
 
-`run.csh` 实际以 `USE_HBM_V121=1` 等宏构建，内存时序模型为 `HBM_121`（见 `05_memory_subsystem.md`）。
+## 9. 归档
 
-
-
-参考工程 `log/` 下已有各模块计数/带宽日志，可直接作为外部实现的「计数器口径」基线：
-
-| 日志 | 关键内容 |
-| --- | --- |
-| `log/L2Log/L2Buf_*_state.txt` | Rx/Tx HA/NOC DAT/SNP/RSP 计数、nocredit/buf full、bank dispatch fail/succ |
-| `log/HALog/HA_*_state.txt` | 总/分类 DDR 带宽、ChiPort tx/rx、压缩统计 |
-| `log/CoalesceLog/coalesce_*_perf.txt` | 按端口的 tx/rx 子通道计数、64/128/256/512B 读写、bypass/coalesce 带宽、READ_*/WRITE_*/EVICT 分类、no credit |
-| `log/3DioLog/3Dio_*_stats.txt` | 按端口/通道的 rx/tx/pipe buf 占用与 flit 计数 |
-| `log/HBMCLog/HBMC_*_state.txt` | DRAMSim 读写带宽、效率、ECC/RMW、DMC 效率 |
-| `log_ca/core*.wrapper_log.dump`、`core*_summary_log` | AI Core 启动参数与版本标签（`wrapper_log.dump`）、kernel 汇总（`core*_summary_log` 只在任务结束时写内容）。PMU 明细是 `core<id>.<subcore>_su_perf_summary_log`，但当前工程 `LOG.perf_rveccores=["veccore0"]` 且短跑无 kernel 结束，仓库内**没有**这类文件（详见 `06_aicore.md` §5.3 第 3、6 条） |
-
-注意：仓库现有日志来自空载/短跑（带宽与大部分计数为 0），只能证明计数口径与日志格式，
-不能作为性能目标值。性能对齐需先定义负载：AI Core 已定为 `case/mbtest_af01_nz_req256_stride512_tsize64512_rd903168_wr903168_loop1_atomic0`
-（见 `06_aicore.md` §5.3 第 6 条、§6 决策 #7），其余模块见各自文档第 5 节。
+旧文档（6top/1bot 基准、英文镜像、open_questions/answers）已移到 `archive/legacy_6top/`。归档内容存在已修正的错误（例如把 die_type 方向读反、COC 实例数、HBM 307.2 GB/s、12top 仍按 96/188 HA 混用），**不得作为实现依据**。
