@@ -142,6 +142,7 @@ HA/3DIO/D2D/D2U/STARS 的端口段见 `01` §3.2。
 - Eject 反压：目的 NI `outputBuf` 满 → Highway 不弹出/U-turn。
 - Inject 反压：NI Share 满 → 对设备 credit 不足。
 - cbusy：端口级反压信号（`ejectCbusyEn/bufCbusyEn`），第一版可简化为“占用率阈值 → 降速”。
+- NI 级 token bucket 流控：12top 默认关闭（`flowCtrl_En false`）；完整六步方案见 `13_ring_ni_flow_control.md`。
 - 全局流控 `FlowControlUnit` 默认关闭（`global_flow_control_en false`），不实现。
 
 ## 6. 配置解析

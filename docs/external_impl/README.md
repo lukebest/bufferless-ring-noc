@@ -63,6 +63,8 @@
 | `09_interleaving.md` | MSD/DAW/COC/HHA/L2Buf/DMC 全链路地址映射公式、12top 锚点与自检方法 |
 | `10_verification.md` | af01 12top 验证：运行命令、基线指标、分模块验收门槛、日志口径、环境问题 |
 | `11_decisions_and_open_items.md` | 设计决策、待确认项、相对旧文档的修正表 |
+| `12_interleaving_hw_flow.md` | Interleaving 硬件执行流程：DAW/COC/HHA/L2Buf/HBMC/DMC 的实例数、分布、解码顺序与自检 |
+| `13_ring_ni_flow_control.md` | Ring NI 流控：统计/汇聚/等级/消息传递/速率调节/令牌桶六步、12top 配置、启用与验收 |
 | `archive/README.md` | 归档说明；旧 6top 文档与英文镜像仅作历史参考 |
 
 ## 5. 证据分级与写法约定
