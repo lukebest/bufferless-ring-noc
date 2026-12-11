@@ -5,6 +5,7 @@ shareBufferEn = true
 singleSplitEn = false
 doubleSplitEn = false
 splitBufferDepth = 0
+maxSplitNum = 2
 inLatency = 2
 outLatency = 2
 dualRingRRFlag = true
@@ -17,25 +18,80 @@ bufCbusyThd3 = 0.9
 
 [req]
 shareBufferDepth = 18
-maxSplitNum = 2
 outputBufferDepth = 9
 
 [rsp]
 shareBufferDepth = 14
-maxSplitNum = 2
 outputBufferDepth = 9
 
 [snp]
 shareBufferDepth = 18
-maxSplitNum = 2
 outputBufferDepth = 9
 
 [dat]
 shareBufferDepth = 16
-maxSplitNum = 1
 outputBufferDepth = 14
 
 [[common.wrrD2uWeight]]
-ringIds = [0,2,4,6,8,10,12,14,16,18,20,22,24,26]
-portIds = []
-weights = [1,1,1,1,1,1,1,1,1,1]
+ringIds = [12]
+weights = [4,4,0,0,1,1,0,0,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [14]
+weights = [0,0,4,4,0,0,1,1,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [16]
+weights = [0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [18]
+weights = [0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [20]
+weights = [0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [22]
+weights = [0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [24]
+weights = [0,0,0,0,0,0,0,0,1,1,0,0,4,4,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [26]
+weights = [0,0,0,0,0,0,0,0,0,0,1,1,0,0,4,4]
+
+[[common.wrrD2uWeight]]
+portIds = [0x100,0x10e,0x110,0x11e,0x120,0x12e]
+weights = [0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+portIds = [0x102,0x10c,0x112,0x11c,0x122,0x12c]
+weights = [0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+portIds = [0x104,0x10a,0x114,0x11a,0x124,0x12a]
+weights = [0,0,0,0,0,0,0,0,1,1,0,0,4,4,0,0]
+
+[[common.wrrD2uWeight]]
+portIds = [0x106,0x108,0x116,0x118,0x126,0x128]
+weights = [0,0,0,0,0,0,0,0,0,0,1,1,0,0,4,4]
+
+[[common.wrrD2uWeight]]
+portIds = [0x130,0x13e,0x140,0x14e,0x150,0x15e]
+weights = [0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+portIds = [0x132,0x13c,0x142,0x14c,0x152,0x15c]
+weights = [0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+portIds = [0x134,0x13a,0x144,0x14a,0x154,0x15a]
+weights = [0,0,4,4,0,0,1,1,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+portIds = [0x136,0x138,0x146,0x148,0x156,0x158]
+weights = [4,4,0,0,1,1,0,0,0,0,0,0,0,0,0,0]

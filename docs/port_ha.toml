@@ -6,30 +6,54 @@ singleSplitEn = false
 doubleSplitEn = false
 shareBufferDepth = 14
 splitBufferDepth = 0
+maxSplitNum = 2
 inLatency = 2
 dualRingRRFlag = true
 
 [req]
-maxSplitNum = 2
 outputBufferDepth = 10
 outLatency = 1
 
 [rsp]
-maxSplitNum = 2
 outputBufferDepth = 6
 outLatency = 2
 
 [snp]
-maxSplitNum = 2
 outputBufferDepth = 10
 outLatency = 1
 
 [dat]
-maxSplitNum = 1
-outputBufferDepth = 12
+outputBufferDepth = 9
 outLatency = 2
 
 [[common.wrrD2uWeight]]
-ringIds = [12,14,16,18,20,22,24,26]
-portIds = []
-weights = [1,1,1,1,1,1,1,1,1,1]
+ringIds = [12]
+weights = [4,4,0,0,1,1,0,0,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [14]
+weights = [0,0,4,4,0,0,1,1,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [16]
+weights = [0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [18]
+weights = [0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [20]
+weights = [0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [22]
+weights = [0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [24]
+weights = [0,0,0,0,0,0,0,0,1,1,0,0,4,4,0,0]
+
+[[common.wrrD2uWeight]]
+ringIds = [26]
+weights = [0,0,0,0,0,0,0,0,0,0,1,1,0,0,4,4]

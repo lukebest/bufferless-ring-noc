@@ -1,0 +1,38 @@
+[common]
+insertAfterRemoval = true
+itagThreshold = 64
+shareBufferEn = true
+singleSplitEn = false
+doubleSplitEn = false
+splitBufferDepth = 0
+maxSplitNum = 2
+inLatency = 1
+outLatency = 1
+dualRingRRFlag = true
+l1SwapEn = true
+l1SwapDirection = 2
+l1SwapEnterByIngress = false
+l1SwapExitByIngress = false
+l1SwapIngressTh = 32
+l1SwapEnterByOutBuffer = true
+l1SwapOutBufferThLow = 3
+l1SwapOutBufferThHigh = 5
+l2SwapEn = true
+l2SwapInOutTh = 64
+l2SwapDuration = 42
+
+[req]
+shareBufferDepth = 12
+outputBufferDepth = 9
+
+[rsp]
+shareBufferDepth = 12
+outputBufferDepth = 9
+
+[snp]
+shareBufferDepth = 12
+outputBufferDepth = 9
+
+[dat]
+shareBufferDepth = 14
+outputBufferDepth = 11

@@ -1,0 +1,10 @@
+mode = "crossbar"
+
+left_port_num = 2
+right_port_num = 2
+left_port_en = [true, true]
+right_port_en = [true, true]
+
+xbar_private_buf_depth = 1
+xbar_share_buf_depth = 24
+xbar_share_buf_latency = 1
